@@ -3,6 +3,7 @@ BeforeAll {
     foreach ($f in Get-DFTestModuleFile) { . $f }
     $script:PSFzfCompanion = Join-Path $PSScriptRoot '../Tools/PSFzf.ps1'
     $script:CarapaceCompanion = Join-Path $PSScriptRoot '../Tools/carapace.ps1'
+    $script:InshellisenseCommon = Join-Path $PSScriptRoot '../Tools/inshellisense/common.ps1'
     $script:InshellisenseCompanion = Join-Path $PSScriptRoot '../Tools/inshellisense.ps1'
     # PSFzf is not installed in the test environment; Pester can only mock commands
     # that exist, so stub them. (Assert-MockCalled must not be used: Pester 6 removed
@@ -94,6 +95,9 @@ Describe 'tab-completion sidecar hooks' {
             Mock Test-DFToolAvailable { $false }
             Mock Get-DFRole { [pscustomobject]@{ Winner = 'carapace' } }
             Mock Set-PSReadLineKeyHandler { }
+            # Mocked here so its mock outlives the companion dot-sourcing the real one.
+            . $script:InshellisenseCommon
+            Mock Get-DFInshellisenseState { 'Ready' }
         }
 
         It 'binds Tab to MenuComplete' {
@@ -117,6 +121,17 @@ Describe 'tab-completion sidecar hooks' {
             $Env:CARAPACE_BRIDGES | Should -Be 'zsh,InShelliSense,bash'
         }
 
+        It 'does not bridge while inshellisense''s specs are <_>' -ForEach 'Missing', 'Outdated' {
+            # `is complete` crashes without them, and carapace offers the crash as completions.
+            $state = $_
+            Mock Get-DFInshellisenseState { $state }.GetNewClosure()
+            Mock Test-DFToolAvailable { $true } -ParameterFilter { $Executable -eq 'is' }
+            . $script:CarapaceCompanion
+            $Env:CARAPACE_BRIDGES = 'zsh'
+            Enable-DFCarapaceInshellisenseBridge -TabCompletionWinner 'PSFzf' | Should -BeFalse
+            $Env:CARAPACE_BRIDGES | Should -Be 'zsh'
+        }
+
         It 'does not bridge when inshellisense won Tab' {
             Mock Test-DFToolAvailable { $true } -ParameterFilter { $Executable -eq 'is' }
             . $script:CarapaceCompanion
@@ -135,6 +150,8 @@ Describe 'tab-completion sidecar hooks' {
 
     It 'starts inshellisense without binding Tab' {
         Mock Set-PSReadLineKeyHandler { }
+        . $script:InshellisenseCommon
+        Mock Get-DFInshellisenseState { 'Ready' }
         . $script:InshellisenseCompanion
         Mock Start-DFInshellisense { }
         Initialize-DFRoleTabCompletion -Tool ([pscustomobject]@{}) -Role 'tab-completion'

@@ -72,6 +72,13 @@ Tab CustomAction
 
 inshellisense has its own completion specs. PSFzf wins the `tab-completion` role by default, then carapace. When inshellisense is installed but does not own Tab, carapace adds it to `CARAPACE_BRIDGES`, so commands carapace does not know can fall back to inshellisense's specs. Use `Get-DFRole tab-completion` to see the active winner.
 
+With `inshellisense` in your `Tools`, DotForge also looks after its files:
+
+- **Specs.** Installing the npm package doesn't unpack inshellisense's completion specs. DotForge unpacks them to `~\.inshellisense` the first time inshellisense loads, and again after an update (about a second each time). On Windows inshellisense always uses that folder, whatever `XDG_DATA_HOME` says.
+- **Settings.** `~\.config\inshellisense\rc.toml` is created once, with every option commented out. An existing `~\.inshellisenserc` is linked there instead.
+
+If the specs are missing or out of date, DotForge leaves inshellisense out of `CARAPACE_BRIDGES`, and commands carapace doesn't know complete file names as usual. `Invoke-DFToolSetup inshellisense` unpacks them again if you deleted the folder. `Remove-DFTool inshellisense` leaves the folder; it tells you where it is.
+
 To opt in to direct inshellisense completion:
 
 ```powershell
@@ -79,6 +86,8 @@ $DFConfig = @{ Tools = @('psreadline', 'inshellisense', 'fnm'); Defaults = @{ 't
 Import-Module DotForge
 Start-DFSession -Config $DFConfig
 ```
+
+inshellisense then starts a new shell inside its own session and closes the outer one when you exit it, so nothing after `Start-DFSession` in your profile runs in the outer shell; it all runs in the inner one.
 
 inshellisense is a Node program, so it's usually installed with npm and only on `PATH` after fnm sets up Node. DotForge registers fnm before Carapace for that reason.
 

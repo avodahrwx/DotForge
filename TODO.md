@@ -49,7 +49,6 @@ From the audits consolidated on 2026-10-10 (read them at commit `c1d172a`) and t
 - [ ] **T-56 Purge for Remove-DFTool** — delete seeded files unchanged since seeding; undo setup changes a tool's setup declares how to undo.
 - [ ] **T-58 Update/remove polish (from the T-44 review)** — `Remove-DFTool` confirms before detecting, so `-WhatIf` doesn't show the manager; RunAs quoting of an argument ending in `\` or empty; `Tools/winget.manage.ps1` and `Tools/psresource.manage.ps1` call `Get-WinGetPackage`/`Get-InstalledPSResource` outside `Invoke-DFManagerCommand`; the winget CLI-fallback fixtures are hand-written (spinner `
 `, localized headers); choco v1's `list` lists remote packages and reboot codes 3010/1641 count as failures; `Import-DFManagerOps` drops `function f($x)` parameters.
-- [ ] **T-39 Defer inshellisense's session check** — `is -c` runs at every start; see `docs/superpowers/specs/2026-09-05-startup-perf-audit.md`. Never defer oh-my-posh or fnm.
 - [ ] **T-40 A general prewarm primitive for the user's own profile** — let a profile prewarm its own module imports (`powershell-yaml`, SecretManagement, `Microsoft.WinGet.CommandNotFound`, ~0.2 s measured) like DotForge's tool prewarm.
 - [ ] **T-41 Catppuccin for lazygit, micro and procs** — no integration yet; each needs its own look at how to point it at a theme.
 - [ ] **T-42 Prompt themes and the `Theme` chain** — oh-my-posh's theme is the user's own `$Env:POSH_THEME`; decide how a prompt engine's theme fits `Theme`. fastfetch's seeded config hardcodes catppuccin hex.

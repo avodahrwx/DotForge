@@ -14,8 +14,12 @@
     "npm": "@microsoft/inshellisense"
   },
   "xdg": {
-    "compliance": "full",
-    "method": "default"
+    "compliance": "partial",
+    "method": "default",
+    "native": { "${XDG_CONFIG_HOME}/inshellisense/rc.toml": ["${HOME}/.inshellisenserc"] }
+  },
+  "setup": {
+    "seed": { "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml" }
   },
   "aliases": {},
   "picker": null

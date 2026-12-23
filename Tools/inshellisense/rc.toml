@@ -1,0 +1,28 @@
+# inshellisense's settings. Seeded by DotForge with every option commented out at its default;
+# edit it freely, DotForge never overwrites it. A setting here wins over ~/.inshellisenserc.
+# On Windows inshellisense reads only ~/.config/inshellisense/rc.toml, whatever XDG_CONFIG_HOME says.
+# https://github.com/microsoft/inshellisense#configuration
+
+# useNerdFont = false
+# boxBorderStyle = "square"                    # or "rounded"
+# activeSuggestionBackgroundColor = "#7D56F4"
+# maxSuggestions = 5
+# descriptionWidth = 30
+# descriptionHeight = 5
+# truncateDescriptions = true
+# suggestionBoundaryAction = "wait"            # or "wrap", "exit"
+# cacheGeneratedSpecs = true
+
+# [bindings.acceptSuggestion]
+# key = "tab"
+# shift = false
+# control = false
+
+# [bindings.nextSuggestion]
+# key = "down"
+
+# [bindings.previousSuggestion]
+# key = "up"
+
+# [bindings.dismissSuggestions]
+# key = "escape"

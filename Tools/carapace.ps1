@@ -10,10 +10,16 @@ param()
 function Enable-DFCarapaceInshellisenseBridge {
     <#
     .SYNOPSIS
-        Adds inshellisense to CARAPACE_BRIDGES when it is installed but does not own Tab.
+        Adds inshellisense to CARAPACE_BRIDGES when it is ready to use but does not own Tab.
     .DESCRIPTION
         Retains user bridges, removes duplicate entries case-insensitively, and
-        leaves the setting alone when inshellisense is the tab-completion winner.
+        leaves the setting alone when inshellisense is the tab-completion winner
+        or its unpacked specs are missing or out of date. Without them
+        `is complete` crashes for the commands it knows, and carapace offers
+        the crash message as completions, which also hides PowerShell's file
+        names. See docs/external-dependencies.md.
+    .PARAMETER TabCompletionWinner
+        The tool that owns Tab.
     .OUTPUTS
         System.Boolean. True when the bridge is enabled.
     #>
@@ -22,6 +28,9 @@ function Enable-DFCarapaceInshellisenseBridge {
     # inshellisense's record names `is`; startup already probed it when inshellisense was requested.
     $installed = (Test-DFToolAvailable -Executable 'is') -or (Test-DFToolAvailable -Executable 'inshellisense')
     if (-not $installed -or $TabCompletionWinner -eq 'inshellisense') { return $false }
+    # Read here, not at the top: inshellisense may be installed without being requested in Tools.
+    . (Join-Path $PSScriptRoot 'inshellisense' 'common.ps1')
+    if ((Get-DFInshellisenseState) -ne 'Ready') { return $false }
     $bridges = [System.Collections.Generic.List[string]]::new()
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($bridge in @($Env:CARAPACE_BRIDGES -split ',')) { $name = $bridge.Trim(); if ($name -and $seen.Add($name)) { $bridges.Add($name) } }
@@ -35,8 +44,8 @@ function Enable-DFCarapaceInshellisenseBridge {
 # registered. Tab ownership is selected by the tab-completion role; both route through
 # TabExpansion2, which consults these completers. Registration order is
 # irrelevant, so no after on PSFzf is declared. (carapace.json does declare
-# "after": ["fnm"] so fnm puts the Node-hosted `is` on PATH before the bridge
-# check below.)
+# "after": ["fnm", "inshellisense"] so fnm puts the Node-hosted `is` on PATH, and
+# inshellisense has its specs unpacked, before the bridge check below.)
 #
 # Argument completers are registered session-wide by the engine regardless of the
 # scope Invoke-Expression runs in, so dot-sourcing from Register-DFTool is safe.
@@ -45,7 +54,7 @@ function Enable-DFCarapaceInshellisenseBridge {
 # to PATH itself (the bridge-shim directory) instead of going through Add-DFToPath.
 # That line is emitted by carapace, not DotForge, and cannot be rerouted.
 #
-# Bridges: when inshellisense (`is`) is on PATH and did not win Tab,
+# Bridges: when inshellisense (`is`) is on PATH with current specs unpacked and did not win Tab,
 # 'inshellisense' is appended to CARAPACE_BRIDGES so commands carapace has no
 # completer for fall back to inshellisense's specs. Bridge entries the user set
 # are kept. Other bridges (zsh/fish/bash) are left to the user: each shells out

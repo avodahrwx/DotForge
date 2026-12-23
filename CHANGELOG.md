@@ -6,6 +6,10 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **DotForge sets inshellisense up.** With `inshellisense` in `Tools`, the first load unpacks its
+  completion specs, which installing it doesn't do, and creates `$XDG_CONFIG_HOME\inshellisense\rc.toml`
+  with every option commented out (an existing `~\.inshellisenserc` is linked instead). After an
+  inshellisense update the next load refreshes the specs.
 - **`cdr` and `pwr`: the repository root.** `cdr` (`Set-DFLocationRoot`) moves to the root of the
   repository you're in, the way a plain `cd` moves home; `pwr` (`Get-DFLocationRoot`) prints that root
   as `pwd` would. The root is the nearest folder above with a `.git`, `.jj` or `.hg` entry, so a git
@@ -245,6 +249,14 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **Tab opened a picker with only an error in it** (`ls pro<Tab>`, also `cat` and others) when
+  inshellisense was installed but had never unpacked its completion specs: its crash message was
+  offered as completions in place of your file names. carapace now falls back to inshellisense only
+  while its specs are there and match its version.
+- **inshellisense never started when you chose it for Tab** (`Defaults['tab-completion'] =
+  'inshellisense'`): DotForge took its session check's answer to mean one was already running. It now
+  starts, but never in a `pwsh` running a script or a command, and it warns instead of closing your
+  shell when inshellisense's files are out of date.
 - **`~\.local\bin` (`$XDG_BIN_HOME`) is on PATH.** `Start-DFSession` created it but never added it, so
   a program installed there, such as Claude Code from its own installer, wasn't found. It is added at
   the end of PATH, so it never hides a command that already resolves.

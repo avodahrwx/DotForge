@@ -12,7 +12,7 @@
     "scoop": "carapace-bin",
     "winget": "rsteube.Carapace"
   },
-  "after": ["fnm",  "psreadline"],
+  "after": ["fnm", "psreadline", "inshellisense"],
   "xdg": {
     "compliance": "full",
     "method": "default"

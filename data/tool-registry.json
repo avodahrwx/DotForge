@@ -584,7 +584,7 @@
       }
     },
     "carapace": {
-      "sha256": "4e8420f6d3d399b456b0d5af512c3d9fc9386f0032360d0d059764f377ce4cfb",
+      "sha256": "0ce2e1fe67b83e0e957b05e89c9bdbe9b6c30f72127cb86404f0a62b0c9235c5",
       "record": {
         "name": "carapace",
         "executable": "carapace.exe",
@@ -614,7 +614,8 @@
         "picker": null,
         "after": [
           "fnm",
-          "psreadline"
+          "psreadline",
+          "inshellisense"
         ],
         "requires": [],
         "roles": {
@@ -2835,7 +2836,7 @@
       }
     },
     "inshellisense": {
-      "sha256": "c41523767acb7de929116ca61ccce6377a4fee843993fa7821066be105f5b5b8",
+      "sha256": "370d7bafab31627e344ee34c9d489574c1453482c17702afa9c23b39fe521f1c",
       "record": {
         "name": "inshellisense",
         "executable": "is",
@@ -2854,8 +2855,16 @@
           "vars": null,
           "dirs": [],
           "instructions": null,
-          "compliance": "full",
-          "native": null
+          "compliance": "partial",
+          "native": {
+            "${XDG_CONFIG_HOME}/inshellisense/rc.toml": {
+              "paths": [
+                "${HOME}/.inshellisenserc"
+              ],
+              "guide": null,
+              "setting": null
+            }
+          }
         },
         "env": null,
         "desktop": [],
@@ -2901,7 +2910,12 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": {
+            "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml"
+          },
+          "notes": []
+        },
         "banner": null,
         "installs": null,
         "install": {

@@ -2983,7 +2983,7 @@ Multi-shell completion engine — argument completers for 500+ CLI tools
 | Tags | `completion`, `shell`, `productivity` |
 | Install ids | scoop: `carapace-bin`<br>winget: `rsteube.Carapace` |
 | XDG method | `default` |
-| Registers after | `fnm`, `psreadline` |
+| Registers after | `fnm`, `psreadline`, `inshellisense` |
 | Roles | [`completion`](#completion-role), [`tab-completion`](#tab-completion-role) |
 | Companion | `Tools/carapace.ps1` |
 
@@ -3345,8 +3345,9 @@ AI-powered terminal completion engine
 | XDG method | `default` |
 | Requires | `role:js-runtime` |
 | Registers after | `psreadline` |
+| Seeds once | `${XDG_CONFIG_HOME}/inshellisense/rc.toml` |
 | Roles | [`completion`](#completion-role), [`tab-completion`](#tab-completion-role) |
-| Companion | [`Tools/inshellisense.ps1`](#inshellisense-companion) |
+| Companion | [`Tools/inshellisense.ps1`](#inshellisense-companion), one-time `Tools/inshellisense.setup.ps1` |
 
 ### jq tool
 
@@ -4381,7 +4382,7 @@ Switches gum to the bundled Catppuccin Frappé colors for this session.
 
 Starts an inshellisense session in this shell unless one is already running.
 
-Checks is -c, which succeeds inside an existing inshellisense session, and returns without doing anything in that case. Otherwise it runs the script printed by is init pwsh, which starts inshellisense's IDE-style autocomplete in the current shell.
+Runs the startup script inshellisense unpacked for pwsh, which starts its IDE-style autocomplete around a new shell and closes this one when that shell exits. Does nothing inside an inshellisense session (it sets ISTERM) or in a pwsh started to run a script or a command. When inshellisense's unpacked files are missing or belong to another version it warns instead: inshellisense would fail to start, and its script would then close this shell.
 
 DotForge calls this when inshellisense wins the tab-completion role. Defined by DotForge's inshellisense companion; requires the is command.
 
@@ -4395,7 +4396,11 @@ Start-DFInshellisense
 
 Starts inshellisense in the current shell.
 
-**See also:** [completion](guide/completion.md)
+**See also:** [completion.md
+
+Not `is -c`: it exits 0 inside and outside a session, and costs a Node start.](guide/completion.md
+
+Not `is -c`: it exits 0 inside and outside a session, and costs a Node start.)
 
 ### jq companion
 
