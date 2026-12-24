@@ -15,6 +15,7 @@
     "psgallery": "PSFzf",
     "scoop": "psfzf"
   },
+  "install": { "prefer": ["psgallery"] },
   "xdg": {
     "compliance": "none",
     "method": "default"

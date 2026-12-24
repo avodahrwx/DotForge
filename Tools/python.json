@@ -6,7 +6,7 @@
   "roles": { "python-runtime": { "priority": 20 } },
   "after": ["role:version-manager"],
   "packages": { "pymanager": "3", "uv": "3", "mise": "python@3", "scoop": "python", "winget": "Python.Python.3.13" },
-  "install": { "prefer": ["pymanager", "uv"] },
+  "install": { "prefer": ["uv", "pymanager"] },
   "xdg": {
     "compliance": "partial",
     "method": "env",

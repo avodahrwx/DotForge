@@ -204,8 +204,8 @@ Describe 'shipped Python managers (install spec, Python tree)' {
     It 'serves PyPI with uv, then pipx, then pip' {
         (Get-DFSourceManager -Source pypi -ToolDb $script:Ship).name | Should -Be @('uv', 'pipx', 'pip')
     }
-    It 'installs python through pymanager first, then uv, and checks it after the version managers' {
-        $script:Ship.python.install.prefer[0..1] | Should -Be @('pymanager', 'uv')
+    It 'installs python through uv first, then pymanager, and checks it after the version managers' {
+        $script:Ship.python.install.prefer[0..1] | Should -Be @('uv', 'pymanager')
         $script:Ship.python.after | Should -Contain 'role:version-manager'
         $script:Ship.python.roles.PSObject.Properties.Name | Should -Contain 'python-runtime'
         $script:Ship.pymanager.roles.PSObject.Properties.Name | Should -Contain 'version-manager'
