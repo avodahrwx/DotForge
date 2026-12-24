@@ -14,6 +14,7 @@
     "winget": "Schniz.fnm",
     "choco": "fnm"
   },
+  "install": { "avoid": { "scoop": "scoop's manifest sets FNM_DIR in your user environment to its app folder, which competes with the FNM_DIR DotForge sets." } },
   "after": ["zoxide"],
   "installs": { "from": "fnm", "install": ["fnm", "install", "{id}"], "reactivate": true },
   "xdg": {

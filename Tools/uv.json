@@ -9,8 +9,18 @@
   "executable": "uv.exe",
   "roles": { "version-manager": {}, "python-package-manager": { "priority": 30 } },
   "packages": {
+    "script": {
+      "id": "https://astral.sh/uv/install.ps1",
+      "installed": "${HOME}/.local/bin/uv.exe",
+      "update": ["uv", "self", "update"],
+      "remove": ["${HOME}/.local/bin/uv.exe", "${HOME}/.local/bin/uvx.exe", "${HOME}/.local/bin/uvw.exe", "${XDG_CONFIG_HOME}/uv/uv-receipt.json"]
+    },
     "scoop": "uv",
     "winget": "astral-sh.uv"
+  },
+  "install": {
+    "prefer": ["script"],
+    "avoid": { "scoop": "scoop's manifest sets UV_CACHE_DIR, UV_TOOL_DIR and UV_PYTHON_INSTALL_DIR in your user environment to its persist folder, which competes with the ones DotForge sets." }
   },
   "xdg": {
     "compliance": "partial",

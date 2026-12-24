@@ -35,6 +35,11 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **bat, fnm and uv install from scoop last.** Their scoop manifests set `BAT_CONFIG_DIR`,
+  `FNM_DIR` and uv's cache, tool and Python folders in the user environment, which compete with the
+  variables DotForge sets, and a scoop update can set them again. uv now installs with Astral's own
+  installer first (`irm https://astral.sh/uv/install.ps1 | iex`, into `~\.local\bin`); `uv self update`
+  updates it.
 - **mise is the default `project-env` tool, and it loads `.env` files.** Without a `Defaults` choice,
   mise now wins over ps-dotenv and direnv. On its first load DotForge adds
   `$XDG_CONFIG_HOME\mise\conf.d\dotenv.toml`, which loads the `.env` in the current folder and each

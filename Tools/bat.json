@@ -12,6 +12,7 @@
     "winget": "sharkdp.bat",
     "choco": "bat"
   },
+  "install": { "avoid": { "scoop": "scoop's manifest sets BAT_CONFIG_DIR in your user environment to its app folder, which competes with the BAT_CONFIG_PATH DotForge sets." } },
   "xdg": {
     "compliance": "partial",
     "method": "env",

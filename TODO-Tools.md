@@ -163,7 +163,8 @@ Gaps among these:
 - **Forensics / disk:** dc3dd, dcfldd, foremost
 - **Build:** cmake, make, ctags
 - **Dev environments:** devenv.sh, nix
-- **Shell extras:** thefuck, yasb, nircmd, sfsu, gpg4win, sudo (Windows)
+- **Shell extras:** thefuck, yasb, nircmd, sfsu, sudo (Windows)
+- **gpg (next, 2026-12-23):** a `gnupg` record. Install from winget `GnuPG.Gpg4win`, machine scope (it puts gpg in `C:\Program Files\GnuPG\bin`). Avoid scoop: the `gpg4win` manifest runs the full installer into scoop's folder, which writes HKLM uninstall entries that winget then upgrades in place, and scoop's uninstall deletes the shared `Software\GnuPG` keys. XDG: `GNUPGHOME` = `${XDG_CONFIG_HOME}/gnupg` (needed in the desktop environment too, for git and chezmoi started outside pwsh). Setup could set git's `gpg.program` to the installed `gpg.exe`, since Git for Windows ships its own gpg that can come first on PATH. Agent cache TTLs live in `gpg-agent.conf`.
 - **Fonts:** done 2026-10-23 (`font-installer`, `+fonts`, `Install-DFNerdFont`; the scoop `nerd-fonts` bucket is documented in `docs/guide/fonts.md`, not a tool). Not onboarded: winget's `DEVCOM.*NerdFont` and choco's packages install machine-wide with admin rights.
 - **Media / docs:** mpv, yt-dlp, pandoc, zbar
 - **Fun:** cowsay, fortune, lolcat
