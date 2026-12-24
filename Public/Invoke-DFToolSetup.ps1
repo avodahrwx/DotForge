@@ -37,6 +37,8 @@ function Invoke-DFToolSetup {
         Write-Error "DotForge: $Name is not active in this session; put it in Tools and run Start-DFSession first."
         return
     }
+    # Checked before anything changes: the record of the other tools' setups must survive.
+    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFToolSetupStateError)."; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $tool = (Import-DFToolDb -Name $Name @pathArgs)[$Name]
     $toolsDir = ConvertTo-DFPath $(if ($ToolsPath) { $ToolsPath } else { Join-Path $PSScriptRoot '../Tools' })

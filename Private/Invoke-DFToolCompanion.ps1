@@ -89,7 +89,7 @@ function Invoke-DFToolCompanion {
     $__dfCall.HasNotes = [bool]@($__dfCall.Tool.PSObject.Properties['setup']?.Value?.notes | Where-Object { $_ }).Count
     if (($__dfCall.HasSetupScript -or $__dfCall.HasSeed -or $__dfCall.HasNotes) -and
         $__dfCall.Name -notin $__dfCall.SkipSetup -and
-        -not (Get-DFToolSetupState).PSObject.Properties[$__dfCall.Name]) {
+        (Test-DFToolSetupPending -Name $__dfCall.Name)) {
         try {
             # Before the seeds: a note's ifFile can then tell an existing file from a seeded one.
             Add-DFDeclaredSetupNote -Tool $__dfCall.Tool -SeededPath $SeededPath

@@ -39,7 +39,8 @@ function Complete-DFToolSetup {
         Records that mdv's setup ran, with no actions to report.
     .OUTPUTS
         None. Writes $XDG_STATE_HOME\dotforge\setup-state.json (atomically,
-        through a temp file).
+        through a temp file). Throws, and writes nothing, when that file
+        exists but can't be read.
     .LINK
         https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
@@ -49,7 +50,9 @@ function Complete-DFToolSetup {
         [object[]]$Actions = @()
     )
 
-    $state = Get-DFToolSetupState
+    $state = Read-DFToolSetupState
+    # Never write over a record that can't be read: it holds the other tools' entries.
+    if ($null -eq $state) { throw "DotForge: $(Get-DFToolSetupStateError)." }
     $entry = [PSCustomObject]@{
         ranAt   = (Get-Date).ToUniversalTime().ToString('o')
         actions = @(@(Get-DFPendingSeedAction -Name $Name) + @($Actions))

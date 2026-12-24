@@ -53,7 +53,8 @@ function Install-DFTool {
 
         Shows what would be installed, in which stage, and from where.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, Failed, Skipped, NotFound, Gap), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, NotActive, Failed, Skipped, NotFound, Gap), Detail.
+        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why.
         A Failed Detail has the manager's last lines; -Verbose shows all of its output.
     .LINK
         https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
@@ -122,7 +123,9 @@ function Install-DFTool {
     $results = @(Invoke-DFInstallPlan -Plan $plan -ToolDb $db -IsAvailable $fresh @pathArgs)
     $done = @($results | Where-Object Result -eq 'Installed' | ForEach-Object { $_.Tool })
     if ($done) {
-        Register-DFTool -Name $done @pathArgs 3>$null
+        Register-DFTool -Name $done @pathArgs
+        Set-DFInstallActivationResult -Result $results
+        $done = @($results | Where-Object Result -eq 'Installed' | ForEach-Object { $_.Tool })
         $requested = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb (Get-DFGroupDb) -KnownTools @($db.Keys) 3>$null | ForEach-Object { $_.Name })
         foreach ($t in $done | Where-Object { $_ -notin $requested -and $_ -in $targets }) {
             Write-Warning "DotForge: $t is installed and active now; add it to Tools to load it in future sessions."

@@ -53,6 +53,25 @@ Invoke-DFToolSetup -Name st -Confirm -ToolsPath '$tools'
         $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command $child 2>&1
         Test-Path $script:Dest | Should -BeFalse
     }
+    It 'changes nothing when the setup record can''t be read' {
+        Set-Content $script:Dest 'mine' -NoNewline
+        Set-Content (Get-DFToolSetupStatePath) '{ broken' -NoNewline
+        { Invoke-DFToolSetup -Name st -Force -Confirm:$false -ToolsPath $script:Tools -ErrorAction Stop } | Should -Throw '*setup-state.json*can''t be read*'
+        Get-Content $script:Dest -Raw | Should -Be 'mine'
+        Get-Content (Get-DFToolSetupStatePath) -Raw | Should -Be '{ broken'
+    }
+    It 'a load with an unreadable setup record runs no setup, keeps the file and warns once' {
+        Remove-Item $script:Dest
+        Set-Content (Get-DFToolSetupStatePath) '{ broken' -NoNewline
+        Copy-Item (Join-Path $script:Tools 'st.json') (Join-Path $script:Tools 'st2.json')
+        (Get-Content (Join-Path $script:Tools 'st2.json') -Raw).Replace('"name": "st"', '"name": "st2"') | Set-Content (Join-Path $script:Tools 'st2.json')
+        Reset-DFTestSession
+        Start-DFSession -Config @{ Tools = @('st', 'st2') } -ToolsPath $script:Tools -WarningVariable w 3>$null
+        Test-Path $script:Dest | Should -BeFalse
+        Get-Content (Get-DFToolSetupStatePath) -Raw | Should -Be '{ broken'
+        @($w | Where-Object { "$_" -match 'setup-state\.json' }).Count | Should -Be 1
+        (Get-DFToolStatus -Name st 3>$null).State | Should -Be 'Active'
+    }
     It 'refuses a tool that isn''t active in the session' {
         { Invoke-DFToolSetup -Name nope -ToolsPath $script:Tools -ErrorAction Stop } | Should -Throw '*not active*'
     }

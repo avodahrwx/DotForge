@@ -46,10 +46,30 @@ function Get-DFInstallGapResult {
     }
 }
 
+function Set-DFInstallActivationResult {
+    <#
+    .SYNOPSIS
+        Marks the installed tools the session couldn't load as NotActive, with the reason from their status.
+    .PARAMETER Result
+        Rows from Invoke-DFInstallPlan, after Register-DFTool ran for the installed ones. Changed in place.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the in-memory rows.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result)
+    foreach ($row in $Result | Where-Object Result -eq 'Installed') {
+        $status = if ($script:DFSessionStatus) { $script:DFSessionStatus[$row.Tool] }
+        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed') { continue }
+        $row.Result = 'NotActive'
+        $row.Detail = "installed $($row.Detail), but $($status.State): $($status.Detail)"
+    }
+}
+
 function Write-DFInstallSummary {
     <#
     .SYNOPSIS
-        Prints one line per result group: installed, failed (with output), skipped, not found, gaps.
+        Prints one line per result group: installed, installed but not active, failed (with output), skipped, not found, gaps.
     .PARAMETER Result
         Rows from Invoke-DFInstallPlan and Get-DFInstallGapResult.
     .OUTPUTS

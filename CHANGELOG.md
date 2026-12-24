@@ -256,6 +256,13 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **Node installs through fnm.** DotForge ran `fnm install lts`, which fnm rejects, so a new PC got no
+  Node or npm. It now runs `fnm install --lts`, which also makes that version the default.
+- **A damaged `setup-state.json` no longer repeats every tool's one-time setup** or loses the other
+  tools' records. DotForge warns once, runs no setup and leaves the file alone until you fix or delete it.
+- **`Install-DFTool` says when a tool it installed isn't loaded.** A tool in Conflict, Blocked or Failed
+  is reported as `NotActive` with the reason, not as `Installed`, and warnings from loading the new
+  tools, such as a setup that failed, are shown.
 - **Tab opened a picker with only an error in it** (`ls pro<Tab>`, also `cat` and others) when
   inshellisense was installed but had never unpacked its completion specs: its crash message was
   offered as completions in place of your file names. carapace now falls back to inshellisense only

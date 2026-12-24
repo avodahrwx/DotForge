@@ -29,7 +29,7 @@ Describe 'Update-DFTool' {
             fzf     = Rec '{ "name": "fzf", "executable": "fzf.exe", "xdg": { "method": "env", "vars": { "FZF_X": "${XDG_CONFIG_HOME}/fzf" } }, "packages": { "scoop": "fzf" } }'
             bat     = Rec '{ "name": "bat", "executable": "bat.exe", "packages": { "winget": "sharkdp.bat" } }'
             lazygit = Rec '{ "name": "lazygit", "executable": "lazygit.exe", "packages": { "crates": "lazygit" } }'
-            node    = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "lts" } }'
+            node    = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts" } }'
         }
         Mock Import-DFToolDb { $script:Db }
         Mock Get-DFToolStatus { foreach ($n in 'fzf', 'bat', 'lazygit', 'node') { New-DFToolStatus -Name $n -State Active } }

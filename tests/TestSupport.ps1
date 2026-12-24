@@ -60,6 +60,7 @@ function Reset-DFTestSession {
     $script:DFToolDb = $null
     $script:DFBannerShown = $false
     $script:DFSessionStarted = $false
+    $script:DFSetupStateWarned = $false
     $script:DFSessionThemes = @{}
     $global:DFEnvState = $null
     $script:DFToolNotes = @{}

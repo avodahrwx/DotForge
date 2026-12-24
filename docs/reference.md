@@ -215,7 +215,7 @@ Register-DFTool checks this state before dot-sourcing a tool's Tools/&lt;name&gt
 | `-Name` | string |  | yes |  | The tool name this setup record belongs to (matches the "name" field in the tool's Tools/&lt;name&gt;.json). |
 | `-Actions` | object[] | `@()` |  |  | Free-form objects describing what the setup did, e.g. @{ type = 'gitConfigInclude'; path = '...' }. Opaque to DotForge core -- recorded verbatim for a future teardown command to read back. Defaults to an empty array. |
 
-**Outputs:** None. Writes $XDG_STATE_HOME\\dotforge\\setup-state.json (atomically, through a temp file).
+**Outputs:** None. Writes $XDG_STATE_HOME\\dotforge\\setup-state.json (atomically, through a temp file). Throws, and writes nothing, when that file exists but can't be read.
 
 **Example 1**
 
@@ -634,7 +634,7 @@ Afterwards, new tools are activated in this session. A tool you named that isn't
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, Failed, Skipped, NotFound, Gap), Detail. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, NotActive, Failed, Skipped, NotFound, Gap), Detail. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
 
 **Example 1**
 
@@ -3525,7 +3525,7 @@ Node.js JavaScript runtime
 | --- | --- |
 | Detected by | `node.exe` |
 | Tags | `node`, `javascript`, `dev`, `runtime` |
-| Install ids | fnm: `lts`<br>mise: `node@lts`<br>scoop: `nodejs-lts`<br>winget: `OpenJS.NodeJS.LTS`<br>choco: `nodejs-lts` |
+| Install ids | fnm: `--lts`<br>mise: `node@lts`<br>scoop: `nodejs-lts`<br>winget: `OpenJS.NodeJS.LTS`<br>choco: `nodejs-lts` |
 | Registers after | `role:version-manager` |
 | Roles | [`js-runtime`](#js-runtime-role) |
 

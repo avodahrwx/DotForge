@@ -27,6 +27,17 @@ Describe 'Get-DFToolSetupState' {
         @($state.PSObject.Properties).Count | Should -Be 0
     }
 
+    It 'Read-DFToolSetupState returns $null for a file it can''t use, and an empty object for no file' {
+        $file = Get-DFToolSetupStatePath
+        Remove-Item $file -ErrorAction Ignore   # $TestDrive persists across this file's tests
+        @((Read-DFToolSetupState).PSObject.Properties).Count | Should -Be 0
+        New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
+        foreach ($content in '{ not valid json', '', '[1, 2]', 'null') {
+            Set-Content -Path $file -Value $content -NoNewline
+            Read-DFToolSetupState | Should -BeNullOrEmpty -Because "'$content' holds no setup record"
+        }
+    }
+
     It 'parses an existing state file' {
         $stateDir = Join-Path $Env:XDG_STATE_HOME 'dotforge'
         New-Item -ItemType Directory -Force -Path $stateDir | Out-Null

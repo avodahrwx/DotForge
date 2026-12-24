@@ -3980,7 +3980,7 @@
       }
     },
     "node": {
-      "sha256": "d584c20462b1ece43d2da9d83d2e911750c4e32594fa66f990ec90f07af2d81d",
+      "sha256": "4ee98393111a5b2b9d1862ac85527b590681b389b04f6fc8072a1aea630e9bcb",
       "record": {
         "name": "node",
         "executable": "node.exe",
@@ -3993,7 +3993,7 @@
           "runtime"
         ],
         "packages": {
-          "fnm": "lts",
+          "fnm": "--lts",
           "mise": "node@lts",
           "scoop": "nodejs-lts",
           "winget": "OpenJS.NodeJS.LTS",

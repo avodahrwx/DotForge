@@ -130,7 +130,7 @@ function Find-DFToolSource {
         }
     }
     # A version manager (fnm, mise) can't list what it installed by the tool's
-    # id (node's is "lts"), so an installed tool no listing manager claims is
+    # id (node's is "--lts"), so an installed tool no listing manager claims is
     # credited to the first installed one, in precedence.
     if ($unlisted -and (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type)) {
         return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }

@@ -80,7 +80,7 @@ Describe 'Find-DFToolSource' {
     }
     It 'attributes an installed runtime to a version manager that cannot list, when no listing manager has it' {
         $script:Db.fnm = Rec '{ "name": "fnm", "executable": "fnm.exe", "installs": { "from": "fnm", "install": ["fnm","install","{id}"] } }'
-        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "lts", "scoop": "nodejs-lts" } }'
+        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts", "scoop": "nodejs-lts" } }'
         Set-DFTestConfig @{ InstallOrder = @('fnm', 'scoop') }
         function script:Get-FakeScoopInstalled { param($Manager) }
         $r = Find-DFToolSource -Tool $node -ToolDb $script:Db
@@ -90,14 +90,14 @@ Describe 'Find-DFToolSource' {
     }
     It 'prefers a listing manager that has the runtime' {
         $script:Db.fnm = Rec '{ "name": "fnm", "executable": "fnm.exe", "installs": { "from": "fnm", "install": ["fnm","install","{id}"] } }'
-        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "lts", "scoop": "nodejs-lts" } }'
+        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts", "scoop": "nodejs-lts" } }'
         Set-DFTestConfig @{ InstallOrder = @('fnm', 'scoop') }
         function script:Get-FakeScoopInstalled { param($Manager) [pscustomobject]@{ Id = 'nodejs-lts'; Installed = '22'; Available = $null } }
         (Find-DFToolSource -Tool $node -ToolDb $script:Db).Manager.name | Should -Be 'scoop'
     }
     It 'does not attribute a runtime that is not installed' {
         $script:Db.fnm = Rec '{ "name": "fnm", "executable": "fnm.exe", "installs": { "from": "fnm", "install": ["fnm","install","{id}"] } }'
-        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "lts" } }'
+        $node = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts" } }'
         Mock Test-DFToolAvailable { $false } -ParameterFilter { $Executable -eq 'node.exe' }
         (Find-DFToolSource -Tool $node -ToolDb $script:Db).Manager | Should -BeNullOrEmpty
     }

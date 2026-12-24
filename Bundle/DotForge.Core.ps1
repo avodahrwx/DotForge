@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: c02852193cb59fa797d902f58fde55719974a841d2d4d2bf497951a1ff9f7b5d
+# sources-sha256: 63c407ee54a4c59d3e7980c35cc31a80d84bcb654635c7235747f33b81b96b39
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -5383,7 +5383,7 @@ function Find-DFToolSource {
         }
     }
     # A version manager (fnm, mise) can't list what it installed by the tool's
-    # id (node's is "lts"), so an installed tool no listing manager claims is
+    # id (node's is "--lts"), so an installed tool no listing manager claims is
     # credited to the first installed one, in precedence.
     if ($unlisted -and (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type)) {
         return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }
@@ -6391,35 +6391,88 @@ function Get-DFToolSetupStatePath {
     Join-Path (Get-DFXdgPath State) 'dotforge' 'setup-state.json'
 }
 
-function Get-DFToolSetupState {
+# Whether this session has already warned that the setup record can't be read.
+$script:DFSetupStateWarned = $false
+
+function Get-DFToolSetupStateError {
     <#
     .SYNOPSIS
-        Reads the persisted one-time tool-setup state, keyed by tool name.
-    .DESCRIPTION
-        Backs Register-DFTool's "has this tool's Tools/<name>.setup.ps1 already
-        run?" check and Complete-DFToolSetup's read-modify-write. Never throws:
-        a missing file or corrupt JSON both
-        return an empty object, treated the same as "no tool has ever run
-        setup" -- see docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
+        The message for a setup record that can't be read: one wording for the warning and the errors.
     .OUTPUTS
-        [PSCustomObject] keyed by tool name; each value has .ranAt (string)
-        and .actions (object[]). Empty object ([PSCustomObject]@{}) if no
-        state has ever been recorded.
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    "$(Get-DFToolSetupStatePath) can't be read, so DotForge can't tell which tools' one-time setup already ran. Fix the file, or delete it to run every setup again"
+}
+
+function Read-DFToolSetupState {
+    <#
+    .SYNOPSIS
+        Reads the persisted one-time tool-setup state, or $null when the file can't be used.
+    .DESCRIPTION
+        A missing file is an empty object: no tool has run setup. A file that
+        can't be read (in use, no access), is empty or holds no JSON object
+        returns $null, so a caller that decides whether to run setup, or that
+        writes the file, never takes a damaged record for a new machine.
+        Never throws.
+    .OUTPUTS
+        [PSCustomObject] keyed by tool name; each value has .ranAt (string),
+        .actions (object[]) and .notes. $null when the file can't be used.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param()
 
     $stateFile = Get-DFToolSetupStatePath
-    if (-not (Test-Path $stateFile -PathType Leaf)) {
-        return [PSCustomObject]@{}
-    }
-
+    if (-not (Test-Path -LiteralPath $stateFile -PathType Leaf)) { return [PSCustomObject]@{} }
     try {
-        Get-Content -Path $stateFile -Raw | ConvertFrom-Json
+        $state = Get-Content -LiteralPath $stateFile -Raw -ErrorAction Stop | ConvertFrom-Json -NoEnumerate -ErrorAction Stop
+        if ($state -isnot [System.Management.Automation.PSCustomObject]) { throw 'it holds no JSON object' }
+        $state
     } catch {
-        [PSCustomObject]@{}
+        Write-Verbose "DotForge: $stateFile can't be read: $($_.Exception.Message)"
+        $null
     }
+}
+
+function Get-DFToolSetupState {
+    <#
+    .SYNOPSIS
+        Reads the persisted one-time tool-setup state for display: a file that can't be used counts as empty.
+    .DESCRIPTION
+        For callers that only show what setup did. One that decides whether to
+        run setup, or that writes the file, calls Read-DFToolSetupState and
+        handles $null. See docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
+    .OUTPUTS
+        [PSCustomObject] keyed by tool name; an empty object when nothing is recorded.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param()
+    (Read-DFToolSetupState) ?? [PSCustomObject]@{}
+}
+
+function Test-DFToolSetupPending {
+    <#
+    .SYNOPSIS
+        Whether a tool's one-time setup still has to run; warns once per session when the record can't be read.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        System.Boolean. $false when the record can't be read: setup that may have run is never repeated.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name)
+    $state = Read-DFToolSetupState
+    if ($null -ne $state) { return -not $state.PSObject.Properties[$Name] }
+    if (-not $script:DFSetupStateWarned) {
+        $script:DFSetupStateWarned = $true
+        Write-Warning "DotForge: $(Get-DFToolSetupStateError). No setup runs until then."
+    }
+    $false
 }
 
 function Clear-DFToolSetupState {
@@ -6433,7 +6486,8 @@ function Clear-DFToolSetupState {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name)
-    $state = Get-DFToolSetupState
+    $state = Read-DFToolSetupState
+    if ($null -eq $state) { throw "DotForge: $(Get-DFToolSetupStateError)." }
     if (-not $state.PSObject.Properties[$Name]) { return }
     $state.PSObject.Properties.Remove($Name)
     Write-DFFileAtomic -Path (Get-DFToolSetupStatePath) -Value ($state | ConvertTo-Json -Depth 10)
@@ -8326,7 +8380,7 @@ function Invoke-DFToolCompanion {
     $__dfCall.HasNotes = [bool]@($__dfCall.Tool.PSObject.Properties['setup']?.Value?.notes | Where-Object { $_ }).Count
     if (($__dfCall.HasSetupScript -or $__dfCall.HasSeed -or $__dfCall.HasNotes) -and
         $__dfCall.Name -notin $__dfCall.SkipSetup -and
-        -not (Get-DFToolSetupState).PSObject.Properties[$__dfCall.Name]) {
+        (Test-DFToolSetupPending -Name $__dfCall.Name)) {
         try {
             # Before the seeds: a note's ifFile can then tell an existing file from a seeded one.
             Add-DFDeclaredSetupNote -Tool $__dfCall.Tool -SeededPath $SeededPath
@@ -10745,10 +10799,30 @@ function Get-DFInstallGapResult {
     }
 }
 
+function Set-DFInstallActivationResult {
+    <#
+    .SYNOPSIS
+        Marks the installed tools the session couldn't load as NotActive, with the reason from their status.
+    .PARAMETER Result
+        Rows from Invoke-DFInstallPlan, after Register-DFTool ran for the installed ones. Changed in place.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the in-memory rows.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result)
+    foreach ($row in $Result | Where-Object Result -eq 'Installed') {
+        $status = if ($script:DFSessionStatus) { $script:DFSessionStatus[$row.Tool] }
+        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed') { continue }
+        $row.Result = 'NotActive'
+        $row.Detail = "installed $($row.Detail), but $($status.State): $($status.Detail)"
+    }
+}
+
 function Write-DFInstallSummary {
     <#
     .SYNOPSIS
-        Prints one line per result group: installed, failed (with output), skipped, not found, gaps.
+        Prints one line per result group: installed, installed but not active, failed (with output), skipped, not found, gaps.
     .PARAMETER Result
         Rows from Invoke-DFInstallPlan and Get-DFInstallGapResult.
     .OUTPUTS
@@ -11032,7 +11106,8 @@ function Complete-DFToolSetup {
         Records that mdv's setup ran, with no actions to report.
     .OUTPUTS
         None. Writes $XDG_STATE_HOME\dotforge\setup-state.json (atomically,
-        through a temp file).
+        through a temp file). Throws, and writes nothing, when that file
+        exists but can't be read.
     .LINK
         https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
@@ -11042,7 +11117,9 @@ function Complete-DFToolSetup {
         [object[]]$Actions = @()
     )
 
-    $state = Get-DFToolSetupState
+    $state = Read-DFToolSetupState
+    # Never write over a record that can't be read: it holds the other tools' entries.
+    if ($null -eq $state) { throw "DotForge: $(Get-DFToolSetupStateError)." }
     $entry = [PSCustomObject]@{
         ranAt   = (Get-Date).ToUniversalTime().ToString('o')
         actions = @(@(Get-DFPendingSeedAction -Name $Name) + @($Actions))
@@ -11781,7 +11858,8 @@ function Install-DFTool {
 
         Shows what would be installed, in which stage, and from where.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, Failed, Skipped, NotFound, Gap), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, NotActive, Failed, Skipped, NotFound, Gap), Detail.
+        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why.
         A Failed Detail has the manager's last lines; -Verbose shows all of its output.
     .LINK
         https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
@@ -11850,7 +11928,9 @@ function Install-DFTool {
     $results = @(Invoke-DFInstallPlan -Plan $plan -ToolDb $db -IsAvailable $fresh @pathArgs)
     $done = @($results | Where-Object Result -eq 'Installed' | ForEach-Object { $_.Tool })
     if ($done) {
-        Register-DFTool -Name $done @pathArgs 3>$null
+        Register-DFTool -Name $done @pathArgs
+        Set-DFInstallActivationResult -Result $results
+        $done = @($results | Where-Object Result -eq 'Installed' | ForEach-Object { $_.Tool })
         $requested = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb (Get-DFGroupDb) -KnownTools @($db.Keys) 3>$null | ForEach-Object { $_.Name })
         foreach ($t in $done | Where-Object { $_ -notin $requested -and $_ -in $targets }) {
             Write-Warning "DotForge: $t is installed and active now; add it to Tools to load it in future sessions."
@@ -12041,6 +12121,8 @@ function Invoke-DFToolSetup {
         Write-Error "DotForge: $Name is not active in this session; put it in Tools and run Start-DFSession first."
         return
     }
+    # Checked before anything changes: the record of the other tools' setups must survive.
+    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFToolSetupStateError)."; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $tool = (Import-DFToolDb -Name $Name @pathArgs)[$Name]
     $toolsDir = ConvertTo-DFPath $(if ($ToolsPath) { $ToolsPath } else { Join-Path $PSScriptRoot '../Tools' })

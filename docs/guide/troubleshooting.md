@@ -54,6 +54,8 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | `installed, but '<exe>' isn't found yet: open a new shell` | the installer changed PATH in a way this shell can't pick up | Open a new shell. |
 | `skipped: <tool> failed` | an earlier stage failed, so tools that need it were not attempted | Fix the first failure (its output is in the summary) and run `Install-DFTool -Missing` again; installed tools aren't reinstalled. |
 | `<tool> one-time setup failed: <error>` | the tool's setup script threw | Fix the cause shown; setup retries on the next `Register-DFTool`. |
+| `NotActive: <tool> (installed via …, but Conflict: …)` | `Install-DFTool` installed the tool, but DotForge didn't load it: your existing data and the XDG location both hold content, or a tool it needs isn't active | Follow the advice in the message; `Get-DFToolStatus` shows it again. |
+| `…setup-state.json can't be read` | the record of which one-time setups ran is damaged or in use | Fix the file, or delete it to run every setup again (seeded files that exist are kept). Until then no setup runs and the file isn't changed. |
 | `circular dependency detected in tool after/requires` | two tool records depend on each other | A bug in the tool records; tools still register, unordered. |
 | `<file> schema errors: <errors>` or `Failed to parse <file>` | a tool record is invalid | That tool is skipped. See [writing a tool record](writing-a-tool.md). |
 | A tool you installed isn't configured | it isn't on `PATH` in this shell yet, or it isn't in `Tools` | Open a new shell; add it to `Tools`, or run `Register-DFTool -Name <tool> -Verbose`. |

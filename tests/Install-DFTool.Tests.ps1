@@ -44,6 +44,25 @@ Describe 'Install-DFTool' {
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'
         (Get-DFToolStatus -Name glow).State | Should -Be 'Active'
     }
+    It 'reports a tool it installed that ends in Conflict as NotActive, with what to do' {
+        '{ "name": "glow", "executable": "glow.exe", "packages": { "scoop": "glow" }, "xdg": { "method": "env", "vars": { "GLOW_DIR": "${XDG_CONFIG_HOME}/glow" }, "native": { "GLOW_DIR": ["${HOME}/.dftest-glow"] } } }' |
+            Set-Content (Join-Path $script:Tools 'glow.json')
+        Mock Find-DFToolConflict {
+            [pscustomobject]@{ Complete = $true; Conflicts = @([pscustomobject]@{
+                Tool = 'glow'; Key = 'GLOW_DIR'; OldPaths = @('C:/old/glow'); Existing = 'C:/old/glow'; Target = 'C:/xdg/glow'; TargetHasContent = $true; Guide = ''; Action = 'Conflict' }) }
+        } -ParameterFilter { $Tool.name -eq 'glow' }
+        $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
+        $row = $r | Where-Object Tool -eq glow
+        $row.Result | Should -Be 'NotActive'
+        $row.Detail | Should -Match 'via scoop.*Conflict.*Resolve-DFToolConflict glow'
+        "$w" | Should -Not -Match 'active now'
+    }
+    It 'shows a setup failure from the activation after an install' {
+        Set-Content (Join-Path $script:Tools 'glow.setup.ps1') 'throw "no themes"'
+        $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
+        "$w" | Should -Match 'glow one-time setup failed: no themes'
+        ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'
+    }
     It 'takes the tool names by position' {
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools 6>$null
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'

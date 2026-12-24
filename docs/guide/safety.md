@@ -67,7 +67,7 @@ Before registering a tool you already use, either move its old folder to the new
 | `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | delta companion | rewritten when DotForge's copy changes |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | fastfetch companion | only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | mdv setup | once per machine, only if missing |
-| `$XDG_STATE_HOME\dotforge\setup-state.json` | one-time setup scripts | records which setups ran |
+| `$XDG_STATE_HOME\dotforge\setup-state.json` | one-time setup scripts | records which setups ran; if it can't be read, no setup runs and it's never overwritten |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
 | `$XDG_CACHE_HOME\dotforge\*` | init-script, help-topic, help-flag and `LS_COLORS` caches; catalog caches in `catalogs\` | as needed; safe to delete |
 | `$XDG_DATA_HOME\dotforge\tool-categories.json`, `tool-identities.json` | `Update-DFCategoryDb`, `Update-DFToolIdentityGuide` | only when you run them |

@@ -16,6 +16,15 @@ Describe 'Expand-DFInstallArgv' {
     }
 }
 
+Describe "node's shipped record" {
+    It 'installs through fnm with --lts: fnm rejects a bare lts' {
+        $records = Import-DFToolDb -Name node, fnm
+        $block = Get-DFInstallBlock -Manager $records.fnm -Source fnm
+        $id = (Get-DFPackageRef $records.node.packages.fnm).Id
+        Expand-DFInstallArgv -Template $block.install -Values @{ ids = @($id) } | Should -Be @('fnm', 'install', '--lts')
+    }
+}
+
 Describe 'Invoke-DFInstallPlan' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
@@ -38,7 +47,7 @@ Describe 'Invoke-DFInstallPlan' {
             (Rec '{ "name": "choco", "executable": "choco.exe", "installs": { "from": "choco", "install": ["choco","install","{id}","-y"], "batch": true, "elevate": true } }'),
             (Rec '{ "name": "gsudo", "executable": "gsudo.exe", "roles": { "elevator": {} } }'),
             (Rec '{ "name": "fnm", "executable": "fnm.exe", "xdg": { "method": "env", "vars": { "FNM_DIR": "${XDG_DATA_HOME}/fnm" } }, "packages": { "scoop": "fnm" }, "installs": { "from": "fnm", "install": ["fnm","install","{id}"], "reactivate": true } }'),
-            (Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "lts" } }'),
+            (Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts" } }'),
             (Rec '{ "name": "rup", "executable": "rup.exe", "packages": { "scoop": "rup" }, "install": { "avoid": { "scoop": "scoop puts it in its own folder" } } }'),
             (Rec '{ "name": "glow", "executable": "glow.exe", "xdg": { "method": "env", "vars": { "GLOW_X": "${XDG_CONFIG_HOME}/glow" } }, "packages": { "scoop": "glow", "choco": "glow" } }'),
             (Rec '{ "name": "dotenv", "executable": "Dotenv", "type": "module", "xdg": { "method": "env", "vars": { "DOTENV_X": "${XDG_CONFIG_HOME}/dotenv" } }, "packages": { "scoop": { "id": "ps-dotenv", "feed": { "name": "insomnia", "url": "https://u" } } } }')
@@ -56,7 +65,7 @@ Describe 'Invoke-DFInstallPlan' {
     It 'runs one batch per manager, in stage order' {
         $plan = New-DFInstallPlan -Name fnm, glow, node -ToolDb $script:Db -IsAvailable $script:Avail
         $r = Invoke-DFInstallPlan -Plan $plan -ToolDb $script:Db -IsAvailable $script:Avail
-        $script:Calls | Should -Be @('scoop install fnm glow', 'fnm install lts')
+        $script:Calls | Should -Be @('scoop install fnm glow', 'fnm install --lts')
         ($r | Where-Object Result -eq 'Installed').Tool | Should -Be @('fnm', 'glow', 'node')
     }
     It "gives a batch its tools' variables" {
@@ -69,8 +78,8 @@ Describe 'Invoke-DFInstallPlan' {
     It "gives the manager's variables to its own installs" {
         $plan = New-DFInstallPlan -Name fnm, node -ToolDb $script:Db -IsAvailable $script:Avail
         $null = Invoke-DFInstallPlan -Plan $plan -ToolDb $script:Db -IsAvailable $script:Avail
-        $script:Envs['fnm install lts'] | Should -Contain 'FNM_DIR'
-        $script:Envs['fnm install lts'] | Should -Not -Contain 'SCOOP_X'
+        $script:Envs['fnm install --lts'] | Should -Contain 'FNM_DIR'
+        $script:Envs['fnm install --lts'] | Should -Not -Contain 'SCOOP_X'
     }
     It "gives feed commands the manager's variables only, and each command its own" {
         $plan = New-DFInstallPlan -Name dotenv -ToolDb $script:Db -IsAvailable $script:Avail
@@ -98,7 +107,7 @@ Describe 'Invoke-DFInstallPlan' {
         ($r | Where-Object Tool -eq fnm).Result | Should -Be 'Failed'
         ($r | Where-Object Tool -eq node).Result | Should -Be 'Skipped'
         ($r | Where-Object Tool -eq node).Detail | Should -Match 'fnm failed'
-        $script:Calls | Should -Not -Contain 'fnm install lts'
+        $script:Calls | Should -Not -Contain 'fnm install --lts'
     }
     It 'adds a missing feed before installing from it, and not when it is already there' {
         $plan = New-DFInstallPlan -Name dotenv -ToolDb $script:Db -IsAvailable $script:Avail
@@ -144,7 +153,7 @@ Describe 'Invoke-DFInstallPlan' {
         $r = Invoke-DFInstallPlan -Plan $plan -ToolDb $script:Db -IsAvailable $script:Avail
         ($r | Where-Object Tool -eq fnm).Result | Should -Be 'Installed'
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'Failed'
-        $script:Calls | Should -Contain 'fnm install lts'
+        $script:Calls | Should -Contain 'fnm install --lts'
     }
     It 'writes the whole output of a failed install under -Verbose' {
         $script:Fail = @('glow')
