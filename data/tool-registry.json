@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "tools": {
     "bat": {
-      "sha256": "bb9ded4aba473aafa50f7eca2bcafaa0d15bbe0b26bd6cfa06768e3c7c5b3898",
+      "sha256": "2ef08bb1a9fa0b1aeeb9928bd212d83399b864f73cb83b8a06b9fb34fcd61540",
       "record": {
         "name": "bat",
         "executable": "bat.exe",
@@ -81,7 +81,9 @@
         "installs": null,
         "install": {
           "prefer": [],
-          "avoid": {}
+          "avoid": {
+            "scoop": "scoop's manifest sets BAT_CONFIG_DIR in your user environment to its app folder, which competes with the BAT_CONFIG_PATH DotForge sets."
+          }
         },
         "folder": null,
         "source": null
@@ -1868,7 +1870,7 @@
       }
     },
     "fnm": {
-      "sha256": "76131aecd8b90044161efe84dc8eaf1ded038c851f494450ced7ac16632a5b42",
+      "sha256": "c7885df87072536860ec65d9e9e54897c9224503a7854173ecc23227c2aa6db8",
       "record": {
         "name": "fnm",
         "executable": "fnm.exe",
@@ -1973,7 +1975,9 @@
         ],
         "install": {
           "prefer": [],
-          "avoid": {}
+          "avoid": {
+            "scoop": "scoop's manifest sets FNM_DIR in your user environment to its app folder, which competes with the FNM_DIR DotForge sets."
+          }
         },
         "folder": null,
         "source": null
@@ -5078,7 +5082,7 @@
       }
     },
     "PSFzf": {
-      "sha256": "56aaa5111aa342a819a5bad28b9f2da638b6e2c820c3f40d24953b7464ae939f",
+      "sha256": "bf8a6573dedd11a0a940375676c91a9e9cb09c931ee3e2f116daee19b80c6858",
       "record": {
         "name": "PSFzf",
         "executable": "PSFzf",
@@ -5173,7 +5177,9 @@
         "banner": null,
         "installs": null,
         "install": {
-          "prefer": [],
+          "prefer": [
+            "psgallery"
+          ],
           "avoid": {}
         },
         "folder": null,
@@ -5493,7 +5499,7 @@
       }
     },
     "python": {
-      "sha256": "a6d4f18339227c4ca7c7a4b6b13fa00a5642495f4e606df9733e333b91ceb65a",
+      "sha256": "9a8140a5595f788f0e1881872a1118aa0d391be2772b358605f3f3ecd210a1a1",
       "record": {
         "name": "python",
         "executable": "python.exe",
@@ -5566,8 +5572,8 @@
         "installs": null,
         "install": {
           "prefer": [
-            "pymanager",
-            "uv"
+            "uv",
+            "pymanager"
           ],
           "avoid": {}
         },
@@ -6615,7 +6621,7 @@
       }
     },
     "uv": {
-      "sha256": "5b9c70ee223e8eed521a1e8ec8aa358ed5f346562df627e0f08f75e5edc74e57",
+      "sha256": "40902a61c5f57c8b38fbe838f3e175a7b429d6b6c584265e59b960d53c89e410",
       "record": {
         "name": "uv",
         "executable": "uv.exe",
@@ -6627,6 +6633,21 @@
           "package-manager"
         ],
         "packages": {
+          "script": {
+            "id": "https://astral.sh/uv/install.ps1",
+            "installed": "${HOME}/.local/bin/uv.exe",
+            "update": [
+              "uv",
+              "self",
+              "update"
+            ],
+            "remove": [
+              "${HOME}/.local/bin/uv.exe",
+              "${HOME}/.local/bin/uvx.exe",
+              "${HOME}/.local/bin/uvw.exe",
+              "${XDG_CONFIG_HOME}/uv/uv-receipt.json"
+            ]
+          },
           "scoop": "uv",
           "winget": "astral-sh.uv"
         },
@@ -6753,8 +6774,12 @@
           }
         ],
         "install": {
-          "prefer": [],
-          "avoid": {}
+          "prefer": [
+            "script"
+          ],
+          "avoid": {
+            "scoop": "scoop's manifest sets UV_CACHE_DIR, UV_TOOL_DIR and UV_PYTHON_INSTALL_DIR in your user environment to its persist folder, which competes with the ones DotForge sets."
+          }
         },
         "folder": null,
         "source": null

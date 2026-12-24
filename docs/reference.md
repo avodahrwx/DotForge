@@ -3936,7 +3936,7 @@ Extremely fast Python package and project manager
 | --- | --- |
 | Detected by | `uv.exe` |
 | Tags | `python`, `dev`, `package-manager` |
-| Install ids | scoop: `uv`<br>winget: `astral-sh.uv` |
+| Install ids | script: `https://astral.sh/uv/install.ps1`<br>scoop: `uv`<br>winget: `astral-sh.uv` |
 | XDG method | `env` |
 | XDG variables | `UV_CACHE_DIR` = `${XDG_CACHE_HOME}/uv`<br>`UV_TOOL_DIR` = `${XDG_DATA_HOME}/uv/tools`<br>`UV_PYTHON_INSTALL_DIR` = `${XDG_DATA_HOME}/uv/python` |
 | Creates | `${XDG_CACHE_HOME}/uv` |
