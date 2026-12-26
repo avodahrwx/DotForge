@@ -12,7 +12,7 @@ function Update-DFModule {
         With no options, shows a table and changes nothing. The Update
         column shows the newer version, "up to date", "unknown" when the
         gallery can't be reached or doesn't list the module (-Verbose shows
-        why), or "managed by DotForge" for a module that one of DotForge's
+        why) or PowerShell didn't record which gallery it came from, or "managed by DotForge" for a module that one of DotForge's
         tools installs, with the Update-DFTool command to use for it. Each
         module is looked up in the repository it was installed from. Previews
         are never offered; an installed preview newer than the latest stable
@@ -143,7 +143,7 @@ function Update-DFModule {
         $result = $null
         if ($skipReason) { $result = New-DFModuleResult -Row $row -Result Skipped -Detail $skipReason }
         elseif ($row.State -eq 'UpToDate') { $result = New-DFModuleResult -Row $row -Result UpToDate -Detail "$($row.Installed) is up to date" }
-        elseif ($PSCmdlet.ShouldProcess("$($row.Module) $($row.Installed) ($($row.Scope))", "Update to $($row.Available)")) {
+        elseif ($PSCmdlet.ShouldProcess("$($row.Module) $($row.Installed) ($($row.Scope))", "Update to $($row.Available) from $($row.Repository)")) {
             $before = @(Get-DFModuleVersionKey -Installed $installed)
             $outcome = Invoke-DFModuleUpdate -Row $row -Installed $installed -Managed $managed
             $installed = $outcome.Installed

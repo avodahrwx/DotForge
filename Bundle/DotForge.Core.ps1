@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: a1002f897578aab32950333a92726f0bb708332000ffe5e03d7a8d529350f520
+# sources-sha256: 7f1f3a9d9340e3e715200383b022837bc7163836efcebf6c73a98d09fa2ddfb8
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -5888,22 +5888,21 @@ function Find-DFModuleVersion {
     .PARAMETER Name
         Module names.
     .PARAMETER Repository
-        The registered repository to ask. Omitted or empty: all of them, and the newest version found counts.
+        The registered repository to ask. Always one: the newest version across several could be another module by the same name.
     .OUTPUTS
-        PSCustomObject per module found: Name, Version (ConvertTo-DFModuleVersion's text), Repository (the one that has it).
+        PSCustomObject per module found: Name, Version (ConvertTo-DFModuleVersion's text).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][string[]]$Name, [string]$Repository)
-    $repositoryArgs = if ($Repository) { @{ Repository = $Repository } } else { @{} }
+    param([Parameter(Mandatory)][string[]]$Name, [Parameter(Mandatory)][string]$Repository)
     $found = [System.Collections.Generic.List[object]]::new()
     $problems = @()
     try {
         # SilentlyContinue: one name that fails must not stop the others. Added one by one, so
         # an error that does stop the lookup keeps what came before it.
-        Microsoft.PowerShell.PSResourceGet\Find-PSResource -Name $Name @repositoryArgs -ErrorAction SilentlyContinue -ErrorVariable problems |
+        Microsoft.PowerShell.PSResourceGet\Find-PSResource -Name $Name -Repository $Repository -ErrorAction SilentlyContinue -ErrorVariable problems |
             Where-Object { $_.Version -and -not $_.Prerelease } |
-            ForEach-Object { $found.Add([pscustomobject]@{ Name = $_.Name; Version = ConvertTo-DFModuleVersion -Version $_.Version; Repository = $_.Repository }) }
+            ForEach-Object { $found.Add([pscustomobject]@{ Name = $_.Name; Version = ConvertTo-DFModuleVersion -Version $_.Version }) }
     } catch {
         Write-Verbose "DotForge: gallery lookup stopped: $($_.Exception.Message)"
     }
@@ -6328,8 +6327,6 @@ function New-DFModuleUpdate {
         The newer version, for Outdated.
     .PARAMETER Update
         What the Update column says.
-    .PARAMETER Repository
-        Where the available version is, used when Installed doesn't record a repository.
     .OUTPUTS
         DotForge.ModuleUpdate.
     #>
@@ -6340,8 +6337,7 @@ function New-DFModuleUpdate {
         [Parameter(Mandatory)][pscustomobject]$Installed,
         [Parameter(Mandatory)][ValidateSet('Outdated', 'UpToDate', 'Unknown', 'Managed')][string]$State,
         [string]$Available,
-        [Parameter(Mandatory)][string]$Update,
-        [string]$Repository
+        [Parameter(Mandatory)][string]$Update
     )
     $row = [pscustomobject]@{
         PSTypeName = 'DotForge.ModuleUpdate'
@@ -6351,7 +6347,7 @@ function New-DFModuleUpdate {
         Available  = $Available
         State      = $State
         Update     = $Update
-        Repository = $Installed.Repository ? $Installed.Repository : $Repository
+        Repository = $Installed.Repository
     }
     # Four default columns, so it shows as a table.
     $display = [System.Management.Automation.PSPropertySet]::new('DefaultDisplayPropertySet', [string[]]@('Module', 'Scope', 'Installed', 'Update'))
@@ -6388,7 +6384,8 @@ function Get-DFModuleUpdate {
         UpToDate, Unknown (the gallery couldn't be reached or doesn't list
         it) or Managed (a tool record installs it; it isn't looked up). Each
         module is looked up in the repository it was installed from, with one
-        lookup per repository. An installed preview newer than the latest
+        lookup per repository. If that isn't recorded, the module is Unknown:
+        another repository could offer a different module by the same name. An installed preview newer than the latest
         stable release is UpToDate.
     .PARAMETER Installed
         Every installed version of the modules to check (Get-DFInstalledModule).
@@ -6403,7 +6400,7 @@ function Get-DFModuleUpdate {
     $newest = @($Installed | Group-Object Name, Scope | ForEach-Object { Select-DFNewestModuleVersion -InputObject $_.Group } | Sort-Object Name, Scope)
 
     $latest = @{}
-    foreach ($group in $newest | Where-Object { -not $Managed.ContainsKey($_.Name) } | Group-Object Repository) {
+    foreach ($group in $newest | Where-Object { $_.Repository -and -not $Managed.ContainsKey($_.Name) } | Group-Object Repository) {
         $repository = [string]$group.Group[0].Repository
         foreach ($found in Find-DFModuleVersion -Name @($group.Group.Name | Sort-Object -Unique) -Repository $repository) {
             $latest["$repository|$($found.Name)"] = $found
@@ -6418,7 +6415,7 @@ function Get-DFModuleUpdate {
         $available = $latest["$($module.Repository)|$($module.Name)"]
         if (-not $available) { New-DFModuleUpdate -Installed $module -State Unknown -Update 'unknown' }
         elseif ((Compare-DFModuleVersion -Left $available.Version -Right $module.Version) -gt 0) {
-            New-DFModuleUpdate -Installed $module -State Outdated -Available $available.Version -Update $available.Version -Repository $available.Repository
+            New-DFModuleUpdate -Installed $module -State Outdated -Available $available.Version -Update $available.Version
         }
         else { New-DFModuleUpdate -Installed $module -State UpToDate -Update 'up to date' }
     }
@@ -8318,8 +8315,8 @@ function Get-DFModuleSkipReason {
     if ($Row.State -eq 'Managed') { return $Row.Update }
     if ($Row.Scope -eq 'AllUsers' -and -not $Elevated) { return "installed for all users, so it needs an administrator shell (update: $($Row.Update))" }
     if ($Row.State -eq 'Unknown') {
-        $gallery = $Row.Repository ? $Row.Repository : 'any registered gallery'
-        return "available version unknown: no stable release found in $gallery, or it can't be reached (-Verbose shows why)"
+        if (-not $Row.Repository) { return "available version unknown: PowerShell didn't record which gallery it came from" }
+        return "available version unknown: no stable release found in $($Row.Repository), or it can't be reached (-Verbose shows why)"
     }
 }
 
@@ -13963,7 +13960,7 @@ function Update-DFModule {
         With no options, shows a table and changes nothing. The Update
         column shows the newer version, "up to date", "unknown" when the
         gallery can't be reached or doesn't list the module (-Verbose shows
-        why), or "managed by DotForge" for a module that one of DotForge's
+        why) or PowerShell didn't record which gallery it came from, or "managed by DotForge" for a module that one of DotForge's
         tools installs, with the Update-DFTool command to use for it. Each
         module is looked up in the repository it was installed from. Previews
         are never offered; an installed preview newer than the latest stable
@@ -14094,7 +14091,7 @@ function Update-DFModule {
         $result = $null
         if ($skipReason) { $result = New-DFModuleResult -Row $row -Result Skipped -Detail $skipReason }
         elseif ($row.State -eq 'UpToDate') { $result = New-DFModuleResult -Row $row -Result UpToDate -Detail "$($row.Installed) is up to date" }
-        elseif ($PSCmdlet.ShouldProcess("$($row.Module) $($row.Installed) ($($row.Scope))", "Update to $($row.Available)")) {
+        elseif ($PSCmdlet.ShouldProcess("$($row.Module) $($row.Installed) ($($row.Scope))", "Update to $($row.Available) from $($row.Repository)")) {
             $before = @(Get-DFModuleVersionKey -Installed $installed)
             $outcome = Invoke-DFModuleUpdate -Row $row -Installed $installed -Managed $managed
             $installed = $outcome.Installed

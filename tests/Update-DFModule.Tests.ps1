@@ -179,10 +179,14 @@ Describe 'Find-DFModuleVersion' {
         @($found | ForEach-Object { "$($_.Name) $($_.Version)" }) | Should -Be @('Alpha 1.2.0', 'Beta 3.0.0')
         Should -Invoke Find-FakeResource -Times 1 -Exactly -ParameterFilter { ($Name -join ',') -eq 'Alpha,Beta' -and "$Repository" -eq 'Work' }
     }
-    It 'searches every registered repository when none is given, and returns the newest' {
-        Mock Find-FakeResource { New-FakeResource Alpha 1.9.0; New-FakeResource Alpha 1.10.0 -Repository Work }
-        (Find-DFModuleVersion -Name Alpha).Version | Should -Be '1.10.0'
-        Should -Invoke Find-FakeResource -Times 1 -Exactly -ParameterFilter { -not $PesterBoundParameters.ContainsKey('Repository') }
+    It 'returns the newest of several versions' {
+        Mock Find-FakeResource { New-FakeResource Alpha 1.9.0; New-FakeResource Alpha 1.10.0 }
+        (Find-DFModuleVersion -Name Alpha -Repository PSGallery).Version | Should -Be '1.10.0'
+    }
+    It 'never asks every registered repository' {
+        Mock Find-FakeResource { New-FakeResource Alpha 9.0.0 }
+        { Find-DFModuleVersion -Name Alpha -Repository '' } | Should -Throw -ErrorId 'ParameterArgumentValidationErrorEmptyStringNotAllowed*'
+        Should -Invoke Find-FakeResource -Times 0 -Exactly
     }
     It 'never returns a preview' {
         Mock Find-FakeResource { New-FakeResource Alpha 2.0.0 -Prerelease beta1 }
@@ -295,11 +299,10 @@ Describe 'Update-DFModule' {
     }
     It 'looks each module up in the repository it came from' {
         $script:Installed = @(New-FakeInstalled Alpha 1.0.0; New-FakeInstalled Beta 1.0.0 -Repository Work; New-FakeInstalled Gamma 1.0.0 -Repository '')
-        $null = Update-DFModule
-        Should -Invoke Find-DFModuleVersion -Times 3 -Exactly
+        (Update-DFModule | Where-Object Module -eq Gamma).State | Should -Be 'Unknown'
+        Should -Invoke Find-DFModuleVersion -Times 2 -Exactly
         Should -Invoke Find-DFModuleVersion -Times 1 -Exactly -ParameterFilter { "$Name" -eq 'Alpha' -and $Repository -eq 'PSGallery' }
         Should -Invoke Find-DFModuleVersion -Times 1 -Exactly -ParameterFilter { "$Name" -eq 'Beta' -and $Repository -eq 'Work' }
-        Should -Invoke Find-DFModuleVersion -Times 1 -Exactly -ParameterFilter { "$Name" -eq 'Gamma' -and -not $Repository }
     }
     It 'says so when there are no modules to show' {
         Mock Get-DFInstalledModule { }
@@ -436,11 +439,13 @@ Describe 'Update-DFModule with -All or -Name' {
             'Alpha 1.1.0 CurrentUser PSGallery True', 'Gamma 3.0.5 AllUsers Work True')
         foreach ($update in $script:Updates) { foreach ($p in 'Version', 'Scope', 'Repository') { $update.Bound | Should -Contain $p } }
     }
-    It 'updates from the gallery that has the update when the original one is not recorded' {
+    It 'never takes an update from another gallery when the original one is not recorded' {
         $script:Modules = @(New-FakeInstalled Alpha 1.0.0 -Repository '')
         $script:Galleries.Work.Alpha = @('1.5.0')
-        Get-Summary (Update-DFModule -All) | Should -Be @('Alpha|CurrentUser|Updated|1.5.0')
-        $script:Updates.Repository | Should -Be 'Work'
+        $result = Update-DFModule -All
+        Get-Summary $result | Should -Be @('Alpha|CurrentUser|Skipped|1.0.0')
+        $result.Detail | Should -BeLike "*didn't record which gallery*"
+        $script:Updates | Should -BeNullOrEmpty
     }
     It 'runs the update through Invoke-DFManagerCommand and nowhere else' {
         Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = '' } }
@@ -722,7 +727,7 @@ Describe 'Update-DFModule with -All or -Name' {
             $asked = @(Get-Content (Join-Path $TestDrive 'whatif.txt') | Where-Object { $_ -like 'What if:*' } | ForEach-Object { $_ -replace '^What if: Performing the operation ' })
             # Alpha's newest today, 1.0.0, is old once 1.1.0 is there.
             $asked | Should -Be @(
-                '"Update to 1.1.0" on target "Alpha 1.0.0 (CurrentUser)".'
+                '"Update to 1.1.0 from PSGallery" on target "Alpha 1.0.0 (CurrentUser)".'
                 '"Remove old version" on target "Alpha 0.9.0 (CurrentUser)".'
                 '"Remove old version" on target "Alpha 1.0.0 (CurrentUser)".'
                 '"Remove old version" on target "Beta 1.0.0 (CurrentUser)".'
@@ -740,7 +745,7 @@ Describe 'Update-DFModule with -All or -Name' {
             Start-Transcript -Path (Join-Path $TestDrive 'whatif-help.txt') -Force | Out-Null
             try { $null = Update-DFModule @Options -UpdateHelp -WhatIf } finally { Stop-Transcript | Out-Null }
             $asked = @(Get-Content (Join-Path $TestDrive 'whatif-help.txt') | Where-Object { $_ -like 'What if:*' })
-            $asked[0] | Should -BeLike '*Update to 1.1.0*'
+            $asked[0] | Should -BeLike '*Update to 1.1.0 from PSGallery*'
             $asked[-1] | Should -BeLike '*help files*'
             @($asked -like '*help files*').Count | Should -Be 1
             $script:Updates.Count + $script:Removals.Count | Should -Be 0

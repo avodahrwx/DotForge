@@ -62,8 +62,8 @@ for all users is two rows, each handled separately.
 
 **The table** shows Module, Scope, Installed and Update. Update is the newer version, "up to date",
 "managed by DotForge", or "unknown" when the gallery can't be reached or doesn't list the module. It never
-shows "up to date" when the check failed. Each module is looked up in the gallery it was installed from, or
-in all registered ones if that isn't recorded. If one scope can't be read, a warning says so and the other is
+shows "up to date" when the check failed. Each module is looked up only in the gallery it was installed from;
+if that isn't recorded, it is "unknown". If one scope can't be read, a warning says so and the other is
 still listed. A scope with no modules is simply empty.
 
 **Updating**
@@ -78,7 +78,7 @@ still listed. A scope with no modules is simply empty.
 - The exact version to install is always named, so PowerShell can't choose a preview or a version already
   installed. Preview releases are never offered. If you installed a preview newer than the latest stable release, it
   counts as up to date.
-- The gallery is trusted for that one call only. Your saved setting doesn't change.
+- The gallery is trusted for that one call only. Your saved setting doesn't change. `-WhatIf` and `-Confirm` name it.
 - If anything was updated, a closing line says to open a new shell to use the new versions.
 
 **Dependencies.** Updating a module also updates the modules it needs. PowerShell does this itself. So
@@ -167,15 +167,17 @@ see whether the list is right before running it for real.
 | One unreadable manifest stops all pruning | Remove what looks unrelated anyway | That module could need any version |
 | `-Prune` doesn't ask first | Confirm by default | You asked for it by name, and `-WhatIf` shows what would go |
 | Skip modules whose available version is unknown | Try them anyway, as `Update-DFTool -All` does | An update always names an exact version, and PowerShell choosing one could install a preview |
+| Treat a module with no recorded gallery as unknown (proposed 2026-12-26) | Search every registered gallery and take the newest, as first built | Another gallery could offer a different module by the same name, and it would be trusted without asking. Such a module must be updated by hand |
 | Let dependencies update | Skip dependencies | Skipping could break the module being updated |
 
 ## Outcome
 
-Built as designed, with two changes made along the way:
+Built as designed, with three changes made along the way:
 
 - `-All` skips modules whose available version is unknown. The first version of this spec had it try them, which
   conflicted with always naming an exact version.
 - One unreadable manifest stops all pruning in that run, not only for modules it might need.
+- A module with no recorded gallery is skipped, not looked up everywhere. A security review found the risk on 2026-12-26.
 
 Tested with fake modules. On a real PC, the list and `-WhatIf` were correct (2026-12-25). In the first real run, by the
 user over SSH the same day, `-Prune` removed `Microsoft.WinGet.Client` 1.29.380 and kept 1.30.320. Checked the next day:

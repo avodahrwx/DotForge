@@ -208,7 +208,7 @@ Pester      AllUsers    6.2.0     up to date
 posh-git    CurrentUser 1.1.0     managed by DotForge: use Update-DFTool posh-git
 ```
 
-1. `unknown` in the `Update` column means the gallery couldn't be reached or has no stable release of the module. `-Verbose` shows why.
+1. `unknown` in the `Update` column means the gallery couldn't be reached or has no stable release of the module (`-Verbose` shows why), or that PowerShell didn't record which gallery the module came from.
 2. Modules that one of DotForge's tools installs are left to `Update-DFTool`. A module you update may need one of them, and PowerShell then updates that one too; the result names it.
 3. A module installed for all users is skipped unless you run the command in an administrator shell.
 4. Previews are never offered.

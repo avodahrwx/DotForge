@@ -54,22 +54,21 @@ function Find-DFModuleVersion {
     .PARAMETER Name
         Module names.
     .PARAMETER Repository
-        The registered repository to ask. Omitted or empty: all of them, and the newest version found counts.
+        The registered repository to ask. Always one: the newest version across several could be another module by the same name.
     .OUTPUTS
-        PSCustomObject per module found: Name, Version (ConvertTo-DFModuleVersion's text), Repository (the one that has it).
+        PSCustomObject per module found: Name, Version (ConvertTo-DFModuleVersion's text).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][string[]]$Name, [string]$Repository)
-    $repositoryArgs = if ($Repository) { @{ Repository = $Repository } } else { @{} }
+    param([Parameter(Mandatory)][string[]]$Name, [Parameter(Mandatory)][string]$Repository)
     $found = [System.Collections.Generic.List[object]]::new()
     $problems = @()
     try {
         # SilentlyContinue: one name that fails must not stop the others. Added one by one, so
         # an error that does stop the lookup keeps what came before it.
-        Microsoft.PowerShell.PSResourceGet\Find-PSResource -Name $Name @repositoryArgs -ErrorAction SilentlyContinue -ErrorVariable problems |
+        Microsoft.PowerShell.PSResourceGet\Find-PSResource -Name $Name -Repository $Repository -ErrorAction SilentlyContinue -ErrorVariable problems |
             Where-Object { $_.Version -and -not $_.Prerelease } |
-            ForEach-Object { $found.Add([pscustomobject]@{ Name = $_.Name; Version = ConvertTo-DFModuleVersion -Version $_.Version; Repository = $_.Repository }) }
+            ForEach-Object { $found.Add([pscustomobject]@{ Name = $_.Name; Version = ConvertTo-DFModuleVersion -Version $_.Version }) }
     } catch {
         Write-Verbose "DotForge: gallery lookup stopped: $($_.Exception.Message)"
     }

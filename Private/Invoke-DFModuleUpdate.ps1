@@ -57,8 +57,8 @@ function Get-DFModuleSkipReason {
     if ($Row.State -eq 'Managed') { return $Row.Update }
     if ($Row.Scope -eq 'AllUsers' -and -not $Elevated) { return "installed for all users, so it needs an administrator shell (update: $($Row.Update))" }
     if ($Row.State -eq 'Unknown') {
-        $gallery = $Row.Repository ? $Row.Repository : 'any registered gallery'
-        return "available version unknown: no stable release found in $gallery, or it can't be reached (-Verbose shows why)"
+        if (-not $Row.Repository) { return "available version unknown: PowerShell didn't record which gallery it came from" }
+        return "available version unknown: no stable release found in $($Row.Repository), or it can't be reached (-Verbose shows why)"
     }
 }
 

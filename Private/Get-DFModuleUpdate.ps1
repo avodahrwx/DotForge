@@ -12,8 +12,6 @@ function New-DFModuleUpdate {
         The newer version, for Outdated.
     .PARAMETER Update
         What the Update column says.
-    .PARAMETER Repository
-        Where the available version is, used when Installed doesn't record a repository.
     .OUTPUTS
         DotForge.ModuleUpdate.
     #>
@@ -24,8 +22,7 @@ function New-DFModuleUpdate {
         [Parameter(Mandatory)][pscustomobject]$Installed,
         [Parameter(Mandatory)][ValidateSet('Outdated', 'UpToDate', 'Unknown', 'Managed')][string]$State,
         [string]$Available,
-        [Parameter(Mandatory)][string]$Update,
-        [string]$Repository
+        [Parameter(Mandatory)][string]$Update
     )
     $row = [pscustomobject]@{
         PSTypeName = 'DotForge.ModuleUpdate'
@@ -35,7 +32,7 @@ function New-DFModuleUpdate {
         Available  = $Available
         State      = $State
         Update     = $Update
-        Repository = $Installed.Repository ? $Installed.Repository : $Repository
+        Repository = $Installed.Repository
     }
     # Four default columns, so it shows as a table.
     $display = [System.Management.Automation.PSPropertySet]::new('DefaultDisplayPropertySet', [string[]]@('Module', 'Scope', 'Installed', 'Update'))
@@ -72,7 +69,8 @@ function Get-DFModuleUpdate {
         UpToDate, Unknown (the gallery couldn't be reached or doesn't list
         it) or Managed (a tool record installs it; it isn't looked up). Each
         module is looked up in the repository it was installed from, with one
-        lookup per repository. An installed preview newer than the latest
+        lookup per repository. If that isn't recorded, the module is Unknown:
+        another repository could offer a different module by the same name. An installed preview newer than the latest
         stable release is UpToDate.
     .PARAMETER Installed
         Every installed version of the modules to check (Get-DFInstalledModule).
@@ -87,7 +85,7 @@ function Get-DFModuleUpdate {
     $newest = @($Installed | Group-Object Name, Scope | ForEach-Object { Select-DFNewestModuleVersion -InputObject $_.Group } | Sort-Object Name, Scope)
 
     $latest = @{}
-    foreach ($group in $newest | Where-Object { -not $Managed.ContainsKey($_.Name) } | Group-Object Repository) {
+    foreach ($group in $newest | Where-Object { $_.Repository -and -not $Managed.ContainsKey($_.Name) } | Group-Object Repository) {
         $repository = [string]$group.Group[0].Repository
         foreach ($found in Find-DFModuleVersion -Name @($group.Group.Name | Sort-Object -Unique) -Repository $repository) {
             $latest["$repository|$($found.Name)"] = $found
@@ -102,7 +100,7 @@ function Get-DFModuleUpdate {
         $available = $latest["$($module.Repository)|$($module.Name)"]
         if (-not $available) { New-DFModuleUpdate -Installed $module -State Unknown -Update 'unknown' }
         elseif ((Compare-DFModuleVersion -Left $available.Version -Right $module.Version) -gt 0) {
-            New-DFModuleUpdate -Installed $module -State Outdated -Available $available.Version -Update $available.Version -Repository $available.Repository
+            New-DFModuleUpdate -Installed $module -State Outdated -Available $available.Version -Update $available.Version
         }
         else { New-DFModuleUpdate -Installed $module -State UpToDate -Update 'up to date' }
     }
