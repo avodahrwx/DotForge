@@ -6,9 +6,8 @@
 **Goal:** `tools.json` replaces `ownership.json`, `setup-state.json` and `desktop-env.json`, with no
 other change in what DotForge does.
 
-**Status:** for your review, 2026-12-26. Spec: `2026-12-24-tool-setup-design.md`. **P1 needs your
-answer.** To check that this plan works, I built it first as a prototype on the local branch
-`machine-record`. It isn't merged or pushed, and can be changed or thrown away.
+**Status:** agreed 2026-12-26. Spec: `2026-12-24-tool-setup-design.md`. The code was built first as a
+prototype, to check that the plan works, and merged once the plan was agreed.
 
 ## What you'll notice
 
@@ -36,11 +35,11 @@ Not checked: a real update of your installed DotForge. Task 3 covers that.
 
 ## Decisions
 
-*Recommended* needs your answer. *Proposed* is my choice, and stands unless you object.
+*Selected* is your decision. *Proposed* is my choice, and stands unless you object.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
-| P1 | A load gets about 14 ms slower | **Recommended** | Accept it until slice 3 |
+| P1 | A load gets about 14 ms slower | Selected (2026-12-26) | Accept it until slice 3 |
 | P2 | Switching the three files over | Proposed | All at once |
 | P3 | Two shells writing at the same time | Proposed | A lock file |
 | P4 | Going back to an older DotForge | Proposed | One-way, old files kept |
@@ -53,7 +52,7 @@ the extra code to load.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Accept it until slice 3** (recommended) | Slice 1 is ready now. Slice 3 removes the checks for existing data and the setup checks from every load, which should more than make up for it | About 2% slower until then. The gain in slice 3 is expected, not measured |
+| **A. Accept it until slice 3** (selected) | Slice 1 is ready now. Slice 3 removes the checks for existing data and the setup checks from every load, which should more than make up for it | About 2% slower until then. The gain in slice 3 is expected, not measured |
 | B. Keep optimizing before merging | No slowdown at any point | More special-case code for a cost that slice 3 may remove anyway |
 | C. Merge slices 1 to 3 together | Users never see the slower version | One large change, which D22 rejected |
 
@@ -175,9 +174,9 @@ the code that calls them barely changes.
 
 ### Task 2: Review and merge
 
-- [ ] Apply your changes to this plan and the code, if any
-- [ ] Rebase `machine-record` on `main` and run `build/Test-DFFull.ps1`. Expected: `Failed 0`
-- [ ] Fast-forward `main`, push, and check that CI is green
+- [x] Apply your changes to this plan and the code, if any
+- [x] Rebase `machine-record` on `main` and run `build/Test-DFFull.ps1`. Expected: `Failed 0`
+- [x] Fast-forward `main`, push, and check that CI is green
 
 ### Task 3: Try it on your PC
 
