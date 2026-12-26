@@ -536,7 +536,7 @@ throw 'boom: setup deliberately fails'
 
     AfterEach {
         # $TestDrive is not recreated between It blocks within a Describe, so the
-        # persisted setup-state.json from one test would otherwise leak into the
+        # persisted tools.json from one test would otherwise leak into the
         # next test's BeforeEach (same $TestDrive/state path every time).
         Remove-Item (Join-Path $Env:XDG_STATE_HOME 'dotforge') -Recurse -Force -ErrorAction Ignore
 
@@ -570,7 +570,7 @@ throw 'boom: setup deliberately fails'
         Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
         $Global:__DFTestSetupRunCount | Should -Be 1
 
-        Remove-Item (Join-Path $Env:XDG_STATE_HOME 'dotforge' 'setup-state.json') -Force
+        Remove-Item (Join-Path $Env:XDG_STATE_HOME 'dotforge' 'tools.json') -Force
         Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 2

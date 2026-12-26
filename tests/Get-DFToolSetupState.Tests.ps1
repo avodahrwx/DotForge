@@ -21,14 +21,14 @@ Describe 'Get-DFToolSetupState' {
     It 'returns an empty object when the state file is corrupt JSON' {
         $stateDir = Join-Path $Env:XDG_STATE_HOME 'dotforge'
         New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
-        Set-Content -Path (Join-Path $stateDir 'setup-state.json') -Value '{ not valid json' -Encoding UTF8
+        Set-Content -Path (Join-Path $stateDir 'tools.json') -Value '{ not valid json' -Encoding UTF8
 
         $state = Get-DFToolSetupState
         @($state.PSObject.Properties).Count | Should -Be 0
     }
 
     It 'Read-DFToolSetupState returns $null for a file it can''t use, and an empty object for no file' {
-        $file = Get-DFToolSetupStatePath
+        $file = Get-DFMachineRecordPath
         Remove-Item $file -ErrorAction Ignore   # $TestDrive persists across this file's tests
         @((Read-DFToolSetupState).PSObject.Properties).Count | Should -Be 0
         New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
@@ -42,8 +42,8 @@ Describe 'Get-DFToolSetupState' {
         $stateDir = Join-Path $Env:XDG_STATE_HOME 'dotforge'
         New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
         @'
-{ "delta": { "ranAt": "2026-09-04T10:22:00Z", "actions": [] } }
-'@ | Set-Content -Path (Join-Path $stateDir 'setup-state.json') -Encoding UTF8
+{ "schema": 1, "tools": { "delta": { "setupAt": "2026-09-04T10:22:00Z", "artifacts": [] } } }
+'@ | Set-Content -Path (Join-Path $stateDir 'tools.json') -Encoding UTF8
 
         $state = Get-DFToolSetupState
         $state.PSObject.Properties['delta'] | Should -Not -BeNullOrEmpty

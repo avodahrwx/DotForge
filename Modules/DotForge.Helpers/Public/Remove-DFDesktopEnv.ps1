@@ -6,7 +6,7 @@ function Remove-DFDesktopEnv {
         Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Set-DFDesktopEnv), for some tools or all.
     .DESCRIPTION
         Only variables and Path entries DotForge recorded in
-        $XDG_STATE_HOME\dotforge\desktop-env.json are touched. A variable goes
+        $XDG_STATE_HOME\dotforge\tools.json are touched. A variable goes
         only while its value is still the one DotForge wrote: one you changed
         since is left as it is, and the output says so. A Path entry goes from
         the user Path wherever it now is (once; an entry already gone counts as
@@ -39,7 +39,7 @@ function Remove-DFDesktopEnv {
     if (-not (Test-DFIsWindows)) { Write-Host 'Desktop variables are a Windows feature; nothing to do here.'; return }
     $state = Read-DFDesktopEnvState
     if ($null -eq $state) {
-        Write-Error "DotForge: $(Get-DFDesktopEnvStatePath) can't be read, so nothing is removed. Fix or delete that file first."
+        Write-Error "DotForge: $(Get-DFMachineRecordError), so nothing is removed. Fix or delete that file first."
         return
     }
     $mine = @($state.Vars.Keys | Where-Object { -not $Name -or $state.Vars[$_].tool -in $Name } | Sort-Object) +

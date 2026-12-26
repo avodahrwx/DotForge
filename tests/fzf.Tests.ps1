@@ -42,7 +42,7 @@ Describe 'fzf tool sidecar' {
     }
     It 'leaves FZF_DEFAULT_OPTS_FILE unset, and says how to restore the file, when the fzfrc is missing' {
         # fzf refuses to start when FZF_DEFAULT_OPTS_FILE names a missing file.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'fzfrc') -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'fzfrc') -Force -ErrorAction Ignore
         Set-DFTestConfig @{ SkipSetup = @('fzf') }
         Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS_FILE | Should -BeNullOrEmpty

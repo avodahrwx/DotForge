@@ -41,6 +41,10 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **One record of what DotForge set up on this machine.** `tools.json` in `$XDG_STATE_HOME\dotforge`
+  replaces `ownership.json`, `setup-state.json` and `desktop-env.json`. The first load moves their
+  contents and renames them to `*.migrated`; nothing is set up again. A record restored from another PC,
+  or from before Windows was reinstalled, is set aside instead of being taken for this one.
 - **bat, fnm and uv install from scoop last.** Their scoop manifests set `BAT_CONFIG_DIR`,
   `FNM_DIR` and uv's cache, tool and Python folders in the user environment, which compete with the
   variables DotForge sets, and a scoop update can set them again. uv now installs with Astral's own

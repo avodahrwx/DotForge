@@ -32,7 +32,7 @@ function Register-DFTool {
         Side effects: changes are scoped to the current session (env vars,
         functions, aliases, key bindings), except what a companion or setup
         script writes to disk: deployed config and theme files under
-        $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the setup-state file,
+        $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the machine record (tools.json),
         and for delta, one include.path line in your global git config. Some
         tools relocate their data to XDG paths, so a tool that already had
         files in its old default location stops seeing them.

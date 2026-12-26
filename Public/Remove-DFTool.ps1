@@ -102,7 +102,7 @@ function Remove-DFTool {
                 if ($null -ne $desktopState) {
                     $null = Remove-DFDesktopEnvSet -Tool $toolName -State $desktopState -ErrorAction SilentlyContinue -ErrorVariable desktopErrors
                     foreach ($desktopError in $desktopErrors) { Write-Warning "$desktopError" }
-                } else { Write-Warning "DotForge: $(Get-DFDesktopEnvStatePath) can't be read, so $toolName's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $toolName." }
+                } else { Write-Warning "DotForge: $(Get-DFMachineRecordError), so $toolName's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $toolName." }
             } catch { Write-Warning "DotForge: couldn't remove $toolName's desktop variables and Path entries ($($_.Exception.Message)); see Remove-DFDesktopEnv." }
             Write-DFRemoveLeftover -Tool $db[$toolName]
         }

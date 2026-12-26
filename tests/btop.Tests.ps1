@@ -68,7 +68,7 @@ Describe 'btop companion: elevating btop-lhm' {
 Describe 'btop setup: catppuccin themes' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
-        Remove-Item (Get-DFToolSetupStatePath) -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
         Mock Write-Host { }

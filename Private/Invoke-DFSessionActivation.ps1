@@ -462,6 +462,7 @@ function Select-DFOwnedRecord {
         [AllowEmptyCollection()][string[]]$Reactivate = @()
     )
     $table = Read-DFToolOwnership
+    if ($null -eq $table) { Write-DFMachineRecordWarning }
     $state = [pscustomobject]@{
         # Unreadable: still check (nothing owned), but never write over the file.
         Table     = if ($null -ne $table) { $table } else { @{} }
@@ -551,7 +552,7 @@ function Test-DFToolOwnership {
     $planned = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
     if ($toLink -and -not $State.Readable) {
         # Links can't be recorded, so none are made: an unrecorded link would never be cleaned up.
-        $notes.Add("$(Get-DFToolOwnershipPath) can't be read right now, so DotForge uses your existing data where it is and links it on a later load")
+        $notes.Add("$(Get-DFMachineRecordPath) can't be read right now, so DotForge uses your existing data where it is and links it on a later load")
     } elseif ($toLink) {
         foreach ($link in $planned) { $link.made = New-DFToolLinkFor -Path $link.path -Target $link.target -Notes $notes }
         # A link that failed outright (not one waiting on Developer Mode) is retried next load, unrecorded.
@@ -664,7 +665,10 @@ function Complete-DFToolOwnership {
         $State.Table[$name] = [pscustomobject]@{ since = [DateTime]::UtcNow.ToString('o'); how = 'clean' }
         $null = $State.Changed.Add($name)
     }
-    if ($State.Changed.Count) { Save-DFToolOwnership -Ownership $State.Table -Name @($State.Changed) }
+    if (-not $State.Changed.Count) { return }
+    # A record that can't be written never fails a load: the tools are checked again next time.
+    try { Save-DFToolOwnership -Ownership $State.Table -Name @($State.Changed) }
+    catch { Write-Warning "DotForge: couldn't record which tools it set up ($($_.Exception.Message)); it tries again next load." }
 }
 
 function Resolve-DFToolRequirements {

@@ -90,21 +90,21 @@ Describe 'Config ownership detection' {
         Expand-DFNativePath '${HOME}/.t/./x' | Should -Be (ConvertTo-DFPath (Join-Path $script:FakeHome '.t' 'x'))
     }
     It 'round-trips the ownership file' {
-        Save-DFToolOwnership -Ownership @{ t = [pscustomobject]@{ since = 'x'; how = 'adopt' } }
-        (Read-DFToolOwnership)['t'].how | Should -Be 'adopt'
+        Save-DFToolOwnership -Ownership @{ t = [pscustomobject]@{ since = 'x'; how = 'adopt' } } -Name t
+        (Read-DFToolOwnership)['t'].how | Should -Be 'clean' -Because 'adopt, from an older version, also ended in the XDG folders'
     }
     It 'keeps entries another shell recorded after this one read the file' {
-        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ since = 'x'; how = 'clean' } }
+        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ since = 'x'; how = 'clean' } } -Name a
         $mine = Read-DFToolOwnership
         # Another shell adopts b meanwhile.
-        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ since = 'x'; how = 'clean' }; b = [pscustomobject]@{ since = 'y'; how = 'adopt' } }
+        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ since = 'x'; how = 'clean' }; b = [pscustomobject]@{ since = 'y'; how = 'adopt' } } -Name a, b
         $mine['c'] = [pscustomobject]@{ since = 'z'; how = 'clean' }
         Save-DFToolOwnership -Ownership $mine -Name c
         $now = Read-DFToolOwnership
         @($now.Keys | Sort-Object) | Should -Be @('a', 'b', 'c')
     }
     It 'removes an entry this shell dropped, and only that one' {
-        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ how = 'clean' }; b = [pscustomobject]@{ how = 'adopt' } }
+        Save-DFToolOwnership -Ownership @{ a = [pscustomobject]@{ how = 'clean' }; b = [pscustomobject]@{ how = 'adopt' } } -Name a, b
         $mine = Read-DFToolOwnership
         $mine.Remove('a')
         Save-DFToolOwnership -Ownership $mine -Name a
@@ -113,23 +113,14 @@ Describe 'Config ownership detection' {
     It 'reads a missing ownership file as empty' {
         (Read-DFToolOwnership).Count | Should -Be 0
     }
-    It 'returns null when the ownership file cannot be read' {
-        $path = Get-DFToolOwnershipPath
-        New-DFDirectory (Split-Path $path) | Out-Null
-        Set-Content $path '{ "t": { "how": "move" } }'
-        Mock Get-Content { Write-Error 'The process cannot access the file because it is being used by another process.' }
-        # Warns and returns null; never an error that stops a load, never an empty table that a save would write over the file.
-        $ErrorActionPreference = 'Continue'   # a shell's default; the suite may run with Stop
-        $result = Read-DFToolOwnership -WarningVariable warnings 2>$null 3>$null
-        $null -eq $result | Should -BeTrue
-        "$warnings" | Should -Match ownership
-    }
-    It 'returns null for a corrupt ownership file, warns, and leaves the file alone' {
-        $path = Get-DFToolOwnershipPath
+    It 'returns null, without a message, when the machine record cannot be read' {
+        $path = Get-DFMachineRecordPath
         New-DFDirectory (Split-Path $path) | Out-Null
         Set-Content $path '{ not json'
-        Read-DFToolOwnership -WarningVariable warnings 3>$null | Should -BeNullOrEmpty
-        "$warnings" | Should -Match 'ownership'
+        $output = @(Read-DFToolOwnership 3>&1 2>&1)
+        $output.Count | Should -Be 1   # the $null itself
+        $output[0] | Should -BeNullOrEmpty
+        { Save-DFToolOwnership -Ownership @{} -Name t } | Should -Throw '*tools.json*can''t be read*'
         Get-Content $path -Raw | Should -Match 'not json'
     }
 }

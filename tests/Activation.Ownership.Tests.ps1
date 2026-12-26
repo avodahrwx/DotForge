@@ -90,7 +90,7 @@ Describe 'Activation and config ownership' {
 
     It 'activates an owned tool despite leftovers in the old location' {
         New-OldConfig owna
-        Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'adopt' } }
+        Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'adopt' } } -Name owna
         Register-DFTool -Name owna 3>$null
         (Get-DFToolStatus owna).State | Should -Be 'Active'
     }
@@ -126,7 +126,7 @@ Describe 'Activation and config ownership' {
         "$warnings" | Should -Match 'Get-DFToolStatus -Conflict'
     }
     It 'does not record ownership when the ownership file is corrupt' {
-        $path = Get-DFToolOwnershipPath
+        $path = Get-DFMachineRecordPath
         New-DFDirectory (Split-Path $path) | Out-Null
         Set-Content $path '{ bad'
         Register-DFTool -Name owna 3>$null
@@ -191,7 +191,7 @@ Describe 'Activation and config ownership' {
             New-OldConfig owna
             $xdg = ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'owna')
             $old = ConvertTo-DFPath (Join-Path $script:FakeHome '.owna')
-            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'OWN_A'; path = $xdg; target = $old; made = $false }) } }
+            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'OWN_A'; path = $xdg; target = $old; made = $false }) } } -Name owna
             Register-DFTool -Name owna 3>$null
             Get-DFToolLinkTarget -Path $xdg | Should -Be $old
             @((Read-DFToolOwnership)['owna'].links)[0].made | Should -BeTrue
@@ -200,7 +200,7 @@ Describe 'Activation and config ownership' {
             $free = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
             $xdg = ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'owna')
             $away = "$($free):\gone-for-now\owna"
-            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'OWN_A'; path = $xdg; target = $away; made = $true }) } }
+            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'OWN_A'; path = $xdg; target = $away; made = $true }) } } -Name owna
             Register-DFTool -Name owna 3>$null
             @((Read-DFToolOwnership)['owna'].links).Count | Should -Be 1
             (Get-DFToolStatus owna).Detail | Should -Match "can't be reached right now"
@@ -216,9 +216,9 @@ Describe 'Activation and config ownership' {
         It 'changes nothing on a second registration' {
             New-OldConfig owna
             Register-DFTool -Name owna 3>$null
-            $before = Get-Content (Get-DFToolOwnershipPath) -Raw
+            $before = Get-Content (Get-DFMachineRecordPath) -Raw
             Register-DFTool -Name owna 3>$null
-            Get-Content (Get-DFToolOwnershipPath) -Raw | Should -Be $before
+            Get-Content (Get-DFMachineRecordPath) -Raw | Should -Be $before
             (Get-DFToolStatus owna).State | Should -Be 'Active'
         }
         It 'still sets a variable whose location is fresh' {
@@ -242,7 +242,7 @@ Describe 'Activation and config ownership' {
             $Env:OWN_A | Should -Be $mine
         }
         It 'never checks a tool already owned as clean' {
-            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'clean' } }
+            Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'clean' } } -Name owna
             New-OldConfig owna
             Mock Test-DFPathHasContent { $true }
             Register-DFTool -Name owna 3>$null
@@ -287,14 +287,14 @@ Describe 'Activation and config ownership' {
                 (Get-DFToolStatus owna).State | Should -Be 'Conflict'
             } finally { Remove-DFToolLink -Path (Join-Path $Env:XDG_CONFIG_HOME 'owna') }
         }
-        It 'makes no link, sets no variable and seeds nothing when ownership.json can''t be read' {
+        It 'makes no link, sets no variable and seeds nothing when the machine record can''t be read' {
             $rec = [ordered]@{ name = 'owna'; executable = 'Pester'; type = 'module'
                 xdg = @{ method = 'env'; vars = @{ OWN_A = '${XDG_CONFIG_HOME}/owna' }; native = @{ OWN_A = @('${HOME}/.owna') } }
                 setup = @{ seed = @{ '${XDG_CONFIG_HOME}/owna/seeded.conf' = 'owna/seeded.conf' } } }
             $rec | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $script:UserTools 'owna.json')
             New-Item -ItemType File -Force (Join-Path $script:UserTools 'owna' 'seeded.conf') | Out-Null
             New-OldConfig owna
-            $path = Get-DFToolOwnershipPath
+            $path = Get-DFMachineRecordPath
             New-DFDirectory (Split-Path $path) | Out-Null
             Set-Content $path '{ bad'
             Register-DFTool -Name owna 3>$null

@@ -76,36 +76,15 @@ Describe 'DFDesktopEnv' {
         (Read-DFDesktopEnvState).Vars.Count | Should -Be 0
         Save-DFDesktopEnvState -State ([pscustomobject]@{ Vars = @{ FOO = [pscustomobject]@{ tool = 'deska'; value = 'v'; since = 's' } }; Path = @{} })
         (Read-DFDesktopEnvState).Vars['FOO'].tool | Should -Be 'deska'
-        Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) '{ bad'
+        Set-Content -LiteralPath (Get-DFMachineRecordPath) '{ bad'
         Read-DFDesktopEnvState 3>$null | Should -BeNullOrEmpty
+        Remove-Item -LiteralPath (Get-DFMachineRecordPath)   # $TestDrive persists across this file's tests
     }
-    It 'reads the old flat state as vars' {
-        New-Item -ItemType Directory -Force (Split-Path (Get-DFDesktopEnvStatePath)) | Out-Null
-        Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) '{ "FOO": { "tool":"deska","value":"x","since":"s" } }'
-        $state = Read-DFDesktopEnvState
-        $state.Vars['FOO'].tool | Should -Be 'deska'
-        $state.Path.Count | Should -Be 0
-    }
-    It 'a file with a vars or path section that isn''t a valid sectioned file is unreadable, never read as flat' {
-        New-Item -ItemType Directory -Force (Split-Path (Get-DFDesktopEnvStatePath)) | Out-Null
-        $record = '{ "tool":"deska","value":"x","since":"s" }'
-        foreach ($text in "{ ""vars"": null, ""path"": {} }",
-                          "{ ""vars"": {}, ""path"": {}, ""extra"": $record }",
-                          "{ ""Path"": { ""C:\\x"": 1 } }",
-                          "{ ""VARS"": $record }") {
-            Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) $text
-            Read-DFDesktopEnvState | Should -BeNullOrEmpty -Because $text
-        }
-        Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) "{ ""Vars"": { ""FOO"": $record }, ""PATH"": {} }"
-        (Read-DFDesktopEnvState).Vars['FOO'].tool | Should -Be 'deska'
-    }
-    It 'writes and reads the sectioned state' {
+    It 'round-trips variables and Path entries' {
         $folder = 'C:'
         Save-DFDesktopEnvState -State ([pscustomobject]@{
             Vars = @{ FOO = [pscustomobject]@{ tool = 'deska'; value = 'v'; since = 's' } }
             Path = @{ $folder = [pscustomobject]@{ tool = 'deska'; since = 's' } } })
-        $raw = Get-Content -LiteralPath (Get-DFDesktopEnvStatePath) -Raw | ConvertFrom-Json -AsHashtable
-        @($raw.Keys | Sort-Object) | Should -Be @('path', 'vars')
         $state = Read-DFDesktopEnvState
         $state.Vars['FOO'].value | Should -Be 'v'
         $state.Path[$folder].tool | Should -Be 'deska'
@@ -131,7 +110,7 @@ Describe 'DFDesktopEnv' {
         }
     }
     It 'an unreadable state file reads as $null without a message: callers say why' {
-        Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) '{ bad' -Force
+        Set-Content -LiteralPath (Get-DFMachineRecordPath) '{ bad' -Force
         @(Read-DFDesktopEnvState 3>&1).Count | Should -Be 1   # the $null itself
         Read-DFDesktopEnvState | Should -BeNullOrEmpty
     }

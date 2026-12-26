@@ -8,7 +8,7 @@ Describe 'peco tool' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         # $TestDrive (and so the XDG folders) lasts the whole Describe: start each test clean.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'peco') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'peco') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
         $script:Config = Join-Path $Env:XDG_CONFIG_HOME 'peco' 'config.json'

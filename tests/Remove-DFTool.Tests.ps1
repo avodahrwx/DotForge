@@ -47,7 +47,7 @@ Describe 'Remove-DFTool' {
         Set-Content (Join-Path $target 'glow.yml') 'mine'
         $link = Join-Path $Env:XDG_CONFIG_HOME 'glow'
         $null = New-DFToolLink -Path $link -Target $target
-        Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true }) } }
+        Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true }) } } -Name glow
         $null = Remove-DFTool -Name glow -Confirm:$false
         Get-DFToolLinkTarget -Path $link | Should -BeNullOrEmpty
         Get-Content (Join-Path $target 'glow.yml') | Should -Be 'mine'
@@ -99,9 +99,11 @@ Describe 'Remove-DFTool' {
         } finally { Remove-Item -LiteralPath (Get-DFDesktopEnvKey) -Recurse -Force -ErrorAction Ignore }
     }
     It 'says the tool''s desktop variables weren''t removed when their record can''t be read' {
-        Mock Read-DFDesktopEnvState { $null }
+        New-DFDirectory (Split-Path (Get-DFMachineRecordPath)) | Out-Null
+        Set-Content (Get-DFMachineRecordPath) '{ bad'
         $warnings = @(Remove-DFTool -Name glow -Confirm:$false 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-        "$warnings" | Should -Match "desktop-env.json can't be read, so glow's desktop variables and Path entries weren't removed"
+        "$warnings" | Should -Match "tools.json can't be read \(.*\), so glow's desktop variables and Path entries weren't removed"
+        Remove-Item (Get-DFMachineRecordPath)   # $TestDrive persists across this file's tests
     }
     It 'leaves a link you replaced at a recorded path' {
         $target = Join-Path $TestDrive 'glow-existing2'
@@ -110,7 +112,7 @@ Describe 'Remove-DFTool' {
         $link = Join-Path $Env:XDG_CONFIG_HOME 'glow'
         $null = New-Item -ItemType Junction -Path $link -Target $yours -Force
         try {
-            Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true }) } }
+            Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true }) } } -Name glow
             $null = Remove-DFTool -Name glow -Confirm:$false
             Get-DFToolLinkTarget -Path $link | Should -Be (ConvertTo-DFPath $yours)
         } finally { Remove-DFToolLink -Path $link }

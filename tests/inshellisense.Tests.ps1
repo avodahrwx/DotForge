@@ -20,7 +20,7 @@ Describe 'inshellisense resources' {
         $script:IsHome = Join-Path $TestDrive "is-$(New-Guid)"
         $script:SavedIsTerm = $Env:ISTERM
         $Env:ISTERM = $null
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'inshellisense') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'inshellisense') -Recurse -Force -ErrorAction Ignore
         # Never the real ~\.inshellisense, and never the real program.
         Mock Get-DFInshellisenseHome { $script:IsHome }
         Mock Get-DFInshellisenseCommand { 'C:\none\is.cmd' }

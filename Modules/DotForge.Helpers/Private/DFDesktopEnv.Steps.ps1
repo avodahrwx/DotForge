@@ -177,7 +177,7 @@ function Write-DFDesktopEnvPlan {
         $item.Action = 'Failed'
     }
     try { Save-DFDesktopEnvState -State $State -ErrorAction Stop }
-    catch { Write-Warning "DotForge: $(Get-DFDesktopEnvStatePath) still records what couldn't be written ($($_.Exception.Message)); Remove-DFDesktopEnv drops it." }
+    catch { Write-Warning "DotForge: $(Get-DFMachineRecordPath) still records what couldn't be written ($($_.Exception.Message)); Remove-DFDesktopEnv drops it." }
     foreach ($failure in $failures) { Write-Error "DotForge: $($failure.Message)" }
 }
 

@@ -184,7 +184,7 @@ base = "#eff1f5"
 Describe 'starship theme in a session' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'starship'), (Join-Path $Env:XDG_CACHE_HOME 'dotforge') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'starship'), (Join-Path $Env:XDG_CACHE_HOME 'dotforge') -Recurse -Force -ErrorAction Ignore
         $script:SavedConfig = $Env:STARSHIP_CONFIG
         Remove-Item Env:STARSHIP_CONFIG -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
@@ -229,6 +229,8 @@ Describe 'starship theme in a session' {
         Get-Content -LiteralPath $latte -Raw | Should -Match 'palette = "catppuccin_latte"' -Because 'another shell may still be using it'
     }
     It 'themes a STARSHIP_CONFIG you set yourself, without a warning, and never writes it' {
+        # DotForge already handles starship: otherwise two configs are a conflict.
+        Save-DFToolOwnership -Ownership @{ starship = [pscustomobject]@{ since = 'x'; how = 'clean' } } -Name starship
         $mine = Join-Path $TestDrive 'mine-starship.toml'
         Set-Content -LiteralPath $mine -Value "palette = `"catppuccin_mocha`"`n[palettes.catppuccin_latte]`nbase = `"#eff1f5`"`n" -NoNewline
         $Env:STARSHIP_CONFIG = $mine
@@ -243,6 +245,7 @@ Describe 'starship theme in a session' {
         Get-Content -LiteralPath $mine -Raw | Should -Match 'palette = "catppuccin_mocha"'
     }
     It 'follows Theme in a nested shell that inherited DotForge''s copy' {
+        Save-DFToolOwnership -Ownership @{ starship = [pscustomobject]@{ since = 'x'; how = 'clean' } } -Name starship
         New-Item -ItemType Directory (Split-Path $script:CopyPath) -Force | Out-Null
         Set-Content -LiteralPath $script:CopyPath -Value 'palette = "catppuccin_latte"'
         $Env:STARSHIP_CONFIG = $script:CopyPath

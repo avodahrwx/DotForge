@@ -8,7 +8,7 @@ Describe 'broot tool' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         # $TestDrive (and so the XDG folders) lasts the whole Describe: start each test clean.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'broot') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'broot') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
         Mock Write-Host { }
@@ -162,7 +162,7 @@ Describe 'broot companion: br and Alt+C' {
 Describe 'broot setup' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'broot') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'broot') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
         Mock Write-Host { }

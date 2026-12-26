@@ -130,7 +130,7 @@ Describe 'Resolve-DFToolConflict' {
         (Read-DFToolOwnership).ContainsKey('owna') | Should -BeFalse
     }
     It 'says an owned tool is already owned and changes nothing' {
-        Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'clean' } }
+        Save-DFToolOwnership -Ownership @{ owna = [pscustomobject]@{ since = 'x'; how = 'clean' } } -Name owna
         (Resolve-DFToolConflict owna -Adopt -Confirm:$false).Action | Should -Be 'AlreadyOwned'
         (Read-DFToolOwnership)['owna'].how | Should -Be 'clean'
     }
@@ -138,7 +138,7 @@ Describe 'Resolve-DFToolConflict' {
         { Resolve-DFToolConflict nosuch -Adopt -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*nosuch*'
     }
     It 'refuses when the ownership file is corrupt, and leaves it alone' {
-        $path = Get-DFToolOwnershipPath
+        $path = Get-DFMachineRecordPath
         New-DFDirectory (Split-Path $path) | Out-Null
         Set-Content $path '{ bad'
         { Resolve-DFToolConflict owna -Adopt -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*ownership*'

@@ -28,7 +28,7 @@ function Resolve-DFToolConflict {
         offers Adopt (Enter), Keep XDG or Skip. Where it can't ask, it only
         lists them.
 
-        Links are recorded in $XDG_STATE_HOME\dotforge\ownership.json; DotForge
+        Links are recorded in $XDG_STATE_HOME\dotforge\tools.json; DotForge
         removes them with the tool (Remove-DFTool), never what they point to.
     .PARAMETER Name
         The tool. Leave it out to go through every tool waiting on you.
@@ -74,7 +74,7 @@ function Resolve-DFToolConflict {
     if (-not $tool) { Write-Error "DotForge: no tool record named '$Name'."; return }
     $ownership = Read-DFToolOwnership
     if ($null -eq $ownership) {
-        Write-Error "DotForge: $(Get-DFToolOwnershipPath) can't be read, so ownership can't be recorded; fix or delete that file first."
+        Write-Error "DotForge: $(Get-DFMachineRecordError), so ownership can't be recorded; fix or delete that file first."
         return
     }
     $result = New-DFConflictResult -Tool $Name -Action $PSCmdlet.ParameterSetName

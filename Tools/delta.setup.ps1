@@ -10,7 +10,7 @@
 #
 # Writes: one include.path entry in the user's global git config (git config
 # --global). To undo: git config --global --unset-all include.path "<path printed
-# at setup>". Because the setup-state record persists, the line is never re-added
+# at setup>". Because the machine record persists, the line is never re-added
 # after you remove it. To skip this script entirely: $DFConfig.SkipSetup = @('delta').
 
 $_deployedPath = Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig'

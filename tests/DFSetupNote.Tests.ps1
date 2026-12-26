@@ -23,7 +23,7 @@ Describe 'setup notes' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         # $TestDrive (and so the XDG folders) lasts the whole Describe: start each test clean.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'nt') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'nt') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
         Mock Write-Host { }
@@ -104,7 +104,7 @@ Describe 'seed sources with {theme}' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         # $TestDrive (and so the XDG folders) lasts the whole Describe: start each test clean.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'nt') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'nt') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
     }

@@ -106,59 +106,39 @@ function Test-DFPathHasContent {
     [bool](Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction Ignore | Select-Object -First 1)
 }
 
-function Get-DFToolOwnershipPath {
-    <#
-    .SYNOPSIS
-        The ownership state file: $XDG_STATE_HOME\dotforge\ownership.json.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    Join-Path (Get-DFXdgPath State) 'dotforge' 'ownership.json'
-}
 
 function Read-DFToolOwnership {
     <#
     .SYNOPSIS
-        Reads which tools DotForge owns the config of, keyed by tool name.
+        Reads which tools DotForge owns the config of, keyed by tool name, from the machine record.
     .DESCRIPTION
-        A missing file is an empty table. A file that can't be read (in use,
-        no access) or isn't a JSON object warns and returns $null: callers
-        then record nothing, so the file is never overwritten with less than
-        it held.
+        $null, without a message, when the record can't be read: callers then
+        record nothing and say why (Get-DFMachineRecordError).
     .OUTPUTS
-        System.Collections.Hashtable (name -> entry with since, how and an
-        optional pending list), or $null.
+        System.Collections.Hashtable (name -> entry with since, how and, when
+        linked, links), or $null.
     #>
     [CmdletBinding()]
     param()
-    $path = Get-DFToolOwnershipPath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @{} }
-    try {
-        $data = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ($data -isnot [System.Collections.IDictionary]) { throw 'it holds no JSON object' }
-    } catch {
-        Write-Warning "DotForge: $path can't be read ($($_.Exception.Message)), so tool ownership can't be read or recorded. Fix or delete it."
-        return $null
-    }
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { return $null }
     $table = @{}
-    foreach ($name in @($data.Keys)) { $table[$name] = [pscustomobject]$data[$name] }
+    foreach ($name in $tools.Keys) {
+        $entry = Get-DFEntryOwnership -Entry $tools[$name]
+        if ($entry) { $table[$name] = $entry }
+    }
     $table
 }
 
 function Save-DFToolOwnership {
     <#
     .SYNOPSIS
-        Writes the ownership table atomically; with -Name, merges only those tools' entries into the file as it is now.
+        Writes the named tools' ownership to the machine record as it is now, keeping everything else in it.
     .DESCRIPTION
         Two shells can load at once, and Resolve-DFToolConflict can run while a
-        shell loads. With -Name, the file is read again just before writing and
-        only the named tools' entries are taken from Ownership (a name missing
-        from it is removed), so another shell's records are kept. A file that
-        can't be read then is left alone. Without -Name, Ownership replaces the
-        whole file.
+        shell loads. Only the named tools' ownership is taken from Ownership (a
+        name missing from it is removed), so another shell's records are kept.
+        Throws, and writes nothing, when the record can't be read.
     .PARAMETER Ownership
         Tool name -> entry.
     .PARAMETER Name
@@ -169,18 +149,16 @@ function Save-DFToolOwnership {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Ownership,
-        [string[]]$Name
+        [Parameter(Mandatory)][string[]]$Name
     )
-    $table = $Ownership
-    if ($PSBoundParameters.ContainsKey('Name')) {
-        $table = Read-DFToolOwnership
-        if ($null -eq $table) { return }
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
         foreach ($toolName in $Name) {
-            if ($Ownership.ContainsKey($toolName)) { $table[$toolName] = $Ownership[$toolName] } else { $table.Remove($toolName) }
+            Set-DFEntryOwnership -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $toolName) -Ownership $Ownership[$toolName]
         }
     }
-    Write-DFFileAtomic -Path (Get-DFToolOwnershipPath) -Value ($table | ConvertTo-Json -Depth 10)
 }
+
 function Find-DFToolConflict {
     <#
     .SYNOPSIS

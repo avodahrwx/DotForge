@@ -18,7 +18,7 @@ Describe 'Complete-DFToolSetup' {
             @{ type = 'gitConfigInclude'; path = 'C:\fake\catppuccin.gitconfig' }
         )
 
-        $stateFile = Join-Path $Env:XDG_STATE_HOME 'dotforge' 'setup-state.json'
+        $stateFile = Join-Path $Env:XDG_STATE_HOME 'dotforge' 'tools.json'
         Test-Path $stateFile -PathType Leaf | Should -BeTrue
 
         $state = Get-DFToolSetupState
@@ -55,11 +55,11 @@ Describe 'Complete-DFToolSetup' {
     }
 
     It 'never overwrites a state file it can''t read' {
-        $file = Get-DFToolSetupStatePath
+        $file = Get-DFMachineRecordPath
         New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
         Set-Content -Path $file -Value '{ "other": { "ranAt": "x" ' -NoNewline
-        { Complete-DFToolSetup -Name a } | Should -Throw '*setup-state.json*can''t be read*'
-        { Clear-DFToolSetupState -Name a } | Should -Throw '*setup-state.json*can''t be read*'
+        { Complete-DFToolSetup -Name a } | Should -Throw '*tools.json*can''t be read*'
+        { Clear-DFToolSetupState -Name a } | Should -Throw '*tools.json*can''t be read*'
         Get-Content $file -Raw | Should -Be '{ "other": { "ranAt": "x" '
         Remove-Item $file   # $TestDrive persists across this file's tests
     }

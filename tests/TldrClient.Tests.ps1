@@ -14,7 +14,7 @@ BeforeAll {
 Describe 'tldr-client role' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'tealdeer'), (Join-Path $Env:XDG_CONFIG_HOME 'tlrc') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'tealdeer'), (Join-Path $Env:XDG_CONFIG_HOME 'tlrc') -Recurse -Force -ErrorAction Ignore
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }
     }

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 7f1f3a9d9340e3e715200383b022837bc7163836efcebf6c73a98d09fa2ddfb8
+# sources-sha256: c2d1df30999f4268573d36778a1d93848f165eae02bbb7268f7a28f98b0df332
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -341,94 +341,38 @@ function Get-DFDesktopEnvNote {
     Get-DFDesktopPathNote -Tool $Tool
 }
 
-function Get-DFDesktopEnvStatePath {
-    <#
-    .SYNOPSIS
-        What DotForge wrote to the user environment: $XDG_STATE_HOME\dotforge\desktop-env.json.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    Join-Path (Get-DFXdgPath State) 'dotforge' 'desktop-env.json'
-}
-
 function Read-DFDesktopEnvState {
     <#
     .SYNOPSIS
-        Reads what DotForge wrote to the user environment: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
+        Reads what DotForge wrote to the user environment, from the machine record: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
     .DESCRIPTION
-        A missing file is an empty state. A file that can't be read returns
-        $null (the reason goes to the verbose stream): callers then write and
-        remove nothing, and each says why in its own words. The file holds
-        "vars" and "path" sections; the older flat file (every key a variable)
-        reads as Vars. A file naming "vars" or "path" (any case) that isn't a
-        valid sectioned file is unreadable, never read as flat: its sections
-        would turn into variables.
+        $null, without a message, when the record can't be read: callers then
+        write and remove nothing, and say why (Get-DFMachineRecordError).
     .OUTPUTS
         System.Management.Automation.PSCustomObject with Vars and Path hashtables, or $null.
     #>
     [CmdletBinding()]
     param()
-    $path = Get-DFDesktopEnvStatePath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return [pscustomobject]@{ Vars = @{}; Path = @{} } }
-    try {
-        $data = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ($data -isnot [System.Collections.IDictionary]) { throw 'it holds no JSON object' }
-    } catch {
-        Write-Verbose "DotForge: $path can't be read: $($_.Exception.Message)"
-        return $null
-    }
-    if (-not @($data.Keys | Where-Object { $_ -in 'vars', 'path' })) {
-        return [pscustomobject]@{ Vars = ConvertTo-DFDesktopEnvRecordTable $data; Path = @{} }
-    }
-    $sections = @{}
-    foreach ($name in $data.Keys) {
-        $section = $data[$name]
-        $isRecordTable = $section -is [System.Collections.IDictionary] -and
-            -not @($section.Values | Where-Object { $_ -isnot [System.Collections.IDictionary] })
-        if ($name -notin 'vars', 'path' -or $sections.ContainsKey($name) -or -not $isRecordTable) {
-            Write-Verbose "DotForge: $path can't be read: it isn't a valid file of vars and path sections"
-            return $null
-        }
-        $sections[$name] = $section
-    }
-    [pscustomobject]@{ Vars = ConvertTo-DFDesktopEnvRecordTable $sections['vars']; Path = ConvertTo-DFDesktopEnvRecordTable $sections['path'] }
-}
-
-function ConvertTo-DFDesktopEnvRecordTable {
-    <#
-    .SYNOPSIS
-        Turns one parsed state section (key -> object) into a hashtable of key -> pscustomobject.
-    .PARAMETER Section
-        The parsed section; $null for a section the file doesn't hold.
-    .OUTPUTS
-        System.Collections.Hashtable.
-    #>
-    [CmdletBinding()]
-    [OutputType([hashtable])]
-    param($Section)
-    $table = @{}
-    if ($Section -is [System.Collections.IDictionary]) {
-        foreach ($name in @($Section.Keys)) { $table[$name] = [pscustomobject]$Section[$name] }
-    }
-    $table
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { return $null }
+    Get-DFRecordDesktop -Tools $tools
 }
 
 function Save-DFDesktopEnvState {
     <#
     .SYNOPSIS
-        Writes what DotForge wrote to the user environment, atomically, as "vars" and "path" sections.
+        Records what DotForge wrote to the user environment in the machine record, keeping everything else in it.
     .PARAMETER State
         Read-DFDesktopEnvState's object: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
     .OUTPUTS
-        None.
+        None. Throws, and writes nothing, when the record can't be read.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$State)
-    $document = [ordered]@{ vars = $State.Vars; path = $State.Path }
-    Write-DFFileAtomic -Path (Get-DFDesktopEnvStatePath) -Value ($document | ConvertTo-Json -Depth 5)
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        Set-DFRecordDesktop -Tools $Tools -State $State
+    }
 }
 
 function Remove-DFDesktopEnvSet {
@@ -1263,6 +1207,589 @@ function Test-DFInteractiveHost {
     [Environment]::UserInteractive -and $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected
 }
 
+# ---- Shared/DFMachineRecord.Import.ps1
+#Requires -Version 7.2
+
+# Moves the three state files DotForge wrote before tools.json into it, once:
+# ownership.json, setup-state.json and desktop-env.json. Nothing else reads them.
+
+function Get-DFOldStateFile {
+    <#
+    .SYNOPSIS
+        The older state files that exist.
+    .OUTPUTS
+        System.String per file.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $folder = Split-Path (Get-DFMachineRecordPath) -Parent
+    foreach ($name in 'ownership.json', 'setup-state.json', 'desktop-env.json') {
+        $path = Join-Path $folder $name
+        if ([IO.File]::Exists($path)) { $path }
+    }
+}
+
+function Read-DFOldStateFile {
+    <#
+    .SYNOPSIS
+        Parses one older state file; throws when it isn't a JSON object of objects.
+    .PARAMETER Path
+        The file.
+    .OUTPUTS
+        System.Collections.Hashtable: key -> pscustomobject; for desktop-env.json, an object with Vars and Path.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $data = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    if ($data -isnot [System.Collections.IDictionary]) { throw 'it holds no JSON object' }
+    if ((Split-Path $Path -Leaf) -ne 'desktop-env.json') { return ConvertTo-DFOldStateTable $data }
+    # The first desktop-env.json was flat: every key a variable. One that names vars or path is
+    # sectioned, and anything else in it means it's damaged, never a variable of that name.
+    if (-not @($data.Keys | Where-Object { $_ -in 'vars', 'path' })) { return [pscustomobject]@{ Vars = ConvertTo-DFOldStateTable $data; Path = @{} } }
+    $sections = @{}
+    foreach ($name in $data.Keys) {
+        if ($name -notin 'vars', 'path' -or $sections.ContainsKey($name)) { throw "it isn't a valid file of vars and path sections" }
+        $sections[$name] = ConvertTo-DFOldStateTable $data[$name]
+    }
+    [pscustomobject]@{ Vars = $sections['vars'] ?? @{}; Path = $sections['path'] ?? @{} }
+}
+
+function ConvertTo-DFOldStateTable {
+    <#
+    .SYNOPSIS
+        Turns a parsed object of objects into a case-insensitive table; throws when a value isn't an object.
+    .PARAMETER Section
+        The parsed object.
+    .OUTPUTS
+        System.Collections.Hashtable: key -> pscustomobject.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([AllowNull()]$Section)
+    if ($Section -isnot [System.Collections.IDictionary]) { throw 'one of its sections is no JSON object' }
+    $table = @{}
+    foreach ($key in @($Section.Keys)) {
+        if ($Section[$key] -isnot [System.Collections.IDictionary]) { throw "its entry for $key is no JSON object" }
+        $table[$key] = [pscustomobject]$Section[$key]
+    }
+    $table
+}
+
+function Import-DFOldStateFile {
+    <#
+    .SYNOPSIS
+        Builds tools.json from the older state files and renames them to *.migrated. All or nothing. Call it inside Invoke-DFMachineRecordLock.
+    .DESCRIPTION
+        When one can't be read, nothing is written or renamed, and the result
+        names it; the next read tries again. A file is renamed only once
+        tools.json is on disk. With -WhatIf in effect nothing changes.
+    .OUTPUTS
+        New-DFMachineRecordState's object.
+    #>
+    [CmdletBinding()]
+    param()
+    $files = @(Get-DFOldStateFile)
+    $tools = @{}
+    foreach ($file in $files) {
+        try { $old = Read-DFOldStateFile -Path $file }
+        catch { return New-DFMachineRecordState -File $file -Reason $_.Exception.Message }
+        switch (Split-Path $file -Leaf) {
+            'ownership.json' { foreach ($name in $old.Keys) { Set-DFEntryOwnership -Entry (Get-DFMachineRecordEntry -Tools $tools -Name $name) -Ownership $old[$name] } }
+            'setup-state.json' { foreach ($name in $old.Keys) { Set-DFEntrySetup -Entry (Get-DFMachineRecordEntry -Tools $tools -Name $name) -Setup $old[$name] } }
+            'desktop-env.json' { Set-DFRecordDesktop -Tools $tools -State $old }
+        }
+    }
+    if ($files -and -not $WhatIfPreference) {
+        Write-DFMachineRecord -Tools $tools
+        foreach ($file in $files) {
+            try { [IO.File]::Move($file, "$file.migrated", $true) }
+            catch { Write-Verbose "DotForge: $file was imported but couldn't be renamed ($($_.Exception.Message)); it is no longer read." }
+        }
+    }
+    New-DFMachineRecordState -Tools $tools
+}
+
+# ---- Shared/DFMachineRecord.ps1
+#Requires -Version 7.2
+
+# The machine record: what DotForge decided and did for each tool on this machine, in one file,
+# $XDG_STATE_HOME\dotforge\tools.json. (A "tool record" is a Tools/*.json file; this is not one.)
+# Stateless apart from a cache of the parsed file, keyed by its path and time.
+# See docs/superpowers/specs/2026-12-24-tool-setup-design.md.
+
+$script:DFMachineRecordCache = $null
+$script:DFMachineRecordStamp = ''
+
+function Get-DFMachineRecordPath {
+    <#
+    .SYNOPSIS
+        The machine record's path: $XDG_STATE_HOME\dotforge\tools.json.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    Join-Path (Get-DFXdgPath State) 'dotforge' 'tools.json'
+}
+
+function Get-DFMachineId {
+    <#
+    .SYNOPSIS
+        A short hash naming this installation of the operating system, or $null when it has no ID.
+    .DESCRIPTION
+        From Windows' MachineGuid (new after a reinstall, unlike the computer
+        name) or /etc/machine-id. Hashed, so the ID itself is never stored.
+    .OUTPUTS
+        System.String, or $null.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $id = if ($IsWindows) {
+        [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography', 'MachineGuid', $null)
+    } elseif (Test-Path -LiteralPath '/etc/machine-id') { Get-Content -LiteralPath '/etc/machine-id' -TotalCount 1 }
+    if (-not $id) { return $null }
+    $hash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("DotForge:$id"))
+    [Convert]::ToHexString($hash).Substring(0, 16).ToLowerInvariant()
+}
+
+function New-DFMachineRecordState {
+    <#
+    .SYNOPSIS
+        The result of reading the machine record: its tools, or why it can't be used.
+    .PARAMETER Tools
+        Tool name -> entry; $null when the record can't be used.
+    .PARAMETER File
+        The file at fault, when it can't be used.
+    .PARAMETER Reason
+        Why it can't be used.
+    .PARAMETER Foreign
+        The record was written on another machine.
+    .OUTPUTS
+        pscustomobject: Tools, File, Reason, Foreign.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][hashtable]$Tools, [string]$File, [string]$Reason, [switch]$Foreign)
+    [pscustomobject]@{ Tools = $Tools; File = $File; Reason = $Reason; Foreign = [bool]$Foreign }
+}
+
+function Read-DFMachineRecordFile {
+    <#
+    .SYNOPSIS
+        Parses tools.json as it is: no migration, no lock, no change on disk.
+    .OUTPUTS
+        New-DFMachineRecordState's object. A missing file has no tools.
+    #>
+    [CmdletBinding()]
+    param()
+    $path = Get-DFMachineRecordPath
+    if (-not [IO.File]::Exists($path)) { return New-DFMachineRecordState -Tools @{} }
+    try {
+        $data = [IO.File]::ReadAllText($path) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        if ($data -isnot [System.Collections.IDictionary] -or $data['tools'] -isnot [System.Collections.IDictionary]) { throw 'it holds no tools object' }
+        if ($data['schema'] -ne 1) { throw "its schema is $($data['schema']); this DotForge reads 1" }
+        $tools = @{}
+        foreach ($name in @($data['tools'].Keys)) {
+            if ($data['tools'][$name] -isnot [System.Collections.IDictionary]) { throw "its entry for $name isn't an object" }
+            $tools[$name] = $data['tools'][$name]
+        }
+    } catch {
+        return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
+    }
+    $machine = Get-DFMachineId
+    New-DFMachineRecordState -Tools $tools -Foreign:($machine -and $data['machine'] -and $data['machine'] -ne $machine)
+}
+
+function Invoke-DFMachineRecordLock {
+    <#
+    .SYNOPSIS
+        Runs a scriptblock while no other shell reads, changes and writes the machine record.
+    .DESCRIPTION
+        Holds tools.lock open unshared. A file and not a named mutex: an
+        elevated shell's mutex can refuse a normal one. The empty file stays.
+        Not re-entrant: the scriptblock must not take the lock again.
+    .PARAMETER Action
+        What to run.
+    .PARAMETER TimeoutMilliseconds
+        How long to wait for another shell before throwing.
+    .OUTPUTS
+        What Action returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Action, [int]$TimeoutMilliseconds = 5000)
+    $lockPath = [IO.Path]::ChangeExtension((Get-DFMachineRecordPath), '.lock')
+    $null = [IO.Directory]::CreateDirectory((Split-Path $lockPath -Parent))
+    $waited = [Diagnostics.Stopwatch]::StartNew()
+    $lock = $null
+    while (-not $lock) {
+        try { $lock = [IO.FileStream]::new($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+        catch [IO.IOException] {
+            if ($waited.ElapsedMilliseconds -ge $TimeoutMilliseconds) { throw "another shell is still changing $(Get-DFMachineRecordPath)" }
+            Start-Sleep -Milliseconds 20
+        }
+    }
+    try { & $Action } finally { $lock.Dispose() }
+}
+
+function Initialize-DFMachineRecord {
+    <#
+    .SYNOPSIS
+        Reads the machine record, first importing the three older files or setting aside another machine's record. Call it inside Invoke-DFMachineRecordLock.
+    .DESCRIPTION
+        With -WhatIf in effect nothing on disk changes: the result is what the
+        record would be.
+    .OUTPUTS
+        New-DFMachineRecordState's object.
+    #>
+    [CmdletBinding()]
+    param()
+    $path = Get-DFMachineRecordPath
+    if (-not [IO.File]::Exists($path)) { return Import-DFOldStateFile }
+    $state = Read-DFMachineRecordFile
+    if (-not $state.Foreign) { return $state }
+    if (-not $WhatIfPreference) {
+        $aside = [IO.Path]::ChangeExtension($path, ".$([DateTime]::Now.ToString('yyyyMMdd-HHmmss')).json")
+        [IO.File]::Move($path, $aside)
+        Write-Warning "DotForge: $path was written on another machine, so it was set aside as $aside. Tools are set up again here."
+    }
+    New-DFMachineRecordState -Tools @{}
+}
+
+function Get-DFMachineRecordState {
+    <#
+    .SYNOPSIS
+        The machine record's tools, or why it can't be used. Never throws; parses the file once while it doesn't change.
+    .DESCRIPTION
+        The entries are shared with later calls: read them, never change them.
+        Update-DFMachineRecord changes them.
+    .OUTPUTS
+        New-DFMachineRecordState's object.
+    #>
+    [CmdletBinding()]
+    param()
+    $path = Get-DFMachineRecordPath
+    # .NET calls, not cmdlets, here and in Read-DFMachineRecordFile: every load runs them.
+    $exists = [IO.File]::Exists($path)
+    $stamp = "$path|$([IO.File]::GetLastWriteTimeUtc($path).Ticks)"
+    if ($exists -and $script:DFMachineRecordStamp -eq $stamp) { return $script:DFMachineRecordCache }
+    try {
+        $state = if ($exists) { Read-DFMachineRecordFile }
+                 elseif (@(Get-DFOldStateFile)) { $null }
+                 else { New-DFMachineRecordState -Tools @{} }
+        if (-not $state -or $state.Foreign) { return Invoke-DFMachineRecordLock { Initialize-DFMachineRecord } }
+    } catch {
+        return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
+    }
+    if ($exists -and $null -ne $state.Tools) {
+        $script:DFMachineRecordCache = $state
+        $script:DFMachineRecordStamp = $stamp
+    }
+    $state
+}
+
+function Get-DFMachineRecordError {
+    <#
+    .SYNOPSIS
+        Why the machine record can't be used: "<file> can't be read (<reason>)". One wording for every warning and error.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $state = Get-DFMachineRecordState
+    "$($state.File) can't be read ($($state.Reason))"
+}
+
+function Write-DFMachineRecord {
+    <#
+    .SYNOPSIS
+        Writes tools.json atomically, leaving out entries that say nothing. Call it inside Invoke-DFMachineRecordLock.
+    .PARAMETER Tools
+        Tool name -> entry.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools)
+    $sorted = [ordered]@{}
+    foreach ($name in @($Tools.Keys | Sort-Object)) {
+        $entry = $Tools[$name]
+        if (@($entry.Keys | Where-Object { $_ -notin 'artifacts', 'notes' -or @($entry[$_]).Count })) { $sorted[$name] = $entry }
+    }
+    $document = [ordered]@{ schema = 1; machine = Get-DFMachineId; tools = $sorted }
+    Write-DFFileAtomic -Path (Get-DFMachineRecordPath) -Value ($document | ConvertTo-Json -Depth 12) -ErrorAction Stop
+    $script:DFMachineRecordStamp = ''
+}
+
+function Update-DFMachineRecord {
+    <#
+    .SYNOPSIS
+        Changes the machine record: reads it as it is now, runs Change on its tools and writes the result, with no other shell in between.
+    .PARAMETER Change
+        A scriptblock called with one argument, the hashtable of tool name -> entry, which it edits in place.
+    .OUTPUTS
+        None. Throws, and writes nothing, when the record can't be read.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Change)
+    Invoke-DFMachineRecordLock {
+        $current = Initialize-DFMachineRecord
+        if ($null -eq $current.Tools) { throw "$($current.File) can't be read ($($current.Reason))" }
+        $null = & $Change $current.Tools
+        Write-DFMachineRecord -Tools $current.Tools
+    }
+}
+
+function Get-DFMachineRecordEntry {
+    <#
+    .SYNOPSIS
+        A tool's entry for a change, created empty when it has none.
+    .PARAMETER Tools
+        The table Update-DFMachineRecord passes to its scriptblock.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        System.Collections.IDictionary.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools, [Parameter(Mandatory)][AllowEmptyString()][string]$Name)
+    if (-not $Tools.ContainsKey($Name)) { $Tools[$Name] = [ordered]@{} }
+    $Tools[$Name]
+}
+
+function Set-DFMachineRecordArtifact {
+    <#
+    .SYNOPSIS
+        Replaces an entry's artifacts of one group, keeping the others.
+    .PARAMETER Entry
+        The tool's entry.
+    .PARAMETER Group
+        Link, Desktop, or Setup (every other type).
+    .PARAMETER Artifact
+        The group's new artifacts; none removes them.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
+        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Setup')][string]$Group,
+        [AllowEmptyCollection()][object[]]$Artifact = @()
+    )
+    $others = @($Entry['artifacts'] | Where-Object { $_ -and (Get-DFArtifactGroup -Type $_['type']) -ne $Group })
+    $Entry['artifacts'] = @($others + @($Artifact))
+}
+
+function Get-DFArtifactGroup {
+    <#
+    .SYNOPSIS
+        Which part of DotForge owns an artifact type: Link, Desktop or Setup.
+    .PARAMETER Type
+        The artifact's type.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][string]$Type)
+    switch ($Type) {
+        'link' { 'Link' }
+        { $_ -in 'desktopVariable', 'desktopPath' } { 'Desktop' }
+        default { 'Setup' }
+    }
+}
+
+# ---- Shared/DFMachineRecord.Views.ps1
+#Requires -Version 7.2
+
+# How the ownership, setup and desktop code see the machine record (DFMachineRecord.ps1): each
+# converts its own objects to and from an entry's fields and typed artifacts, and nothing else does.
+
+function Set-DFEntryOwnership {
+    <#
+    .SYNOPSIS
+        Writes an ownership object (since, how, links) into a machine record entry; $null removes it.
+    .PARAMETER Entry
+        The tool's entry.
+    .PARAMETER Ownership
+        The ownership object, or $null.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowNull()][pscustomobject]$Ownership)
+    if (-not $Ownership) {
+        foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $Entry.Remove($field) }
+        Set-DFMachineRecordArtifact -Entry $Entry -Group Link
+        return
+    }
+    # Older versions also wrote how 'move' and 'adopt': both ended in the XDG folders, like 'clean'.
+    $Entry['choice'] = if ($Ownership.PSObject.Properties['how']?.Value -eq 'linked') { 'Follow' } else { 'Fresh' }
+    if (-not $Entry['chosenBy']) { $Entry['chosenBy'] = 'default' }
+    $Entry['chosenAt'] = $Ownership.PSObject.Properties['since']?.Value
+    $links = foreach ($link in @($Ownership.PSObject.Properties['links']?.Value)) {
+        if ($link) { [ordered]@{ type = 'link'; key = $link.key; path = $link.path; target = $link.target; made = [bool]$link.made } }
+    }
+    Set-DFMachineRecordArtifact -Entry $Entry -Group Link -Artifact @($links)
+}
+
+function Get-DFEntryOwnership {
+    <#
+    .SYNOPSIS
+        An entry's ownership object: since, how (clean or linked) and, when linked, links. Nothing when it has no choice.
+    .PARAMETER Entry
+        The tool's entry.
+    .OUTPUTS
+        pscustomobject, or nothing.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    if (-not $Entry['choice']) { return }
+    if ($Entry['choice'] -ne 'Follow') { return [pscustomobject]@{ since = $Entry['chosenAt']; how = 'clean' } }
+    $links = @(foreach ($artifact in @($Entry['artifacts'])) {
+        if ($artifact -and $artifact['type'] -eq 'link') {
+            [pscustomobject]@{ key = $artifact['key']; path = $artifact['path']; target = $artifact['target']; made = $artifact['made'] }
+        }
+    })
+    [pscustomobject]@{ since = $Entry['chosenAt']; how = 'linked'; links = $links }
+}
+
+function ConvertTo-DFSetupArtifact {
+    <#
+    .SYNOPSIS
+        Turns a setup action into a typed artifact: seed, gitInclude, or setupAction for one DotForge doesn't know.
+    .PARAMETER Action
+        An action as Complete-DFToolSetup takes it (hashtable or object).
+    .OUTPUTS
+        System.Collections.Specialized.OrderedDictionary.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)]$Action)
+    $fields = [ordered]@{}
+    if ($Action -is [System.Collections.IDictionary]) { foreach ($key in $Action.Keys) { $fields["$key"] = $Action[$key] } }
+    elseif ($Action -is [System.Management.Automation.PSCustomObject]) { foreach ($property in $Action.PSObject.Properties) { $fields[$property.Name] = $property.Value } }
+    $type = switch ($fields['type']) { 'seedConfig' { 'seed' } 'gitConfigInclude' { 'gitInclude' } }
+    if (-not $type) { return [ordered]@{ type = 'setupAction'; action = $Action } }
+    $fields['type'] = $type
+    $fields
+}
+
+function ConvertFrom-DFSetupArtifact {
+    <#
+    .SYNOPSIS
+        Turns a setup artifact back into the action it was made from.
+    .PARAMETER Artifact
+        A seed, gitInclude or setupAction artifact.
+    .OUTPUTS
+        pscustomobject; for a setupAction artifact whose action wasn't an object, that value.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Artifact)
+    if ($Artifact['type'] -eq 'setupAction') {
+        if ($Artifact['action'] -is [System.Collections.IDictionary]) { return [pscustomobject]$Artifact['action'] }
+        return $Artifact['action']
+    }
+    $fields = [ordered]@{}
+    foreach ($key in $Artifact.Keys) { $fields[$key] = $Artifact[$key] }
+    $fields['type'] = if ($Artifact['type'] -eq 'seed') { 'seedConfig' } else { 'gitConfigInclude' }
+    [pscustomobject]$fields
+}
+
+function Set-DFEntrySetup {
+    <#
+    .SYNOPSIS
+        Writes a setup object (ranAt, actions, notes) into a machine record entry; $null removes it.
+    .PARAMETER Entry
+        The tool's entry.
+    .PARAMETER Setup
+        The setup object, or $null.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowNull()][pscustomobject]$Setup)
+    if (-not $Setup) {
+        foreach ($field in 'setupAt', 'notes') { $Entry.Remove($field) }
+        Set-DFMachineRecordArtifact -Entry $Entry -Group Setup
+        return
+    }
+    # The field's presence says setup ran, so it is never empty.
+    $Entry['setupAt'] = $Setup.PSObject.Properties['ranAt']?.Value ?? 'unknown'
+    $Entry['notes'] = @(@($Setup.PSObject.Properties['notes']?.Value) | Where-Object { $_ })
+    $actions = @(@($Setup.PSObject.Properties['actions']?.Value) | Where-Object { $null -ne $_ })
+    Set-DFMachineRecordArtifact -Entry $Entry -Group Setup -Artifact @($actions | ForEach-Object { ConvertTo-DFSetupArtifact -Action $_ })
+}
+
+function Get-DFEntrySetup {
+    <#
+    .SYNOPSIS
+        An entry's setup object: ranAt, actions and notes. Nothing when setup hasn't run.
+    .PARAMETER Entry
+        The tool's entry.
+    .OUTPUTS
+        pscustomobject, or nothing.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    if (-not $Entry['setupAt']) { return }
+    $actions = @(foreach ($artifact in @($Entry['artifacts'])) {
+        if ($artifact -and (Get-DFArtifactGroup -Type $artifact['type']) -eq 'Setup') { ConvertFrom-DFSetupArtifact -Artifact $artifact }
+    })
+    [pscustomobject]@{ ranAt = $Entry['setupAt']; actions = $actions; notes = @($Entry['notes'] | Where-Object { $_ }) }
+}
+
+function Set-DFRecordDesktop {
+    <#
+    .SYNOPSIS
+        Replaces every desktop artifact in the machine record with what a desktop state holds.
+    .PARAMETER Tools
+        The table Update-DFMachineRecord passes to its scriptblock.
+    .PARAMETER State
+        Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools, [Parameter(Mandatory)][pscustomobject]$State)
+    $byTool = @{}
+    foreach ($name in @($State.Vars.Keys | Sort-Object)) {
+        $item = $State.Vars[$name]
+        $byTool["$($item.tool)"] = @($byTool["$($item.tool)"]) + [ordered]@{ type = 'desktopVariable'; name = $name; value = $item.value; since = $item.since }
+    }
+    foreach ($folder in @($State.Path.Keys | Sort-Object)) {
+        $item = $State.Path[$folder]
+        $byTool["$($item.tool)"] = @($byTool["$($item.tool)"]) + [ordered]@{ type = 'desktopPath'; entry = $folder; since = $item.since }
+    }
+    foreach ($name in @(@($Tools.Keys) + @($byTool.Keys) | Select-Object -Unique)) {
+        Set-DFMachineRecordArtifact -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $name) -Group Desktop -Artifact @($byTool[$name] | Where-Object { $_ })
+    }
+}
+
+function Get-DFRecordDesktop {
+    <#
+    .SYNOPSIS
+        The desktop state the machine record holds: Vars and Path, keyed by variable and folder.
+    .PARAMETER Tools
+        Tool name -> entry.
+    .OUTPUTS
+        pscustomobject: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools)
+    $state = [pscustomobject]@{ Vars = @{}; Path = @{} }
+    foreach ($name in $Tools.Keys) {
+        foreach ($artifact in @($Tools[$name]['artifacts'])) {
+            if (-not $artifact) { continue }
+            if ($artifact['type'] -eq 'desktopVariable') { $state.Vars[$artifact['name']] = [pscustomobject]@{ tool = $name; value = $artifact['value']; since = $artifact['since'] } }
+            elseif ($artifact['type'] -eq 'desktopPath') { $state.Path[$artifact['entry']] = [pscustomobject]@{ tool = $name; since = $artifact['since'] } }
+        }
+    }
+    $state
+}
+
 # ---- Shared/DFToolLink.ps1
 #Requires -Version 7.2
 
@@ -1510,59 +2037,39 @@ function Test-DFPathHasContent {
     [bool](Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction Ignore | Select-Object -First 1)
 }
 
-function Get-DFToolOwnershipPath {
-    <#
-    .SYNOPSIS
-        The ownership state file: $XDG_STATE_HOME\dotforge\ownership.json.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    Join-Path (Get-DFXdgPath State) 'dotforge' 'ownership.json'
-}
 
 function Read-DFToolOwnership {
     <#
     .SYNOPSIS
-        Reads which tools DotForge owns the config of, keyed by tool name.
+        Reads which tools DotForge owns the config of, keyed by tool name, from the machine record.
     .DESCRIPTION
-        A missing file is an empty table. A file that can't be read (in use,
-        no access) or isn't a JSON object warns and returns $null: callers
-        then record nothing, so the file is never overwritten with less than
-        it held.
+        $null, without a message, when the record can't be read: callers then
+        record nothing and say why (Get-DFMachineRecordError).
     .OUTPUTS
-        System.Collections.Hashtable (name -> entry with since, how and an
-        optional pending list), or $null.
+        System.Collections.Hashtable (name -> entry with since, how and, when
+        linked, links), or $null.
     #>
     [CmdletBinding()]
     param()
-    $path = Get-DFToolOwnershipPath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @{} }
-    try {
-        $data = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ($data -isnot [System.Collections.IDictionary]) { throw 'it holds no JSON object' }
-    } catch {
-        Write-Warning "DotForge: $path can't be read ($($_.Exception.Message)), so tool ownership can't be read or recorded. Fix or delete it."
-        return $null
-    }
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { return $null }
     $table = @{}
-    foreach ($name in @($data.Keys)) { $table[$name] = [pscustomobject]$data[$name] }
+    foreach ($name in $tools.Keys) {
+        $entry = Get-DFEntryOwnership -Entry $tools[$name]
+        if ($entry) { $table[$name] = $entry }
+    }
     $table
 }
 
 function Save-DFToolOwnership {
     <#
     .SYNOPSIS
-        Writes the ownership table atomically; with -Name, merges only those tools' entries into the file as it is now.
+        Writes the named tools' ownership to the machine record as it is now, keeping everything else in it.
     .DESCRIPTION
         Two shells can load at once, and Resolve-DFToolConflict can run while a
-        shell loads. With -Name, the file is read again just before writing and
-        only the named tools' entries are taken from Ownership (a name missing
-        from it is removed), so another shell's records are kept. A file that
-        can't be read then is left alone. Without -Name, Ownership replaces the
-        whole file.
+        shell loads. Only the named tools' ownership is taken from Ownership (a
+        name missing from it is removed), so another shell's records are kept.
+        Throws, and writes nothing, when the record can't be read.
     .PARAMETER Ownership
         Tool name -> entry.
     .PARAMETER Name
@@ -1573,18 +2080,16 @@ function Save-DFToolOwnership {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Ownership,
-        [string[]]$Name
+        [Parameter(Mandatory)][string[]]$Name
     )
-    $table = $Ownership
-    if ($PSBoundParameters.ContainsKey('Name')) {
-        $table = Read-DFToolOwnership
-        if ($null -eq $table) { return }
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
         foreach ($toolName in $Name) {
-            if ($Ownership.ContainsKey($toolName)) { $table[$toolName] = $Ownership[$toolName] } else { $table.Remove($toolName) }
+            Set-DFEntryOwnership -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $toolName) -Ownership $Ownership[$toolName]
         }
     }
-    Write-DFFileAtomic -Path (Get-DFToolOwnershipPath) -Value ($table | ConvertTo-Json -Depth 10)
 }
+
 function Find-DFToolConflict {
     <#
     .SYNOPSIS
@@ -6963,67 +7468,45 @@ function Get-DFToolDependent {
 # ---- Private/Get-DFToolSetupState.ps1
 #Requires -Version 7.2
 
-function Get-DFToolSetupStatePath {
+# Whether this session has already warned that the machine record can't be read.
+$script:DFMachineRecordWarned = $false
+
+function Write-DFMachineRecordWarning {
     <#
     .SYNOPSIS
-        Returns the persisted tool-setup state file path.
-    .DESCRIPTION
-        Centralizes the XDG state location shared by Get-DFToolSetupState and
-        Complete-DFToolSetup.
+        Warns, once per session, that the machine record can't be read and what doesn't happen until it can.
     .OUTPUTS
-        System.String — $XDG_STATE_HOME\dotforge\setup-state.json.
+        None.
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param()
-
-    Join-Path (Get-DFXdgPath State) 'dotforge' 'setup-state.json'
-}
-
-# Whether this session has already warned that the setup record can't be read.
-$script:DFSetupStateWarned = $false
-
-function Get-DFToolSetupStateError {
-    <#
-    .SYNOPSIS
-        The message for a setup record that can't be read: one wording for the warning and the errors.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    "$(Get-DFToolSetupStatePath) can't be read, so DotForge can't tell which tools' one-time setup already ran. Fix the file, or delete it to run every setup again"
+    if ($script:DFMachineRecordWarned) { return }
+    $script:DFMachineRecordWarned = $true
+    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then no setup runs and nothing is linked or recorded. Fix the file, or delete it to set every tool up again."
 }
 
 function Read-DFToolSetupState {
     <#
     .SYNOPSIS
-        Reads the persisted one-time tool-setup state, or $null when the file can't be used.
+        Reads which tools' one-time setup ran, from the machine record, or $null when it can't be read.
     .DESCRIPTION
-        A missing file is an empty object: no tool has run setup. A file that
-        can't be read (in use, no access), is empty or holds no JSON object
-        returns $null, so a caller that decides whether to run setup, or that
-        writes the file, never takes a damaged record for a new machine.
-        Never throws.
+        $null and not an empty object, so a caller that decides whether to run
+        setup never takes a damaged record for a new machine. Never throws.
     .OUTPUTS
-        [PSCustomObject] keyed by tool name; each value has .ranAt (string),
-        .actions (object[]) and .notes. $null when the file can't be used.
+        [PSCustomObject] keyed by tool name; each value has .ranAt, .actions
+        (object[]) and .notes. $null when the record can't be read.
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param()
-
-    $stateFile = Get-DFToolSetupStatePath
-    if (-not (Test-Path -LiteralPath $stateFile -PathType Leaf)) { return [PSCustomObject]@{} }
-    try {
-        $state = Get-Content -LiteralPath $stateFile -Raw -ErrorAction Stop | ConvertFrom-Json -NoEnumerate -ErrorAction Stop
-        if ($state -isnot [System.Management.Automation.PSCustomObject]) { throw 'it holds no JSON object' }
-        $state
-    } catch {
-        Write-Verbose "DotForge: $stateFile can't be read: $($_.Exception.Message)"
-        $null
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { return $null }
+    $setups = [ordered]@{}
+    foreach ($name in $tools.Keys) {
+        $setup = Get-DFEntrySetup -Entry $tools[$name]
+        if ($setup) { $setups[$name] = $setup }
     }
+    [PSCustomObject]$setups
 }
 
 function Get-DFToolSetupState {
@@ -7032,8 +7515,7 @@ function Get-DFToolSetupState {
         Reads the persisted one-time tool-setup state for display: a file that can't be used counts as empty.
     .DESCRIPTION
         For callers that only show what setup did. One that decides whether to
-        run setup, or that writes the file, calls Read-DFToolSetupState and
-        handles $null. See docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
+        run setup calls Read-DFToolSetupState and handles $null. See docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
     .OUTPUTS
         [PSCustomObject] keyed by tool name; an empty object when nothing is recorded.
     #>
@@ -7055,12 +7537,10 @@ function Test-DFToolSetupPending {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Name)
-    $state = Read-DFToolSetupState
-    if ($null -ne $state) { return -not $state.PSObject.Properties[$Name] }
-    if (-not $script:DFSetupStateWarned) {
-        $script:DFSetupStateWarned = $true
-        Write-Warning "DotForge: $(Get-DFToolSetupStateError). No setup runs until then."
-    }
+    # The entry itself, not Read-DFToolSetupState's whole view: a load asks once per tool.
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -ne $tools) { return -not ($tools.ContainsKey($Name) -and $tools[$Name]['setupAt']) }
+    Write-DFMachineRecordWarning
     $false
 }
 
@@ -7071,15 +7551,14 @@ function Clear-DFToolSetupState {
     .PARAMETER Name
         The tool.
     .OUTPUTS
-        None.
+        None. Throws, and writes nothing, when the machine record can't be read.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name)
-    $state = Read-DFToolSetupState
-    if ($null -eq $state) { throw "DotForge: $(Get-DFToolSetupStateError)." }
-    if (-not $state.PSObject.Properties[$Name]) { return }
-    $state.PSObject.Properties.Remove($Name)
-    Write-DFFileAtomic -Path (Get-DFToolSetupStatePath) -Value ($state | ConvertTo-Json -Depth 10)
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        if ($Tools.ContainsKey($Name)) { Set-DFEntrySetup -Entry $Tools[$Name] -Setup $null }
+    }
 }
 
 # ---- Private/Get-DFToolTheme.ps1
@@ -9083,6 +9562,7 @@ function Select-DFOwnedRecord {
         [AllowEmptyCollection()][string[]]$Reactivate = @()
     )
     $table = Read-DFToolOwnership
+    if ($null -eq $table) { Write-DFMachineRecordWarning }
     $state = [pscustomobject]@{
         # Unreadable: still check (nothing owned), but never write over the file.
         Table     = if ($null -ne $table) { $table } else { @{} }
@@ -9172,7 +9652,7 @@ function Test-DFToolOwnership {
     $planned = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
     if ($toLink -and -not $State.Readable) {
         # Links can't be recorded, so none are made: an unrecorded link would never be cleaned up.
-        $notes.Add("$(Get-DFToolOwnershipPath) can't be read right now, so DotForge uses your existing data where it is and links it on a later load")
+        $notes.Add("$(Get-DFMachineRecordPath) can't be read right now, so DotForge uses your existing data where it is and links it on a later load")
     } elseif ($toLink) {
         foreach ($link in $planned) { $link.made = New-DFToolLinkFor -Path $link.path -Target $link.target -Notes $notes }
         # A link that failed outright (not one waiting on Developer Mode) is retried next load, unrecorded.
@@ -9285,7 +9765,10 @@ function Complete-DFToolOwnership {
         $State.Table[$name] = [pscustomobject]@{ since = [DateTime]::UtcNow.ToString('o'); how = 'clean' }
         $null = $State.Changed.Add($name)
     }
-    if ($State.Changed.Count) { Save-DFToolOwnership -Ownership $State.Table -Name @($State.Changed) }
+    if (-not $State.Changed.Count) { return }
+    # A record that can't be written never fails a load: the tools are checked again next time.
+    try { Save-DFToolOwnership -Ownership $State.Table -Name @($State.Changed) }
+    catch { Write-Warning "DotForge: couldn't record which tools it set up ($($_.Exception.Message)); it tries again next load." }
 }
 
 function Resolve-DFToolRequirements {
@@ -12268,15 +12751,15 @@ function Complete-DFToolSetup {
     .DESCRIPTION
         Call this from a Tools/<name>.setup.ps1 companion as its own last
         line, only once the script's work has actually succeeded. Merges an
-        entry for -Name into the persisted state file at
-        $XDG_STATE_HOME/dotforge/setup-state.json, recording the UTC time it
+        entry for -Name into the machine record,
+        $XDG_STATE_HOME/dotforge/tools.json, recording the UTC time it
         ran and an opaque -Actions record whose shape the calling tool
         defines -- DotForge core never interprets it.
 
         Register-DFTool checks this state before dot-sourcing a tool's
         Tools/<name>.setup.ps1 again, so once an entry exists for a tool, its
         setup script is skipped on every future Register-DFTool call --
-        forever, until the state file is deleted or the entry is removed.
+        forever, until the record is deleted or the entry is removed.
         Notes added with Add-DFToolSetupNote (or declared in setup.notes) are
         recorded with it and printed once at the end of the load. See
         docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
@@ -12299,7 +12782,7 @@ function Complete-DFToolSetup {
 
         Records that mdv's setup ran, with no actions to report.
     .OUTPUTS
-        None. Writes $XDG_STATE_HOME\dotforge\setup-state.json (atomically,
+        None. Writes $XDG_STATE_HOME\dotforge\tools.json (atomically,
         through a temp file). Throws, and writes nothing, when that file
         exists but can't be read.
     .LINK
@@ -12311,18 +12794,15 @@ function Complete-DFToolSetup {
         [object[]]$Actions = @()
     )
 
-    $state = Read-DFToolSetupState
-    # Never write over a record that can't be read: it holds the other tools' entries.
-    if ($null -eq $state) { throw "DotForge: $(Get-DFToolSetupStateError)." }
-    $entry = [PSCustomObject]@{
+    $setup = [PSCustomObject]@{
         ranAt   = (Get-Date).ToUniversalTime().ToString('o')
         actions = @(@(Get-DFPendingSeedAction -Name $Name) + @($Actions))
         notes   = [string[]]@(Get-DFPendingSetupNote -Name $Name)
     }
-    $state | Add-Member -MemberType NoteProperty -Name $Name -Value $entry -Force
-
-    $stateFile = Get-DFToolSetupStatePath
-    Write-DFFileAtomic -Path $stateFile -Value ($state | ConvertTo-Json -Depth 10)
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        Set-DFEntrySetup -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $Name) -Setup $setup
+    }
     Clear-DFPendingSeedAction -Name $Name
     Publish-DFSetupNote -Name $Name
 }
@@ -13316,7 +13796,7 @@ function Invoke-DFToolSetup {
         return
     }
     # Checked before anything changes: the record of the other tools' setups must survive.
-    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFToolSetupStateError)."; return }
+    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFMachineRecordError). Fix the file, or delete it to set every tool up again."; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $tool = (Import-DFToolDb -Name $Name @pathArgs)[$Name]
     $toolsDir = ConvertTo-DFPath $(if ($ToolsPath) { $ToolsPath } else { Join-Path $PSScriptRoot '../Tools' })
@@ -13574,7 +14054,7 @@ function Register-DFTool {
         Side effects: changes are scoped to the current session (env vars,
         functions, aliases, key bindings), except what a companion or setup
         script writes to disk: deployed config and theme files under
-        $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the setup-state file,
+        $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the machine record (tools.json),
         and for delta, one include.path line in your global git config. Some
         tools relocate their data to XDG paths, so a tool that already had
         files in its old default location stops seeing them.
@@ -13740,7 +14220,7 @@ function Remove-DFTool {
                 if ($null -ne $desktopState) {
                     $null = Remove-DFDesktopEnvSet -Tool $toolName -State $desktopState -ErrorAction SilentlyContinue -ErrorVariable desktopErrors
                     foreach ($desktopError in $desktopErrors) { Write-Warning "$desktopError" }
-                } else { Write-Warning "DotForge: $(Get-DFDesktopEnvStatePath) can't be read, so $toolName's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $toolName." }
+                } else { Write-Warning "DotForge: $(Get-DFMachineRecordError), so $toolName's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $toolName." }
             } catch { Write-Warning "DotForge: couldn't remove $toolName's desktop variables and Path entries ($($_.Exception.Message)); see Remove-DFDesktopEnv." }
             Write-DFRemoveLeftover -Tool $db[$toolName]
         }

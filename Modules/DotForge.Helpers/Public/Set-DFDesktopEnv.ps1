@@ -37,7 +37,7 @@ function Set-DFDesktopEnv {
         still happen.
 
         What DotForge writes is recorded in
-        $XDG_STATE_HOME\dotforge\desktop-env.json, so Remove-DFDesktopEnv and
+        $XDG_STATE_HOME\dotforge\tools.json, so Remove-DFDesktopEnv and
         Remove-DFTool remove only that, and only while it is unchanged. New
         programs see the change; running ones keep their environment.
     .PARAMETER Name
@@ -74,7 +74,7 @@ function Set-DFDesktopEnv {
     $tools = @(Get-DFDesktopEnvTool -Name $Name)
     $state = Read-DFDesktopEnvState
     if ($null -eq $state) {
-        Write-Error "DotForge: $(Get-DFDesktopEnvStatePath) can't be read, so nothing is written (it couldn't be recorded). Fix or delete that file first."
+        Write-Error "DotForge: $(Get-DFMachineRecordError), so nothing is written (it couldn't be recorded). Fix or delete that file first."
         return
     }
     $ask = (Test-DFConflictPrompt) -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference

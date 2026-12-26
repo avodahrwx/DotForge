@@ -38,7 +38,7 @@ function Invoke-DFToolSetup {
         return
     }
     # Checked before anything changes: the record of the other tools' setups must survive.
-    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFToolSetupStateError)."; return }
+    if ($null -eq (Read-DFToolSetupState)) { Write-Error "DotForge: $(Get-DFMachineRecordError). Fix the file, or delete it to set every tool up again."; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $tool = (Import-DFToolDb -Name $Name @pathArgs)[$Name]
     $toolsDir = ConvertTo-DFPath $(if ($ToolsPath) { $ToolsPath } else { Join-Path $PSScriptRoot '../Tools' })

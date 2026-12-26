@@ -16,7 +16,7 @@
 # Writes: $MDV_CONFIG_PATH\config.yaml (default $XDG_CONFIG_HOME\mdv\config.yaml),
 # only if it doesn't exist. To change the theme later, edit that file. To reseed
 # it, delete it and remove the "mdv" entry from
-# $XDG_STATE_HOME\dotforge\setup-state.json. To skip: $DFConfig.SkipSetup = @('mdv').
+# $XDG_STATE_HOME\dotforge\tools.json. To skip: $DFConfig.SkipSetup = @('mdv').
 
 # The theme block in Tools/mdv.json resolves MdvTheme -> Theme -> default, maps
 # the canonical name and falls back to 'terminal' for a name mdv doesn't know.

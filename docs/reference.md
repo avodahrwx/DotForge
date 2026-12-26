@@ -207,16 +207,16 @@ Records that a tool's one-time setup has completed successfully.
 Complete-DFToolSetup [-Name] <string> [[-Actions] <Object[]>] [<CommonParameters>]
 ```
 
-Call this from a Tools/&lt;name&gt;.setup.ps1 companion as its own last line, only once the script's work has actually succeeded. Merges an entry for -Name into the persisted state file at $XDG_STATE_HOME/dotforge/setup-state.json, recording the UTC time it ran and an opaque -Actions record whose shape the calling tool defines -- DotForge core never interprets it.
+Call this from a Tools/&lt;name&gt;.setup.ps1 companion as its own last line, only once the script's work has actually succeeded. Merges an entry for -Name into the machine record, $XDG_STATE_HOME/dotforge/tools.json, recording the UTC time it ran and an opaque -Actions record whose shape the calling tool defines -- DotForge core never interprets it.
 
-Register-DFTool checks this state before dot-sourcing a tool's Tools/&lt;name&gt;.setup.ps1 again, so once an entry exists for a tool, its setup script is skipped on every future Register-DFTool call -- forever, until the state file is deleted or the entry is removed. Notes added with Add-DFToolSetupNote (or declared in setup.notes) are recorded with it and printed once at the end of the load. See docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
+Register-DFTool checks this state before dot-sourcing a tool's Tools/&lt;name&gt;.setup.ps1 again, so once an entry exists for a tool, its setup script is skipped on every future Register-DFTool call -- forever, until the record is deleted or the entry is removed. Notes added with Add-DFToolSetupNote (or declared in setup.notes) are recorded with it and printed once at the end of the load. See docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
 | `-Name` | string |  | yes |  | The tool name this setup record belongs to (matches the "name" field in the tool's Tools/&lt;name&gt;.json). |
 | `-Actions` | object[] | `@()` |  |  | Free-form objects describing what the setup did, e.g. @{ type = 'gitConfigInclude'; path = '...' }. Opaque to DotForge core -- recorded verbatim for a future teardown command to read back. Defaults to an empty array. |
 
-**Outputs:** None. Writes $XDG_STATE_HOME\\dotforge\\setup-state.json (atomically, through a temp file). Throws, and writes nothing, when that file exists but can't be read.
+**Outputs:** None. Writes $XDG_STATE_HOME\\dotforge\\tools.json (atomically, through a temp file). Throws, and writes nothing, when that file exists but can't be read.
 
 **Example 1**
 
@@ -961,7 +961,7 @@ Each named tool goes through the same steps Start-DFSession uses: its record is 
 
 A tool that isn't installed is reported as missing, a tool that fails is reported and the rest continue, and a tool you name is applied again even if it is already active (useful after changing its settings). Get-DFToolStatus shows the result. Registering a tool doesn't add it to your profile's Tools: add it there to load it in future sessions.
 
-Side effects: changes are scoped to the current session (env vars, functions, aliases, key bindings), except what a companion or setup script writes to disk: deployed config and theme files under $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the setup-state file, and for delta, one include.path line in your global git config. Some tools relocate their data to XDG paths, so a tool that already had files in its old default location stops seeing them.
+Side effects: changes are scoped to the current session (env vars, functions, aliases, key bindings), except what a companion or setup script writes to disk: deployed config and theme files under $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the machine record (tools.json), and for delta, one include.path line in your global git config. Some tools relocate their data to XDG paths, so a tool that already had files in its old default location stops seeing them.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -996,7 +996,7 @@ Removes the desktop variables and Path entries DotForge wrote to the Windows use
 Remove-DFDesktopEnv [[-Name] <string[]>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Only variables and Path entries DotForge recorded in $XDG_STATE_HOME\\dotforge\\desktop-env.json are touched. A variable goes only while its value is still the one DotForge wrote: one you changed since is left as it is, and the output says so. A Path entry goes from the user Path wherever it now is (once; an entry already gone counts as removed), and nothing else on the Path changes. DotForge forgets all of them. Remove-DFTool does the same for the tool it removes. New programs see the change; running ones keep their environment.
+Only variables and Path entries DotForge recorded in $XDG_STATE_HOME\\dotforge\\tools.json are touched. A variable goes only while its value is still the one DotForge wrote: one you changed since is left as it is, and the output says so. A Path entry goes from the user Path wherever it now is (once; an entry already gone counts as removed), and nothing else on the Path changes. DotForge forgets all of them. Remove-DFTool does the same for the tool it removes. New programs see the change; running ones keep their environment.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -1085,7 +1085,7 @@ DotForge links a requested tool's empty XDG locations to the data it already has
 
 With no tool name, it goes through every tool waiting on you and offers Adopt (Enter), Keep XDG or Skip. Where it can't ask, it only lists them.
 
-Links are recorded in $XDG_STATE_HOME\\dotforge\\ownership.json; DotForge removes them with the tool (Remove-DFTool), never what they point to.
+Links are recorded in $XDG_STATE_HOME\\dotforge\\tools.json; DotForge removes them with the tool (Remove-DFTool), never what they point to.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -1145,7 +1145,7 @@ A record may also name folders desktop apps need on the Windows user Path (deskt
 
 A write that fails (the registry refuses it) is Failed in the output, isn't recorded, and an error says why; the other writes still happen.
 
-What DotForge writes is recorded in $XDG_STATE_HOME\\dotforge\\desktop-env.json, so Remove-DFDesktopEnv and Remove-DFTool remove only that, and only while it is unchanged. New programs see the change; running ones keep their environment.
+What DotForge writes is recorded in $XDG_STATE_HOME\\dotforge\\tools.json, so Remove-DFDesktopEnv and Remove-DFTool remove only that, and only while it is unchanged. New programs see the change; running ones keep their environment.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |

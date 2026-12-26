@@ -44,7 +44,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
 
         Remove-Item $Env:XDG_CACHE_HOME -Recurse -Force -ErrorAction Ignore
         # TestDrive lasts for the whole Describe: seed vivid's database afresh in every test.
-        Remove-Item (Get-DFToolSetupStatePath), (Join-Path $Env:XDG_CONFIG_HOME 'vivid') -Recurse -Force -ErrorAction Ignore
+        Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'vivid') -Recurse -Force -ErrorAction Ignore
 
         $script:RealTools = Join-Path $PSScriptRoot '../Tools'
     }

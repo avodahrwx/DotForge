@@ -249,94 +249,38 @@ function Get-DFDesktopEnvNote {
     Get-DFDesktopPathNote -Tool $Tool
 }
 
-function Get-DFDesktopEnvStatePath {
-    <#
-    .SYNOPSIS
-        What DotForge wrote to the user environment: $XDG_STATE_HOME\dotforge\desktop-env.json.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    Join-Path (Get-DFXdgPath State) 'dotforge' 'desktop-env.json'
-}
-
 function Read-DFDesktopEnvState {
     <#
     .SYNOPSIS
-        Reads what DotForge wrote to the user environment: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
+        Reads what DotForge wrote to the user environment, from the machine record: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
     .DESCRIPTION
-        A missing file is an empty state. A file that can't be read returns
-        $null (the reason goes to the verbose stream): callers then write and
-        remove nothing, and each says why in its own words. The file holds
-        "vars" and "path" sections; the older flat file (every key a variable)
-        reads as Vars. A file naming "vars" or "path" (any case) that isn't a
-        valid sectioned file is unreadable, never read as flat: its sections
-        would turn into variables.
+        $null, without a message, when the record can't be read: callers then
+        write and remove nothing, and say why (Get-DFMachineRecordError).
     .OUTPUTS
         System.Management.Automation.PSCustomObject with Vars and Path hashtables, or $null.
     #>
     [CmdletBinding()]
     param()
-    $path = Get-DFDesktopEnvStatePath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return [pscustomobject]@{ Vars = @{}; Path = @{} } }
-    try {
-        $data = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ($data -isnot [System.Collections.IDictionary]) { throw 'it holds no JSON object' }
-    } catch {
-        Write-Verbose "DotForge: $path can't be read: $($_.Exception.Message)"
-        return $null
-    }
-    if (-not @($data.Keys | Where-Object { $_ -in 'vars', 'path' })) {
-        return [pscustomobject]@{ Vars = ConvertTo-DFDesktopEnvRecordTable $data; Path = @{} }
-    }
-    $sections = @{}
-    foreach ($name in $data.Keys) {
-        $section = $data[$name]
-        $isRecordTable = $section -is [System.Collections.IDictionary] -and
-            -not @($section.Values | Where-Object { $_ -isnot [System.Collections.IDictionary] })
-        if ($name -notin 'vars', 'path' -or $sections.ContainsKey($name) -or -not $isRecordTable) {
-            Write-Verbose "DotForge: $path can't be read: it isn't a valid file of vars and path sections"
-            return $null
-        }
-        $sections[$name] = $section
-    }
-    [pscustomobject]@{ Vars = ConvertTo-DFDesktopEnvRecordTable $sections['vars']; Path = ConvertTo-DFDesktopEnvRecordTable $sections['path'] }
-}
-
-function ConvertTo-DFDesktopEnvRecordTable {
-    <#
-    .SYNOPSIS
-        Turns one parsed state section (key -> object) into a hashtable of key -> pscustomobject.
-    .PARAMETER Section
-        The parsed section; $null for a section the file doesn't hold.
-    .OUTPUTS
-        System.Collections.Hashtable.
-    #>
-    [CmdletBinding()]
-    [OutputType([hashtable])]
-    param($Section)
-    $table = @{}
-    if ($Section -is [System.Collections.IDictionary]) {
-        foreach ($name in @($Section.Keys)) { $table[$name] = [pscustomobject]$Section[$name] }
-    }
-    $table
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { return $null }
+    Get-DFRecordDesktop -Tools $tools
 }
 
 function Save-DFDesktopEnvState {
     <#
     .SYNOPSIS
-        Writes what DotForge wrote to the user environment, atomically, as "vars" and "path" sections.
+        Records what DotForge wrote to the user environment in the machine record, keeping everything else in it.
     .PARAMETER State
         Read-DFDesktopEnvState's object: Vars (variable -> { tool, value, since }) and Path (folder -> { tool, since }).
     .OUTPUTS
-        None.
+        None. Throws, and writes nothing, when the record can't be read.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$State)
-    $document = [ordered]@{ vars = $State.Vars; path = $State.Path }
-    Write-DFFileAtomic -Path (Get-DFDesktopEnvStatePath) -Value ($document | ConvertTo-Json -Depth 5)
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        Set-DFRecordDesktop -Tools $Tools -State $State
+    }
 }
 
 function Remove-DFDesktopEnvSet {

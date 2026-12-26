@@ -67,7 +67,9 @@ Before registering a tool you already use, either move its old folder to the new
 | `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | delta companion | rewritten when DotForge's copy changes |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | fastfetch companion | only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | mdv setup | once per machine, only if missing |
-| `$XDG_STATE_HOME\dotforge\setup-state.json` | one-time setup scripts | records which setups ran; if it can't be read, no setup runs and it's never overwritten |
+| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Start-DFSession`, `Register-DFTool`, `Set-DFDesktopEnv` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, no setup runs, nothing is linked, and it's never overwritten |
+| `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
+| `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
 | `$XDG_CACHE_HOME\dotforge\*` | init-script, help-topic, help-flag and `LS_COLORS` caches; catalog caches in `catalogs\` | as needed; safe to delete |
 | `$XDG_DATA_HOME\dotforge\tool-categories.json`, `tool-identities.json` | `Update-DFCategoryDb`, `Update-DFToolIdentityGuide` | only when you run them |

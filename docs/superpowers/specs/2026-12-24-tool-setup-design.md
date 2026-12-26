@@ -375,7 +375,7 @@ version may add one (D24).
   no entry isn't ready.
 - **`choice`** is `Fresh`, `Follow`, `Skip` or `Relocated`. `chosenBy` is `config`, `asked` or `default`.
 - **`artifacts`** are typed: `seed` (path, hash), `deployed` (path, hash), `link`, `desktopVariable`,
-  `desktopPath`, `gitInclude`, `jsonMerge`, `script`. Each type has one function that applies it,
+  `desktopPath`, `gitInclude`, `jsonMerge`, `setupAction`. Each type has one function that applies it,
   one that checks it and one that undoes it. That gives teardown (T-38) and purge (T-56) their data.
 - **An unreadable file** is never overwritten. The load warns once, loads only the tools
   with nothing to set up, and repairs nothing. `Install-DFTool` refuses, naming the file.

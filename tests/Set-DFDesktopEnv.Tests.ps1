@@ -19,7 +19,7 @@ Describe 'Set-DFDesktopEnv' -Skip:(-not $IsWindows) {
         }
         $script:Want = ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'deska')
         # TestDrive lasts for the whole Describe: start each test with no state.
-        Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force -ErrorAction Ignore
+        Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
         Mock Send-DFEnvironmentChange { }
         Mock Write-Host { }
         Mock Test-DFConflictPrompt { $false }
@@ -111,17 +111,17 @@ Describe 'Set-DFDesktopEnv' -Skip:(-not $IsWindows) {
         Should -Invoke Send-DFEnvironmentChange -Times 0 -Exactly
     }
     It 'says once why it writes nothing when the state file can''t be read' {
-        $path = Get-DFDesktopEnvStatePath
+        $path = Get-DFMachineRecordPath
         New-DFDirectory (Split-Path $path) | Out-Null
         Set-Content -LiteralPath $path '{ bad'
         $warnings = @(Set-DFDesktopEnv -Name deska -Confirm:$false -ErrorAction SilentlyContinue 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
         $warnings.Count | Should -Be 0
     }
     It 'writes nothing when the state file can''t be read' {
-        $path = Get-DFDesktopEnvStatePath
+        $path = Get-DFMachineRecordPath
         New-DFDirectory (Split-Path $path) | Out-Null
         Set-Content -LiteralPath $path '{ bad'
-        { Set-DFDesktopEnv -Name deska -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*desktop-env.json*'
+        { Set-DFDesktopEnv -Name deska -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*tools.json*'
         Get-DFDesktopEnvValue -Name DESK_A | Should -BeNullOrEmpty
     }
     It 'without -Name, covers the session''s requested tools' {
@@ -172,7 +172,7 @@ Describe 'Set-DFDesktopEnv Path entries' -Skip:(-not $IsWindows) {
         $script:Folder = ConvertTo-DFPath (Join-Path $Env:XDG_DATA_HOME 'deska' 'current')
         New-Item -ItemType Directory -Force $script:Folder | Out-Null
         $script:Other = ConvertTo-DFPath (Join-Path $TestDrive 'other')
-        Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force -ErrorAction Ignore
+        Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
         Mock Get-DFSystemPathValue { '' }
         Mock Send-DFEnvironmentChange { }
         Mock Write-Host { }
@@ -199,7 +199,7 @@ Describe 'Set-DFDesktopEnv Path entries' -Skip:(-not $IsWindows) {
         Should -Invoke Send-DFEnvironmentChange -Times 1 -Exactly
         # With a variable set in the same run, still one broadcast.
         Set-DFUserPathValue -Value 'C:\x'
-        Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force
+        Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force
         & $script:WriteDesk -Desktop 'DESK_A'
         $result = @(Set-DFDesktopEnv -Name deska -Confirm:$false)
         ($result | Where-Object Kind -eq 'Variable').Action | Should -Be 'Set'
@@ -226,7 +226,7 @@ Describe 'Set-DFDesktopEnv Path entries' -Skip:(-not $IsWindows) {
         $expected = @{ B = "C:\x;$($script:Folder);$($script:Other)"; A = "C:\x;$($script:Other);$($script:Folder)"; S = "C:\x;$($script:Other)" }
         foreach ($answer in 'B', 'A', 'S') {
             Set-DFUserPathValue -Value "C:\x;$($script:Other)"
-            Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force -ErrorAction Ignore
+            Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
             $script:PathAnswer = $answer
             Mock Read-DFDesktopPathChoice { $script:PathAnswer }
             $result = Set-DFDesktopEnv -Name deska
@@ -293,7 +293,7 @@ Describe 'Set-DFDesktopEnv Path entries' -Skip:(-not $IsWindows) {
         foreach ($case in @(@{ Answer = 'K'; Path = 'Skipped' }, @{ Answer = 'R'; Path = 'Set' })) {
             Set-DFUserPathValue -Value 'C:\x'
             Set-DFDesktopEnvValue -Name DESK_DIR -Value 'C:\theirs'
-            Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force -ErrorAction Ignore
+            Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
             $answer = $case.Answer
             $script:VarAnswer = $answer
             Mock Read-DFDesktopEnvChoice { $script:VarAnswer }
@@ -365,7 +365,7 @@ Describe 'Set-DFDesktopEnv Path entries' -Skip:(-not $IsWindows) {
 Describe 'Remove-DFDesktopEnv' -Skip:(-not $IsWindows) {
     BeforeEach {
         Set-DFTestXdg
-        Remove-Item -LiteralPath (Get-DFDesktopEnvStatePath) -Force -ErrorAction Ignore
+        Remove-Item -LiteralPath (Get-DFMachineRecordPath) -Force -ErrorAction Ignore
         Mock Send-DFEnvironmentChange { }
         Mock Write-Host { }
         Set-DFDesktopEnvValue -Name DESK_A -Value 'C:\one'
@@ -425,8 +425,8 @@ Describe 'Remove-DFDesktopEnv' -Skip:(-not $IsWindows) {
         (Read-DFDesktopEnvState).Vars.ContainsKey('DESK_A') | Should -BeTrue
     }
     It 'does nothing, and says why, when the state can''t be read' {
-        Set-Content -LiteralPath (Get-DFDesktopEnvStatePath) '{ bad'
-        { Remove-DFDesktopEnv -Name deska -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*desktop-env.json*'
+        Set-Content -LiteralPath (Get-DFMachineRecordPath) '{ bad'
+        { Remove-DFDesktopEnv -Name deska -Confirm:$false -ErrorAction Stop 3>$null } | Should -Throw '*tools.json*'
         Get-DFDesktopEnvValue -Name DESK_A | Should -Be 'C:\one'
     }
 
