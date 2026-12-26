@@ -6,6 +6,12 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **`Update-DFModule` updates your PowerShell modules.** With no options it lists the modules you
+  installed from a gallery and the updates they have, and changes nothing. `-All` or `-Name` updates
+  them, and reports each failure with its reason. `-Prune` also removes old versions, except one that
+  is loaded in the current shell or that another installed module needs. It doesn't ask first, so try
+  it with `-WhatIf`. `-UpdateHelp` updates PowerShell's help files. Modules that DotForge's own tools
+  install are left to `Update-DFTool`, and modules installed for all users need an administrator shell.
 - **DotForge sets inshellisense up.** With `inshellisense` in `Tools`, the first load unpacks its
   completion specs, which installing it doesn't do, and creates `$XDG_CONFIG_HOME\inshellisense\rc.toml`
   with every option commented out (an existing `~\.inshellisenserc` is linked instead). After an

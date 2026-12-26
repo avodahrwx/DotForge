@@ -37,6 +37,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Set-DFDesktopEnv](#set-dfdesktopenv) |  | Writes the desktop variables your tools suggest to the Windows user environment, so programs started outside pwsh see them. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
+| [Update-DFModule](#update-dfmodule) |  | Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files. |
 | [Update-DFTool](#update-dftool) |  | Shows which of your tools have updates, and updates them through the manager each came from. |
 
 **Help and discovery**
@@ -1294,6 +1295,99 @@ Start-DFSession -Config $DFConfig
 Keeps the configuration in a variable of your own. DotForge doesn't read the variable itself, only what you pass.
 
 **See also:** [getting-started](guide/getting-started.md)
+
+### Update-DFModule
+
+Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files.
+
+```text
+Update-DFModule [-Prune] [-UpdateHelp] [-WhatIf] [-Confirm] [<CommonParameters>]
+
+Update-DFModule [-Name] <string[]> [-Prune] [-UpdateHelp] [-WhatIf] [-Confirm] [<CommonParameters>]
+
+Update-DFModule -All [-Prune] [-UpdateHelp] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+Covers the modules installed from a gallery with PowerShell's module commands, for you and for all users. A module installed both for you and for all users is handled as two. Installed scripts are left out.
+
+With no options, shows a table and changes nothing. The Update column shows the newer version, "up to date", "unknown" when the gallery can't be reached or doesn't list the module (-Verbose shows why), or "managed by DotForge" for a module that one of DotForge's tools installs, with the Update-DFTool command to use for it. Each module is looked up in the repository it was installed from. Previews are never offered; an installed preview newer than the latest stable release is up to date.
+
+-All updates every module that has an update. -Name updates only the named ones. Each is updated to the exact version shown, in its own scope, from the repository it was installed from. That repository is trusted for this one update; your saved setting doesn't change. The old version stays installed unless you add -Prune. Afterwards the installed versions are read again, and the result is Updated only if the new one is there. One failure doesn't stop the rest.
+
+Skipped, with the reason: modules managed by DotForge, modules whose available version is unknown, and modules installed for all users unless this shell has administrator rights.
+
+PowerShell also updates the modules an updated one needs. If that installs another version of a module managed by DotForge, the result says so.
+
+-Prune then removes old versions, once every update is done. It keeps the newest version in each scope, and any older one that is loaded in this shell or that another installed module needs: for each need, the newest version that meets it. To find out, it reads the manifest of every module PowerShell can find. If one can't be read, or anything else isn't certain, whatever that could affect stays, and the result says why. Nothing is removed for a module that was skipped or whose update failed. It can't see a version that is loaded in another shell, or that only a script, your profile or another user's module asks for.
+
+-UpdateHelp updates PowerShell's help files with Update-Help. Alone, it touches no modules; with -All or -Name, it runs last. It covers every module on the PC, not only the named ones, and saves the files for you, not for all users. PowerShell checks each module's help at most once a day. Many modules have no downloadable help, so any problems are shown as one warning (-Verbose shows the details), and they don't change the results.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string[] |  | yes |  | Modules to update, by exact name. One that isn't installed from a gallery gives a warning. |
+| `-All` | switch |  | yes |  | Update every module that has an update. |
+| `-Prune` | switch |  |  |  | With -All or -Name: also remove the old versions of those modules, including modules already up to date. |
+| `-UpdateHelp` | switch |  |  |  | Update PowerShell's help files for all modules. Alone, or after everything else with -All or -Name. |
+
+**Outputs:** With no options, DotForge.ModuleUpdate, one per module and scope: Module, Scope (CurrentUser, AllUsers), Installed, Update, and State (Outdated, UpToDate, Unknown, Managed), Available and Repository. Otherwise DotForge.ModuleResult: Module, Scope, Result (Updated, UpToDate, Failed, Skipped), Version (the newest installed now), Removed (versions), Kept (old versions that stayed, each with Version and Reason) and Detail. Removed and Kept are filled in only with -Prune. With -WhatIf, a module that would change has no result. -UpdateHelp alone gives no output.
+
+**Example 1**
+
+```powershell
+Update-DFModule
+```
+
+Shows the table of modules and their updates.
+
+**Example 2**
+
+```powershell
+Update-DFModule | Where-Object State -eq Outdated
+```
+
+Shows only the modules that have an update.
+
+**Example 3**
+
+```powershell
+Update-DFModule -All -WhatIf
+```
+
+Shows which modules would be updated, and to which version, without updating them.
+
+**Example 4**
+
+```powershell
+Update-DFModule -Name Pester, ImportExcel
+```
+
+Updates only Pester and ImportExcel.
+
+**Example 5**
+
+```powershell
+Update-DFModule -All -Prune -WhatIf
+```
+
+Shows what would be updated and which old versions would be removed, and changes nothing. With -Verbose, it also shows which old versions would be kept, and why.
+
+**Example 6**
+
+```powershell
+Update-DFModule -Name Pester -Prune | Select-Object -ExpandProperty Kept
+```
+
+Updates Pester, removes its old versions, and lists the ones that were kept, with the reason.
+
+**Example 7**
+
+```powershell
+Update-DFModule -UpdateHelp
+```
+
+Updates PowerShell's help files, and no modules.
+
+**See also:** [reference](reference.md)
 
 ### Update-DFTool
 

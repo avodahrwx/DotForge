@@ -101,6 +101,10 @@ DotForge/
 - **Static analysis is informational for now**: `build/Invoke-DFLint.ps1` runs PSScriptAnalyzer
   (`PSScriptAnalyzerSettings.psd1`; `tests/` has its own). Don't add findings to code you write; fix a
   finding with the idiom `docs/STATIC-ANALYSIS-PLAN.md` names, suppress only with a justification.
+- **Plans are split into tasks and contain no code.** The first task checks any assumption the design
+  depends on. Where it's safe, try each finished piece for real (a list, a `-WhatIf`) before building on it.
+- **Words with a particular meaning here are in `docs/glossary.md`.** Use them as defined, give the file to
+  anyone working on a single task, and add a term when it has caused confusion.
 - **The backlog is `TODO.md`**, open items only, each with an ID (`T-12`). Name the ID in the commit that
   resolves it (`Closes T-12`) and delete the item in that commit; new items take the next free ID noted
   at the top of the file. Don't leave `TODO`/`FIXME` comments in code: fix a small hack on the spot,
@@ -153,6 +157,10 @@ every `Mock`. Pester can only mock a command that exists, so stub a function a s
 uninstalled module defines (e.g. `function Set-PsFzfOption {}`) before mocking it. A mock
 with only a `-ParameterFilter` does **not** fall through to the real command in Pester 6: unmatched calls
 fail. Add a default mock, or prefer an assertion that needs no mock.
+
+**A fake command behaves like the real one, including how it reports errors.** Check the real command's source or
+documentation first. A fake that returned nothing for an empty module folder hid a false warning, because the real
+command reports an error there.
 
 **Remove test-defined globals with `Remove-DFTestGlobal`** (`tests/TestSupport.ps1`). `Remove-Item
 function:global:<name>` (or `alias:global:`) silently does nothing, so a stub such as `function global:git {}`

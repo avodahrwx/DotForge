@@ -28,6 +28,7 @@
         # Layer 3 — Tool Operations
         'Install-DFTool',
         'Update-DFTool',
+        'Update-DFModule',
         'Remove-DFTool',
         'Invoke-DFToolSetup',
         'New-DFShim',

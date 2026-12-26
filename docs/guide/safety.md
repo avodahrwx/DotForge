@@ -11,8 +11,8 @@
 | **Reads** | the configuration passed to `Start-DFSession`, environment variables, its own tool records, your requested installed tools and modules, package managers' local catalog files. |
 | **Writes** | Folders and files under your XDG folders (`~\.config`, `~\.local\share`, `~\.local\state`, `~\.cache`, `~\.local\bin`). One line in your global git config (delta, once). Shims, only when you run `New-DFShim`. |
 | **Changes for the session only** | Environment variables, `PATH`, aliases, functions, PSReadLine options and key bindings, the prompt. Nothing is written to the registry or to user/machine environment variables. |
-| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool` or a picker action. |
-| **Network** | DotForge itself makes no requests while importing or registering. Only `trifle`/`ftrifle`, `Update-DFPackageCache`, `Update-DFCategoryDb`, `Update-DFToolIdentityGuide`, `Install-DFTool` and the package-manager pickers use it. |
+| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Update-DFModule` or a picker action. |
+| **Network** | DotForge itself makes no requests while importing or registering. Only `trifle`/`ftrifle`, `Update-DFPackageCache`, `Update-DFCategoryDb`, `Update-DFToolIdentityGuide`, `Install-DFTool`, `Update-DFModule` and the package-manager pickers use it. |
 | **Elevation** | Never on its own. `please`, `sudo` and the Chocolatey pickers ask through gsudo's UAC prompt when you use them. |
 
 ## Relocated tool data
@@ -72,6 +72,8 @@ Before registering a tool you already use, either move its old folder to the new
 | `$XDG_CACHE_HOME\dotforge\*` | init-script, help-topic, help-flag and `LS_COLORS` caches; catalog caches in `catalogs\` | as needed; safe to delete |
 | `$XDG_DATA_HOME\dotforge\tool-categories.json`, `tool-identities.json` | `Update-DFCategoryDb`, `Update-DFToolIdentityGuide` | only when you run them |
 | `$HOME\.local\bin\<name>.cmd` (or `$DFConfig.ShimsPath`) | `New-DFShim` | only when you run it |
+| your PowerShell module folders | `Update-DFModule` | only with `-All` or `-Name`; it removes old versions only with `-Prune` |
+| PowerShell's help files | `Update-DFModule -UpdateHelp` | only when you run it |
 | a `dotforge-preview-<pid>` folder in your temp folder | `ftrifle <query>` | removed when the picker closes |
 
 Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's rebuilt as needed.
@@ -117,6 +119,8 @@ whole machine anyway.
 | `trifle -GitInfo`, `-Readme` | repository names | api.github.com, through `gh` when signed in |
 | `Update-DFCategoryDb`, `Update-DFToolIdentityGuide` | a download request | github.com (DotForge's latest release) |
 | `Install-DFTool`, package pickers | whatever the package manager sends | scoop buckets, winget, Chocolatey, PowerShell Gallery, crates.io |
+| `Update-DFModule` | module names and versions | the galleries your modules came from (usually the PowerShell Gallery) |
+| `Update-DFModule -UpdateHelp` | whatever `Update-Help` sends | the help address each module names |
 
 DotForge sends nothing while importing the module or registering tools, and has no telemetry. The tools' own setup commands that registration runs (listed above) behave as those tools document.
 

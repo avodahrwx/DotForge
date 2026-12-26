@@ -1,7 +1,7 @@
 # Pickers and helpers
 
 **Audience:** DotForge users at the prompt every day.  
-**Topic:** the commands you get from `Import-Module DotForge` alone (fuzzy pickers, navigation, files, environment, help) and how to build your own picker.  
+**Topic:** the commands you get from `Import-Module DotForge` alone (fuzzy pickers, navigation, files, environment, help, module updates) and how to build your own picker.  
 **Goal:** know which short command does what, and write a picker for your own workflow.
 
 These commands exist as soon as the module is imported; they don't need `Register-DFTool`. Commands that come with a specific tool (`fco` for git branches, `wins` for winget, …) are on the [tools page](tools.md). Every command here has full help: `Get-Help <name> -Full`, or see the [reference](../reference.md).
@@ -177,6 +177,68 @@ usage: git [-v | --version] [-h | --help] [-C <path>] [-c <name>=<value>]
 ```
 
 Use `clh <command> -Flag <flag>` when the guess is wrong, and `-Force` to forget a remembered flag.
+
+## PowerShell modules
+
+PowerShell keeps every version of a module you install and never removes the old ones. `Update-DFModule` shows which of your modules have updates, updates them, and removes old versions when you ask. It covers modules installed from the PowerShell Gallery or another registered gallery.
+
+| Command | What it does |
+| --- | --- |
+| `Update-DFModule` | Lists your modules with the installed and available versions. Changes nothing. |
+| `Update-DFModule -All` | Updates every module that has an update. |
+| `Update-DFModule -Name <names>` | Updates only those, by exact name. |
+| `-Prune`, with `-All` or `-Name` | Also removes the old versions of those modules, even of ones already up to date. |
+| `-UpdateHelp`, alone or with `-All` or `-Name` | Updates PowerShell's help files for all modules. |
+| `-WhatIf` | Shows what would change, and changes nothing. |
+
+Start with the list:
+
+<!-- system -->
+
+```powershell
+Update-DFModule
+```
+
+<!-- output: varies -->
+```text
+Module      Scope       Installed Update
+------      -----       --------- ------
+ImportExcel CurrentUser 7.8.9     7.8.10
+Pester      AllUsers    6.2.0     up to date
+posh-git    CurrentUser 1.1.0     managed by DotForge: use Update-DFTool posh-git
+```
+
+1. `unknown` in the `Update` column means the gallery couldn't be reached or has no stable release of the module. `-Verbose` shows why.
+2. Modules that one of DotForge's tools installs are left to `Update-DFTool`. A module you update may need one of them, and PowerShell then updates that one too; the result names it.
+3. A module installed for all users is skipped unless you run the command in an administrator shell.
+4. Previews are never offered.
+5. With `-All` or `-Name`, you get one result per module: `Updated`, `UpToDate`, `Failed` or `Skipped`, with the reason. Open a new shell to use the new versions.
+
+`-Prune` doesn't ask before it removes anything, so run it with `-WhatIf` first:
+
+<!-- system -->
+
+```powershell
+Update-DFModule -All -Prune -WhatIf -Verbose
+Update-DFModule -All -Prune
+```
+
+1. The first line shows what would be updated and removed. `-Verbose` adds the old versions that would stay, and why.
+2. The second line does it. Add `-Confirm` to be asked about each change.
+
+Pruning keeps the newest version of each module, for you and for all users separately. It also keeps an old version that is loaded in the current shell or that another installed module needs, and it removes nothing from a module that was skipped or whose update failed. If any module's manifest can't be read, it removes nothing at all, because that module could need anything. The result lists each old version that stayed, with the reason.
+
+It can't see every use of an old version: one loaded in another shell, or one that only a script, your profile or another user's module asks for. If you removed a version you still need, install it again with `Install-PSResource <name> -Version <version>`.
+
+To update the help files too, add `-UpdateHelp`, or use it alone to leave your modules as they are:
+
+<!-- system -->
+
+```powershell
+Update-DFModule -UpdateHelp
+```
+
+Many modules have no downloadable help, so a warning that some help files were not updated is common. It also appears when you're offline; `-Verbose` shows the details. PowerShell checks for new help at most once a day per module.
 
 ## Processes, clipboard and utilities
 

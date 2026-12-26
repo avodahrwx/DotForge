@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 63c407ee54a4c59d3e7980c35cc31a80d84bcb654635c7235747f33b81b96b39
+# sources-sha256: a1002f897578aab32950333a92726f0bb708332000ffe5e03d7a8d529350f520
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3639,6 +3639,89 @@ function Write-DFFileAtomic {
     Move-Item -Path $tmp -Destination $Path -Force
 }
 
+# ---- Private/Compare-DFModuleVersion.ps1
+#Requires -Version 7.2
+
+function ConvertTo-DFModuleVersion {
+    <#
+    .SYNOPSIS
+        Writes a module version the way the PowerShell Gallery does: three numbers, a fourth only when it isn't 0, then any preview label.
+    .DESCRIPTION
+        PSResourceGet gives a version and its preview label apart, and the same
+        release as 1.2, 1.2.0 or 1.2.0.0, which [version] calls different.
+    .PARAMETER Version
+        The version numbers.
+    .PARAMETER Prerelease
+        The preview label (beta1), or nothing for a stable release.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][version]$Version, [string]$Prerelease)
+    $text = '{0}.{1}.{2}' -f $Version.Major, $Version.Minor, [Math]::Max($Version.Build, 0)
+    if ($Version.Revision -gt 0) { $text += ".$($Version.Revision)" }
+    if ($Prerelease) { $text += "-$Prerelease" }
+    $text
+}
+
+function Compare-DFModuleVersion {
+    <#
+    .SYNOPSIS
+        Compares two module versions, previews included: 1 when Left is newer, -1 when it is older, 0 when they are the same.
+    .DESCRIPTION
+        The gallery's own order. A preview comes before its stable release.
+        Preview labels compare part by part between dots: numbers by value,
+        and before text; text without regard to letter case; and a label that
+        only adds parts is newer. [semver] can't do this: it refuses a fourth number.
+    .PARAMETER Left
+        A version such as 1.2.0, 1.2.3.4 or 2.0.0-beta1.
+    .PARAMETER Right
+        The version to compare it with.
+    .OUTPUTS
+        System.Int32.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param([Parameter(Mandatory)][string]$Left, [Parameter(Mandatory)][string]$Right)
+    $leftNumbers, $leftLabel = $Left -split '-', 2
+    $rightNumbers, $rightLabel = $Right -split '-', 2
+    # Both through ConvertTo-DFModuleVersion, so 1.2 and 1.2.0.0 are equal; a missing fourth number is -1, below any other.
+    $order = ([version](ConvertTo-DFModuleVersion $leftNumbers)).CompareTo([version](ConvertTo-DFModuleVersion $rightNumbers))
+    if ($order) { return [Math]::Sign($order) }
+    if (-not $leftLabel -or -not $rightLabel) { return [int][bool]$rightLabel - [int][bool]$leftLabel }
+
+    $leftParts = @($leftLabel -split '\.')
+    $rightParts = @($rightLabel -split '\.')
+    for ($n = 0; $n -lt [Math]::Min($leftParts.Count, $rightParts.Count); $n++) {
+        $leftIsNumber = $leftParts[$n] -match '^[0-9]+$'
+        $rightIsNumber = $rightParts[$n] -match '^[0-9]+$'
+        $order = if ($leftIsNumber -and $rightIsNumber) { ([bigint]::Parse($leftParts[$n])).CompareTo([bigint]::Parse($rightParts[$n])) }
+        elseif ($leftIsNumber -ne $rightIsNumber) { [int]$rightIsNumber - [int]$leftIsNumber }
+        else { [string]::Compare($leftParts[$n], $rightParts[$n], [StringComparison]::OrdinalIgnoreCase) }
+        if ($order) { return [Math]::Sign($order) }
+    }
+    [Math]::Sign($leftParts.Count - $rightParts.Count)
+}
+
+function Select-DFNewestModuleVersion {
+    <#
+    .SYNOPSIS
+        Returns the object with the newest Version (Compare-DFModuleVersion's order).
+    .PARAMETER InputObject
+        Objects with a Version property, such as Get-DFInstalledModule's.
+    .OUTPUTS
+        One of the objects.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object[]]$InputObject)
+    $newest = $InputObject[0]
+    foreach ($candidate in $InputObject) {
+        if ((Compare-DFModuleVersion -Left $candidate.Version -Right $newest.Version) -gt 0) { $newest = $candidate }
+    }
+    $newest
+}
+
 # ---- Private/ConvertTo-DFColorOption.ps1
 #Requires -Version 7.2
 
@@ -5748,6 +5831,86 @@ function Get-DFGroupDb {
     $db
 }
 
+# ---- Private/Get-DFInstalledModule.ps1
+#Requires -Version 7.2
+
+function Get-DFInstalledModule {
+    <#
+    .SYNOPSIS
+        Lists every installed version of every module installed from a gallery, with its scope. Tests replace this function.
+    .DESCRIPTION
+        Asks PSResourceGet for one scope at a time, so the scope asked for is
+        the answer: without -Scope it returns only your own modules, and the
+        location it reports is never corrected when a folder moves. Installed
+        scripts are left out. A scope that can't be read, or a module whose
+        version can't, gives a warning.
+
+        Tools/psresource.manage.ps1 has its own reader for Update-DFTool,
+        which covers only your own modules and one version of each.
+    .PARAMETER Scope
+        CurrentUser, AllUsers or both (default).
+    .OUTPUTS
+        PSCustomObject per installed version: Name, Scope, Version (ConvertTo-DFModuleVersion's text),
+        Repository (the one it was installed from; may be empty).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([ValidateSet('CurrentUser', 'AllUsers')][string[]]$Scope = @('CurrentUser', 'AllUsers'))
+    foreach ($oneScope in $Scope) {
+        try {
+            # Module-qualified: an old PowerShellGet beta can hide PSResourceGet's commands.
+            $resources = @(Microsoft.PowerShell.PSResourceGet\Get-InstalledPSResource -Scope $oneScope -ErrorAction Stop)
+        } catch {
+            # A scope with no modules is reported as an error; it's just empty.
+            if ($_.FullyQualifiedErrorId -like 'InstalledPackageNotFound*') { continue }
+            Write-Warning "DotForge: couldn't read the $oneScope modules: $($_.Exception.Message)"
+            continue
+        }
+        foreach ($module in $resources | Where-Object { [string]$_.Type -eq 'Module' }) {
+            if (-not $module.Version) { Write-Warning "DotForge: couldn't read the version of $($module.Name) ($oneScope), so it isn't listed."; continue }
+            [pscustomobject]@{
+                Name       = $module.Name
+                Scope      = $oneScope
+                Version    = ConvertTo-DFModuleVersion -Version $module.Version -Prerelease $module.Prerelease
+                Repository = $module.Repository
+            }
+        }
+    }
+}
+
+function Find-DFModuleVersion {
+    <#
+    .SYNOPSIS
+        Looks up the latest stable version of modules in a gallery. Tests replace this function.
+    .DESCRIPTION
+        A module the gallery doesn't list, or can't be asked about, has no
+        result; -Verbose shows the reason. Previews are never returned.
+    .PARAMETER Name
+        Module names.
+    .PARAMETER Repository
+        The registered repository to ask. Omitted or empty: all of them, and the newest version found counts.
+    .OUTPUTS
+        PSCustomObject per module found: Name, Version (ConvertTo-DFModuleVersion's text), Repository (the one that has it).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][string[]]$Name, [string]$Repository)
+    $repositoryArgs = if ($Repository) { @{ Repository = $Repository } } else { @{} }
+    $found = [System.Collections.Generic.List[object]]::new()
+    $problems = @()
+    try {
+        # SilentlyContinue: one name that fails must not stop the others. Added one by one, so
+        # an error that does stop the lookup keeps what came before it.
+        Microsoft.PowerShell.PSResourceGet\Find-PSResource -Name $Name @repositoryArgs -ErrorAction SilentlyContinue -ErrorVariable problems |
+            Where-Object { $_.Version -and -not $_.Prerelease } |
+            ForEach-Object { $found.Add([pscustomobject]@{ Name = $_.Name; Version = ConvertTo-DFModuleVersion -Version $_.Version; Repository = $_.Repository }) }
+    } catch {
+        Write-Verbose "DotForge: gallery lookup stopped: $($_.Exception.Message)"
+    }
+    foreach ($problem in $problems) { Write-Verbose "DotForge: gallery lookup: $problem" }
+    foreach ($group in $found | Group-Object Name) { Select-DFNewestModuleVersion -InputObject $group.Group }
+}
+
 # ---- Private/Get-DFInstallEnvironment.ps1
 #Requires -Version 7.2
 
@@ -5830,6 +5993,435 @@ function Get-DFInstallEnvironment {
         }
     }
     $environment
+}
+
+# ---- Private/Get-DFModuleManifest.ps1
+#Requires -Version 7.2
+
+function Get-DFModuleFolder {
+    <#
+    .SYNOPSIS
+        The folders PowerShell looks for modules in: your own, the all-users one, then the rest of PSModulePath. Tests replace this function.
+    .DESCRIPTION
+        The first two are worked out the way PSResourceGet does for -Scope
+        (Utils.cs, GetStandardPlatformPaths), so a module found there is the one
+        that a removal with that scope would delete. Only builds paths; it reads nothing.
+    .OUTPUTS
+        PSCustomObject per folder: Scope (CurrentUser, AllUsers, or empty for the rest), Path.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+    if ([OperatingSystem]::IsWindows()) {
+        $userRoot = [IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'PowerShell')
+        $sharedRoot = [IO.Path]::Combine([Environment]::GetFolderPath('ProgramFiles'), 'PowerShell')
+    } else {
+        $userRoot = [IO.Path]::Combine($HOME, '.local', 'share', 'powershell')
+        $sharedRoot = '/usr/local/share/powershell'
+    }
+    # Newer PowerShell versions say where your own content is.
+    $userContent = [string](Get-Variable -Name PSUserContentPath -ValueOnly -ErrorAction Ignore)
+    if (-not [string]::IsNullOrWhiteSpace($userContent)) { $userRoot = $userContent }
+    $scoped = [ordered]@{ CurrentUser = [IO.Path]::Combine($userRoot, 'Modules'); AllUsers = [IO.Path]::Combine($sharedRoot, 'Modules') }
+    foreach ($scope in $scoped.Keys) { [pscustomobject]@{ Scope = $scope; Path = $scoped[$scope] } }
+    foreach ($entry in "$Env:PSModulePath" -split [IO.Path]::PathSeparator) {
+        if ($entry.Trim() -and $entry -cnotin $scoped.Values) { [pscustomobject]@{ Scope = ''; Path = $entry.Trim() } }
+    }
+}
+
+function Get-DFLoadedModule {
+    <#
+    .SYNOPSIS
+        Lists what this shell has loaded: modules, nested ones included, and assemblies. Tests replace this function.
+    .DESCRIPTION
+        Assemblies count because a removed module's stay in use until the shell
+        closes, so Windows would delete the rest of its folder and keep them.
+    .OUTPUTS
+        PSCustomObject: Name and Version (empty for an assembly), Path (the module's folder or the assembly's file; may be empty).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+    foreach ($module in Microsoft.PowerShell.Core\Get-Module -All) {
+        [pscustomobject]@{ Name = $module.Name; Version = [string]$module.Version; Path = [string]$module.ModuleBase }
+    }
+    foreach ($assembly in [AppDomain]::CurrentDomain.GetAssemblies()) {
+        if (-not $assembly.IsDynamic -and $assembly.Location) { [pscustomobject]@{ Name = ''; Version = ''; Path = $assembly.Location } }
+    }
+}
+
+function Expand-DFManifestValue {
+    <#
+    .SYNOPSIS
+        Reads one value of a module manifest without running it: its items, or an Unclear object for a part that has to be run.
+    .DESCRIPTION
+        A manifest may choose with if ($PSEdition ...); every branch is read.
+    .PARAMETER Value
+        The value's syntax tree.
+    .OUTPUTS
+        Strings and hashtables; for each unclear part a PSCustomObject: Unclear (its text), Built (it could contain names the text doesn't show).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Value)
+    if ($Value -is [System.Management.Automation.Language.IfStatementAst]) {
+        $branches = @(foreach ($clause in $Value.Clauses) { $clause.Item2 }) + @(if ($Value.ElseClause) { $Value.ElseClause })
+        foreach ($branch in $branches) { foreach ($statement in $branch.Statements) { Expand-DFManifestValue -Value $statement } }
+        return
+    }
+    try {
+        foreach ($item in @($Value.SafeGetValue())) { if ($null -ne $item) { $item } }
+    } catch {
+        $comparisons = 'Ieq', 'Ine', 'Igt', 'Ige', 'Ilt', 'Ile', 'Ceq', 'Cne', 'And', 'Or'
+        $known = 'PSScriptRoot', 'PSEdition', 'PSVersionTable', 'IsWindows', 'IsLinux', 'IsMacOS', 'true', 'false', 'null'
+        $builder = $Value.Find({
+            param($node)
+            ($node -is [System.Management.Automation.Language.BinaryExpressionAst] -and "$($node.Operator)" -notin $comparisons) -or
+            ($node -is [System.Management.Automation.Language.VariableExpressionAst] -and $node.VariablePath.UserPath -notin $known) -or
+            $node -is [System.Management.Automation.Language.CommandAst] -or $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+        }, $true)
+        [pscustomobject]@{ Unclear = $Value.Extent.Text; Built = [bool]$builder }
+    }
+}
+
+function ConvertTo-DFModuleNeed {
+    <#
+    .SYNOPSIS
+        Turns one RequiredModules or NestedModules item into what it asks for, or nothing when any version will do.
+    .PARAMETER Item
+        A string, a hashtable, or Expand-DFManifestValue's Unclear object.
+    .PARAMETER Folder
+        The manifest's folder. A path to something inside it is the module's own file, not a need.
+    .PARAMETER By
+        Who asks, for messages: "Zeta 1.0.0".
+    .OUTPUTS
+        PSCustomObject: By, Name, Minimum, Maximum, Required, Guid (each empty when not asked for), Unclear (text that can't be
+        interpreted: every version of a module named there may be needed), Any (nothing says which module it is).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)]$Item, [Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$By)
+    $need = [pscustomobject]@{ By = $By; Name = ''; Minimum = ''; Maximum = ''; Required = ''; Guid = ''; Unclear = ''; Any = $false }
+    if ($Item.PSObject.Properties['Unclear']) {
+        $need.Unclear = $Item.Unclear
+        $need.Any = $Item.Built
+        return $need
+    }
+    $isTable = $Item -is [System.Collections.IDictionary]
+    $name = if ($isTable) { [string]$Item['ModuleName'] } elseif ($Item -is [string]) { $Item } else { '' }
+    if ([string]::IsNullOrWhiteSpace($name)) { $need.Any = $true; return $need }
+    if ($name -match '[\\/:@{}$*?]|\.(psd1|psm1|ps1|dll|cdxml|exe)$') {
+        $own = [IO.Path]::GetFullPath($Folder) + [IO.Path]::DirectorySeparatorChar
+        $target = [IO.Path]::GetFullPath(($name -replace '[\\/]', [IO.Path]::DirectorySeparatorChar), $own)
+        if ($target.StartsWith($own, [StringComparison]::OrdinalIgnoreCase)) {
+            foreach ($extension in '', '.psd1', '.psm1', '.dll') {
+                if ([IO.File]::Exists("$target$extension") -or [IO.Directory]::Exists("$target$extension")) { return }
+            }
+        }
+        $need.Unclear = $name
+        return $need
+    }
+    if (-not $isTable) { return }
+
+    $need.Name = $name
+    foreach ($key in $Item.Keys) {
+        $text = "$($Item[$key])".Trim()
+        switch ($key) {
+            'ModuleName' { }
+            'ModuleVersion' { $need.Minimum = $text }
+            'RequiredVersion' { $need.Required = $text }
+            'MaximumVersion' {
+                # 1.* means any 1.x: PowerShell fills in the largest numbers (ModuleCmdletBase.cs, GetMaximumVersion).
+                if ($text -match '^(\d{1,9}\.){1,3}\*$') { $text = (@($text.Substring(0, $text.Length - 2) -split '\.') + @('999999999') * 3)[0..3] -join '.' }
+                $need.Maximum = $text
+            }
+            'GUID' {
+                $guid = [guid]::Empty
+                if ([guid]::TryParse($text, [ref]$guid)) { $need.Guid = "$guid" } else { $need.Unclear = $name }
+            }
+            default { $need.Unclear = $name }
+        }
+    }
+    foreach ($limit in $need.Minimum, $need.Maximum, $need.Required) { if ($limit -and -not (Test-DFVersionNumber $limit)) { $need.Unclear = $name } }
+    if ($need.Required -and ($need.Minimum -or $need.Maximum)) { $need.Unclear = $name }
+    if ($need.Unclear -or $need.Minimum -or $need.Maximum -or $need.Required -or $need.Guid) { $need }
+}
+
+function Test-DFVersionNumber {
+    <#
+    .SYNOPSIS
+        Whether a text is two to four numbers with dots, which Compare-DFModuleVersion can compare.
+    .PARAMETER Text
+        The text.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Position = 0)][string]$Text)
+    $Text -match '^[0-9]{1,9}(\.[0-9]{1,9}){1,3}$'
+}
+
+function Read-DFModuleManifest {
+    <#
+    .SYNOPSIS
+        Reads one .psd1 file as a module manifest, without running it.
+    .DESCRIPTION
+        Neither Import-PowerShellDataFile nor Test-ModuleManifest fits: the first
+        refuses a manifest with an if in it, and the second drops maximum versions.
+    .PARAMETER Path
+        The file. One not named after its folder counts only when it mentions required modules: most are translations.
+    .OUTPUTS
+        PSCustomObject: Path, Name, Folder, Version (as written), Guid, Needs (ConvertTo-DFModuleNeed), Problem (why it couldn't be
+        read, or empty). Nothing for a file that isn't a manifest.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][string]$Path)
+    $folder = [IO.Path]::GetDirectoryName($Path)
+    $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+    $parent = [IO.Path]::GetFileName($folder)
+    if (Test-DFVersionNumber $parent) { $parent = [IO.Path]::GetFileName([IO.Path]::GetDirectoryName($folder)) }
+    $isModule = $name -eq $parent
+    $manifest = [pscustomobject]@{ Path = $Path; Name = $name; Folder = $folder; Version = ''; Guid = ''; Needs = @(); Problem = '' }
+    try {
+        $text = [IO.File]::ReadAllText($Path)
+        if (-not $isModule -and $text -notmatch 'RequiredModules|NestedModules') { return }
+        $tokens = $errors = $null
+        $tree = [System.Management.Automation.Language.Parser]::ParseInput($text, $Path, [ref]$tokens, [ref]$errors)
+        $statements = @(if ($tree.EndBlock) { $tree.EndBlock.Statements })
+        $table = if ($statements.Count -eq 1 -and $statements[0] -is [System.Management.Automation.Language.PipelineAst]) { $statements[0].GetPureExpression() }
+        if ($errors.Count -or $table -isnot [System.Management.Automation.Language.HashtableAst]) {
+            # A file that isn't named like a module (a template, say) can only need what it mentions.
+            if ($isModule) { $manifest.Problem = "$Path isn't a readable module manifest" }
+            else { $manifest.Needs = @(ConvertTo-DFModuleNeed -Item ([pscustomobject]@{ Unclear = $text; Built = $false }) -Folder $folder -By $Path) }
+            return $manifest
+        }
+        $values = @{}
+        foreach ($pair in $table.KeyValuePairs) { $values[[string]$pair.Item1.SafeGetValue()] = $pair.Item2 }
+        foreach ($field in @{ Key = 'ModuleVersion'; Property = 'Version' }, @{ Key = 'GUID'; Property = 'Guid' }) {
+            $found = @(if ($values.ContainsKey($field.Key)) { Expand-DFManifestValue -Value $values[$field.Key] })
+            if ($found.Count -eq 1 -and -not $found[0].PSObject.Properties['Unclear']) { $manifest.($field.Property) = "$($found[0])".Trim() }
+        }
+        $manifest.Needs = @(foreach ($key in 'RequiredModules', 'NestedModules') {
+            if (-not $values.ContainsKey($key)) { continue }
+            foreach ($item in Expand-DFManifestValue -Value $values[$key]) { ConvertTo-DFModuleNeed -Item $item -Folder $folder -By "$name $($manifest.Version)".Trim() }
+        })
+    } catch {
+        $manifest.Problem = "$Path can't be read: $($_.Exception.Message)"
+    }
+    $manifest
+}
+
+function Get-DFModuleManifest {
+    <#
+    .SYNOPSIS
+        Reads the manifest of every module PowerShell can find: where each version is, and which versions of other modules it needs.
+    .DESCRIPTION
+        Includes modules without a gallery record, such as ones another program
+        installed, and modules inside other modules. Reads files only; nothing is imported.
+    .OUTPUTS
+        PSCustomObject: Copies (one per version in a scope's own folder: Name, Scope, Version as written, Guid, Folder, Obstacle, which is
+        why PowerShell could remove something else with it, or empty), Needs (ConvertTo-DFModuleNeed), Problems (what couldn't be read).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+    $copies = [System.Collections.Generic.List[object]]::new()
+    $needs = [System.Collections.Generic.List[object]]::new()
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $realFolders = @{}
+    foreach ($place in Get-DFModuleFolder) {
+        $content = Get-DFModuleFolderContent -Place $place
+        if ($content.Problem) { $problems.Add($content.Problem) }
+        if ($place.Scope) { $realFolders[$place.Scope] = $content.RealFolder }
+        foreach ($file in $content.Files) {
+            $manifest = Read-DFModuleManifest -Path $file
+            if (-not $manifest) { continue }
+            if ($manifest.Problem) { $problems.Add($manifest.Problem); continue }
+            foreach ($need in $manifest.Needs) { $needs.Add($need) }
+            # Only <module>\<version>\<module>.psd1 is a version PSResourceGet can remove.
+            $parts = @([IO.Path]::GetRelativePath($content.Root, $file) -split '[\\/]')
+            if (-not $place.Scope -or $parts.Count -ne 3 -or $parts[0] -ne $manifest.Name) { continue }
+            $isLink = [IO.DirectoryInfo]::new($manifest.Folder).LinkTarget -or [IO.DirectoryInfo]::new([IO.Path]::Combine($content.Root, $parts[0])).LinkTarget
+            $obstacle = if ($isLink) { 'its folder is a link to another place' }
+            elseif ($manifest.Name -in $content.Scripts) { 'a script with the same name is installed, and PowerShell could remove that too' }
+            else { '' }
+            $copies.Add([pscustomobject]@{
+                Name = $manifest.Name; Scope = $place.Scope; Version = $manifest.Version; Guid = $manifest.Guid; Folder = $manifest.Folder; Obstacle = $obstacle
+            })
+        }
+    }
+    if ($realFolders.Count -eq 2 -and $realFolders.CurrentUser -and $realFolders.CurrentUser -eq $realFolders.AllUsers) {
+        $problems.Add('your modules and the all-users modules are in the same folder')
+    }
+    [pscustomobject]@{ Copies = $copies.ToArray(); Needs = $needs.ToArray(); Problems = $problems.ToArray() }
+}
+
+function Get-DFModuleFolderContent {
+    <#
+    .SYNOPSIS
+        Lists the .psd1 files under one module folder, and the scripts installed beside it.
+    .PARAMETER Place
+        One of Get-DFModuleFolder's results.
+    .OUTPUTS
+        PSCustomObject: Root, RealFolder (for a scope's folder: Root with links followed), Files, Scripts (names), Problem (why it couldn't be read, or
+        empty). A folder that isn't there has no files and no problem.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][pscustomobject]$Place)
+    $content = [pscustomobject]@{ Root = $Place.Path; RealFolder = ''; Files = @(); Scripts = @(); Problem = '' }
+    $options = [IO.EnumerationOptions]@{ RecurseSubdirectories = $true; MaxRecursionDepth = 30; IgnoreInaccessible = $false; AttributesToSkip = 0; MatchCasing = 'CaseInsensitive' }
+    try {
+        $isFull = $Place.Path -match '^~([\\/]|$)' -or [IO.Path]::IsPathFullyQualified($Place.Path)
+        if (-not $isFull) { $content.Problem = "the module folder '$($Place.Path)' isn't a full path"; return $content }
+        $root = $content.Root = ConvertTo-DFPath $Place.Path
+        if (-not [IO.Directory]::Exists($root)) {
+            # Not there means empty; a drive that isn't there, or a folder that can't be opened, means unknown.
+            if (-not [IO.Directory]::Exists([IO.Path]::GetPathRoot($root))) { $content.Problem = "the module folder '$root' can't be reached"; return $content }
+            try { $null = [IO.File]::GetAttributes($root) } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $content }
+        }
+        if ($Place.Scope) { $content.RealFolder = Resolve-DFFolderLink -Path $root }
+        $content.Files = [IO.Directory]::GetFiles($root, '*.psd1', $options)
+        $scriptFolder = [IO.Path]::Combine([string][IO.Path]::GetDirectoryName($root), 'Scripts')
+        if ($Place.Scope -and [IO.Directory]::Exists($scriptFolder)) {
+            $content.Scripts = @(foreach ($file in [IO.Directory]::GetFiles($scriptFolder)) { [IO.Path]::GetFileNameWithoutExtension($file) })
+        }
+    } catch {
+        $content.Problem = "the module folder '$($Place.Path)' can't be read: $($_.Exception.Message)"
+    }
+    $content
+}
+
+function Resolve-DFFolderLink {
+    <#
+    .SYNOPSIS
+        A folder's real path, with links followed in it and in the folders above it.
+    .PARAMETER Path
+        An absolute path to a folder that exists.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    # A drive's root has no parent, and can't be asked for a link target.
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    if (-not $parent) { return $Path }
+    $target = [IO.Directory]::ResolveLinkTarget($Path, $true)
+    if ($target) { return ConvertTo-DFPath $target.FullName }
+    [IO.Path]::Combine((Resolve-DFFolderLink -Path $parent), [IO.Path]::GetFileName($Path))
+}
+
+# ---- Private/Get-DFModuleUpdate.ps1
+#Requires -Version 7.2
+
+function New-DFModuleUpdate {
+    <#
+    .SYNOPSIS
+        Creates one DotForge.ModuleUpdate row, shown as Module, Scope, Installed, Update.
+    .PARAMETER Installed
+        The module's newest installed version in one scope (from Get-DFInstalledModule).
+    .PARAMETER State
+        Outdated, UpToDate, Unknown or Managed.
+    .PARAMETER Available
+        The newer version, for Outdated.
+    .PARAMETER Update
+        What the Update column says.
+    .PARAMETER Repository
+        Where the available version is, used when Installed doesn't record a repository.
+    .OUTPUTS
+        DotForge.ModuleUpdate.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only builds an object.')]
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Installed,
+        [Parameter(Mandatory)][ValidateSet('Outdated', 'UpToDate', 'Unknown', 'Managed')][string]$State,
+        [string]$Available,
+        [Parameter(Mandatory)][string]$Update,
+        [string]$Repository
+    )
+    $row = [pscustomobject]@{
+        PSTypeName = 'DotForge.ModuleUpdate'
+        Module     = $Installed.Name
+        Scope      = $Installed.Scope
+        Installed  = $Installed.Version
+        Available  = $Available
+        State      = $State
+        Update     = $Update
+        Repository = $Installed.Repository ? $Installed.Repository : $Repository
+    }
+    # Four default columns, so it shows as a table.
+    $display = [System.Management.Automation.PSPropertySet]::new('DefaultDisplayPropertySet', [string[]]@('Module', 'Scope', 'Installed', 'Update'))
+    $row.PSObject.Members.Add([System.Management.Automation.PSMemberSet]::new('PSStandardMembers', [System.Management.Automation.PSMemberInfo[]]@($display)))
+    $row
+}
+
+function Get-DFManagedModule {
+    <#
+    .SYNOPSIS
+        Lists the DotForge-managed modules: those a tool record installs from the PowerShell Gallery.
+    .PARAMETER ToolDb
+        Name -> tool record (Import-DFToolDb).
+    .OUTPUTS
+        System.Collections.Hashtable. Module name (any letter case) -> tool name.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb)
+    $managed = @{}
+    foreach ($tool in $ToolDb.Values | Where-Object packages) {
+        $package = Get-DFPackageRef (Get-DFToolRecordProperty $tool.packages 'psgallery' $null)
+        if ($package -and $package.Id) { $managed[$package.Id] = $tool.name }
+    }
+    $managed
+}
+
+function Get-DFModuleUpdate {
+    <#
+    .SYNOPSIS
+        For each module and scope: the newest installed version, and whether an update is available.
+    .DESCRIPTION
+        One row per module and scope. State is Outdated (with Available),
+        UpToDate, Unknown (the gallery couldn't be reached or doesn't list
+        it) or Managed (a tool record installs it; it isn't looked up). Each
+        module is looked up in the repository it was installed from, with one
+        lookup per repository. An installed preview newer than the latest
+        stable release is UpToDate.
+    .PARAMETER Installed
+        Every installed version of the modules to check (Get-DFInstalledModule).
+    .PARAMETER Managed
+        The DotForge-managed modules (Get-DFManagedModule).
+    .OUTPUTS
+        DotForge.ModuleUpdate, sorted by module, then scope.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Installed, [Parameter(Mandatory)][hashtable]$Managed)
+    $newest = @($Installed | Group-Object Name, Scope | ForEach-Object { Select-DFNewestModuleVersion -InputObject $_.Group } | Sort-Object Name, Scope)
+
+    $latest = @{}
+    foreach ($group in $newest | Where-Object { -not $Managed.ContainsKey($_.Name) } | Group-Object Repository) {
+        $repository = [string]$group.Group[0].Repository
+        foreach ($found in Find-DFModuleVersion -Name @($group.Group.Name | Sort-Object -Unique) -Repository $repository) {
+            $latest["$repository|$($found.Name)"] = $found
+        }
+    }
+
+    foreach ($module in $newest) {
+        if ($Managed.ContainsKey($module.Name)) {
+            New-DFModuleUpdate -Installed $module -State Managed -Update "managed by DotForge: use Update-DFTool $($Managed[$module.Name])"
+            continue
+        }
+        $available = $latest["$($module.Repository)|$($module.Name)"]
+        if (-not $available) { New-DFModuleUpdate -Installed $module -State Unknown -Update 'unknown' }
+        elseif ((Compare-DFModuleVersion -Left $available.Version -Right $module.Version) -gt 0) {
+            New-DFModuleUpdate -Installed $module -State Outdated -Available $available.Version -Update $available.Version -Repository $available.Repository
+        }
+        else { New-DFModuleUpdate -Installed $module -State UpToDate -Update 'up to date' }
+    }
 }
 
 # ---- Private/Get-DFRoleBehavior.ps1
@@ -7245,6 +7837,572 @@ function Restore-DFCommandEnvironment {
         # ($null would reach .NET as "", which leaves the variable set but empty.)
         $previous = if ($null -eq $change.Previous) { [NullString]::Value } else { $change.Previous }
         [Environment]::SetEnvironmentVariable($change.Name, $previous)
+    }
+}
+
+# ---- Private/Invoke-DFModulePrune.ps1
+#Requires -Version 7.2
+
+function Test-DFModuleNeed {
+    <#
+    .SYNOPSIS
+        Whether one version of a module gives another module what it asks for: Yes, No or Maybe.
+    .DESCRIPTION
+        PowerShell's loader compares numbers only, so a preview counts as its
+        stable release. It also calls 1.9.0 newer than 1.9, which a gallery
+        doesn't. Where that difference decides, the answer is Maybe.
+    .PARAMETER Need
+        From ConvertTo-DFModuleNeed.
+    .PARAMETER Version
+        The version (ConvertTo-DFModuleVersion's text).
+    .PARAMETER Written
+        The version as its manifest writes it, or empty when that isn't known.
+    .PARAMETER Guid
+        The manifest's GUID, or empty.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Need, [Parameter(Mandatory)][string]$Version, [string]$Written, [string]$Guid)
+    $numbers = ($Version -split '-', 2)[0]
+    $unsure = $false
+    foreach ($limit in 'Required', 'Minimum', 'Maximum') {
+        if (-not $Need.$limit) { continue }
+        $order = Compare-DFModuleVersion -Left $numbers -Right $Need.$limit
+        if ($order -eq 0) { if ($Written -cne $Need.$limit) { $unsure = $true } }
+        elseif ($limit -eq 'Required' -or ($limit -eq 'Minimum' -and $order -lt 0) -or ($limit -eq 'Maximum' -and $order -gt 0)) { return 'No' }
+    }
+    if ($Need.Guid) {
+        $own = [guid]::Empty
+        if (-not [guid]::TryParse($Guid, [ref]$own)) { $unsure = $true } elseif ("$own" -ne $Need.Guid) { return 'No' }
+    }
+    $unsure ? 'Maybe' : 'Yes'
+}
+
+function Get-DFNeededModuleVersion {
+    <#
+    .SYNOPSIS
+        Which versions of a module other modules need: for each need, the newest that meets it.
+    .DESCRIPTION
+        Goes from the newest down and stops at the first version that surely
+        meets the need; those that only might are needed too. A need that can't
+        be interpreted needs every version of any module it could mean.
+    .PARAMETER Name
+        The module.
+    .PARAMETER Version
+        Its versions in one scope, newest first: objects with Version, Written and Guid (Test-DFModuleNeed).
+    .PARAMETER Need
+        What every installed module asks for (Get-DFModuleManifest).
+    .OUTPUTS
+        System.Collections.Hashtable. Version -> why it is needed.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object[]]$Version, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Need)
+    $needed = @{}
+    foreach ($one in $Need) {
+        if ($one.Unclear -or $one.Any) {
+            $mentioned = @(foreach ($word in $one.Unclear -split '[^\w.\-]+') { $word.Trim('.'); $word -replace '\.(psd1|psm1|ps1|dll|cdxml|exe)$' })
+            if (-not $one.Any -and $Name -notin $mentioned) { continue }
+            foreach ($candidate in $Version) { $needed[$candidate.Version] ??= "$($one.By) may need it: what it asks for isn't clear" }
+            continue
+        }
+        if ($one.Name -ne $Name) { continue }
+        foreach ($candidate in $Version) {
+            $answer = Test-DFModuleNeed -Need $one -Version $candidate.Version -Written $candidate.Written -Guid $candidate.Guid
+            if ($answer -ne 'No') { $needed[$candidate.Version] ??= "needed by $($one.By)" }
+            if ($answer -eq 'Yes') { break }
+        }
+    }
+    $needed
+}
+
+function Find-DFModuleCopy {
+    <#
+    .SYNOPSIS
+        The folder on disk that holds one installed version: its entry in Copies, or nothing unless there is exactly one.
+    .PARAMETER Installed
+        The version's row (Get-DFInstalledModule).
+    .PARAMETER Copy
+        Get-DFModuleManifest's Copies.
+    .OUTPUTS
+        One of the copies, or nothing.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Installed, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Copy)
+    $numbers = ($Installed.Version -split '-', 2)[0]
+    $found = @(foreach ($one in $Copy) {
+        if ($one.Name -ne $Installed.Name -or $one.Scope -ne $Installed.Scope) { continue }
+        # The folder's name and its manifest must agree with the gallery record, or it could be another version.
+        $folderVersion = [IO.Path]::GetFileName($one.Folder)
+        if (-not (Test-DFVersionNumber $one.Version) -or -not (Test-DFVersionNumber $folderVersion)) { continue }
+        if ((Compare-DFModuleVersion -Left $one.Version -Right $numbers) -eq 0 -and (Compare-DFModuleVersion -Left $folderVersion -Right $numbers) -eq 0) { $one }
+    })
+    if ($found.Count -eq 1) { $found[0] }
+}
+
+function Test-DFModuleLoaded {
+    <#
+    .SYNOPSIS
+        Whether this shell has loaded a version of a module, or anything from its folder.
+    .PARAMETER Copy
+        The version's folder (Find-DFModuleCopy).
+    .PARAMETER Loaded
+        Get-DFLoadedModule's result.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Copy, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Loaded)
+    $inside = $Copy.Folder + [IO.Path]::DirectorySeparatorChar
+    foreach ($module in $Loaded) {
+        if ("$($module.Path)$([IO.Path]::DirectorySeparatorChar)".StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        if ($module.Name -eq $Copy.Name -and (Test-DFVersionNumber $module.Version) -and (Compare-DFModuleVersion -Left $module.Version -Right $Copy.Version) -eq 0) { return $true }
+    }
+    $false
+}
+
+function Get-DFModuleKeepReason {
+    <#
+    .SYNOPSIS
+        DotForge's own check before a removal: why an old version must stay, or nothing when it is safe to remove.
+    .DESCRIPTION
+        PowerShell's own check misses maximum versions, so this one reads every
+        module's manifest. Anything that isn't certain is a reason to keep.
+    .PARAMETER Old
+        The version's row (Get-DFInstalledModule).
+    .PARAMETER Installed
+        Every version of that module in that scope, newest first.
+    .PARAMETER Planned
+        With -WhatIf, the version an update would install; it counts as the newest.
+    .PARAMETER Manifest
+        Get-DFModuleManifest's result, read just before.
+    .PARAMETER Loaded
+        Get-DFLoadedModule's result.
+    .OUTPUTS
+        System.String, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Old,
+        [Parameter(Mandatory)][object[]]$Installed,
+        [string]$Planned,
+        [Parameter(Mandatory)][pscustomobject]$Manifest,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Loaded
+    )
+    if ($Manifest.Problems) {
+        $more = $Manifest.Problems.Count -gt 1 ? " (and $($Manifest.Problems.Count - 1) more)" : ''
+        return "can't tell what other modules need: $($Manifest.Problems[0])$more"
+    }
+    if ([WildcardPattern]::ContainsWildcardCharacters($Old.Name)) { return 'its name could match other modules' }
+    $numbers = ($Old.Version -split '-', 2)[0]
+    if (@($Installed | Where-Object { (Compare-DFModuleVersion -Left ($_.Version -split '-', 2)[0] -Right $numbers) -eq 0 }).Count -ne 1) { return 'it is listed more than once' }
+
+    $versions = @(foreach ($row in $Installed) {
+        $copy = Find-DFModuleCopy -Installed $row -Copy $Manifest.Copies
+        [pscustomobject]@{ Version = $row.Version; Written = $copy ? $copy.Version : ''; Guid = $copy ? $copy.Guid : ''; Copy = $copy }
+    })
+    if (-not $Planned -and -not $versions[0].Copy) { return "couldn't confirm that $($versions[0].Version) is complete: its manifest isn't where it should be" }
+    $oldCopy = ($versions | Where-Object Version -eq $Old.Version).Copy
+    if (-not $oldCopy) { return "its manifest isn't where it should be" }
+    if ($oldCopy.Obstacle) { return $oldCopy.Obstacle }
+    if (Test-DFModuleLoaded -Copy $oldCopy -Loaded $Loaded) { return 'loaded in this shell' }
+
+    # The planned version's manifest can't be read yet; assume it is the same module.
+    if ($Planned) { $versions = @([pscustomobject]@{ Version = $Planned; Written = ''; Guid = $versions[0].Guid }) + $versions }
+    (Get-DFNeededModuleVersion -Name $Old.Name -Version $versions -Need $Manifest.Needs)[$Old.Version]
+}
+
+function Get-DFUnreadToolRecord {
+    <#
+    .SYNOPSIS
+        Names the tool records that couldn't be loaded: one of them could make a module DotForge-managed.
+    .PARAMETER ToolDb
+        The records that were loaded (Import-DFToolDb).
+    .PARAMETER ToolsPath
+        DotForge's own records. Default: the module's Tools folder.
+    .PARAMETER UserToolsPath
+        The user's records. Default: Get-DFUserToolsPath.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'), [string]$UserToolsPath = (Get-DFUserToolsPath))
+    foreach ($folder in $ToolsPath, $UserToolsPath) {
+        if (-not $folder -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.json' -File) {
+            $record = $ToolDb[$file.BaseName]
+            # A user record that couldn't be loaded leaves the shipped one of that name in its place.
+            if (-not $record -or ($folder -eq $UserToolsPath -and $record.source -ne 'user')) { $file.BaseName }
+        }
+    }
+}
+
+function Get-DFPruneDoubt {
+    <#
+    .SYNOPSIS
+        Why nothing may be removed in this run at all, or nothing.
+    .PARAMETER ToolDb
+        The loaded tool records (Import-DFToolDb).
+    .PARAMETER ReadProblem
+        The warnings from reading the installed modules (Get-DFInstalledModule).
+    .OUTPUTS
+        System.String, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [AllowEmptyCollection()][string[]]$ReadProblem = @())
+    $unread = @(Get-DFUnreadToolRecord -ToolDb $ToolDb)
+    if ($unread) { return "can't tell which modules DotForge manages: the tool record $($unread -join ', ') couldn't be loaded" }
+    foreach ($problem in $ReadProblem) { if ($problem -match "couldn't read the \w+ modules") { return $problem -replace '^DotForge: ' } }
+}
+
+function Get-DFModuleVersionKey {
+    <#
+    .SYNOPSIS
+        A text that identifies each installed version: "name|scope|version".
+    .PARAMETER Installed
+        Rows from Get-DFInstalledModule.
+    .OUTPUTS
+        System.String per row.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Installed)
+    foreach ($row in $Installed) { "$($row.Name)|$($row.Scope)|$($row.Version)" }
+}
+
+function Get-DFPruneBlock {
+    <#
+    .SYNOPSIS
+        Why no version of a module may be removed after what happened to it, or nothing.
+    .PARAMETER Result
+        The module's result so far, or $null when -WhatIf only previewed its update.
+    .PARAMETER Newest
+        Its newest installed version now.
+    .PARAMETER Doubt
+        A reason that holds for every module in this run (Get-DFPruneDoubt).
+    .PARAMETER Unconfirmed
+        What a failed update installed (Get-DFModuleVersionKey).
+    .OUTPUTS
+        System.String, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][pscustomobject]$Result, [Parameter(Mandatory)][pscustomobject]$Newest, [string]$Doubt, [string[]]$Unconfirmed = @())
+    if ($Result -and $Result.Result -eq 'Skipped') { return $Result.Detail }
+    if ($Result -and $Result.Result -eq 'Failed') { return "its update failed or couldn't be confirmed" }
+    if ($Doubt) { return $Doubt }
+    if ((Get-DFModuleVersionKey -Installed $Newest) -in $Unconfirmed) { return "$($Newest.Version) came with another module's update, which failed" }
+    if ($Result -and $Result.Version -ne $Newest.Version) { return "its newest version changed to $($Newest.Version) while other modules were updated" }
+}
+
+function Remove-DFModuleVersion {
+    <#
+    .SYNOPSIS
+        Removes one version of a module from one scope, then reads the installed versions again to see what happened.
+    .DESCRIPTION
+        Uninstall-PSResource can report an error after deleting everything, and
+        can delete part of a folder before a file in use stops it, so its answer
+        alone is never enough. Its own check of what other modules need stays
+        on, even where one of the user's defaults turns it off.
+    .PARAMETER Old
+        The version's row (Get-DFInstalledModule).
+    .PARAMETER Newest
+        The newest version, which must still be there afterwards.
+    .PARAMETER Folder
+        The folder that holds the version.
+    .OUTPUTS
+        PSCustomObject: Removed, Confirmed ($false when the installed versions couldn't be read), Reason (why it isn't removed), Note
+        (an error reported although it is gone), Installed (that scope's versions now).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Its caller asks.')]
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][pscustomobject]$Old, [Parameter(Mandatory)][string]$Newest, [Parameter(Mandatory)][string]$Folder)
+    $countFiles = { try { [IO.Directory]::GetFiles($Folder, '*', [IO.SearchOption]::AllDirectories).Count } catch { -1 } }
+    $filesBefore = & $countFiles
+    $arguments = @{ Name = $Old.Name; Version = $Old.Version; Scope = $Old.Scope; SkipDependencyCheck = $false; Prerelease = $false; Confirm = $false }
+    $outcome = Invoke-DFManagerCommand -Operation remove -Manager ([pscustomobject]@{ name = 'PSResourceGet' }) -Function 'Microsoft.PowerShell.PSResourceGet\Uninstall-PSResource' -Arguments $arguments
+    $problem = if ($outcome.ExitCode -ne 0) { Format-DFManagerFailure -Tool $Old.Name -Manager 'PSResourceGet' -Output $outcome.Output } else { '' }
+
+    $readProblems = @()
+    $after = @(Get-DFInstalledModule -Scope $Old.Scope -WarningVariable readProblems -WarningAction SilentlyContinue)
+    $here = @(foreach ($row in $after) { if ($row.Name -eq $Old.Name) { $row.Version } })
+    $result = [pscustomobject]@{ Removed = $false; Confirmed = $Newest -in $here; Reason = ''; Note = ''; Installed = $after }
+    $folderLeft = [IO.Directory]::Exists($Folder)
+    if (-not $result.Confirmed) {
+        $why = @("couldn't confirm whether it was removed"; $problem; foreach ($one in $readProblems) { "$one" })
+        $result.Reason = @($why | Where-Object { $_ }) -join '; '
+    } elseif ($Old.Version -in $here -or $folderLeft) {
+        $reported = $problem ? $problem : 'PowerShell reported no error, but it is still there'
+        $isPartial = $Old.Version -notin $here -or (& $countFiles) -ne $filesBefore
+        $result.Reason = $isPartial ? "only partly removed, so it may not work; what is left is in ${Folder}: $reported" : "couldn't be removed: $reported"
+    } else {
+        $result.Removed = $true
+        $result.Note = $problem
+    }
+    $result
+}
+
+function Format-DFPruneDetail {
+    <#
+    .SYNOPSIS
+        A result's Detail with what was removed and kept added: the table shows only Detail.
+    .PARAMETER Result
+        A DotForge.ModuleResult with Removed and Kept filled in.
+    .PARAMETER Note
+        Problems to add.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Result, [string[]]$Note = @())
+    $byReason = [ordered]@{}
+    foreach ($one in $Result.Kept) { $byReason[$one.Reason] = @(@($byReason[$one.Reason]) + $one.Version | Where-Object { $_ }) }
+    $parts = @(
+        $Result.Detail
+        if ($Result.Removed) { "removed $($Result.Removed -join ', ')" }
+        foreach ($reason in $byReason.Keys) {
+            # A skipped module's Detail already is the reason.
+            $because = $reason -ceq $Result.Detail ? '' : " ($reason)"
+            "kept $($byReason[$reason] -join ', ')$because"
+        }
+        $Note
+    )
+    @($parts | Where-Object { $_ }) -join '; '
+}
+
+function Invoke-DFModulePrune {
+    <#
+    .SYNOPSIS
+        Removes a module's old versions in one scope, one at a time, and adds what was removed and kept to its result.
+    .PARAMETER Row
+        The module's row (Get-DFModuleUpdate).
+    .PARAMETER Result
+        Its DotForge.ModuleResult so far, or $null when -WhatIf only previewed its update.
+    .PARAMETER Installed
+        Every installed version of every module, both scopes, as last read (Get-DFInstalledModule).
+    .PARAMETER Doubt
+        A reason not to remove anything in this run (Get-DFPruneDoubt).
+    .PARAMETER Unconfirmed
+        What a failed update installed (Get-DFModuleVersionKey).
+    .PARAMETER Cmdlet
+        Update-DFModule's $PSCmdlet: its ShouldProcess asks before each removal. Any type, so a test can answer.
+    .OUTPUTS
+        PSCustomObject: Result ($null when -WhatIf previewed a change), Installed (as -Installed, brought up to date).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Row,
+        [AllowNull()][pscustomobject]$Result,
+        [Parameter(Mandatory)][object[]]$Installed,
+        [string]$Doubt,
+        [string[]]$Unconfirmed = @(),
+        [Parameter(Mandatory)][object]$Cmdlet
+    )
+    $newestFirst = [System.Collections.Generic.List[object]]::new()
+    foreach ($one in $Installed | Where-Object { $_.Name -eq $Row.Module -and $_.Scope -eq $Row.Scope }) {
+        $at = 0
+        while ($at -lt $newestFirst.Count -and (Compare-DFModuleVersion -Left $newestFirst[$at].Version -Right $one.Version) -gt 0) { $at++ }
+        $newestFirst.Insert($at, $one)
+    }
+    if (-not $newestFirst.Count) { return [pscustomobject]@{ Result = $Result; Installed = $Installed } }
+    # Without a result, -WhatIf previewed the update: the version it would install becomes the newest.
+    $planned = $Result ? '' : $Row.Available
+    $newest = $planned ? $planned : $newestFirst[0].Version
+    $oldestFirst = @($newestFirst | Where-Object { (Compare-DFModuleVersion -Left $_.Version -Right $newest) -lt 0 })
+    [array]::Reverse($oldestFirst)
+
+    $block = Get-DFPruneBlock -Result $Result -Newest $newestFirst[0] -Doubt $Doubt -Unconfirmed $Unconfirmed
+    $removed = [System.Collections.Generic.List[string]]::new()
+    $kept = [System.Collections.Generic.List[object]]::new()
+    $notes = [System.Collections.Generic.List[string]]::new()
+    $isPreview = -not $Result
+    $manifest = $null
+    foreach ($old in $oldestFirst) {
+        $reason = $block
+        if (-not $reason) {
+            # Read again after each removal, so every one is checked against what is there now.
+            if (-not $manifest) { $manifest = Get-DFModuleManifest }
+            $reason = Get-DFModuleKeepReason -Old $old -Installed $newestFirst.ToArray() -Planned $planned -Manifest $manifest -Loaded @(Get-DFLoadedModule)
+        }
+        if (-not $reason -and -not $Cmdlet.ShouldProcess("$($old.Name) $($old.Version) ($($old.Scope))", 'Remove old version')) {
+            if ($WhatIfPreference) { $isPreview = $true; continue }
+            $reason = 'you chose to keep it'
+        }
+        if (-not $reason) {
+            $removal = Remove-DFModuleVersion -Old $old -Newest $newest -Folder (Find-DFModuleCopy -Installed $old -Copy $manifest.Copies).Folder
+            $manifest = $null
+            $reason = $removal.Reason
+            if ($removal.Confirmed) { $Installed = @($Installed | Where-Object Scope -ne $old.Scope) + $removal.Installed }
+            else { $block = "an earlier removal couldn't be confirmed" }
+            if ($removal.Removed) { $removed.Add($old.Version); $null = $newestFirst.RemoveAll({ param($one) $one.Version -eq $old.Version }) }
+            if ($removal.Note) { $notes.Add("$($old.Version) is gone, but $($removal.Note)") }
+        }
+        if ($reason) { $kept.Add([pscustomobject]@{ Version = $old.Version; Reason = $reason }) }
+    }
+    if ($isPreview) {
+        foreach ($one in $kept) { Write-Verbose "DotForge: $($Row.Module) $($one.Version) ($($Row.Scope)) would be kept: $($one.Reason)" }
+        return [pscustomobject]@{ Result = $null; Installed = $Installed }
+    }
+    $Result.Removed = $removed.ToArray()
+    $Result.Kept = $kept.ToArray()
+    $Result.Detail = Format-DFPruneDetail -Result $Result -Note $notes.ToArray()
+    [pscustomobject]@{ Result = $Result; Installed = $Installed }
+}
+
+# ---- Private/Invoke-DFModuleUpdate.ps1
+#Requires -Version 7.2
+
+function New-DFModuleResult {
+    <#
+    .SYNOPSIS
+        Creates one DotForge.ModuleResult: what Update-DFModule did with one module in one scope.
+    .PARAMETER Row
+        The module's row (Get-DFModuleUpdate).
+    .PARAMETER Result
+        Updated, UpToDate, Failed or Skipped.
+    .PARAMETER Version
+        The newest installed version now. Default: the row's.
+    .PARAMETER Detail
+        What changed, or why nothing did.
+    .OUTPUTS
+        DotForge.ModuleResult. Invoke-DFModulePrune fills in Removed (versions) and Kept (objects with Version and Reason).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only builds an object.')]
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Row,
+        [Parameter(Mandatory)][ValidateSet('Updated', 'UpToDate', 'Failed', 'Skipped')][string]$Result,
+        [string]$Version = $Row.Installed,
+        [string]$Detail
+    )
+    $moduleResult = [pscustomobject]@{
+        PSTypeName = 'DotForge.ModuleResult'
+        Module     = $Row.Module
+        Scope      = $Row.Scope
+        Result     = $Result
+        Version    = $Version
+        Removed    = [string[]]@()
+        Kept       = @()
+        Detail     = $Detail
+    }
+    # Four default columns, so it shows as a table. Detail names the versions, so Version can be left out.
+    $display = [System.Management.Automation.PSPropertySet]::new('DefaultDisplayPropertySet', [string[]]@('Module', 'Scope', 'Result', 'Detail'))
+    $moduleResult.PSObject.Members.Add([System.Management.Automation.PSMemberSet]::new('PSStandardMembers', [System.Management.Automation.PSMemberInfo[]]@($display)))
+    $moduleResult
+}
+
+function Get-DFModuleSkipReason {
+    <#
+    .SYNOPSIS
+        Why Update-DFModule must leave a module alone, or nothing when it may be updated.
+    .PARAMETER Row
+        The module's row (Get-DFModuleUpdate).
+    .PARAMETER Elevated
+        Whether this shell has administrator rights (Test-DFElevated).
+    .OUTPUTS
+        System.String, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][bool]$Elevated)
+    if ($Row.State -eq 'Managed') { return $Row.Update }
+    if ($Row.Scope -eq 'AllUsers' -and -not $Elevated) { return "installed for all users, so it needs an administrator shell (update: $($Row.Update))" }
+    if ($Row.State -eq 'Unknown') {
+        $gallery = $Row.Repository ? $Row.Repository : 'any registered gallery'
+        return "available version unknown: no stable release found in $gallery, or it can't be reached (-Verbose shows why)"
+    }
+}
+
+function Get-DFManagedModuleChange {
+    <#
+    .SYNOPSIS
+        Describes the DotForge-managed modules an update installed as dependencies: text for its Detail, or nothing.
+    .PARAMETER Before
+        Installed versions in the update's scope before it (Get-DFInstalledModule).
+    .PARAMETER After
+        The same, read again afterwards. A version in both is no change, even if PowerShell reinstalled it.
+    .PARAMETER Managed
+        The DotForge-managed modules (Get-DFManagedModule).
+    .OUTPUTS
+        System.String, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Before,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$After,
+        [Parameter(Mandatory)][hashtable]$Managed
+    )
+    $known = @($Before | ForEach-Object { "$($_.Name)|$($_.Version)" })
+    $changed = @($After | Where-Object { $Managed.ContainsKey($_.Name) -and "$($_.Name)|$($_.Version)" -notin $known } | ForEach-Object { "$($_.Name) $($_.Version)" })
+    if ($changed) { "also installed $($changed -join ', '), managed by DotForge" }
+}
+
+function Invoke-DFModuleUpdate {
+    <#
+    .SYNOPSIS
+        Updates one module in one scope to an exact version, then reads the installed versions again to see what happened.
+    .DESCRIPTION
+        Update-PSResource can report success and install nothing, and can
+        report an error after installing, so its answer alone is never enough.
+        Updated needs both: no error, and the version there. The version, the
+        repository and the scope are always named. Without a version,
+        PowerShell offers previews once one is installed; without a scope, it
+        updates your own copy.
+    .PARAMETER Row
+        An Outdated row (Get-DFModuleUpdate).
+    .PARAMETER Installed
+        Every installed version of every module, both scopes, as last read (Get-DFInstalledModule).
+    .PARAMETER Managed
+        The DotForge-managed modules (Get-DFManagedModule).
+    .OUTPUTS
+        PSCustomObject: Result (DotForge.ModuleResult), Installed (as -Installed, brought up to date).
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][object[]]$Installed, [Parameter(Mandatory)][hashtable]$Managed)
+    $change = "$($Row.Installed) -> $($Row.Available)"
+    $before = @($Installed | Where-Object Scope -eq $Row.Scope)
+    $current = Select-DFNewestModuleVersion -InputObject @($before | Where-Object Name -eq $Row.Module)
+    if ((Compare-DFModuleVersion -Left $current.Version -Right $Row.Available) -ge 0) {
+        $result = New-DFModuleResult -Row $Row -Result Updated -Version $current.Version -Detail "$change, with a module that needs it"
+        return [pscustomobject]@{ Result = $result; Installed = $Installed }
+    }
+
+    # TrustRepository covers this call only. Update-DFModule has already asked, so PowerShell's command doesn't ask again.
+    $arguments = @{ Name = $Row.Module; Version = $Row.Available; Scope = $Row.Scope; Repository = $Row.Repository; TrustRepository = $true; Confirm = $false }
+    $outcome = Invoke-DFManagerCommand -Operation update -Manager ([pscustomobject]@{ name = 'PSResourceGet' }) -Function 'Microsoft.PowerShell.PSResourceGet\Update-PSResource' -Arguments $arguments
+    $problem = if ($outcome.ExitCode -ne 0) { Format-DFManagerFailure -Tool $Row.Module -Manager 'PSResourceGet' -Output $outcome.Output }
+
+    # Warnings are kept for the Detail: one about an unrelated module would otherwise repeat after every update.
+    $readProblems = @()
+    $after = @(Get-DFInstalledModule -Scope $Row.Scope -WarningVariable readProblems -WarningAction SilentlyContinue)
+    $copies = @($after | Where-Object Name -eq $Row.Module)
+    if (-not $copies) {
+        $reasons = @($problem; "couldn't confirm that $($Row.Available) is installed"; $readProblems | ForEach-Object { "$_" }) | Where-Object { $_ }
+        return [pscustomobject]@{ Result = (New-DFModuleResult -Row $Row -Result Failed -Detail ($reasons -join '; ')); Installed = $Installed }
+    }
+
+    $newest = (Select-DFNewestModuleVersion -InputObject $copies).Version
+    $isThere = (Compare-DFModuleVersion -Left $newest -Right $Row.Available) -ge 0
+    $result, $detail = if ($isThere -and -not $problem) { 'Updated', $change }
+    elseif ($isThere) { 'Failed', "$newest is installed, but may be incomplete: $problem" }
+    elseif ($problem) { 'Failed', $problem }
+    else { 'Failed', "PowerShell reported no error, but $($Row.Available) is not installed (still $newest)" }
+    $detail = @($detail; Get-DFManagedModuleChange -Before $before -After $after -Managed $Managed) -join '; '
+    [pscustomobject]@{
+        Result    = New-DFModuleResult -Row $Row -Result $result -Version $newest -Detail $detail
+        Installed = @($Installed | Where-Object Scope -ne $Row.Scope) + $after
     }
 }
 
@@ -10719,6 +11877,45 @@ function Update-DFPathFromRegistry {
     }
 }
 
+# ---- Private/Update-DFPowerShellHelp.ps1
+#Requires -Version 7.2
+
+function Update-DFPowerShellHelp {
+    <#
+    .SYNOPSIS
+        Updates PowerShell's help files for all modules. The only place that calls Update-Help; tests replace that command.
+    .DESCRIPTION
+        Never throws: any number of problems gives one warning. Update-Help
+        passes over modules that declare no downloadable help, but reports an
+        error for one whose help is missing online or in another language, and
+        for many modules that is normal. Being offline looks the same, so the
+        warning names both, and what PowerShell reported is shown with -Verbose. Without a
+        scope, PowerShell saves help for the current user, which needs no
+        administrator rights.
+    .PARAMETER Cmdlet
+        Update-DFModule's $PSCmdlet: its ShouldProcess asks first. Any type, so a test can answer.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Asks through its caller''s ShouldProcess.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'The ShouldProcess it calls is its caller''s.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Cmdlet)
+    # Update-Help's own -WhatIf still goes online for each module, so it isn't called at all then.
+    if (-not $Cmdlet.ShouldProcess("PowerShell's help files for all modules", 'Update help')) { return }
+    $problems = @()
+    try {
+        # Already asked, so PowerShell's command doesn't ask again for each module.
+        Microsoft.PowerShell.Core\Update-Help -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable problems
+    } catch {
+        Write-Warning "DotForge: help wasn't updated: $($_.Exception.Message)"
+        return
+    }
+    if (-not $problems) { return }
+    foreach ($problem in $problems) { Write-Verbose "DotForge: help update: $problem" }
+    Write-Warning 'DotForge: some or all help files were not updated. That is common, because many modules have no downloadable help, but it also happens when you are offline. -Verbose shows the details.'
+}
+
 # ---- Private/Write-DFDevBuildNotice.ps1
 #Requires -Version 7.2
 
@@ -12749,6 +13946,177 @@ function Start-DFSession {
         Write-DFConflictNotice -Tools $active
     }
     Write-DFSessionNotice
+}
+
+# ---- Public/Update-DFModule.ps1
+#Requires -Version 7.2
+
+function Update-DFModule {
+    <#
+    .SYNOPSIS
+        Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files.
+    .DESCRIPTION
+        Covers the modules installed from a gallery with PowerShell's module
+        commands, for you and for all users. A module installed both for you
+        and for all users is handled as two. Installed scripts are left out.
+
+        With no options, shows a table and changes nothing. The Update
+        column shows the newer version, "up to date", "unknown" when the
+        gallery can't be reached or doesn't list the module (-Verbose shows
+        why), or "managed by DotForge" for a module that one of DotForge's
+        tools installs, with the Update-DFTool command to use for it. Each
+        module is looked up in the repository it was installed from. Previews
+        are never offered; an installed preview newer than the latest stable
+        release is up to date.
+
+        -All updates every module that has an update. -Name updates only the
+        named ones. Each is updated to the exact version shown, in its own
+        scope, from the repository it was installed from. That repository is
+        trusted for this one update; your saved setting doesn't change. The
+        old version stays installed unless you add -Prune. Afterwards the
+        installed versions are read again, and the result is Updated only if
+        the new one is there. One failure doesn't stop the rest.
+
+        Skipped, with the reason: modules managed by DotForge, modules whose
+        available version is unknown, and modules installed for all users
+        unless this shell has administrator rights.
+
+        PowerShell also updates the modules an updated one needs. If that
+        installs another version of a module managed by DotForge, the result
+        says so.
+
+        -Prune then removes old versions, once every update is done. It keeps
+        the newest version in each scope, and any older one that is loaded in
+        this shell or that another installed module needs: for each need, the
+        newest version that meets it. To find out, it reads the manifest of
+        every module PowerShell can find. If one can't be read, or anything
+        else isn't certain, whatever that could affect stays, and the result
+        says why. Nothing is removed for a module that was skipped or whose
+        update failed. It can't see a version that is loaded in another shell,
+        or that only a script, your profile or another user's module asks for.
+
+        -UpdateHelp updates PowerShell's help files with Update-Help. Alone, it
+        touches no modules; with -All or -Name, it runs last. It covers every
+        module on the PC, not only the named ones, and saves the files for you,
+        not for all users. PowerShell checks each module's help at most once a
+        day. Many modules have no downloadable help, so any problems are shown
+        as one warning (-Verbose shows the details), and they don't change the
+        results.
+    .PARAMETER Name
+        Modules to update, by exact name. One that isn't installed from a gallery gives a warning.
+    .PARAMETER All
+        Update every module that has an update.
+    .PARAMETER Prune
+        With -All or -Name: also remove the old versions of those modules, including modules already up to date.
+    .PARAMETER UpdateHelp
+        Update PowerShell's help files for all modules. Alone, or after everything else with -All or -Name.
+    .EXAMPLE
+        Update-DFModule
+
+        Shows the table of modules and their updates.
+    .EXAMPLE
+        Update-DFModule | Where-Object State -eq Outdated
+
+        Shows only the modules that have an update.
+    .EXAMPLE
+        Update-DFModule -All -WhatIf
+
+        Shows which modules would be updated, and to which version, without updating them.
+    .EXAMPLE
+        Update-DFModule -Name Pester, ImportExcel
+
+        Updates only Pester and ImportExcel.
+    .EXAMPLE
+        Update-DFModule -All -Prune -WhatIf
+
+        Shows what would be updated and which old versions would be removed, and changes nothing. With -Verbose, it also
+        shows which old versions would be kept, and why.
+    .EXAMPLE
+        Update-DFModule -Name Pester -Prune | Select-Object -ExpandProperty Kept
+
+        Updates Pester, removes its old versions, and lists the ones that were kept, with the reason.
+    .EXAMPLE
+        Update-DFModule -UpdateHelp
+
+        Updates PowerShell's help files, and no modules.
+    .OUTPUTS
+        With no options, DotForge.ModuleUpdate, one per module and scope: Module, Scope (CurrentUser, AllUsers),
+        Installed, Update, and State (Outdated, UpToDate, Unknown, Managed), Available and Repository.
+        Otherwise DotForge.ModuleResult: Module, Scope, Result (Updated, UpToDate, Failed, Skipped), Version (the newest
+        installed now), Removed (versions), Kept (old versions that stayed, each with Version and Reason) and Detail. Removed and
+        Kept are filled in only with -Prune. With -WhatIf, a module that would change has no result.
+        -UpdateHelp alone gives no output.
+    .LINK
+        https://github.com/simsrw73/DotForge/blob/main/docs/reference.md
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console notes, kept out of the output objects, as in Update-DFTool.')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Show')]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'Name', Position = 0)][string[]]$Name,
+        [Parameter(Mandatory, ParameterSetName = 'All')][switch]$All,
+        [switch]$Prune,
+        [switch]$UpdateHelp
+    )
+    # -All:$false counts as leaving it out. Not a throw: with -ErrorAction SilentlyContinue, a function carries on after one.
+    if ($Prune -and -not $Name -and -not $All) {
+        $problem = [ArgumentException]::new('-Prune removes old versions, so it needs to know of which modules: add -Name, or -All for every module.')
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new($problem, 'PruneNeedsNameOrAll', 'InvalidArgument', $null))
+    }
+    if ($UpdateHelp -and -not $Name -and -not $All) { Update-DFPowerShellHelp -Cmdlet $PSCmdlet; return }
+    $toolDb = Import-DFToolDb
+    $managed = Get-DFManagedModule -ToolDb $toolDb
+    $readProblems = @()
+    $installed = @(Get-DFInstalledModule -WarningVariable readProblems)
+    $selected = $installed
+    if ($Name) {
+        $selected = @($installed | Where-Object Name -in $Name)
+        $found = @($selected | ForEach-Object { $_.Name })
+        foreach ($unknown in $Name | Where-Object { $_ -notin $found } | Sort-Object -Unique) {
+            Write-Warning "DotForge: '$unknown' isn't a module installed from a gallery."
+        }
+    }
+    if (-not $installed) {
+        Write-Host 'DotForge: no modules installed from a gallery were found.'
+        if ($UpdateHelp) { Update-DFPowerShellHelp -Cmdlet $PSCmdlet }
+        return
+    }
+    $rows = Get-DFModuleUpdate -Installed $selected -Managed $managed
+    # Not the parameter set's name: -All:$false must only list.
+    if (-not $Name -and -not $All) { $rows; return }
+
+    $elevated = Test-DFElevated
+    $anyUpdated = $false
+    $toPrune = [System.Collections.Generic.List[object]]::new()
+    $unconfirmed = @()
+    foreach ($row in $rows) {
+        $skipReason = Get-DFModuleSkipReason -Row $row -Elevated $elevated
+        $result = $null
+        if ($skipReason) { $result = New-DFModuleResult -Row $row -Result Skipped -Detail $skipReason }
+        elseif ($row.State -eq 'UpToDate') { $result = New-DFModuleResult -Row $row -Result UpToDate -Detail "$($row.Installed) is up to date" }
+        elseif ($PSCmdlet.ShouldProcess("$($row.Module) $($row.Installed) ($($row.Scope))", "Update to $($row.Available)")) {
+            $before = @(Get-DFModuleVersionKey -Installed $installed)
+            $outcome = Invoke-DFModuleUpdate -Row $row -Installed $installed -Managed $managed
+            $installed = $outcome.Installed
+            $result = $outcome.Result
+            if ($result.Result -eq 'Updated') { $anyUpdated = $true }
+            # What a failed update installed, dependencies included, may be incomplete.
+            else { $unconfirmed += @(Get-DFModuleVersionKey -Installed $installed | Where-Object { $_ -notin $before }) }
+        }
+        # Still no result: -WhatIf only previewed the update, or you declined it.
+        if ($Prune -and ($result -or $WhatIfPreference)) { $toPrune.Add([pscustomobject]@{ Row = $row; Result = $result }) }
+        elseif ($result) { $result }
+    }
+
+    # Only after every update: one can change what a module needs, or bring a newer version of another module.
+    $doubt = if ($toPrune.Count) { Get-DFPruneDoubt -ToolDb $toolDb -ReadProblem @(foreach ($problem in $readProblems) { "$problem" }) }
+    foreach ($module in $toPrune) {
+        $pruned = Invoke-DFModulePrune -Row $module.Row -Result $module.Result -Installed $installed -Doubt $doubt -Unconfirmed $unconfirmed -Cmdlet $PSCmdlet
+        $installed = $pruned.Installed
+        if ($pruned.Result) { $pruned.Result }
+    }
+    if ($UpdateHelp) { Update-DFPowerShellHelp -Cmdlet $PSCmdlet }
+    if ($anyUpdated) { Write-Host 'Open a new shell to use the new versions.' }
 }
 
 # ---- Public/Update-DFTool.ps1
