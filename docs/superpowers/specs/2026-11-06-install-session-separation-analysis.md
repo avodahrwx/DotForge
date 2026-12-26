@@ -385,6 +385,7 @@ Your answers to the questions below. Together they choose approach A.
    completions. The load sets none of its location variables and writes nothing: no links, seeds
    or setup. The tool keeps using its files where they are now. The status says it isn't set up
    and names the command that sets it up.
+   **Changed 2026-12-26:** such a tool isn't loaded at all (D6 in `2026-12-24-tool-setup-design.md`).
 2. **Your choice lives in both places.** `config.psd1` may hold your intent: a default policy,
    plus per-tool overrides such as `fnm = 'Follow'`. A restore then converges unattended in the
    same way. The machine-local record holds the result. With no intent set, an interactive run
