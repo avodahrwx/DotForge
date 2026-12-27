@@ -69,6 +69,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Get-DFWhich](#get-dfwhich) | `which` | Returns the full path of an executable on the PATH (which equivalent). |
 | [New-DFFile](#new-dffile) | `touch` | Creates a file or updates its timestamp if it already exists (touch equivalent). |
 | [Open-DFItem](#open-dfitem) | `open` | Opens a file or URL using the system default application (open equivalent). |
+| [Remove-DFItem](#remove-dfitem) | `rmrf` | Deletes files and folders with everything in them, without asking (rm -rf equivalent). |
 
 **Processes**
 
@@ -1997,6 +1998,44 @@ open https://example.com
 ```
 
 Opens the URL in the default browser using the open alias.
+
+**See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
+
+### Remove-DFItem
+
+Alias: `rmrf`
+
+Deletes files and folders with everything in them, without asking (rm -rf equivalent).
+
+```text
+Remove-DFItem [-Path] <string[]> [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+Deletes each path permanently, including hidden and read-only items; nothing goes to the Recycle Bin. A path that doesn't exist is skipped silently, as rm -f does. A junction or symbolic link is removed without touching what it points to. Use -WhatIf to see what would be deleted.
+
+Refuses, with an error, to delete a drive root, your home folder, the current folder, or any folder that contains one of those. Only file system paths are accepted.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Path` | string[] |  | yes | value, remaining args | One or more files or folders to delete. Wildcards work; a path that exists exactly as written is never treated as a wildcard. |
+
+**Outputs:** None
+
+**Example 1**
+
+```powershell
+Remove-DFItem node_modules -WhatIf
+```
+
+Names the folder that would be deleted and deletes nothing.
+
+**Example 2**
+
+```powershell
+rmrf dist, build, *.log
+```
+
+Deletes two folders and every .log file here, using the rmrf alias.
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 

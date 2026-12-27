@@ -19,6 +19,7 @@ Set-Alias -Name reload -Value Invoke-DFProfileReload
 Set-Alias -Name touch -Value New-DFFile
 Set-Alias -Name which -Value Get-DFWhich
 Set-Alias -Name open -Value Open-DFItem
+Set-Alias -Name rmrf -Value Remove-DFItem
 Set-Alias -Name hm -Value Invoke-DFHelp
 Set-Alias -Name fcmd -Value Select-DFCommand
 Set-Alias -Name fverb -Value Select-DFVerb

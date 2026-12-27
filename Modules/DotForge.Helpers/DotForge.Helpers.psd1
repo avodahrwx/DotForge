@@ -27,6 +27,7 @@
         'New-DFFile',
         'Get-DFWhich',
         'Open-DFItem',
+        'Remove-DFItem',
         # General Helpers — Process
         'Select-DFProcess',
         'Get-DFTopProcess',

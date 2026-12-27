@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: c2d1df30999f4268573d36778a1d93848f165eae02bbb7268f7a28f98b0df332
+# sources-sha256: 318e5d26ff163d19812dbef31d2e48402bc35be359d2716246d21c1ff67b9828
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -12829,6 +12829,7 @@ Set-Alias -Name reload -Value Invoke-DFProfileReload
 Set-Alias -Name touch -Value New-DFFile
 Set-Alias -Name which -Value Get-DFWhich
 Set-Alias -Name open -Value Open-DFItem
+Set-Alias -Name rmrf -Value Remove-DFItem
 Set-Alias -Name hm -Value Invoke-DFHelp
 Set-Alias -Name fcmd -Value Select-DFCommand
 Set-Alias -Name fverb -Value Select-DFVerb

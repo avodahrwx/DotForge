@@ -122,3 +122,66 @@ function Open-DFItem {
         }
     }
 }
+function Remove-DFItem {
+    <#
+    .SYNOPSIS
+        Deletes files and folders with everything in them, without asking (rm -rf equivalent).
+    .PARAMETER Path
+        One or more files or folders to delete. Wildcards work; a path that exists
+        exactly as written is never treated as a wildcard.
+    .DESCRIPTION
+        Deletes each path permanently, including hidden and read-only items; nothing
+        goes to the Recycle Bin. A path that doesn't exist is skipped silently, as
+        rm -f does. A junction or symbolic link is removed without touching what it
+        points to. Use -WhatIf to see what would be deleted.
+
+        Refuses, with an error, to delete a drive root, your home folder, the current
+        folder, or any folder that contains one of those. Only file system paths are
+        accepted.
+    .EXAMPLE
+        Remove-DFItem node_modules -WhatIf
+
+        Names the folder that would be deleted and deletes nothing.
+    .EXAMPLE
+        rmrf dist, build, *.log
+
+        Deletes two folders and every .log file here, using the rmrf alias.
+    .OUTPUTS
+        None
+    .LINK
+        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory, Position = 0, ValueFromPipeline, ValueFromRemainingArguments)]
+        [string[]]$Path
+    )
+    process {
+        $separator = [IO.Path]::DirectorySeparatorChar
+        $protectedPaths = @($HOME, (Get-Location -PSProvider FileSystem).ProviderPath) |
+            ForEach-Object { (ConvertTo-DFPath $_).TrimEnd($separator) + $separator }
+
+        foreach ($p in $Path) {
+            $items = @(Get-Item -LiteralPath $p -Force -ErrorAction Ignore)
+            if (-not $items) { $items = @(Get-Item -Path $p -Force -ErrorAction Ignore) }
+
+            foreach ($item in $items) {
+                if ($item -isnot [IO.FileSystemInfo]) {
+                    Write-Error "Not a file system path, so not deleted: $p"
+                    continue
+                }
+                $target = ConvertTo-DFPath $item.FullName
+                $prefix = $target.TrimEnd($separator) + $separator
+                $holdsProtected = $protectedPaths.Where({
+                    $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+                if ($target -eq [IO.Path]::GetPathRoot($target) -or $holdsProtected) {
+                    Write-Error "Refusing to delete '$target': it is, or contains, a drive root, your home folder or the current folder."
+                    continue
+                }
+                if ($PSCmdlet.ShouldProcess($target, 'Delete permanently')) {
+                    Remove-Item -LiteralPath $target -Recurse -Force -Confirm:$false
+                }
+            }
+        }
+    }
+}

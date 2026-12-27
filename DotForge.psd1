@@ -42,7 +42,7 @@
         'pg',
         'hm', 'clh', 'clhp', 'fcmd', 'fverb', 'fmod', 'fh',
         'up', 'cdr', 'pwr', 'mkcd', 'fcd',
-        'touch', 'which', 'open',
+        'touch', 'which', 'open', 'rmrf',
         'fps', 'top',
         'env', 'path', 'fenv', 'ep', 'reload',
         'yank', 'paste',

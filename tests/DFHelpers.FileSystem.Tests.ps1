@@ -100,3 +100,84 @@ Describe 'Open-DFItem' {
         Should -Invoke Invoke-Item -Times 0
     }
 }
+
+Describe 'Remove-DFItem' {
+    BeforeEach {
+        $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $script:work | Out-Null
+        Push-Location $script:work
+    }
+    AfterEach { Pop-Location }
+
+    It 'deletes several paths, with hidden and read-only contents' {
+        New-Item -ItemType Directory -Path 'a/b', 'c' | Out-Null
+        New-Item -ItemType File -Path 'a/b/locked.txt', 'a/hidden.txt' | Out-Null
+        (Get-Item 'a/b/locked.txt').IsReadOnly = $true
+        (Get-Item 'a/hidden.txt').Attributes = 'Hidden'
+        rmrf a c
+        Get-ChildItem -Force | Should -BeNullOrEmpty
+    }
+
+    It 'expands wildcards' {
+        New-Item -ItemType File -Path 'x.log', 'y.log', 'keep.txt' | Out-Null
+        rmrf *.log
+        (Get-ChildItem).Name | Should -Be 'keep.txt'
+    }
+
+    It 'takes an existing name with brackets literally' {
+        New-Item -ItemType File -Path '[ab]', 'a' | Out-Null
+        rmrf '[ab]'
+        (Get-ChildItem).Name | Should -Be 'a'
+    }
+
+    It 'accepts pipeline input' {
+        New-Item -ItemType File -Path 'one', 'two' | Out-Null
+        Get-ChildItem | rmrf
+        Get-ChildItem | Should -BeNullOrEmpty
+    }
+
+    It 'skips a missing path silently' {
+        { rmrf missing -ErrorAction Stop } | Should -Not -Throw
+    }
+
+    It 'deletes nothing with -WhatIf' {
+        New-Item -ItemType File -Path 'keep.txt' | Out-Null
+        rmrf keep.txt -WhatIf
+        'keep.txt' | Should -Exist
+    }
+
+    It 'removes a junction, <Case>, but not what it points to' -ForEach @(
+        @{ Case = 'given directly'; Target = 'link' }
+        @{ Case = 'given with a trailing separator'; Target = 'link\' }
+        @{ Case = 'inside a deleted folder'; Target = 'parent' }
+    ) {
+        New-Item -ItemType Directory -Path 'real', 'parent' | Out-Null
+        New-Item -ItemType File -Path 'real/data.txt' | Out-Null
+        $link = if ($Target -eq 'parent') { 'parent/link' } else { 'link' }
+        New-Item -ItemType Junction -Path $link -Target (Join-Path $script:work 'real') | Out-Null
+        rmrf $Target
+        $link | Should -Not -Exist
+        'real/data.txt' | Should -Exist
+    }
+
+    # Remove-Item is mocked, so a broken guard can't delete anything real.
+    It 'refuses <Case>' -ForEach @(
+        @{ Case = 'the current folder'; Get = { '.' } }
+        @{ Case = 'the parent folder'; Get = { '..' } }
+        @{ Case = 'the home folder'; Get = { $HOME } }
+        @{ Case = 'a parent of the home folder'; Get = { Split-Path $HOME } }
+        @{ Case = 'a drive root'; Get = { [IO.Path]::GetPathRoot($HOME) } }
+    ) {
+        Mock Remove-Item { }
+        rmrf (& $Get) -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Match 'Refusing to delete'
+        Should -Invoke Remove-Item -Times 0 -Exactly
+    }
+
+    It 'refuses a path outside the file system' {
+        Mock Remove-Item { }
+        rmrf 'Env:\PATH' -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Match 'Not a file system path'
+        Should -Invoke Remove-Item -Times 0 -Exactly
+    }
+}
