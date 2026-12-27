@@ -27,7 +27,8 @@
         'New-DFFile',
         'Get-DFWhich',
         'Open-DFItem',
-        'Remove-DFItem',
+        'Remove-DFItemRecurseForce',
+        'Move-DFItemToRecycleBin',
         # General Helpers — Process
         'Select-DFProcess',
         'Get-DFTopProcess',

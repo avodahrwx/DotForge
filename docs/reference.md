@@ -67,9 +67,10 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | Command | Alias | Summary |
 | --- | --- | --- |
 | [Get-DFWhich](#get-dfwhich) | `which` | Returns the full path of an executable on the PATH (which equivalent). |
+| [Move-DFItemToRecycleBin](#move-dfitemtorecyclebin) | `trash` | Moves files and folders to the Windows Recycle Bin, where you can restore them. |
 | [New-DFFile](#new-dffile) | `touch` | Creates a file or updates its timestamp if it already exists (touch equivalent). |
 | [Open-DFItem](#open-dfitem) | `open` | Opens a file or URL using the system default application (open equivalent). |
-| [Remove-DFItem](#remove-dfitem) | `rmrf` | Deletes files and folders with everything in them, without asking (rm -rf equivalent). |
+| [Remove-DFItemRecurseForce](#remove-dfitemrecurseforce) | `rmrf` | Deletes files and folders with everything in them, for good and without asking (rm -rf equivalent). |
 
 **Processes**
 
@@ -1929,6 +1930,44 @@ Returns all python executables on PATH using the which alias, useful for diagnos
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
+### Move-DFItemToRecycleBin
+
+Alias: `trash`
+
+Moves files and folders to the Windows Recycle Bin, where you can restore them.
+
+```text
+Move-DFItemToRecycleBin [-Path] <string[]> [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+Sends each path to the Recycle Bin without asking, including hidden and read-only items. An item that can't be recycled (on a network drive, for example) is left where it is with an error, never deleted for good. A path that doesn't exist is an error too. A junction or symbolic link is recycled without touching what it points to. Use -WhatIf to see what would go.
+
+Refuses, with an error, a drive root, your home folder, the current folder, or any folder that contains one of those. Windows only. To delete permanently, use Remove-DFItemRecurseForce (rmrf).
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Path` | string[] |  | yes | value, remaining args | One or more files or folders to recycle. Wildcards work; a path that exists exactly as written is never treated as a wildcard. |
+
+**Outputs:** None
+
+**Example 1**
+
+```powershell
+Move-DFItemToRecycleBin old-notes -WhatIf
+```
+
+Names the folder that would be recycled and moves nothing.
+
+**Example 2**
+
+```powershell
+trash draft.md, *.bak
+```
+
+Recycles one file and every .bak file here, using the trash alias.
+
+**See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
+
 ### New-DFFile
 
 Alias: `touch`
@@ -2001,17 +2040,17 @@ Opens the URL in the default browser using the open alias.
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
-### Remove-DFItem
+### Remove-DFItemRecurseForce
 
 Alias: `rmrf`
 
-Deletes files and folders with everything in them, without asking (rm -rf equivalent).
+Deletes files and folders with everything in them, for good and without asking (rm -rf equivalent).
 
 ```text
-Remove-DFItem [-Path] <string[]> [-WhatIf] [-Confirm] [<CommonParameters>]
+Remove-DFItemRecurseForce [-Path] <string[]> [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Deletes each path permanently, including hidden and read-only items; nothing goes to the Recycle Bin. A path that doesn't exist is skipped silently, as rm -f does. A junction or symbolic link is removed without touching what it points to. Use -WhatIf to see what would be deleted.
+Deletes each path permanently, including hidden and read-only items; nothing goes to the Recycle Bin (use Move-DFItemToRecycleBin, trash, for that). A path that doesn't exist is skipped silently, as rm -f does. A junction or symbolic link is removed without touching what it points to. Use -WhatIf to see what would be deleted.
 
 Refuses, with an error, to delete a drive root, your home folder, the current folder, or any folder that contains one of those. Only file system paths are accepted.
 
@@ -2024,7 +2063,7 @@ Refuses, with an error, to delete a drive root, your home folder, the current fo
 **Example 1**
 
 ```powershell
-Remove-DFItem node_modules -WhatIf
+Remove-DFItemRecurseForce node_modules -WhatIf
 ```
 
 Names the folder that would be deleted and deletes nothing.

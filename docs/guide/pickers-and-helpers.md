@@ -68,7 +68,8 @@ To use [skim](https://github.com/skim-rs/skim) or another fzf-compatible program
 | `New-DFFile` | `touch` | Creates empty files, or updates their time stamps. |
 | `Get-DFWhich` | `which` | Prints the first matching program on `PATH`; `-All` lists every match in `PATH` order. |
 | `Open-DFItem` | `open` | Opens files, folders or URLs with their default program. |
-| `Remove-DFItem` | `rmrf` | Deletes files and folders permanently, without asking (`rmrf dist, *.log`); `-WhatIf` shows what would go. Refuses a drive root, your home folder, the current folder and their parents. |
+| `Move-DFItemToRecycleBin` | `trash` | Moves files and folders to the Recycle Bin (`trash draft.md, *.bak`). What can't be recycled, such as a file on a network drive, stays put with an error. Same refusals as `rmrf`. |
+| `Remove-DFItemRecurseForce` | `rmrf` | Deletes files and folders permanently, without asking (`rmrf dist, *.log`); `-WhatIf` shows what would go. Refuses a drive root, your home folder, the current folder and their parents. |
 
 Find out which of several copies of a program runs, and which are shadowed:
 

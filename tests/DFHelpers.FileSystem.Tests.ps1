@@ -101,7 +101,7 @@ Describe 'Open-DFItem' {
     }
 }
 
-Describe 'Remove-DFItem' {
+Describe 'Remove-DFItemRecurseForce' {
     BeforeEach {
         $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $script:work | Out-Null
@@ -179,5 +179,68 @@ Describe 'Remove-DFItem' {
         rmrf 'Env:\PATH' -ErrorAction SilentlyContinue -ErrorVariable problem
         "$problem" | Should -Match 'Not a file system path'
         Should -Invoke Remove-Item -Times 0 -Exactly
+    }
+}
+
+# Send-DFItemToRecycleBin is mocked, so no test puts anything in the real Recycle Bin.
+Describe 'Move-DFItemToRecycleBin' {
+    BeforeEach {
+        $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $script:work | Out-Null
+        Push-Location $script:work
+        New-Item -ItemType File -Path 'a.bak', 'b.bak', 'keep.txt' | Out-Null
+        Mock Send-DFItemToRecycleBin { 'Recycled' }
+    }
+    AfterEach { Pop-Location }
+
+    It 'recycles every match, without errors' {
+        trash *.bak -ErrorVariable problem
+        $problem | Should -BeNullOrEmpty
+        Should -Invoke Send-DFItemToRecycleBin -Times 2 -Exactly
+        foreach ($name in 'a.bak', 'b.bak') {
+            $expected = Join-Path $script:work $name
+            Should -Invoke Send-DFItemToRecycleBin -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
+        }
+    }
+
+    It 'reports a missing path and still recycles the rest' {
+        trash missing keep.txt -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Match "matches 'missing'"
+        Should -Invoke Send-DFItemToRecycleBin -Times 1 -Exactly
+    }
+
+    It 'moves nothing with -WhatIf' {
+        trash keep.txt -WhatIf
+        Should -Invoke Send-DFItemToRecycleBin -Times 0 -Exactly
+    }
+
+    It 'refuses the current folder' {
+        trash . -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Match 'Refusing to delete'
+        Should -Invoke Send-DFItemToRecycleBin -Times 0 -Exactly
+    }
+
+    It 'reports <Result> and never deletes the item itself' -ForEach @(
+        @{ Result = 'NoRecycleBin'; Message = "can't recycle" }
+        @{ Result = 'Failed 0x80270027'; Message = '0x80270027' }
+    ) {
+        Mock Send-DFItemToRecycleBin { $Result }
+        Mock Remove-Item { }
+        trash keep.txt -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Match $Message
+        'keep.txt' | Should -Exist
+        Should -Invoke Remove-Item -Times 0 -Exactly
+    }
+}
+
+Describe 'Send-DFItemToRecycleBin' {
+    It 'leaves a file that is in use where it is' -Skip:(-not $IsWindows) {
+        # The real shell call; the lock keeps the file out of the real Recycle Bin.
+        $path = Join-Path $TestDrive 'locked.txt'
+        $stream = [IO.File]::Open($path, 'Create', 'ReadWrite', 'None')
+        try {
+            Send-DFItemToRecycleBin $path | Should -Match '^(Failed 0x|NoRecycleBin)'
+            $path | Should -Exist
+        } finally { $stream.Dispose() }
     }
 }

@@ -6,10 +6,13 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
-- **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItem`) takes several
+- **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
   or symbolic link is removed without touching what it points to. It refuses a drive root, your home
   folder, the current folder and any folder that contains one of them; `-WhatIf` shows what would go.
+- **`trash` moves files and folders to the Recycle Bin.** `trash` (`Move-DFItemToRecycleBin`) takes the
+  same paths as `rmrf` and refuses the same folders, but a missing path is an error. When Windows can't
+  recycle an item, as on a network drive, it stays where it is instead of being deleted for good.
 - **`Update-DFModule` updates your PowerShell modules.** With no options it lists the modules you
   installed from a gallery and the updates they have, and changes nothing. `-All` or `-Name` updates
   them, and reports each failure with its reason. `-Prune` also removes old versions, except one that

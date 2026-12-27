@@ -122,24 +122,25 @@ function Open-DFItem {
         }
     }
 }
-function Remove-DFItem {
+function Remove-DFItemRecurseForce {
     <#
     .SYNOPSIS
-        Deletes files and folders with everything in them, without asking (rm -rf equivalent).
+        Deletes files and folders with everything in them, for good and without asking (rm -rf equivalent).
     .PARAMETER Path
         One or more files or folders to delete. Wildcards work; a path that exists
         exactly as written is never treated as a wildcard.
     .DESCRIPTION
         Deletes each path permanently, including hidden and read-only items; nothing
-        goes to the Recycle Bin. A path that doesn't exist is skipped silently, as
-        rm -f does. A junction or symbolic link is removed without touching what it
-        points to. Use -WhatIf to see what would be deleted.
+        goes to the Recycle Bin (use Move-DFItemToRecycleBin, trash, for that). A path
+        that doesn't exist is skipped silently, as rm -f does. A junction or symbolic
+        link is removed without touching what it points to. Use -WhatIf to see what
+        would be deleted.
 
         Refuses, with an error, to delete a drive root, your home folder, the current
         folder, or any folder that contains one of those. Only file system paths are
         accepted.
     .EXAMPLE
-        Remove-DFItem node_modules -WhatIf
+        Remove-DFItemRecurseForce node_modules -WhatIf
 
         Names the folder that would be deleted and deletes nothing.
     .EXAMPLE
@@ -157,29 +158,64 @@ function Remove-DFItem {
         [string[]]$Path
     )
     process {
-        $separator = [IO.Path]::DirectorySeparatorChar
-        $protectedPaths = @($HOME, (Get-Location -PSProvider FileSystem).ProviderPath) |
-            ForEach-Object { (ConvertTo-DFPath $_).TrimEnd($separator) + $separator }
+        foreach ($match in $Path | ForEach-Object { Resolve-DFDeletionTarget $_ }) {
+            if ($match.Problem) { Write-Error $match.Problem; continue }
+            if ($PSCmdlet.ShouldProcess($match.Target, 'Delete permanently')) {
+                Remove-Item -LiteralPath $match.Target -Recurse -Force -Confirm:$false
+            }
+        }
+    }
+}
+function Move-DFItemToRecycleBin {
+    <#
+    .SYNOPSIS
+        Moves files and folders to the Windows Recycle Bin, where you can restore them.
+    .PARAMETER Path
+        One or more files or folders to recycle. Wildcards work; a path that exists
+        exactly as written is never treated as a wildcard.
+    .DESCRIPTION
+        Sends each path to the Recycle Bin without asking, including hidden and
+        read-only items. An item that can't be recycled (on a network drive, for
+        example) is left where it is with an error, never deleted for good. A path
+        that doesn't exist is an error too. A junction or symbolic link is recycled
+        without touching what it points to. Use -WhatIf to see what would go.
 
+        Refuses, with an error, a drive root, your home folder, the current folder,
+        or any folder that contains one of those. Windows only. To delete
+        permanently, use Remove-DFItemRecurseForce (rmrf).
+    .EXAMPLE
+        Move-DFItemToRecycleBin old-notes -WhatIf
+
+        Names the folder that would be recycled and moves nothing.
+    .EXAMPLE
+        trash draft.md, *.bak
+
+        Recycles one file and every .bak file here, using the trash alias.
+    .OUTPUTS
+        None
+    .LINK
+        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory, Position = 0, ValueFromPipeline, ValueFromRemainingArguments)]
+        [string[]]$Path
+    )
+    process {
+        if (-not $IsWindows) { Write-Error 'trash needs the Windows Recycle Bin; nothing was moved.'; return }
         foreach ($p in $Path) {
-            $items = @(Get-Item -LiteralPath $p -Force -ErrorAction Ignore)
-            if (-not $items) { $items = @(Get-Item -Path $p -Force -ErrorAction Ignore) }
+            $found = @(Resolve-DFDeletionTarget $p)
+            if (-not $found) { Write-Error "No file or folder matches '$p'."; continue }
 
-            foreach ($item in $items) {
-                if ($item -isnot [IO.FileSystemInfo]) {
-                    Write-Error "Not a file system path, so not deleted: $p"
-                    continue
-                }
-                $target = ConvertTo-DFPath $item.FullName
-                $prefix = $target.TrimEnd($separator) + $separator
-                $holdsProtected = $protectedPaths.Where({
-                    $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
-                if ($target -eq [IO.Path]::GetPathRoot($target) -or $holdsProtected) {
-                    Write-Error "Refusing to delete '$target': it is, or contains, a drive root, your home folder or the current folder."
-                    continue
-                }
-                if ($PSCmdlet.ShouldProcess($target, 'Delete permanently')) {
-                    Remove-Item -LiteralPath $target -Recurse -Force -Confirm:$false
+            foreach ($match in $found) {
+                if ($match.Problem) { Write-Error $match.Problem; continue }
+                $target = $match.Target
+                if (-not $PSCmdlet.ShouldProcess($target, 'Move to the Recycle Bin')) { continue }
+                $result = try { Send-DFItemToRecycleBin $target } catch { $_.Exception.Message }
+                switch ($result) {
+                    'Recycled' { }
+                    'NoRecycleBin' { Write-Error "Windows can't recycle '$target', so it was left where it is. rmrf deletes it for good." }
+                    default { Write-Error "Couldn't recycle '$target'; it may be open in another program or need administrator rights ($result)." }
                 }
             }
         }
