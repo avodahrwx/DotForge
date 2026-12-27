@@ -1,6 +1,7 @@
 # One setup step for every starting point (T-91)
 
-**Status:** design agreed 2026-12-26 (drafted 2026-12-24). No code yet. Builds on the analysis
+**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slice 1 built. D25 and D26 were added the same
+day; D27 and D28 are new and open. Builds on the analysis
 (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
 [Decisions](#decisions).
 
@@ -20,14 +21,16 @@ end up in different states.
   says how to finish it.
 - **One record per tool** says what DotForge decided and did on this machine. It replaces
   `ownership.json`, `setup-state.json` and `desktop-env.json`.
+- **The config says what you asked for; the record says what you have.** The record decides what
+  loads. Editing the config changes nothing until you ask DotForge to match it.
 - **An update is noticed at the next load**, once, and only DotForge's own pieces are repaired.
 
 ## Goals
 
 - A fresh PC, an already installed tool, leftovers of a removed tool, and a restore all end in the
   same state, or in one you chose and DotForge recorded.
-- A load writes nothing outside its caches, with three exceptions, each once per event: the repair
-  after an update (D8), the move from today's files (D21), and setting aside another machine's
+- A load writes nothing outside its caches, with a few exceptions, each once per event: the repair
+  after an update (D8), an entry for a tool with nothing to set up (D27, open), the move from today's files (D21), and setting aside another machine's
   record (D15).
 - Re-running any setup is safe: finished steps are recognized and skipped.
 - Moving from today's three files needs nothing from you: a tool DotForge has already set up keeps
@@ -53,6 +56,7 @@ Every choice that shapes this design, with the options considered. The status sa
 
 - **Settled:** you chose it, on 2026-11-06 unless the entry gives another date. The
   reasoning is mine, from the analysis; your own reasons weren't recorded, except for D6.
+- **Recommended:** needs your answer.
 - **Proposed:** I chose it while writing this draft. It stands unless you object.
 
 D1 (can a tool that isn't set up win a role?) was removed on 2026-12-26: D6 answers it. The other
@@ -60,6 +64,9 @@ numbers stay the same.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
+| [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | **Recommended** | The first load writes it |
+| [D25](#d25-what-you-asked-for-and-what-you-have) | What you asked for and what you have | Settled (2026-12-26) | Config and record, with a reason per tool |
+| [D26](#d26-deleting-a-tool-from-the-config) | Deleting a tool from the config | Settled (2026-12-26) | It keeps loading until you ask |
 | [D2](#d2-what--usedefaults-does-with-existing-data) | What `-UseDefaults` does with existing data | Settled (2026-12-26) | `Follow`, unless both places hold data |
 | [D3](#d3-the-three-old-commands) | The three old commands | Settled (2026-12-26) | Remove in slice 3 |
 | [D4](#d4-relocate-and-10) | Relocate and 1.0 | Settled (2026-12-26) | After 1.0 |
@@ -74,6 +81,7 @@ numbers stay the same.
 | [D13](#d13-the-command) | The command | Settled | `Install-DFTool` does it all |
 | [D23](#d23-tools-with-nothing-to-set-up) | Tools with nothing to set up | Settled (2026-12-26) | Always ready |
 | [D24](#d24-a-dotforge-update-that-adds-a-setup-step) | A DotForge update that adds a setup step | Settled (2026-12-26) | The tool stays ready |
+| [D28](#d28-the-command-that-matches-the-config) | The command that matches the config | Proposed | `Sync-DFTool` |
 | [D14](#d14-how-the-record-is-stored) | How the record is stored | Proposed | One file |
 | [D15](#d15-how-a-record-from-another-machine-is-recognized) | How a record from another machine is recognized | Proposed | Hash of the machine ID |
 | [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Proposed | Keep what worked, continue later |
@@ -84,7 +92,50 @@ numbers stay the same.
 | [D21](#d21-moving-from-todays-three-files) | Moving from today's three files | Proposed | Automatic, at the first load |
 | [D22](#d22-how-the-work-is-split) | How the work is split | Proposed | Five slices |
 
+### Your answer needed
+
+#### D27. A tool with nothing to set up gets an entry
+
+D23 lets such a tool load with no entry in the record. Deleting it from the config would then stop it
+loading, which breaks D26.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. The first load that finds it installed and in `Tools` writes its entry** (recommended) | D23 stays: it loads with no command. D26 then holds for every tool | A fourth case where a load writes a file, once per new tool |
+| B. It needs `Install-DFTool` like the others | One rule: only what's in the record loads. A load never adds a tool | Reverses D23. After a restore, even simple tools wait for a command |
+| C. Leave it as it is | Nothing to write | Deleting a tool from the config works differently for different tools |
+
+**Why A:** it keeps both of your decisions. The entry only notes a tool that is already loading.
+
 ### Settled
+
+#### D25. What you asked for and what you have
+
+DotForge is both a package manager and a config manager, and each needs its own file. Your idea,
+2026-12-26.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. You own the config, DotForge owns the record** (selected) | You can install something without touching the config. DotForge knows what it may remove | The two can differ, so something must show the difference |
+| B. The config is the full list | One place to look | A tool installed by hand is either left half managed or not allowed |
+| C. DotForge edits the config for you | The two always match | It writes to your file, which your dotfiles also manage |
+
+**Why A:** your model. It's close to Homebrew's `Brewfile` plus apt's manual and automatic marks. The record
+notes why each tool is there: `config`, `manual` or `dependency`. That mark is what makes removal
+safe.
+
+**The limit:** you can uninstall a tool without DotForge, or have one from before it. The record lists what
+DotForge manages, and is checked against what is really there; differences are reported.
+
+#### D26. Deleting a tool from the config
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. It keeps loading until you ask for something else** (selected) | Editing the config never changes a shell by surprise | The config alone no longer tells you what loads |
+| B. It stops loading in the next shell, as today | Quick to try a shell without a tool | Installed but not loaded, for no recorded reason |
+
+**Why A:** your choice, and it follows from D25: the record decides. To keep a tool installed but not
+loaded, use `ExcludeTools`.
 
 D2, D3 and D4 were settled on 2026-12-26, as recommended.
 
@@ -248,6 +299,19 @@ step.
 
 ### Proposed in this draft
 
+#### D28. The command that matches the config
+
+It installs what the config asks for and you don't have, and offers to uninstall tools marked `config`
+that you deleted from it. `manual` tools are never offered. It shows one plan and asks once.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. A new `Sync-DFTool`** (proposed) | The name says it works both ways. `Install-DFTool` never removes anything | One more command |
+| B. `Install-DFTool -Sync` | No new command | An install command that uninstalls |
+
+**Why A:** removing should never hide behind "install". `Install-DFTool -Missing` stays, and only adds.
+With no one to ask, nothing is removed.
+
 #### D14. How the record is stored
 
 | Option | Pros | Cons |
@@ -353,6 +417,7 @@ version may add one (D24).
   "tools": {
     "fnm": {
       "state": "ready",
+      "requestedBy": "config",
       "source": "winget",
       "choice": "Fresh",
       "chosenBy": "default",
@@ -373,6 +438,8 @@ version may add one (D24).
   as `tools.<date>.json`, and every tool is then not set up here.
 - **`state`** is `ready`, `partial` with the step that failed, or `skipped`. A tool that needs setup and has
   no entry isn't ready.
+- **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
+  was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
 - **`choice`** is `Fresh`, `Follow`, `Skip` or `Relocated`. `chosenBy` is `config`, `asked` or `default`.
 - **`artifacts`** are typed: `seed` (path, hash), `deployed` (path, hash), `link`, `desktopVariable`,
   `desktopPath`, `gitInclude`, `jsonMerge`, `setupAction`. Each type has one function that applies it,
@@ -445,12 +512,14 @@ Intent lives in the config, so it travels with your dotfiles:
 
 | Command | Does |
 |---|---|
-| `Install-DFTool <name>` | installs if missing, then sets up. For a tool that is ready, says so |
+| `Install-DFTool <name>` | installs if missing, then sets up. A tool that isn't in `Tools` is marked `manual` and loads in every shell. For a tool that is ready, says so |
 | `Install-DFTool -Missing` | as today, plus setup |
-| `Install-DFTool -Pending` | every requested, installed tool that isn't ready, and new steps for ready ones (D24) |
+| `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready, and new steps for ready ones (D24) |
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
+| `Sync-DFTool` | makes this PC match the config (D28) |
 | `Repair-DFTool [<name>]` | re-verifies now, with the code a load runs after an update |
-| `Remove-DFTool` | undoes the artifacts, then removes the entry |
+| `Remove-DFTool` | undoes the artifacts, then removes the entry. If the tool is still in `Tools`, says that `Sync-DFTool` would bring it back |
+| `Get-DFToolStatus` | also shows where the config and the record differ |
 
 The plan shown before the confirmation lists everything: installs, links, files, git config lines,
 desktop variables and Path entries. `-WhatIf` prints the same plan.
@@ -459,10 +528,11 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
 
 ### What a load does
 
-1. Read the config and `tools.json`.
+1. Read the config and `tools.json`. The tools to load are those in the record, whether or not `Tools` still
+   names them, minus `ExcludeTools`. Other settings, such as themes, still come from the config.
 2. For a `ready` tool: set its variables from `locations`, then its aliases, functions, theme and
    completions, and run its companion.
-3. For a tool with nothing to set up: the same, with no record needed (D23). Which tools these are is
+3. For a tool in `Tools` with nothing to set up: the same, with no entry needed first (D23, D27). Which tools these are is
    worked out when the tool registry is built, not at load.
 4. Skip every other tool completely. A tool that requires one of them isn't loaded either, and the
    message names the one to set up.
@@ -527,6 +597,9 @@ The first load with the new version builds `tools.json` from the three old files
 | a requested, installed tool in none of them, with a location variable you set | `ready`, `Follow`, with your variable |
 | any other requested, installed tool in none of them | not ready, unless it has nothing to set up |
 
+A tool in `Tools` is marked `config`. An entry for a tool that isn't in `Tools` any more keeps its artifacts
+but gets no mark and isn't loaded, so old tools don't suddenly return; the status lists them.
+
 Entries whose paths don't exist on this machine become not ready. That load lists every tool it
 couldn't bring across, with the reason, so nothing disappears silently. The old files are renamed to
 `*.migrated`, not deleted. If one can't be read, nothing is migrated: the load names the file, loads
@@ -547,7 +620,7 @@ merge if it's slower.
 - **A tool that isn't ready leaves no trace in the shell:** no alias, function, variable, completion or
   role.
 - **Migration:** a machine set up by today's version loads the same tools before and after.
-- **Nothing is written during a load** beyond the three exceptions in Goals: hash the sentinel folders
+- **Nothing is written during a load** beyond the exceptions in Goals: hash the sentinel folders
   before and after.
 - **Unreadable, empty and other-machine records:** never overwritten.
 - **Real argument strings.** The fnm `lts` bug passed because the manager was mocked. A build-time
@@ -560,8 +633,8 @@ Each slice is releasable alone.
 | Slice | Contents | Breaking |
 |---|---|---|
 | 1 | `tools.json`: read, write, migrate; typed artifacts. Today's code uses it in place of the three files | no |
-| 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` and desktop config | no |
-| 3 | The lighter load; `Get-DFToolLocation`; the old commands go | **yes** |
+| 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` and desktop config; `requestedBy`, with `manual` tools loading in every shell | no |
+| 3 | The lighter load, driven by the record (D26); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go | **yes** |
 | 4 | Updates: detection, `Repair-DFTool`, pickers | no |
 | 5 | Relocate | no |
 

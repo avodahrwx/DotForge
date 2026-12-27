@@ -1,0 +1,310 @@
+# Slice 2: setting a tool up with `Install-DFTool` (T-91)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to work through the
+> tasks. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** one command takes a tool from any starting point to fully set up, shows everything it will
+change first, and asks once.
+
+**Status:** draft, S1 is decided; waiting for your answers to S2, S3 and S4. Nothing is built. Spec:
+`docs/superpowers/specs/2026-12-24-tool-setup-design.md`.
+
+## What you'll notice
+
+- `Install-DFTool` also works on tools that are already installed. Today it says "nothing to install".
+- It looks for existing data **before** installing, and asks what to do with it.
+- The plan lists every change: packages, links, files, git config lines, desktop variables, Path entries.
+- `Install-DFTool -Pending` finishes every tool that isn't fully set up.
+- A tool you install by name stays, and loads in every shell, even if it isn't in `Tools`.
+- Two new config keys: `ExistingData` and `DesktopConfig`.
+
+A run could look like this (the wording may change):
+
+```text
+> Install-DFTool -Pending
+bat: your config is in C:\Users\you\AppData\Roaming\bat (3 files, 2026-10-02).
+  [F]ollow it there, [S]kip bat, or Enter for not now: f
+
+bat       link    ~\.config\bat -> C:\Users\you\AppData\Roaming\bat
+delta     file    ~\.config\delta\catppuccin.gitconfig
+          change  adds an include.path line to your global git config
+komorebi  desktop KOMOREBI_CONFIG_HOME = C:\Users\you\.config\komorebi
+Set up 3 tools as shown? [y/n] (Enter: y)
+```
+
+**What doesn't change yet:** a shell load still sets tools up as it does today, so `-Pending` usually
+has little to do. That stops in slice 3. The old commands also stay until then.
+
+## Checked for this plan
+
+| Question | Result |
+|---|---|
+| Can the setup code load only when it's needed? | Yes. A small test module did it with nothing left behind, and `-WhatIf` still reached the inner steps. Loading 73 KB of similar code took about 50 ms, or 285 ms the first time. A shell load pays nothing |
+| Can every step follow the package install directly? | No. fnm's check needs a default Node, and Node is installed later in the same run, by fnm (S2, S8) |
+| What happens to a tool that isn't in `Tools`? | It's installed into its own default folders, then set up for the XDG folders in that shell only (S1) |
+| Does adding Python's `Scripts` folder fix T-92? | Not for uv's Python, which is what this PC has (S4) |
+
+S1 is already in the spec (D25 and D26). The spec changes for S2 and S4 once you answer.
+
+## Decisions
+
+*Selected* is your decision. *Recommended* needs your answer. *Proposed* is my choice, and stands unless you object.
+
+| # | Decision | Status | Choice |
+|---|---|---|---|
+| [S2](#s2-when-a-verify-check-fails) | When a `verify` check fails | **Recommended** | The tool is ready, with a note |
+| [S3](#s3-one-part-or-two) | One part or two | **Recommended** | Two |
+| [S4](#s4-pythons-scripts-folder-t-92) | Python's `Scripts` folder (T-92) | **Recommended** | Leave it out, solve it with T-97 |
+| [S1](#s1-a-tool-that-isnt-in-tools) | A tool that isn't in `Tools` | Selected (2026-12-26) | Set it up and load it in every shell |
+| [S5](#s5-what-a-load-does-with-partial-and-skipped-tools) | What a load does with partial and skipped tools | Proposed | Doesn't load them, from now on |
+| [S6](#s6-what-enter-does-when-asked-about-existing-data) | What Enter does when asked about existing data | Proposed | Not now: nothing changes |
+| [S7](#s7-naming-a-tool-you-skipped) | Naming a tool you skipped | Proposed | Asks again |
+| [S8](#s8-the-order-of-steps-across-tools) | The order of steps across tools | Proposed | Set up after each stage, verify at the end |
+| [S9](#s9-showing-what-a-setup-script-will-change) | Showing what a setup script will change | Proposed | A description in the tool's record |
+| [S10](#s10-how--pending-finds-work) | How `-Pending` finds work | Proposed | It builds the same plan |
+| [S11](#s11-a-variable-the-installer-sets) | A variable the installer sets | Proposed | Look again after installing |
+| [S12](#s12-where-the-code-lives) | Where the code lives | Proposed | Its own folder, loaded on use |
+
+### Your answer needed
+
+#### S2. When a `verify` check fails
+
+The spec says the tool is then `partial` and isn't loaded. For fnm that's a trap: its check fails until
+a default Node exists, you install Node through fnm, and fnm wouldn't be loaded.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. The tool is ready, with a note** (recommended) | You can use the tool to fix what's missing. The note says how | A tool can be loaded and not yet useful |
+| B. `partial`, as the spec says | "Ready" always means it works | fnm can't be used to install the Node it lacks |
+| C. Each check says whether it blocks | Covers both cases | One more thing for tool authors to get right, and no tool needs it today |
+
+**Why A:** a failed check means something is missing from the tool, not that DotForge's setup is
+unfinished. Steps 4 to 6 (Place, Configure, Desktop) still make a tool `partial` when they fail.
+
+#### S3. One part or two
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Two parts, each merged on its own** (recommended) | Smaller changes to review and try. You could use the first while the second is built | Between them, desktop config still needs `Set-DFDesktopEnv` |
+| B. One part | The whole feature arrives at once | The largest change of T-91 in one piece, and a problem anywhere holds up all of it |
+
+**Why A:** the two halves barely depend on each other. Part 1 is existing data, installing, links, files
+and scripts. Part 2 is desktop config, the files DotForge deploys, and `verify`.
+
+#### S4. Python's `Scripts` folder (T-92)
+
+The spec has slice 2 add this folder to the Path. On this PC that wouldn't help. uv installed Python, and
+each Python version has its own `Scripts` folder, so no single entry stays right. Those Pythons are also
+marked as managed by uv, which tells `pip` to refuse to install into them.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Leave it out, and solve it with T-97** (recommended) | T-97 decides which Python you and DotForge's tools use, which is the real question | `pip` stays off the Path until then. `uv pip` and `uv tool install` work today |
+| B. Add the folder of the current version | `pip` is found | Wrong after the next Python version, and `pip install` would still refuse |
+| C. Add it only for Pythons not from uv | Helps those installs | The same version problem, and it doesn't help this PC |
+
+**Why A:** the Path entry treats the symptom. T-92 stays in `TODO.md` with these findings.
+
+### Selected
+
+#### S1. A tool that isn't in `Tools`
+
+`Install-DFTool glow` works even when `glow` isn't in your `Tools` setting. Today DotForge then
+configures it for the current shell only, so its files end up in two places.
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. Install it, but don't set it up or load it | The config stays the full list | Keeping the tool takes two steps |
+| **B. Set it up, mark it `manual`, and load it in every shell** (selected) | One command does everything, and nothing is half managed | The next PC doesn't get it unless you add it to `Tools` |
+| C. Offer to add it to your config file | One command, and the config stays right | DotForge edits a file you own |
+| D. Keep today's behavior | No change | The tool's files end up in two places |
+
+**Why B:** your model: the config says what you asked for, and DotForge's record says what you have. I had
+recommended A, which treated the config as both. The summary says the tool isn't in `Tools`, so you can add
+it for your next PC.
+
+Slice 2 writes the mark and loads `manual` tools. Two parts of your model come with slice 3, because they
+change what a load does: a tool deleted from the config keeps loading, and `Sync-DFTool` matches a PC to
+the config.
+
+### Proposed
+
+#### S5. What a load does with partial and skipped tools
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Doesn't load them, from this slice on** (proposed) | `Skip` works at once. A failed setup isn't retried in every shell | One part of slice 3's behavior arrives early |
+| B. Ignores both until slice 3 | The load doesn't change at all | You answer `Skip` and the next shell loads the tool anyway |
+
+**Why A:** only the new command writes these states, so nobody's shell changes until they use it. A
+partial tool gets one line at load naming the failed step. A skipped one is silent.
+
+#### S6. What Enter does when asked about existing data
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Not now: nothing changes, and it asks next time** (proposed) | A stray Enter can't move or hide anything | One more keypress for the usual answer |
+| B. `Follow` | Fast, and matches `Resolve-DFToolConflict` today | When both places hold data, it sets the XDG copy aside. After a restore, that's the one you want |
+
+**Why A:** the safe answer should be the easy one. Tools you leave for later are listed at the end.
+
+#### S7. Naming a tool you skipped
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. `Install-DFTool rustup` asks again; `-Pending` and `-Missing` leave it alone** (proposed) | Naming the tool is a clear sign you changed your mind | None found, apart from the extra question |
+| B. Refuse until the record is cleared | `Skip` is firm | Needs another command to undo it |
+
+If your config says `rustup = 'Skip'`, the command says so and stops. Pass `-Existing` to override it.
+
+#### S8. The order of steps across tools
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Set each stage's tools up before the next stage installs; run every `verify` at the end** (proposed) | fnm is ready when Node installs. fnm's check runs after Node exists | A failure can stop later stages, as a failed install does today |
+| B. Install everything, then set everything up | Simpler | Node would be installed before fnm's folder is set, so it lands in the wrong place |
+
+#### S9. Showing what a setup script will change
+
+Links and files are declared, so the plan can list them. Eight tools also run a setup script, and the
+plan can't see inside it.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. A `setup.changes` list of short descriptions in the tool's record** (proposed) | Small change. A test requires one for every script | The text can drift from what the script does |
+| B. Replace the scripts with declared steps | The plan is always exact, and each step can be undone | New step types for git config, JSON, downloads and commands, some used by one tool |
+| C. Scripts get a preview mode | Exact | Eight scripts to rewrite, and each can get the preview wrong |
+
+**Why A:** it tells you what you need before saying yes. B is worth another look with teardown (T-38).
+
+#### S10. How `-Pending` finds work
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Build each tool's plan; a tool with an empty plan is done** (proposed) | One piece of code decides what `-Pending` finds, what `-WhatIf` prints and what runs. New steps are found too (D24) | A change inside an existing setup script isn't noticed |
+| B. Compare a version number per tool | Would notice script changes | Someone must remember to raise it |
+
+A step in the record counts as done **even if you later removed what it made**. A seeded file you deleted
+on purpose doesn't come back.
+
+#### S11. A variable the installer sets
+
+Scoop's fnm, for example, sets `FNM_DIR` itself.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. After installing, look at your user environment again. If the tool's variable is now set there, record `Follow`** (proposed) | Works for every package manager, with no code per manager | Found only after the install, so the plan can't show it |
+| B. Read each manager's package files first | The plan can show it | Code per manager, which only scoop has today |
+
+**Why A:** the sources known to do this are already ranked last with a warning (D10). B can come with
+slice 4, which needs it to explain a rewritten variable.
+
+#### S12. Where the code lives
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. A `Setup/` folder that `Install-DFTool` loads when it runs** (proposed) | No cost for a shell load, and it can use DotForge's internal functions | About 50 ms per run of the command. A new kind of folder to document |
+| B. In the startup core | Nothing new | Every shell pays to load code it rarely uses |
+| C. In an on-demand module | An existing pattern | Those modules can't see the internal functions that installing needs |
+
+The steps `Resolve-DFToolConflict` and `Set-DFDesktopEnv` use today move there too, and both commands use
+them from there until slice 3 removes them.
+
+## Code
+
+| File | Role |
+|---|---|
+| `Setup/Get-DFToolSetupPlan.ps1` | Look: what one tool still needs, as a list of steps. Changes nothing |
+| `Setup/DFSetupChoice.ps1` | Choose: the config's intent, `-Existing`, or a question |
+| `Setup/Invoke-DFToolSetupPlan.ps1` | Place, Configure, Desktop: runs the steps and records each one |
+| `Setup/Test-DFToolVerify.ps1` | Verify (part 2) |
+| `Setup/Write-DFToolSetupPlan.ps1` | prints the plan and the summary |
+| `Setup/DFDesktop*.ps1`, `Setup/DFSetAside.ps1` | moved from `Modules/DotForge.Helpers/Private/` |
+| `Public/Install-DFTool.ps1` | split into named steps; gains `-Pending` and `-Existing` |
+| `Private/Invoke-DFInstallPlan.ps1` | sets a stage's tools up before the next stage |
+| `Private/Get-DFInstallEnvironment.ps1` | uses the tool's choice, not its status in the session |
+| `Private/Invoke-DFSessionActivation.ps1` | leaves partial and skipped tools alone (S5), and loads `manual` tools (S1) |
+| `Shared/DFMachineRecord*.ps1` | writes `state`, `requestedBy`, `source`, and the `deployed` artifact type |
+
+An entry written by slice 1 has no `state`. It counts as `ready` when its setup is finished.
+
+## Global constraints
+
+- Nothing on disk or in the registry changes under `-WhatIf`, or before the one confirmation.
+- A choice that needs you is never guessed. With no one to ask, the tool is reported and left alone.
+  The exception is `-UseDefaults`, which follows D2.
+- Whatever already exists is yours: DotForge records and removes only what it made.
+- Each step is recorded as soon as it succeeds, so an interrupted run can continue.
+- `SkipSetup` keeps its meaning: no files or script for that tool, and it still counts as ready.
+- No tool or manager name in core code.
+- No test runs a real package manager or touches the real user environment.
+- A shell load is no slower than before this slice, measured with the same 10 tools as in slice 1.
+
+## Tasks
+
+### Task 1: Settle the design
+
+- [ ] Put your answers into this plan
+- [x] Update the spec for S1 (D25 and D26)
+- [ ] Update the spec: S2 (D16 and step 7), S4 (T-92), and add T-92's findings to `TODO.md`
+- [ ] In an isolated folder, install fnm and then Node with the real commands. Check that a default
+  Node exists afterwards, which S2's note and S8 depend on
+- [ ] Check that `Get-DFTestModuleFile`, the bundle and the publish script handle a `Setup/` folder
+
+### Part 1: existing data, installing and files
+
+#### Task 2: The plan for one tool
+
+- [ ] Create `Setup/` and move the set-aside steps there, with `Resolve-DFToolConflict` unchanged for users
+- [ ] Build the plan: links, folders, seeds, script changes, and what the record says is done
+- [ ] Add `setup.changes` to the schema and to the eight tools with a script; a test requires it
+- [ ] Try it: print the plan for all your tools, read-only
+
+#### Task 3: Choosing
+
+- [ ] Add the `ExistingData` config key and `-Existing`, with checks for wrong tool names and values
+- [ ] Ask with paths, sizes and dates; offer `KeepXdg` only when both places hold data
+- [ ] With no one to ask, report a gap; with `-UseDefaults`, follow D2
+
+#### Task 4: Running it
+
+- [ ] Run Place and Configure, recording each step; a failure records `partial` with the step's name
+- [ ] Set tools up between install stages, with their variables set for the manager's command
+- [ ] Look for variables the installer set (S11)
+- [ ] Test each step failing once: a second run finishes the job
+
+#### Task 5: The command and the load
+
+- [ ] Split `Install-DFTool` into named steps; add `-Pending`; one plan and one confirmation
+- [ ] Write `requestedBy`, and load `manual` tools in every shell (S1). Test that a second shell gets them, and
+  that `Remove-DFTool` ends it
+- [ ] Leave partial and skipped tools out of the load (S5), and show both in `Get-DFToolStatus`
+- [ ] Test the spec's matrix: fresh, native data, your variable, both places, leftovers, another PC's record
+- [ ] Update the guide, examples and changelog; rebuild the generated files; run the full suite; measure a load
+- [ ] Merge to `main` and push, with CI green
+
+### Part 2: desktop config, deployed files and checks
+
+#### Task 6: Desktop config
+
+- [ ] Move the desktop steps to `Setup/` and add them to the plan and the run
+- [ ] Add the `DesktopConfig` key. A variable with a different value is kept, and the plan says so
+- [ ] Test through the redirected registry key only
+
+#### Task 7: Deployed files and `verify`
+
+- [ ] Declare the files DotForge deploys (carapace's specs, delta's and btop's themes) and record their hashes
+- [ ] Until slice 3, let the load keep refreshing carapace's and delta's copies as it does now
+- [ ] Add `verify` to the schema, with paths only; add fnm's check; run all checks at the end
+
+#### Task 8: Finish
+
+- [ ] Update the guide, `writing-a-tool.md` and the changelog; rebuild the generated files
+- [ ] Run the full suite and measure a load; merge, push, and check that CI is green
+
+### Task 9: Try it on your PC
+
+You run this, or ask me to. It changes your installed DotForge.
+
+- [ ] Finish slice 1's trial first, so a problem can be traced to one slice
+- [ ] Install the dev build, run `Install-DFTool -Pending -WhatIf`, and read the plan before running it
