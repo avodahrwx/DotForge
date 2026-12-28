@@ -106,6 +106,7 @@ otherwise **Still to add** lists the missing tools and the gaps in the current m
 | replace              | sd                                                           | T-35 |
 | watch                | watchexec                                                    | T-35 |
 | code-stats           | tokei, scc                                                   | T-35 |
+| linter / formatter   | biome, rumdl, qmllint + qmlformat (PySide6-Essentials), csharpier, roslynator, clang-format + clang-tidy, tsc | T-35 |
 | cat alternative      | bat (tool exists, no role)                                   |      |
 | terminal multiplexer | zellij, psmux, tmux                                          |      |
 | terminal emulator    | Windows Terminal, Intelligent Terminal, Warp, Alacritty, Tabby, WezTerm |      |
@@ -153,6 +154,13 @@ Gaps among these:
 - **multiplexer:** tmux / psmux, zellij
 - **diff:** difftastic, diffutils
 - **replace / watch / code-stats:** sd, watchexec, tokei, scc
+- **linter / formatter:** (installed by hand 2026-12-28)
+  - biome (JavaScript/TypeScript, JSON, CSS): `irm https://biomejs.dev/install.ps1 | iex` installs to `%LOCALAPPDATA%\Biome\bin` and adds it to the user PATH; also in winget (`BiomeJS.Biome`) and scoop (`biome`)
+  - rumdl (Markdown): winget `rvben.rumdl`
+  - qmllint, qmlformat (QML): `uv tool install pyside6-essentials`, which names them `pyside6-qmllint` and `pyside6-qmlformat`. aqtinstall is the alternative, but it only downloads Qt, so it needs a second step
+  - csharpier (C#): `dotnet tool install -g csharpier`; roslynator (C#): `dotnet tool install -g roslynator.dotnet.cli`, whose rules are a separate NuGet package (`Roslynator.Analyzers`)
+  - clang-format, clang-tidy (C/C++): part of scoop `llvm`
+  - tsc (TypeScript type checks): `bun add -g typescript`
 - **grep / file-search:** grep, findutils (rust rewrite), locate / mlocate, pseverything
 
 ### Remaining, no role (single tools)
