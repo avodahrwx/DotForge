@@ -33,7 +33,7 @@ function Get-DFConfig {
     .OUTPUTS
         System.Object. The setting's value, or -Default.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     param(

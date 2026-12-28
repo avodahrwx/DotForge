@@ -68,7 +68,7 @@ function Start-DFSession {
     .OUTPUTS
         None. See Get-DFToolStatus for what the session decided.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding()]
     param(

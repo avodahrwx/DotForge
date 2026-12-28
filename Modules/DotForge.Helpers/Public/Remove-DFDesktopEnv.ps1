@@ -30,7 +30,7 @@ function Remove-DFDesktopEnv {
         or Failed when the registry refused the removal: it stays recorded,
         and an error says why).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType([pscustomobject])]

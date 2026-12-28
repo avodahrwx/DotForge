@@ -36,7 +36,7 @@ function Get-DFRole {
     .OUTPUTS
         DotForge.Role. Name, Kind, Exclusive, Description, Members, Candidates, Winner, Reason, Fallback (what the role falls back to when nothing wins), Overridden.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     [OutputType('DotForge.Role')]

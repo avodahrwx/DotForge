@@ -1543,7 +1543,7 @@ function Update-DFToolIdentityGuide {
     [CmdletBinding(SupportsShouldProcess)]
     param()
 
-    $uri = 'https://github.com/simsrw73/DotForge/releases/latest/download/tool-identities.json'
+    $uri = 'https://github.com/avodahrwx/DotForge/releases/latest/download/tool-identities.json'
     try {
         $doc = Invoke-DFToolIdentityGuideDownload -Uri $uri
     } catch {

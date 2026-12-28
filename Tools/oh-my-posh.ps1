@@ -86,7 +86,7 @@ function Initialize-DFRolePrompt {
         .OUTPUTS
             None. Writes a confirmation line to the host.
         .LINK
-            https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+            https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
         #>
         [CmdletBinding()]
         param()
@@ -136,7 +136,7 @@ function Initialize-DFRolePrompt {
         .OUTPUTS
             None.
         .LINK
-            https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+            https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
         #>
         param([Parameter(Mandatory)][string]$Name)
         $file = & $themeFile -Native $Name -Bundled $bundled

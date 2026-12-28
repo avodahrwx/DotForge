@@ -42,7 +42,7 @@ function Complete-DFToolSetup {
         through a temp file). Throws, and writes nothing, when that file
         exists but can't be read.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
     [CmdletBinding()]
     param(

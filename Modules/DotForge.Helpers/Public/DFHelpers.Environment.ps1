@@ -20,7 +20,7 @@ function Get-DFPath {
     .OUTPUTS
         System.String — each PATH directory as a separate string.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()
@@ -46,7 +46,7 @@ function Select-DFEnvVar {
     .OUTPUTS
         System.String — the value of the selected environment variable.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()
@@ -79,7 +79,7 @@ function Edit-DFProfile {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()
@@ -119,7 +119,7 @@ function Get-DFEnv {
     .OUTPUTS
         System.String — one KEY=VALUE string per matching environment variable.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -169,7 +169,7 @@ function Invoke-DFProfileReload {
     .OUTPUTS
         Whatever the profile itself writes to the output stream; usually none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()

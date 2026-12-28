@@ -24,7 +24,7 @@ function Select-DFProcess {
     .OUTPUTS
         System.Diagnostics.Process — the selected process object(s).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -65,7 +65,7 @@ function Get-DFTopProcess {
     .OUTPUTS
         PSCustomObject — process records with Name, Id, CPU(s), and Mem(MB) columns.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(

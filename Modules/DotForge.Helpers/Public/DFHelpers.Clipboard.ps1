@@ -31,7 +31,7 @@ function Copy-DFToClipboard {
     .OUTPUTS
         None. Replaces the clipboard contents.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -65,7 +65,7 @@ function Get-DFFromClipboard {
     .OUTPUTS
         System.String — the current clipboard text.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()

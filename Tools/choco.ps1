@@ -31,7 +31,7 @@ function global:Assert-DFChoco {
     .OUTPUTS
         System.Boolean.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     if (Get-Command choco -ErrorAction Ignore) { return $true }
     Write-Warning 'DotForge: choco is not installed. See https://chocolatey.org/install'
@@ -58,7 +58,7 @@ function global:Invoke-DFChocoElevated {
     .OUTPUTS
         Whatever choco writes.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     param([Parameter(ValueFromRemainingArguments)][string[]]$ChocoArgs)
     if ((Get-Alias sudo -ErrorAction Ignore)?.Definition -eq 'gsudo') { sudo choco @ChocoArgs }
@@ -133,7 +133,7 @@ function global:Select-ChocoPackage {
     .OUTPUTS
         System.String (the install command) on Enter; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([string]$Query = '')
@@ -164,7 +164,7 @@ function global:Remove-ChocoPackage {
     .OUTPUTS
         System.String (the uninstall command) on Alt-C; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()
@@ -196,7 +196,7 @@ function global:Invoke-ChocoUpdate {
     .OUTPUTS
         None. choco writes its own progress.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

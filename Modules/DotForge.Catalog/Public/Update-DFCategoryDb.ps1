@@ -28,7 +28,7 @@ function Update-DFCategoryDb {
     .OUTPUTS
         None. Writes one line to the host on success.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/package-catalog.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/package-catalog.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param()

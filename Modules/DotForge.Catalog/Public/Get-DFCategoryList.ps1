@@ -36,7 +36,7 @@ function Get-DFCategoryList {
     .OUTPUTS
         System.String[]
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/package-catalog.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/package-catalog.md
     #>
     [CmdletBinding()]
     [OutputType([string[]])]

@@ -108,7 +108,7 @@ Set-Item -Path 'function:global:Invoke-DFApplyPSReadLineTheme' -Value ({
     .OUTPUTS
         None. Changes PSReadLine colors for the current session.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name)
@@ -166,7 +166,7 @@ Set-Item -Path 'function:global:Select-PSReadLineTheme' -Value ({
     .OUTPUTS
         None. Writes a confirmation line to the host.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

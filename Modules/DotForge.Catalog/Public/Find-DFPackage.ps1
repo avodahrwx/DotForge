@@ -89,7 +89,7 @@ function Find-DFPackage {
         Assigning without -AsObject captures rendered strings — pipeline
         position cannot distinguish assignment from a terminal.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/package-catalog.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/package-catalog.md
     #>
     [CmdletBinding(DefaultParameterSetName = 'Query')]
     [OutputType([PSCustomObject])]

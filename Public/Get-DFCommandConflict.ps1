@@ -63,7 +63,7 @@ function Get-DFCommandConflict {
         DisableWith, and Fix properties. Returns nothing when no conflict exists.
 
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/coreutils-conflicts.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/coreutils-conflicts.md
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

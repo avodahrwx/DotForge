@@ -44,7 +44,7 @@ function New-DFTool {
     .OUTPUTS
         System.IO.FileSystemInfo. The files and folders written.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/your-own-tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/your-own-tools.md
     #>
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'New')]
     [OutputType([System.IO.FileSystemInfo])]

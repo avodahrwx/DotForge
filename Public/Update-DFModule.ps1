@@ -96,7 +96,7 @@ function Update-DFModule {
         Kept are filled in only with -Prune. With -WhatIf, a module that would change has no result.
         -UpdateHelp alone gives no output.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/reference.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/reference.md
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console notes, kept out of the output objects, as in Update-DFTool.')]
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Show')]

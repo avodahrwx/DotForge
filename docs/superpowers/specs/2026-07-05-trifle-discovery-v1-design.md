@@ -227,7 +227,7 @@ Update-DFCategoryDb [-WhatIf]
 
 - Downloads the latest `tool-categories.json` published as a GitHub release
   asset on the DotForge repo (URL pattern:
-  `https://github.com/simsrw73/DotForge/releases/latest/download/tool-categories.json`),
+  `https://github.com/avodahrwx/DotForge/releases/latest/download/tool-categories.json`),
   validates it against the schema (reject and warn on failure, no partial
   write), and writes it atomically (tmp + rename, matching the catalog cache
   pattern) to `$XDG_DATA_HOME/dotforge/tool-categories.json`.

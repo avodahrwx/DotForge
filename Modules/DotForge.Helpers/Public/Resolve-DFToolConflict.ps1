@@ -57,7 +57,7 @@ function Resolve-DFToolConflict {
         Nothing), Linked (the XDG locations now linked), Aside (where the
         copies set aside went) and Problems (why nothing was changed).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Guided')]
     [OutputType([pscustomobject])]

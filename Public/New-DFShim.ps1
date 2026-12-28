@@ -55,7 +55,7 @@ function New-DFShim {
         already exists without -Force. Warns when the shims directory is not on
         PATH.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([void])]

@@ -1595,7 +1595,7 @@ function Install-DFTool {
     .OUTPUTS
         PSCustomObject. One per tool: Tool, Result (Installed, Failed, Skipped, NotFound, Gap), Detail.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Missing')]
     [OutputType([pscustomobject])]

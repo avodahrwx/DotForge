@@ -48,6 +48,8 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **Links point to the project's new address.** The GitHub account is now `avodahrwx`: help links, the
+  gallery page and the package catalog's downloads use `github.com/avodahrwx/DotForge`. Old links redirect.
 - **One record of what DotForge set up on this machine.** `tools.json` in `$XDG_STATE_HOME\dotforge`
   replaces `ownership.json`, `setup-state.json` and `desktop-env.json`. The first load moves their
   contents and renames them to `*.migrated`; nothing is set up again. A record restored from another PC,

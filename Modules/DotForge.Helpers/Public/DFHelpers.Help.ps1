@@ -25,7 +25,7 @@ function Invoke-DFHelp {
         System.String when $Env:Pager is unset; otherwise none (output goes to
         the pager).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -64,7 +64,7 @@ function Select-DFCommand {
     .OUTPUTS
         System.String — the name of the selected command.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -100,7 +100,7 @@ function Select-DFVerb {
     .OUTPUTS
         System.String — the selected PowerShell verb.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()
@@ -129,7 +129,7 @@ function Select-DFModule {
     .OUTPUTS
         System.String — the name of the selected module.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()
@@ -173,7 +173,7 @@ function Select-DFHelpTopic {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -234,7 +234,7 @@ function Show-DFCliHelp {
     .OUTPUTS
         System.String — the colorized help text (unless -Paged, which writes to the pager).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -297,7 +297,7 @@ function Show-DFCliHelpPaged {
     .OUTPUTS
         None. Output is written to the pager.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(

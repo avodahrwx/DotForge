@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 9a5133de6bc9fdcc425e9f0cec88a47bd7b95dc25b599d5d71ff4087dbdadd15
+# sources-sha256: df5f046e62b70e8bfa64cc8f4e97b970433166a14fab1039de0ba0fc8aeffd52
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -10573,7 +10573,7 @@ function Format-DFWrapperHelp {
     .OUTPUTS
         System.String. The output of $exe.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
 
 "@
@@ -12705,7 +12705,7 @@ function Add-DFToPath {
     .OUTPUTS
         None. Changes $Env:Path for the current session.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -12786,7 +12786,7 @@ function Complete-DFToolSetup {
         through a temp file). Throws, and writes nothing, when that file
         exists but can't be read.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
     [CmdletBinding()]
     param(
@@ -12887,7 +12887,7 @@ function Invoke-DFWithPager {
         System.String. Emitted only when $Env:Pager is unset; otherwise the
         output goes to the pager and nothing is returned.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -12954,7 +12954,7 @@ function Find-DFTool {
     .OUTPUTS
         PSCustomObject — matching tool registry records.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -13047,7 +13047,7 @@ function Get-DFCommandConflict {
         DisableWith, and Fix properties. Returns nothing when no conflict exists.
 
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/coreutils-conflicts.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/coreutils-conflicts.md
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -13177,7 +13177,7 @@ function Get-DFConfig {
     .OUTPUTS
         System.Object. The setting's value, or -Default.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     param(
@@ -13229,7 +13229,7 @@ function Get-DFRole {
     .OUTPUTS
         DotForge.Role. Name, Kind, Exclusive, Description, Members, Candidates, Winner, Reason, Fallback (what the role falls back to when nothing wins), Overridden.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     [OutputType('DotForge.Role')]
@@ -13346,7 +13346,7 @@ function Get-DFTool {
     .OUTPUTS
         PSCustomObject — one or more tool registry records.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding(DefaultParameterSetName = 'All')]
     [OutputType([PSCustomObject])]
@@ -13538,7 +13538,7 @@ function Install-DFTool {
         NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why.
         A Failed Detail has the manager's last lines; -Verbose shows all of its output.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Missing')]
     [OutputType([pscustomobject])]
@@ -13705,7 +13705,7 @@ function Invoke-DFPicker {
         None — when -Action is provided (side-effect only).
         System.Management.Automation.PSCustomObject — { Key; Selected } when -Expect is used.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -13788,7 +13788,7 @@ function Invoke-DFToolSetup {
     .OUTPUTS
         None.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     param([Parameter(Mandatory)][string]$Name, [switch]$Force, [string]$ToolsPath)
@@ -13842,7 +13842,7 @@ function New-DFDirectory {
     .OUTPUTS
         None. Creates the directory on disk.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param([string]$Path)
@@ -13921,7 +13921,7 @@ function New-DFShim {
         already exists without -Force. Warns when the shims directory is not on
         PATH.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([void])]
@@ -14076,9 +14076,9 @@ function Register-DFTool {
     .OUTPUTS
         None. Changes the current session and may write the files listed above.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/safety.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/safety.md
     #>
     [CmdletBinding()]
     param(
@@ -14164,7 +14164,7 @@ function Remove-DFTool {
     .OUTPUTS
         PSCustomObject per tool: Tool, Result (Removed, Refused, NotInstalled, Failed, Skipped), Detail.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType([pscustomobject])]
@@ -14264,7 +14264,7 @@ function Set-DFToolTheme {
     .OUTPUTS
         PSCustomObject: Name, Native, Value (what the tool is given) and Explicit.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -14377,7 +14377,7 @@ function Start-DFSession {
     .OUTPUTS
         None. See Get-DFToolStatus for what the session decided.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding()]
     param(
@@ -14526,7 +14526,7 @@ function Update-DFModule {
         Kept are filled in only with -Prune. With -WhatIf, a module that would change has no result.
         -UpdateHelp alone gives no output.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/reference.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/reference.md
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console notes, kept out of the output objects, as in Update-DFTool.')]
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Show')]
@@ -14647,7 +14647,7 @@ function Update-DFTool {
     .OUTPUTS
         DotForge.ToolUpdate (bare), or PSCustomObject per tool: Tool, Result (Updated, Failed, Skipped), Detail.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Show')]
     [OutputType([pscustomobject])]

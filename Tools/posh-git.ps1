@@ -25,7 +25,7 @@ function global:Select-GitBranch {
     .OUTPUTS
         None. git checkout writes its own messages.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()
@@ -58,7 +58,7 @@ function global:Select-GitLog {
     .OUTPUTS
         System.String. The git show output for the selected commit.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()
@@ -92,7 +92,7 @@ function global:Select-GitFile {
     .OUTPUTS
         System.String. The git status --short lines after staging.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()
@@ -135,7 +135,7 @@ function global:Select-GitStash {
     .OUTPUTS
         None. git stash apply writes its own messages.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

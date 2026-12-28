@@ -44,7 +44,7 @@ function Remove-DFTool {
     .OUTPUTS
         PSCustomObject per tool: Tool, Result (Removed, Refused, NotInstalled, Failed, Skipped), Detail.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType([pscustomobject])]

@@ -32,7 +32,7 @@ function global:Assert-DFWingetModule {
     .OUTPUTS
         System.Boolean.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     if (Get-Command Find-WinGetPackage -ErrorAction Ignore) { return $true }
     Write-Warning "DotForge: the 'Microsoft.WinGet.Client' module is required for the winget pickers (wins/wrm/wup). Install it with: Install-Module Microsoft.WinGet.Client -Scope CurrentUser"
@@ -103,7 +103,7 @@ function global:Select-WingetPackage {
     .OUTPUTS
         System.String (the install command) on Enter; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([string]$Query = '')
@@ -137,7 +137,7 @@ function global:Remove-WingetPackage {
     .OUTPUTS
         System.String (the uninstall command) on Alt-C; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([string]$Source = '')
@@ -167,7 +167,7 @@ function global:Invoke-WingetUpdate {
     .OUTPUTS
         None. winget writes its own progress.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

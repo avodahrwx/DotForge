@@ -33,7 +33,7 @@ function Install-DFNerdFont {
         and the files installed or already there. Nothing with -WhatIf or when the
         picker is cancelled.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/fonts.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/fonts.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(

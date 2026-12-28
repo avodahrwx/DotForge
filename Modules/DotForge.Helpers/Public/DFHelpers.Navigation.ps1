@@ -21,7 +21,7 @@ function Set-DFLocationUp {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -57,7 +57,7 @@ function Get-DFLocationRoot {
     .OUTPUTS
         System.Management.Automation.PathInfo
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     [OutputType([System.Management.Automation.PathInfo])]
@@ -102,7 +102,7 @@ function Set-DFLocationRoot {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param()
@@ -133,7 +133,7 @@ function New-DFDirectoryAndSet {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -163,7 +163,7 @@ function Select-DFLocation {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param()

@@ -52,9 +52,9 @@
     PrivateData       = @{
         PSData = @{
             Tags         = @('CLI', 'Tools', 'Profile', 'XDG', 'fzf', 'Configuration', 'Windows', 'Shim', 'PSReadLine', 'PSEdition_Core')
-            LicenseUri   = 'https://github.com/simsrw73/DotForge/blob/main/LICENSE'
-            ProjectUri   = 'https://github.com/simsrw73/DotForge'
-            IconUri      = 'https://raw.githubusercontent.com/simsrw73/DotForge/main/assets/dotforge1.png'
+            LicenseUri   = 'https://github.com/avodahrwx/DotForge/blob/main/LICENSE'
+            ProjectUri   = 'https://github.com/avodahrwx/DotForge'
+            IconUri      = 'https://raw.githubusercontent.com/avodahrwx/DotForge/main/assets/dotforge1.png'
             Prerelease   = 'preview'
             ReleaseNotes = 'Preview release. BREAKING: replace Initialize-DFEnvironment and Register-DFTool -All in your profile with one call, Start-DFSession -Config @{ Tools = @(''+core'', ...) } (see docs/guide/getting-started.md). New in 0.7.0: opt-in tool selection (Tools with +groups, ExcludeTools; only requested, installed tools load, and nothing installs during a load); a missing-tools notice and Get-DFToolStatus; Install-DFTool -Missing installs what the session reported missing as one staged plan (a manager or runtime before what needs it, never anything unrequested), with package managers as plugins (installs blocks) and source choice via InstallVia, install.prefer and InstallOrder; requires/after in tool records (dependsOn removed); tool roles v2 (pager, editor, prompt, project-env, tab completion, js/python runtimes, version managers, package managers); Python and JavaScript toolchains as groups; one-time setup with seeded config files (Invoke-DFToolSetup); public Get-DFConfig; new tools including starship, moor, ov, mise, ps-dotenv, node, bun, pnpm, python, uv, pip and pipx. Import-Module is about 5x faster (the package catalog and general helpers load on first use; the core loads from one bundled file) and startup about a quarter faster. Many fixes: a broken tool no longer stops the rest, atomic cache writes, a stuck winget no longer hangs trifle, cross-catalog matching for cargo/PSGallery packages, and more. Full list in CHANGELOG.md.'
         }

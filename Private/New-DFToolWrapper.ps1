@@ -68,7 +68,7 @@ function Format-DFWrapperHelp {
     .OUTPUTS
         System.String. The output of $exe.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
 
 "@

@@ -179,7 +179,7 @@ function Get-FunctionMarkdown {
     $links = @($help.Links | Where-Object { $_ -match '^https?://' })
     if ($links) {
         $guide = $links | ForEach-Object {
-            $page = $_ -replace '^https://github\.com/simsrw73/DotForge/blob/main/docs/', ''
+            $page = $_ -replace '^https://github\.com/avodahrwx/DotForge/blob/main/docs/', ''
             if ($page -ne $_) { "[$($page -replace '^guide/', '' -replace '\.md$', '')]($page)" } else { "<$_>" }
         }
         $null = $sb.AppendLine('**See also:** ' + ($guide -join ', ')).AppendLine()

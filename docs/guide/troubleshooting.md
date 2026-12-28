@@ -132,4 +132,4 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 
 ## Still stuck
 
-Run with `-Verbose` to see each step, and include the output, your PowerShell version and `(Get-Module DotForge).Version` when you [open an issue](https://github.com/simsrw73/DotForge/issues).
+Run with `-Verbose` to see each step, and include the output, your PowerShell version and `(Get-Module DotForge).Version` when you [open an issue](https://github.com/avodahrwx/DotForge/issues).

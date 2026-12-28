@@ -55,7 +55,7 @@ Set-Item function:global:Set-LocationWithFnm ({
     .OUTPUTS
         None.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     if ($args.Count -eq 0) { & $_cdBeforeFnm } else { & $_cdBeforeFnm @args }
     Set-FnmOnLoad

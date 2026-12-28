@@ -1389,7 +1389,7 @@ Set-Item -Path 'function:global:Invoke-DFApplySkimTheme' -Value ({
     .OUTPUTS
         None. Changes $Env:SKIM_DEFAULT_OPTIONS for the current session.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name, [switch]$Implicit)
@@ -1960,7 +1960,7 @@ Set-Item -Path 'function:global:Invoke-DFApplyGumTheme' -Value ({
     .OUTPUTS
         None. Changes GUM_* environment variables for the current session.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name, [switch]$Implicit)

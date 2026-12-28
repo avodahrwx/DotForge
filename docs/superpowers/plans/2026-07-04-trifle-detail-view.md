@@ -972,7 +972,7 @@ function Invoke-DFCatalogCratesDetailFetch {
         [string]$PackageId
     )
 
-    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)' }
+    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)' }
     $doc = Invoke-RestMethod -Uri "https://crates.io/api/v1/crates/$([uri]::EscapeDataString($PackageId))" -Headers $headers -TimeoutSec 10
     $crate = $doc.crate
     if (-not $crate.name) { return $null }
@@ -1466,7 +1466,7 @@ function Invoke-DFGitHubApi {
         return ($Accept -like '*raw*') ? $joined : ($joined | ConvertFrom-Json)
     }
 
-    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)' }
+    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)' }
     if ($Accept) { $headers['Accept'] = $Accept }
     Invoke-RestMethod -Uri "https://api.github.com/$Path" -Headers $headers -TimeoutSec 10
 }

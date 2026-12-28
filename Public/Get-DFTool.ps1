@@ -42,7 +42,7 @@ function Get-DFTool {
     .OUTPUTS
         PSCustomObject — one or more tool registry records.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding(DefaultParameterSetName = 'All')]
     [OutputType([PSCustomObject])]

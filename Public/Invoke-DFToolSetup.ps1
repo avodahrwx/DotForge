@@ -28,7 +28,7 @@ function Invoke-DFToolSetup {
     .OUTPUTS
         None.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/writing-a-tool.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/writing-a-tool.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     param([Parameter(Mandatory)][string]$Name, [switch]$Force, [string]$ToolsPath)

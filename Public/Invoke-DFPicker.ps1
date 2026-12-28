@@ -85,7 +85,7 @@ function Invoke-DFPicker {
         None — when -Action is provided (side-effect only).
         System.Management.Automation.PSCustomObject — { Key; Selected } when -Expect is used.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(

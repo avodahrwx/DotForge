@@ -700,8 +700,8 @@ add `ReleaseNotes`:
     PrivateData       = @{
         PSData = @{
             Tags         = @('CLI', 'Tools', 'Profile', 'XDG', 'fzf', 'Configuration', 'Windows')
-            LicenseUri   = 'https://github.com/simsrw73/DotForge/blob/main/LICENSE'
-            ProjectUri   = 'https://github.com/simsrw73/DotForge'
+            LicenseUri   = 'https://github.com/avodahrwx/DotForge/blob/main/LICENSE'
+            ProjectUri   = 'https://github.com/avodahrwx/DotForge'
             ReleaseNotes = 'Initial release: tool registry, Register-DFTool, Install-DFTool, Initialize-DFEnvironment, Update-DFCompletions, 30 tool records.'
         }
     }
@@ -783,7 +783,7 @@ between dotfiles repos) into a JSON database, then applies it on demand.
 ### From GitHub (current)
 
 ```powershell
-git clone https://github.com/simsrw73/DotForge.git
+git clone https://github.com/avodahrwx/DotForge.git
 Import-Module C:\path\to\DotForge\DotForge.psd1
 ```
 

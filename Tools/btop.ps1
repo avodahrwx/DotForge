@@ -43,7 +43,7 @@ if ((Get-DFBtopBuild -Executable $_btopExe) -eq 'lhm') {
             .OUTPUTS
                 None.
             .LINK
-                https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+                https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
             #>
             & $_elevator $_btopTarget @args
         }.GetNewClosure())

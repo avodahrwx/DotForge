@@ -36,7 +36,7 @@ function Update-DFPackageCache {
         makes the same network requests as Find-DFPackage, once per cached
         query and detail entry.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/package-catalog.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/package-catalog.md
     .NOTES
         Winget caveat: the winget catalog is read from the source.msix that
         winget itself downloads, and winget only refreshes that file when

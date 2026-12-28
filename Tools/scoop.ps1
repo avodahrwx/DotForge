@@ -65,7 +65,7 @@ function global:Assert-DFScoopModule {
     .OUTPUTS
         System.Boolean.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     if (Get-Command Get-ScoopApp -ErrorAction Ignore) { return $true }
     Write-Warning "DotForge: the 'Scoop' module is required for the scoop pickers (sins/srm/sup). Install it with: Install-Module Scoop -Scope CurrentUser"
@@ -144,7 +144,7 @@ function global:Select-ScoopPackage {
     .OUTPUTS
         System.String (the install command) on Enter; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param([string]$Query = '')
@@ -174,7 +174,7 @@ function global:Remove-ScoopPackage {
     .OUTPUTS
         System.String (the uninstall command) on Alt-C; otherwise none.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()
@@ -206,7 +206,7 @@ function global:Invoke-ScoopUpdate {
     .OUTPUTS
         None. scoop writes its own progress.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

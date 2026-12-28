@@ -54,7 +54,7 @@ function New-DFUuid {
     .OUTPUTS
         System.String — a version-4 UUID formatted per the supplied switches.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(DefaultParameterSetName = 'Custom')]
     [OutputType([string])]

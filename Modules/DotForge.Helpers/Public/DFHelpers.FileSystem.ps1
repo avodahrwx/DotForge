@@ -21,7 +21,7 @@ function New-DFFile {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -67,7 +67,7 @@ function Get-DFWhich {
     .OUTPUTS
         System.String — the full path of the matching executable(s).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -106,7 +106,7 @@ function Open-DFItem {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(
@@ -150,7 +150,7 @@ function Remove-DFItemRecurseForce {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -194,7 +194,7 @@ function Move-DFItemToRecycleBin {
     .OUTPUTS
         None
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(

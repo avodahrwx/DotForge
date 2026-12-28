@@ -55,7 +55,7 @@ Set-Item -Path 'function:global:Invoke-DFApplyLSColorsTheme' -Value ({
     .OUTPUTS
         None. Sets $Env:LS_COLORS and may write the cache files.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param(
@@ -113,7 +113,7 @@ Set-Item -Path 'function:global:Select-LSColorsTheme' -Value ({
     .OUTPUTS
         None. Writes a confirmation line to the host.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     param()

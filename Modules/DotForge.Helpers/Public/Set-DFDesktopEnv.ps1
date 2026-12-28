@@ -64,7 +64,7 @@ function Set-DFDesktopEnv {
         of its commands: Command, Path, Scope) and Before (the folder a Path
         entry was put before, or $null when it was added at the end).
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType([pscustomobject])]

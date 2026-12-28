@@ -91,7 +91,7 @@ Set-Item -Path 'function:global:Invoke-DFApplyStarshipTheme' -Value ({
     .OUTPUTS
         None.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     param([Parameter(Mandatory)][string]$Name, [switch]$Implicit)
     # One copy per palette: a shell using another palette never rewrites this one.

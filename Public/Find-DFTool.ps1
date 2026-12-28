@@ -36,7 +36,7 @@ function Find-DFTool {
     .OUTPUTS
         PSCustomObject — matching tool registry records.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

@@ -53,7 +53,7 @@ function Invoke-DFGitHubApi {
         return ($Accept -like '*raw*') ? $joined : ($joined | ConvertFrom-Json)
     }
 
-    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)' }
+    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)' }
     if ($Accept) { $headers['Accept'] = $Accept }
     Invoke-RestMethod -Uri "https://api.github.com/$Path" -Headers $headers -TimeoutSec 10
 }

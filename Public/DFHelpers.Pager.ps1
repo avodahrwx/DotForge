@@ -37,7 +37,7 @@ function Invoke-DFWithPager {
         System.String. Emitted only when $Env:Pager is unset; otherwise the
         output goes to the pager and nothing is returned.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
     #>
     [CmdletBinding()]
     param(

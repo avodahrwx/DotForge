@@ -74,7 +74,7 @@ Describe 'web detail providers' {
         $d.InstallHint | Should -Be 'cargo install ripgrep'
         $d.Extra['recent_downloads'] | Should -Be 54321
         Should -Invoke Invoke-RestMethod -ParameterFilter {
-            $Headers['User-Agent'] -eq 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)'
+            $Headers['User-Agent'] -eq 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)'
         }
     }
 

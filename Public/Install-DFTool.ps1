@@ -57,7 +57,7 @@ function Install-DFTool {
         NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why.
         A Failed Detail has the manager's last lines; -Verbose shows all of its output.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/getting-started.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Missing')]
     [OutputType([pscustomobject])]

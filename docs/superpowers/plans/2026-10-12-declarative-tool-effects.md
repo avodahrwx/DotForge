@@ -1315,7 +1315,7 @@ function Set-DFToolTheme {
     .OUTPUTS
         PSCustomObject: Name, Native, Value (what the tool is given) and Explicit.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -1970,7 +1970,7 @@ function Format-DFWrapperHelp {
     .OUTPUTS
         System.String. The output of $exe.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/tools.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/tools.md
     #>
 
 "@

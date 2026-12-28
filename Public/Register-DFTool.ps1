@@ -52,9 +52,9 @@ function Register-DFTool {
     .OUTPUTS
         None. Changes the current session and may write the files listed above.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/configuration.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/safety.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/safety.md
     #>
     [CmdletBinding()]
     param(

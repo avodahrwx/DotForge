@@ -34,7 +34,7 @@ function global:Start-DFInshellisense {
     .OUTPUTS
         None.
     .LINK
-        https://github.com/simsrw73/DotForge/blob/main/docs/guide/completion.md
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/completion.md
     #>
     # Not `is -c`: it exits 0 inside and outside a session, and costs a Node start.
     if ($Env:ISTERM -or -not (Test-DFInteractiveHost) -or -not (Test-DFReplStart)) { return }

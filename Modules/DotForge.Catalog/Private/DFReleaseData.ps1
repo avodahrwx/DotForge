@@ -24,7 +24,7 @@ function Invoke-DFReleaseAssetDownload {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory, Position = 0)][string]$FileName)
-    Invoke-RestMethod -Uri "https://github.com/simsrw73/DotForge/releases/latest/download/$FileName" -TimeoutSec 15
+    Invoke-RestMethod -Uri "https://github.com/avodahrwx/DotForge/releases/latest/download/$FileName" -TimeoutSec 15
 }
 
 function Read-DFReleaseData {

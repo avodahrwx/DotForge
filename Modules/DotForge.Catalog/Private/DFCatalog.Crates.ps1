@@ -17,7 +17,7 @@ function Invoke-DFCatalogCratesFetch {
     )
 
     $uri = "https://crates.io/api/v1/crates?q=$([uri]::EscapeDataString($Query))&per_page=15"
-    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)' }
+    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)' }
     $response = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 10
 
     foreach ($crate in @($response.crates)) {
@@ -102,7 +102,7 @@ function Invoke-DFCatalogCratesDetailFetch {
         [string]$PackageId
     )
 
-    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/simsrw73/DotForge)' }
+    $headers = @{ 'User-Agent' = 'DotForge PowerShell module (+https://github.com/avodahrwx/DotForge)' }
     $doc = Invoke-RestMethod -Uri "https://crates.io/api/v1/crates/$([uri]::EscapeDataString($PackageId))" -Headers $headers -TimeoutSec 10
     $crate = $doc.crate
     if (-not $crate.name) { return $null }

@@ -2623,7 +2623,7 @@ function Update-DFCategoryDb {
     [CmdletBinding(SupportsShouldProcess)]
     param()
 
-    $uri = 'https://github.com/simsrw73/DotForge/releases/latest/download/tool-categories.json'
+    $uri = 'https://github.com/avodahrwx/DotForge/releases/latest/download/tool-categories.json'
     try {
         $doc = Invoke-DFCategoryDbDownload -Uri $uri
     } catch {
