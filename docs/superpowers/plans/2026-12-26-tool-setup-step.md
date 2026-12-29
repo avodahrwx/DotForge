@@ -45,6 +45,8 @@ has little to do. That stops in slice 3. The old commands also stay until then.
 | Can every step follow the package install directly? | No. fnm's check needs a default Node, and Node is installed later in the same run, by fnm (S2, S8) |
 | What happens to a tool that isn't in `Tools`? | It's installed into its own default folders, then set up for the XDG folders in that shell only (S1) |
 | Does adding Python's `Scripts` folder fix T-92? | Not for uv's Python, which is what this PC has (S4) |
+| Does `fnm install --lts` leave a default Node? | Yes, with fnm 1.39.0 in an empty folder: the path fnm's check tests appears, and its `node` runs. It also comes back when Node is installed but the default was removed, so the `finish` step fixes that too (S2) |
+| Can the build and test tools handle a `Setup/` folder? | Partly. The bundle rightly leaves it out and stays valid, and dev builds and releases include it. The test loader, the build scripts' file list, the docs sandbox and three test files that scan the source folders miss it (task 2) |
 
 S1 is in the spec as D25 and D26, and S2 as D29.
 
@@ -253,15 +255,17 @@ An entry written by slice 1 has no `state`. It counts as `ready` when its setup 
 - [x] Put your answers into this plan
 - [x] Update the spec for S1 (D25 and D26)
 - [x] Update the spec: S2 (D29 and step 7), S4 (T-92), and add T-92's findings to `TODO.md`
-- [ ] In an isolated folder, install fnm and then Node with the real commands. Check that a default
+- [x] In an isolated folder, run the real fnm and install Node with it. Check that a default
   Node exists afterwards, which S2's `finish` step and S8 depend on
-- [ ] Check that `Get-DFTestModuleFile`, the bundle and the publish script handle a `Setup/` folder
+- [x] Check that `Get-DFTestModuleFile`, the bundle and the publish script handle a `Setup/` folder
 
 ### Part 1: existing data, installing and files
 
 #### Task 2: The plan for one tool
 
 - [ ] Create `Setup/` and move the set-aside steps there, with `Resolve-DFToolConflict` unchanged for users
+- [ ] Add `Setup/` to `Get-DFTestSourceDir`, `Get-DFSourceFile`, `New-DFDocModuleCopy` and the tests that list the
+  source folders by hand (`DFSessionConfig`, `ModuleState`, `TabCompletionRole`); have those use `Get-DFTestSourceDir`
 - [ ] Build the plan: links, folders, seeds, script changes, and what the record says is done
 - [ ] Add `setup.changes` to the schema and to the eight tools with a script; a test requires it
 - [ ] Try it: print the plan for all your tools, read-only
@@ -302,7 +306,8 @@ An entry written by slice 1 has no `state`. It counts as `ready` when its setup 
 - [ ] Declare the files DotForge deploys (carapace's specs, delta's and btop's themes) and record their hashes
 - [ ] Until slice 3, let the load keep refreshing carapace's and delta's copies as it does now
 - [ ] Add `verify` to the schema, with paths only and an optional `finish`; add fnm's check; run all checks at the end
-- [ ] Offer the `finish` step before the plan is shown, and include it in the plan. Test it accepted, declined,
+- [ ] Offer the `finish` step before the plan is shown, and include it in the plan. It installs from the named
+  source even when the tool is already there from another one (Node from winget doesn't give fnm a default). Test it accepted, declined,
   failing, and with no one to ask
 - [ ] Record `needs-action`, load those tools, and show the message at load and in `Get-DFToolStatus`. Test that
   it goes away once the path exists, and that `-Pending` offers the step again
