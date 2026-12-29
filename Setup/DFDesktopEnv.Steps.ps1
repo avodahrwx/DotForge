@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 
-# The steps of Set-DFDesktopEnv and Remove-DFDesktopEnv. See
+# The steps of Set-DFDesktopEnv and Remove-DFDesktopEnv, and of a tool's setup (DFSetupDesktop.ps1). See
 # docs/superpowers/specs/2026-10-26-desktop-variables-design.md.
 
 function Get-DFDesktopEnvTool {

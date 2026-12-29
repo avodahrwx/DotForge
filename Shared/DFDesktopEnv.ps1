@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 
 # Desktop variables: the Windows user environment (HKCU\Environment) that programs started
-# outside pwsh see. A record suggests them (desktop); Set-DFDesktopEnv writes them on request,
+# outside pwsh see. A record suggests them (desktop); Install-DFTool and Set-DFDesktopEnv write them,
 # never a load. See docs/superpowers/specs/2026-10-26-desktop-variables-design.md.
 
 function Test-DFIsWindows {
@@ -234,19 +234,30 @@ function Get-DFDesktopEnvNote {
         Status notes for the desktop variables a tool suggests that desktop apps don't have, or have with another value.
     .PARAMETER Tool
         A normalized tool record.
+    .DESCRIPTION
+        The note names the command that sets what is missing: Install-DFTool,
+        or Set-DFDesktopEnv for what you removed after DotForge set it, which
+        Install-DFTool doesn't bring back.
+    .PARAMETER Skip
+        Variables to say nothing about (Get-DFDesktopEnvSkip).
     .OUTPUTS
-        System.String per note (variables, then Path entries); nothing off Windows, for a record without desktop or desktopPath, or when every value matches.
+        System.String per note (variables, then Path entries); nothing off Windows, with DesktopConfig = $false, for a record without desktop or desktopPath, or when every value matches.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
-    if ((-not @($Tool.desktop).Count -and -not @($Tool.desktopPath).Count) -or -not (Test-DFIsWindows)) { return }
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Skip = @())
+    if ((-not @($Tool.desktop).Count -and -not @($Tool.desktopPath).Count) -or -not (Test-DFIsWindows) -or -not (Get-DFConfig DesktopConfig -Default $true)) { return }
+    $written = Read-DFDesktopEnvState
     foreach ($want in @(Get-DFDesktopEnvExpected -Tool $Tool)) {
         $current = Get-DFDesktopEnvValue -Name $want.Name
-        if (-not $current) { "$($want.Name) isn't set for desktop apps; Set-DFDesktopEnv $($Tool.name) sets it" }
+        if ($want.Name -in $Skip) { continue }
+        if (-not $current) {
+            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
+            "$($want.Name) isn't set for desktop apps; $command $($Tool.name) sets it"
+        }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }
-    Get-DFDesktopPathNote -Tool $Tool
+    Get-DFDesktopPathNote -Tool $Tool -Written $written
 }
 
 function Read-DFDesktopEnvState {

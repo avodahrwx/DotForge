@@ -26,7 +26,8 @@ function Get-DFToolSetupPlan {
         DotForge.SetupPlan: Tool; Steps (New-DFSetupStep); Question
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); Unrecorded (the machine record needs an entry even if
-        nothing else changes); Problem (why it can't be set up); Done.
+        nothing else changes); Notes (what of yours is kept); Problem (why it
+        can't be set up); Done.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -38,7 +39,7 @@ function Get-DFToolSetupPlan {
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@()
-        Unrecorded = $false; Problem = ''; Done = $false
+        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -51,7 +52,9 @@ function Get-DFToolSetupPlan {
     if ($plan.Problem -or $plan.Question.Count) { return $plan }
 
     $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
-    $plan.Steps = [object[]]@(@($place.Steps) + @($configure.Steps) | Where-Object { $_ })
+    $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links
+    $plan.Notes = $desktop.Notes
+    $plan.Steps = [object[]]@(@($place.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
     # Partial with no steps left: it stopped after the last one, before it could be recorded as ready.
     $plan.Unrecorded = $place.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'partial'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
@@ -63,20 +66,20 @@ function New-DFSetupStep {
     .SYNOPSIS
         One step of a setup plan.
     .PARAMETER Action
-        Aside, Link, Folder, Seed or SetupScript.
+        Aside, Link, Folder, Seed, SetupScript, DesktopVariable or DesktopPath.
     .PARAMETER Path
-        What the step creates, renames or runs.
+        What the step creates, renames or runs; a desktop variable's name.
     .PARAMETER Target
-        What a link points to.
+        What a link points to; a desktop variable's value.
     .PARAMETER Text
-        What a script changes, one line each.
+        What a script changes, one line each; what to know about a Path folder.
     .OUTPUTS
         pscustomobject: Action, Path, Target, Text.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Seed', 'SetupScript')][string]$Action,
+        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
         [Parameter(Mandatory)][string]$Path,
         [string]$Target,
         [AllowEmptyCollection()][string[]]$Text = @()

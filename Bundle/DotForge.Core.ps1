@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: f7617cad6fca8c11cfdbe9332f13bc6f6a66eb87a354f52441ba533472fa2bdd
+# sources-sha256: cdbc61cb527be8abda0f89c1f8e0952012ee782e951117ba0798119c56f07ff0
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -93,7 +93,7 @@ function Get-DFXdgPath {
 #Requires -Version 7.2
 
 # Desktop variables: the Windows user environment (HKCU\Environment) that programs started
-# outside pwsh see. A record suggests them (desktop); Set-DFDesktopEnv writes them on request,
+# outside pwsh see. A record suggests them (desktop); Install-DFTool and Set-DFDesktopEnv write them,
 # never a load. See docs/superpowers/specs/2026-10-26-desktop-variables-design.md.
 
 function Test-DFIsWindows {
@@ -326,19 +326,30 @@ function Get-DFDesktopEnvNote {
         Status notes for the desktop variables a tool suggests that desktop apps don't have, or have with another value.
     .PARAMETER Tool
         A normalized tool record.
+    .DESCRIPTION
+        The note names the command that sets what is missing: Install-DFTool,
+        or Set-DFDesktopEnv for what you removed after DotForge set it, which
+        Install-DFTool doesn't bring back.
+    .PARAMETER Skip
+        Variables to say nothing about (Get-DFDesktopEnvSkip).
     .OUTPUTS
-        System.String per note (variables, then Path entries); nothing off Windows, for a record without desktop or desktopPath, or when every value matches.
+        System.String per note (variables, then Path entries); nothing off Windows, with DesktopConfig = $false, for a record without desktop or desktopPath, or when every value matches.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
-    if ((-not @($Tool.desktop).Count -and -not @($Tool.desktopPath).Count) -or -not (Test-DFIsWindows)) { return }
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Skip = @())
+    if ((-not @($Tool.desktop).Count -and -not @($Tool.desktopPath).Count) -or -not (Test-DFIsWindows) -or -not (Get-DFConfig DesktopConfig -Default $true)) { return }
+    $written = Read-DFDesktopEnvState
     foreach ($want in @(Get-DFDesktopEnvExpected -Tool $Tool)) {
         $current = Get-DFDesktopEnvValue -Name $want.Name
-        if (-not $current) { "$($want.Name) isn't set for desktop apps; Set-DFDesktopEnv $($Tool.name) sets it" }
+        if ($want.Name -in $Skip) { continue }
+        if (-not $current) {
+            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
+            "$($want.Name) isn't set for desktop apps; $command $($Tool.name) sets it"
+        }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }
-    Get-DFDesktopPathNote -Tool $Tool
+    Get-DFDesktopPathNote -Tool $Tool -Written $written
 }
 
 function Read-DFDesktopEnvState {
@@ -861,12 +872,14 @@ function Get-DFDesktopPathNote {
         Status notes for a tool's desktop Path entries: skipped by the guard, or missing from the user Path.
     .PARAMETER Tool
         A normalized tool record.
+    .PARAMETER Written
+        Read-DFDesktopEnvState's object: what DotForge added before is named with Set-DFDesktopEnv.
     .OUTPUTS
         System.String per note; nothing off Windows or for a record without desktopPath (no registry read then).
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][pscustomobject]$Written)
     # The other-copy (shadow) check is left to Set-DFDesktopEnv: it probes every folder of the system and user
     # Path, ~170 ms per load (docs/superpowers/specs/2026-11-03-desktop-path-design.md, Status note).
     if (-not @($Tool.desktopPath).Count -or -not (Test-DFIsWindows)) { return }
@@ -876,7 +889,8 @@ function Get-DFDesktopPathNote {
         if ($guard) {
             "$($Tool.name)'s Path entry is skipped: $($guard.Name) is $($guard.Current) $($guard.Where), so its folder isn't under $($entry.UnderValue)"
         } elseif ((Find-DFDesktopPathSegment -Value $userPath -Folder $entry.Path) -lt 0) {
-            "$($Tool.name)'s folder isn't on the desktop Path; Set-DFDesktopEnv $($Tool.name) adds it"
+            $command = if (${Written}?.Path?.ContainsKey($entry.Path)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
+            "$($Tool.name)'s folder isn't on the desktop Path; $command $($Tool.name) adds it"
         }
     }
 }
@@ -5399,6 +5413,7 @@ $script:DFConfigKeys = [ordered]@{
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
     ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'
+    DesktopConfig      = 'Whether Install-DFTool writes the variables and Path folders desktop apps need to the Windows user environment (default $true)'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
     IgnoreConflicts    = 'Command names left out of the shadowing check'
     ShimsPath          = 'Folder New-DFShim writes to'
@@ -9448,7 +9463,7 @@ function Invoke-DFSessionActivation {
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
-                $detail = if ($state -eq 'Missing') { @($blocker) + @(Get-DFDesktopEnvNote -Tool $tool) } else { $blocker }
+                $detail = if ($state -eq 'Missing') { @($blocker) + @(Get-DFDesktopEnvNote -Tool $tool -Skip (Get-DFDesktopEnvSkip -Tool $tool -Linked (Get-DFToolLinkedVar -Name $tool.name))) } else { $blocker }
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $detail
                 continue
             }
@@ -9466,7 +9481,7 @@ function Invoke-DFSessionActivation {
             try {
                 Invoke-DFToolRegistration -Tool $tool -Context $context
                 $oldLocations = if ($owned.State.Notes.ContainsKey($tool.name)) { $owned.State.Notes[$tool.name] } else { @() }
-                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Active -RequestedBy $requestedBy[$tool.name] -Detail @(@(Get-DFEnvKeptNote -Tool $tool.name) + @(Get-DFToolNote -Tool $tool.name) + @($oldLocations) + @(Get-DFDesktopEnvNote -Tool $tool))
+                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Active -RequestedBy $requestedBy[$tool.name] -Detail @(@(Get-DFEnvKeptNote -Tool $tool.name) + @(Get-DFToolNote -Tool $tool.name) + @($oldLocations) + @(Get-DFDesktopEnvNote -Tool $tool -Skip (Get-DFDesktopEnvSkip -Tool $tool -Linked (Get-DFToolLinkedVar -Name $tool.name))))
             } catch {
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Failed -RequestedBy $requestedBy[$tool.name] -Detail $_.Exception.Message
             }
@@ -12192,6 +12207,28 @@ function Test-DFEnvSetOutside {
     [bool]$current -and (Get-DFEnvState).Written[$Name] -cne $current -and (ConvertTo-DFPath $current) -ne (ConvertTo-DFPath $Value)
 }
 
+function Get-DFDesktopEnvSkip {
+    <#
+    .SYNOPSIS
+        A tool's desktop variables that setup doesn't write, because desktop apps would then look somewhere the shell doesn't.
+    .DESCRIPTION
+        One whose location links to your existing data stays unset in the
+        shell too, and one you set yourself in this shell keeps your value.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Linked
+        Its variables whose location links to existing data.
+    .OUTPUTS
+        System.String per variable.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Linked = @())
+    foreach ($want in @(Get-DFDesktopEnvExpected -Tool $Tool)) {
+        if ($want.Name -in $Linked -or (Test-DFEnvSetOutside -Name $want.Name -Value $want.Value)) { $want.Name }
+    }
+}
+
 function Get-DFEnvKeptNote {
     <#
     .SYNOPSIS
@@ -13793,7 +13830,9 @@ function Install-DFTool {
     .DESCRIPTION
         Each tool is installed if it's missing, then set up: its existing data
         is linked or kept, its folders and default config files are created,
-        and its one-time setup runs. A tool that is installed already is only
+        its one-time setup runs, and the variables and Path folder desktop apps
+        need are written to the Windows user environment (unless DesktopConfig
+        is $false in your config). A tool that is installed already is only
         set up, and one that is set up is left as it is.
 
         Existing data: when a tool already has data in its own folder, you

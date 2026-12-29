@@ -333,9 +333,20 @@ than a second).
 
 #### Task 6: Desktop config
 
-- [ ] Move the desktop steps to `Setup/` and add them to the plan and the run
-- [ ] Add the `DesktopConfig` key. A variable with a different value is kept, and the plan says so
-- [ ] Test through the redirected registry key only
+- [x] Move the desktop steps to `Setup/` and add them to the plan and the run
+- [x] Add the `DesktopConfig` key. A variable with a different value is kept, and the plan says so
+- [x] Test through the redirected registry key only
+
+Result (2026-12-29): in a sandbox with a scratch registry key, `Install-DFTool -Pending` set up 28 tools, wrote four
+variables and fnm's `PATH` folder, then had nothing left to do. The real user environment didn't change.
+
+- `Install-DFTool` never asks where a `PATH` folder goes: it adds it at the end, and the plan names the copy desktop apps find
+  first. `Set-DFDesktopEnv` still asks, until slice 3.
+- A variable isn't written when the tool follows existing data, or when the user set it in the shell: desktop apps would look
+  somewhere the shell doesn't.
+- What DotForge wrote and the user removed isn't written again. The status note then names `Set-DFDesktopEnv`.
+- `DesktopConfig = $false` also stops the status notes about desktop apps.
+- Tools that are already set up show their missing desktop settings under `-Pending`.
 
 #### Task 7: Deployed files and `verify`
 

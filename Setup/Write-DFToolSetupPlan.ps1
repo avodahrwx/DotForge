@@ -52,8 +52,11 @@ function Get-DFSetupPlanLine {
             'Folder' { & $line 'folder' $path }
             'Seed'   { & $line 'file' $path }
             'SetupScript' { foreach ($text in $step.Text) { & $line 'change' $text } }
+            'DesktopVariable' { & $line 'desktop' "$path = $($step.Target)" }
+            'DesktopPath' { & $line 'desktop' "adds $path to the end of your user Path$(if ($step.Text) { "; $($step.Text)" })" }
         }
     }
+    foreach ($note in $Plan.Notes) { & $line 'keeps' $note }
 }
 
 function Format-DFHomePath {

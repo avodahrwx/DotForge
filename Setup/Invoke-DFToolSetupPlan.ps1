@@ -6,7 +6,7 @@
 function Invoke-DFToolSetupPlan {
     <#
     .SYNOPSIS
-        Sets one tool up as planned: places its data, then copies its default config files and runs its setup script.
+        Sets one tool up as planned: places its data, copies its default config files, runs its setup script, then writes its desktop settings.
     .DESCRIPTION
         Never throws. The first step that fails ends the run: the tool is
         recorded as partial with that step's name, and what worked is kept. A
@@ -44,6 +44,7 @@ function Invoke-DFToolSetupPlan {
     try {
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
         Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
+        Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
         Set-DFSetupProgress -Name $Tool.name -State ready
         $run.State = 'ready'
         $run.Step = ''
@@ -161,8 +162,9 @@ function Start-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady)
-    $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Seed = 'copy'; SetupScript = 'run' }[$Step.Action]
-    $Run.Step = "$verb $(Format-DFHomePath $Step.Path)"
+    $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
+    $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path' }[$Step.Action]
+    $Run.Step = "$verb $(Format-DFHomePath $Step.Path)$where"
     if (-not $KeepReady) { Set-DFSetupProgress -Name $Run.Tool -State partial -Step $Run.Step }
 }
 

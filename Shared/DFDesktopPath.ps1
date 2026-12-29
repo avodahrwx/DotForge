@@ -343,12 +343,14 @@ function Get-DFDesktopPathNote {
         Status notes for a tool's desktop Path entries: skipped by the guard, or missing from the user Path.
     .PARAMETER Tool
         A normalized tool record.
+    .PARAMETER Written
+        Read-DFDesktopEnvState's object: what DotForge added before is named with Set-DFDesktopEnv.
     .OUTPUTS
         System.String per note; nothing off Windows or for a record without desktopPath (no registry read then).
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][pscustomobject]$Written)
     # The other-copy (shadow) check is left to Set-DFDesktopEnv: it probes every folder of the system and user
     # Path, ~170 ms per load (docs/superpowers/specs/2026-11-03-desktop-path-design.md, Status note).
     if (-not @($Tool.desktopPath).Count -or -not (Test-DFIsWindows)) { return }
@@ -358,7 +360,8 @@ function Get-DFDesktopPathNote {
         if ($guard) {
             "$($Tool.name)'s Path entry is skipped: $($guard.Name) is $($guard.Current) $($guard.Where), so its folder isn't under $($entry.UnderValue)"
         } elseif ((Find-DFDesktopPathSegment -Value $userPath -Folder $entry.Path) -lt 0) {
-            "$($Tool.name)'s folder isn't on the desktop Path; Set-DFDesktopEnv $($Tool.name) adds it"
+            $command = if (${Written}?.Path?.ContainsKey($entry.Path)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
+            "$($Tool.name)'s folder isn't on the desktop Path; $command $($Tool.name) adds it"
         }
     }
 }

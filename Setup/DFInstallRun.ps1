@@ -243,6 +243,7 @@ function Write-DFInstallRun {
     .OUTPUTS
         None.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'The plan is console text shown before a question.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Run)
     Write-DFInstallPlan -Plan $Run.Install
@@ -250,6 +251,9 @@ function Write-DFInstallRun {
     # A tool on its install line with nothing else to change needs no second line.
     $plans = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and ($_.Tool -notin $installing -or $_.Plan.Steps.Count) } | ForEach-Object { $_.Plan })
     Write-DFToolSetupPlan -Plan $plans
+    if (@($plans | ForEach-Object { $_.Steps } | Where-Object Action -in 'DesktopVariable', 'DesktopPath')) {
+        Write-Host '  Desktop settings go to your Windows user environment. Programs that are already running see them after a restart.'
+    }
 }
 
 function Get-DFInstallRunQuestion {

@@ -16,6 +16,10 @@ All notable changes to DotForge are documented here.
   - If a step fails, what worked is kept and the next run continues from there. Until then the tool isn't
     loaded, and each new shell names the step. `Get-DFToolStatus` shows it as `Partial`.
   - A tool you skip isn't loaded either, and shows as `Skipped`.
+  - The variables and `PATH` folders that desktop apps need are written to the Windows user environment as
+    part of the setup, each listed in the plan first. A value you set yourself is kept, and one you removed
+    isn't brought back. `DesktopConfig = $false` in your config turns this off. Loading a shell still never
+    writes them. For what is missing, `Get-DFToolStatus` now names `Install-DFTool`.
 - **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
   or symbolic link is removed without touching what it points to. It refuses a drive root, your home

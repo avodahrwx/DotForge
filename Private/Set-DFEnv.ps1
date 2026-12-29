@@ -109,6 +109,28 @@ function Test-DFEnvSetOutside {
     [bool]$current -and (Get-DFEnvState).Written[$Name] -cne $current -and (ConvertTo-DFPath $current) -ne (ConvertTo-DFPath $Value)
 }
 
+function Get-DFDesktopEnvSkip {
+    <#
+    .SYNOPSIS
+        A tool's desktop variables that setup doesn't write, because desktop apps would then look somewhere the shell doesn't.
+    .DESCRIPTION
+        One whose location links to your existing data stays unset in the
+        shell too, and one you set yourself in this shell keeps your value.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Linked
+        Its variables whose location links to existing data.
+    .OUTPUTS
+        System.String per variable.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Linked = @())
+    foreach ($want in @(Get-DFDesktopEnvExpected -Tool $Tool)) {
+        if ($want.Name -in $Linked -or (Test-DFEnvSetOutside -Name $want.Name -Value $want.Value)) { $want.Name }
+    }
+}
+
 function Get-DFEnvKeptNote {
     <#
     .SYNOPSIS

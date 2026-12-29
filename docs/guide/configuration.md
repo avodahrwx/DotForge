@@ -379,10 +379,31 @@ A tool record suggests which of its variables those programs need. `Get-DFToolSt
 <!-- fragment -->
 
 ```text
-KOMOREBI_CONFIG_HOME isn't set for desktop apps; Set-DFDesktopEnv komorebi sets it
+KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
 ```
 
-Nothing is written until you ask. `Set-DFDesktopEnv` writes them to the Windows user environment, for the tools you name or every tool your session requests:
+`Install-DFTool` writes them to the Windows user environment when it sets a tool up. Its plan lists each one before you confirm:
+
+<!-- fragment -->
+
+```text
+  komorebi     desktop KOMOREBI_CONFIG_HOME = C:\Users\you\.config\komorebi
+```
+
+Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back.
+
+To have `Install-DFTool` leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
+
+<!-- fragment -->
+
+```powershell
+@{
+    Tools         = @('komorebi', 'fnm')
+    DesktopConfig = $false
+}
+```
+
+`Set-DFDesktopEnv` writes only these settings, for the tools you name or every tool your session requests. Use it to replace a value of your own, to choose where a `PATH` folder goes, or to bring back something you removed:
 
 <!-- system -->
 
@@ -400,10 +421,10 @@ A tool can also name a folder desktop apps need on the user `PATH`. fnm's is `$X
 <!-- fragment -->
 
 ```text
-fnm's folder isn't on the desktop Path; Set-DFDesktopEnv fnm adds it
+fnm's folder isn't on the desktop Path; Install-DFTool fnm adds it
 ```
 
-`Set-DFDesktopEnv fnm` adds the folder to the end of the user `PATH` and leaves every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours. If another copy of one of the tool's commands (`node`, `npm`, `npx`) is already on the `PATH`, an interactive console asks where the folder goes:
+`Install-DFTool fnm` and `Set-DFDesktopEnv fnm` add the folder to the end of the user `PATH` and leave every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours. If another copy of one of the tool's commands (`node`, `npm`, `npx`) is already on the `PATH`, `Install-DFTool`'s plan names the copy desktop apps find first, and `Set-DFDesktopEnv` in an interactive console asks where the folder goes:
 
 <!-- fragment -->
 
@@ -412,7 +433,7 @@ fnm's folder isn't on the desktop Path; Set-DFDesktopEnv fnm adds it
   Put fnm's folder [B]efore it, [A]fter it or [S]kip (Enter: After)
 ```
 
-A copy on the system `PATH` is found first whatever the user `PATH` order, so then the question is only `[A]dd fnm's folder anyway or [S]kip (Enter: Add)`. Unattended, or with `-Confirm:$false`, the folder goes at the end and the output names the copy that comes first. Your shell load only notes a missing or skipped entry; the other-copy check and every write happen in `Set-DFDesktopEnv`. `Get-DFToolStatus` never says which other copy runs first.
+A copy on the system `PATH` is found first whatever the user `PATH` order, so then the question is only `[A]dd fnm's folder anyway or [S]kip (Enter: Add)`. Unattended, or with `-Confirm:$false`, the folder goes at the end and the output names the copy that comes first. Your shell load only notes a missing or skipped entry; the other-copy check and every write happen in those two commands. `Get-DFToolStatus` never says which other copy runs first.
 
 DotForge adds the folder only when the tool lives where its own variable puts it. If `FNM_DIR` is set to something else, in your shell or for desktop apps, the entry is skipped and the output says why, so DotForge never adds a folder the tool doesn't use:
 

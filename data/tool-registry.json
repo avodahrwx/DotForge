@@ -918,7 +918,7 @@
       }
     },
     "claude-code": {
-      "sha256": "f4f509adb9db073b27c0b272c660f27c59898038eeb800866b97599d54a733de",
+      "sha256": "954116b3392fa85f1b8f4a60197cda720bee6ca529cde01a68c4d488cd137f9b",
       "record": {
         "name": "claude-code",
         "executable": "claude.exe",
@@ -951,7 +951,7 @@
             "CLAUDE_CONFIG_DIR": "${XDG_CONFIG_HOME}/claude"
           },
           "dirs": [],
-          "instructions": "Claude Code keeps settings, history and plugins in CLAUDE_CONFIG_DIR, and ~/.claude.json there too. Its native installer always installs to ~/.local/bin and ~/.local/share/claude (the XDG defaults) and reads no variables; the desktop app needs CLAUDE_CONFIG_DIR in the Windows environment (Set-DFDesktopEnv claude-code).",
+          "instructions": "Claude Code keeps settings, history and plugins in CLAUDE_CONFIG_DIR, and ~/.claude.json there too. Its native installer always installs to ~/.local/bin and ~/.local/share/claude (the XDG defaults) and reads no variables; the desktop app needs CLAUDE_CONFIG_DIR in the Windows environment (Install-DFTool claude-code sets it).",
           "compliance": "partial",
           "native": {
             "CLAUDE_CONFIG_DIR": {
@@ -3010,7 +3010,7 @@
       }
     },
     "komorebi": {
-      "sha256": "f84578f75325d8dc571a0a906ba9ce0a505edf79fccb961ef95e5b0ea59b5bd0",
+      "sha256": "0cc1034957c3a572cf2b77c66489b8f9d803681cea0c748b466477676a57fbe7",
       "record": {
         "name": "komorebi",
         "executable": "komorebic.exe",
@@ -3036,7 +3036,7 @@
             "KOMOREBI_CONFIG_HOME": "${XDG_CONFIG_HOME}/komorebi"
           },
           "dirs": [],
-          "instructions": "komorebi reads komorebi.json, applications.json and komorebi.bar.json from KOMOREBI_CONFIG_HOME, else from your home folder. It starts at sign-in, outside pwsh, so the variable is also suggested for desktop apps (Set-DFDesktopEnv komorebi). Its native locations are the files, never the home folder itself.",
+          "instructions": "komorebi reads komorebi.json, applications.json and komorebi.bar.json from KOMOREBI_CONFIG_HOME, else from your home folder. It starts at sign-in, outside pwsh, so the variable is also set for desktop apps (Install-DFTool komorebi). Its native locations are the files, never the home folder itself.",
           "compliance": "full",
           "native": {
             "KOMOREBI_CONFIG_HOME": {

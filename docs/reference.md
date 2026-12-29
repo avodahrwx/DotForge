@@ -616,7 +616,7 @@ Install-DFTool -Pending [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatI
 Install-DFTool [-Name] <string[]> [-Via <string>] [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, and its one-time setup runs. A tool that is installed already is only set up, and one that is set up is left as it is.
+Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, its one-time setup runs, and the variables and Path folder desktop apps need are written to the Windows user environment (unless DesktopConfig is $false in your config). A tool that is installed already is only set up, and one that is set up is left as it is.
 
 Existing data: when a tool already has data in its own folder, you choose what happens to it before anything is installed. Follow uses it where it is, KeepXdg uses the copy in the XDG folder (when both hold data) and Skip leaves the tool alone on this PC. The copy that isn't used is renamed, never deleted. The answer comes from -Existing, from ExistingData in your config, or from a question. A tool you leave undecided isn't installed or changed.
 
@@ -1169,7 +1169,7 @@ Writes the desktop variables your tools suggest to the Windows user environment,
 Set-DFDesktopEnv [[-Name] <string[]>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-DotForge sets a tool's variables in each pwsh session only. A program started another way (komorebi at sign-in, a desktop app, an editor) sees only the Windows user environment (HKCU\\Environment). A tool record suggests which of its variables those programs need (desktop); Get-DFToolStatus notes the ones they lack. Nothing is written until you run this command: running it is the opt-in.
+DotForge sets a tool's variables in each pwsh session only. A program started another way (komorebi at sign-in, a desktop app, an editor) sees only the Windows user environment (HKCU\\Environment). A tool record suggests which of its variables those programs need (desktop); Get-DFToolStatus notes the ones they lack. Install-DFTool writes them when it sets a tool up. This command writes only them, and can replace a value of yours, ask where a Path folder goes, and bring back what you removed. Loading a shell never writes them.
 
 A variable that is missing is written. One already set to the same value is left as it is, and stays yours: DotForge won't remove it (it isn't recorded, so removing the tool never removes it). One set to something else (by you, or by a package manager) is yours: in an interactive console you're asked whether to keep it or replace it; otherwise, or with -Confirm:$false, it is kept, and the output says so.
 

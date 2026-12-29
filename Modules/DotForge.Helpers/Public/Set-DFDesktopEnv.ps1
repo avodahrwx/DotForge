@@ -9,8 +9,10 @@ function Set-DFDesktopEnv {
         started another way (komorebi at sign-in, a desktop app, an editor)
         sees only the Windows user environment (HKCU\Environment). A tool
         record suggests which of its variables those programs need
-        (desktop); Get-DFToolStatus notes the ones they lack. Nothing is
-        written until you run this command: running it is the opt-in.
+        (desktop); Get-DFToolStatus notes the ones they lack. Install-DFTool
+        writes them when it sets a tool up. This command writes only them, and
+        can replace a value of yours, ask where a Path folder goes, and bring
+        back what you removed. Loading a shell never writes them.
 
         A variable that is missing is written. One already set to the same
         value is left as it is, and stays yours: DotForge won't remove it

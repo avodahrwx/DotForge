@@ -7,7 +7,9 @@ function Install-DFTool {
     .DESCRIPTION
         Each tool is installed if it's missing, then set up: its existing data
         is linked or kept, its folders and default config files are created,
-        and its one-time setup runs. A tool that is installed already is only
+        its one-time setup runs, and the variables and Path folder desktop apps
+        need are written to the Windows user environment (unless DesktopConfig
+        is $false in your config). A tool that is installed already is only
         set up, and one that is set up is left as it is.
 
         Existing data: when a tool already has data in its own folder, you

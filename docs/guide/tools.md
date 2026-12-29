@@ -137,7 +137,7 @@ Requirements:
 
 ### Claude Code (claude-code)
 
-`Install-DFTool claude-code` uses Claude Code's own installer (`irm https://claude.ai/install.ps1 | iex`), which puts `claude.exe` in `~\.local\bin` and its versions in `~\.local\share\claude`, and updates itself. winget and npm are the other sources. Its config lives in `$XDG_CONFIG_HOME\claude` (`CLAUDE_CONFIG_DIR`); an existing `~\.claude` or `~\.claude.json` is linked, not moved. Desktop apps and editors need `CLAUDE_CONFIG_DIR` too: run `Set-DFDesktopEnv claude-code` once ([Desktop apps](configuration.md#desktop-apps)).
+`Install-DFTool claude-code` uses Claude Code's own installer (`irm https://claude.ai/install.ps1 | iex`), which puts `claude.exe` in `~\.local\bin` and its versions in `~\.local\share\claude`, and updates itself. winget and npm are the other sources. Its config lives in `$XDG_CONFIG_HOME\claude` (`CLAUDE_CONFIG_DIR`); an existing `~\.claude` or `~\.claude.json` is linked, not moved. Desktop apps and editors need `CLAUDE_CONFIG_DIR` too: `Install-DFTool claude-code` sets it for them ([Desktop apps](configuration.md#desktop-apps)).
 
 Its one-time setup adds to `settings.json`, only where you haven't set them: `defaultShell: "powershell"`, the PowerShell tool (`CLAUDE_CODE_USE_POWERSHELL_TOOL`), and Git Bash's path for the Bash and Monitor tools (`CLAUDE_CODE_GIT_BASH_PATH`, from your git; scoop's `current` folder when git came from scoop). Its theme follows yours through the [claude-themes](https://github.com/matcra587/claude-themes) plugin: DotForge adds that marketplace and installs and enables the theme's plugin with Claude Code's own `claude plugin` commands, then sets `theme`. DotForge's theme names map to the marketplace's themes (catppuccin, dracula, nord, gruvbox, tokyo-night, rose-pine, solarized, everforest, one-dark, onehalf, monokai, github); `ClaudeTheme` picks another, such as `light` or any `custom:<plugin>:<theme>`. The status says which plugin was installed, and from where. Nothing runs when the theme is already set. Aliases: `cc` (claude), `ccc` (`claude --continue`), `ccr` (`claude --resume`), each skipped if a program of that name exists.
 
@@ -252,7 +252,7 @@ zoxide replaces `cd` with a smart version: `cd proj` jumps to the most-used fold
 
 zoxide hooks the prompt, so it must be set up after your prompt engine; DotForge orders that for you. If you switch oh-my-posh themes with `fpot`, folder tracking stops until you open a new shell.
 
-Desktop apps and editors that run `npx` or a global npm package (an agent launcher, an editor's language server) don't start from pwsh, so they need fnm's folder and npm's config and cache in the Windows user environment: run `Set-DFDesktopEnv fnm, npm` once ([Desktop apps](configuration.md#desktop-apps)). Without it, their npm reads `~\.npmrc` and caches in `%LOCALAPPDATA%\npm-cache`. The same command adds `$XDG_DATA_HOME\fnm\aliases\default` to the user `PATH`, so they find Node; that folder always points at fnm's default version (`fnm default`). Never add a `fnm_multishells` folder: each belongs to one shell and stops working when it closes.
+Desktop apps and editors that run `npx` or a global npm package (an agent launcher, an editor's language server) don't start from pwsh, so they need fnm's folder and npm's config and cache in the Windows user environment: `Install-DFTool fnm, npm` writes them ([Desktop apps](configuration.md#desktop-apps)). Without it, their npm reads `~\.npmrc` and caches in `%LOCALAPPDATA%\npm-cache`. The same command adds `$XDG_DATA_HOME\fnm\aliases\default` to the user `PATH`, so they find Node; that folder always points at fnm's default version (`fnm default`). Never add a `fnm_multishells` folder: each belongs to one shell and stops working when it closes.
 
 ### glow and fastfetch
 
@@ -295,7 +295,7 @@ These tools all do their own thing and live side by side; none of them takes a c
 
 ### komorebi
 
-komorebi reads its config (`komorebi.json`, `applications.json`, `komorebi.bar.json`) from `KOMOREBI_CONFIG_HOME`, which DotForge points at `$XDG_CONFIG_HOME\komorebi`. komorebi starts at sign-in, outside pwsh, so it needs the variable in the Windows user environment too: run `Set-DFDesktopEnv komorebi` once ([Desktop apps](configuration.md#desktop-apps)). Existing config files in your home folder are linked from the XDG folder, never moved.
+komorebi reads its config (`komorebi.json`, `applications.json`, `komorebi.bar.json`) from `KOMOREBI_CONFIG_HOME`, which DotForge points at `$XDG_CONFIG_HOME\komorebi`. komorebi starts at sign-in, outside pwsh, so it needs the variable in the Windows user environment too: `Install-DFTool komorebi` sets it ([Desktop apps](configuration.md#desktop-apps)). Existing config files in your home folder are linked from the XDG folder, never moved.
 
 ### lsd
 

@@ -22,7 +22,7 @@
       "CLAUDE_CONFIG_DIR": ["${HOME}/.claude"],
       "${XDG_CONFIG_HOME}/claude/.claude.json": ["${HOME}/.claude.json"]
     },
-    "instructions": "Claude Code keeps settings, history and plugins in CLAUDE_CONFIG_DIR, and ~/.claude.json there too. Its native installer always installs to ~/.local/bin and ~/.local/share/claude (the XDG defaults) and reads no variables; the desktop app needs CLAUDE_CONFIG_DIR in the Windows environment (Set-DFDesktopEnv claude-code)."
+    "instructions": "Claude Code keeps settings, history and plugins in CLAUDE_CONFIG_DIR, and ~/.claude.json there too. Its native installer always installs to ~/.local/bin and ~/.local/share/claude (the XDG defaults) and reads no variables; the desktop app needs CLAUDE_CONFIG_DIR in the Windows environment (Install-DFTool claude-code sets it)."
   },
   "desktop": ["CLAUDE_CONFIG_DIR"],
   "theme": {

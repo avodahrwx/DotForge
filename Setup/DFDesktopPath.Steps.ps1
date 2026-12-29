@@ -21,6 +21,8 @@ function Get-DFDesktopPathPlan {
         Whether another copy may be asked about; otherwise the folder is appended.
     .PARAMETER VarPlan
         Get-DFDesktopEnvPlan's results for the same run: the desktop values the guard sees.
+    .PARAMETER Quiet
+        Don't print why an entry is Skipped.
     .OUTPUTS
         DotForge.DesktopEnvResult (Kind Path) per entry.
     #>
@@ -28,7 +30,8 @@ function Get-DFDesktopPathPlan {
     param(
         [Parameter(Mandatory)][object[]]$Tools,
         [bool]$Ask,
-        [AllowEmptyCollection()][object[]]$VarPlan = @()
+        [AllowEmptyCollection()][object[]]$VarPlan = @(),
+        [switch]$Quiet
     )
     $desktopValue = Get-DFDesktopPathPlannedValue -VarPlan $VarPlan
     $userPath = Get-DFUserPathValue
@@ -39,7 +42,7 @@ function Get-DFDesktopPathPlan {
                 New-DFDesktopEnvResult -Kind Path -Tool $tool.name -Name Path -Value $entry.Path -Current $entry.Path -Action AlreadySet
                 continue
             }
-            $result = Get-DFDesktopPathEntryPlan -ToolName $tool.name -Entry $entry -UserPath $userPath -DesktopValue $desktopValue -Ask $Ask
+            $result = Get-DFDesktopPathEntryPlan -ToolName $tool.name -Entry $entry -UserPath $userPath -DesktopValue $desktopValue -Ask $Ask -Quiet:$Quiet
             if ($result.Action -eq 'Set') { $planned[$entry.Path] = $true }
             $result
         }
@@ -81,6 +84,8 @@ function Get-DFDesktopPathEntryPlan {
         Get-DFDesktopPathPlannedValue's table.
     .PARAMETER Ask
         Whether another copy may be asked about.
+    .PARAMETER Quiet
+        Don't print why it is Skipped.
     .OUTPUTS
         DotForge.DesktopEnvResult (Kind Path).
     #>
@@ -91,20 +96,21 @@ function Get-DFDesktopPathEntryPlan {
         [Parameter(Mandatory)][pscustomobject]$Entry,
         [Parameter(Mandatory)][AllowEmptyString()][string]$UserPath,
         [hashtable]$DesktopValue,
-        [bool]$Ask
+        [bool]$Ask,
+        [switch]$Quiet
     )
     $result = @{ Kind = 'Path'; Tool = $ToolName; Name = 'Path'; Value = $Entry.Path }
     if (-not [IO.Path]::IsPathFullyQualified($Entry.Path)) {
         # The schema rejects such a record; one written anyway would be appended and never found again.
-        Write-Host "Skipped ${ToolName}'s Path entry $($Entry.Path): it isn't a full path."
+        if (-not $Quiet) { Write-Host "Skipped ${ToolName}'s Path entry $($Entry.Path): it isn't a full path." }
         return New-DFDesktopEnvResult @result -Action Skipped
     }
     $index = Find-DFDesktopPathSegment -Value $UserPath -Folder $Entry.Path
     if ($index -ge 0) { return New-DFDesktopEnvResult @result -Current ($UserPath -split ';')[$index] -Action AlreadySet }
     $guard = Test-DFDesktopPathGuard -Entry $Entry -DesktopValue $DesktopValue
     if ($guard) {
-        Write-Host ("Skipped ${ToolName}'s Path entry: $($guard.Name) is $($guard.Current) $($guard.Where), so ${ToolName}'s folder " +
-            "isn't under $($Entry.UnderValue). Add $($guard.Suggested) yourself, or let DotForge set $($guard.Name).")
+        if (-not $Quiet) { Write-Host ("Skipped ${ToolName}'s Path entry: $($guard.Name) is $($guard.Current) $($guard.Where), so ${ToolName}'s folder " +
+            "isn't under $($Entry.UnderValue). Add $($guard.Suggested) yourself, or let DotForge set $($guard.Name).") }
         return New-DFDesktopEnvResult @result -Action Skipped
     }
     $shadowed = @(if ($Entry.Commands.Count) { Find-DFDesktopPathOtherCopy -Command $Entry.Commands -Folder $Entry.Path })

@@ -22,7 +22,7 @@
       "${XDG_CONFIG_HOME}/komorebi/applications.json": ["${HOME}/applications.json"],
       "${XDG_CONFIG_HOME}/komorebi/komorebi.bar.json": ["${HOME}/komorebi.bar.json"]
     },
-    "instructions": "komorebi reads komorebi.json, applications.json and komorebi.bar.json from KOMOREBI_CONFIG_HOME, else from your home folder. It starts at sign-in, outside pwsh, so the variable is also suggested for desktop apps (Set-DFDesktopEnv komorebi). Its native locations are the files, never the home folder itself."
+    "instructions": "komorebi reads komorebi.json, applications.json and komorebi.bar.json from KOMOREBI_CONFIG_HOME, else from your home folder. It starts at sign-in, outside pwsh, so the variable is also set for desktop apps (Install-DFTool komorebi). Its native locations are the files, never the home folder itself."
   },
   "desktop": ["KOMOREBI_CONFIG_HOME"]
 }
