@@ -7,12 +7,12 @@ BeforeAll {
 # waits on one that isn't done.
 Describe 'Banner background work' {
     It 'runs jobs in parallel and returns each finished result by name' {
-        $sw = [Diagnostics.Stopwatch]::StartNew()
+        # Each job waits for the other to start: only jobs that overlap both finish. No time limit to miss on a slow PC.
+        $startedA = [Threading.ManualResetEventSlim]::new(); $startedB = [Threading.ManualResetEventSlim]::new()
         $handle = Start-DFBannerWork -Work @(
-            @{ Name = 'a'; ScriptBlock = { param($x) Start-Sleep -Milliseconds 300; "a$x" }; ArgumentList = @(1) }
-            @{ Name = 'b'; ScriptBlock = { Start-Sleep -Milliseconds 300; 'b' }; ArgumentList = @() })
-        $results = Receive-DFBannerWork -Handle $handle -WaitMs 3000
-        $sw.ElapsedMilliseconds | Should -BeLessThan 550
+            @{ Name = 'a'; ScriptBlock = { param($x, $mine, $other) $mine.Set(); if ($other.Wait(10000)) { "a$x" } else { 'alone' } }; ArgumentList = @(1, $startedA, $startedB) }
+            @{ Name = 'b'; ScriptBlock = { param($mine, $other) $mine.Set(); if ($other.Wait(10000)) { 'b' } else { 'alone' } }; ArgumentList = @($startedB, $startedA) })
+        $results = Receive-DFBannerWork -Handle $handle -WaitMs 25000
         $results['a'] | Should -Be 'a1'
         $results['b'] | Should -Be 'b'
     }
