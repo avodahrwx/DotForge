@@ -23,7 +23,8 @@ function Remove-DFTool {
         changes a tool's one-time setup recorded, and the tool's entry in your
         Tools setting (DotForge never edits your profile). The setup record is
         kept, so a reinstall doesn't run setup again. The tool shows as Missing
-        in Get-DFToolStatus; its aliases and functions stay until you open a
+        in Get-DFToolStatus, and one you installed by name is no longer loaded
+        in new shells; its aliases and functions stay until you open a
         new shell.
     .PARAMETER Name
         Tools to remove.
@@ -96,6 +97,7 @@ function Remove-DFTool {
         if ($result.Result -eq 'Removed') {
             Set-DFRemovedToolStatus -Name $toolName
             Remove-DFToolLinkSet -Name $toolName
+            Clear-DFToolRequest -Name $toolName
             # Like its links, its desktop variables never stop a removal that already happened.
             try {
                 $desktopState = Read-DFDesktopEnvState

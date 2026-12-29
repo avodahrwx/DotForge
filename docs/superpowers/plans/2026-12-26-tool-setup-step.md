@@ -307,14 +307,27 @@ second plan was empty. Two setup scripts were left out (inshellisense, claude-co
 
 #### Task 5: The command and the load
 
-- [ ] Split `Install-DFTool` into named steps; add `-Pending` and `-Existing`; one plan and one confirmation
-- [ ] Write `requestedBy`, and load `manual` tools in every shell (S1). Test that a second shell gets them, and
+- [x] Split `Install-DFTool` into named steps; add `-Pending` and `-Existing`; one plan and one confirmation
+- [x] Write `requestedBy`, and load `manual` tools in every shell (S1). Test that a second shell gets them, and
   that `Remove-DFTool` ends it
-- [ ] Leave partial and skipped tools out of the load (S5), and show both in `Get-DFToolStatus`
-- [ ] Test the spec's matrix: fresh, native data, your variable, both places, leftovers, another PC's record
-- [ ] Update the guide (with the `ExistingData` key), examples and changelog; rebuild the generated files; run the
+- [x] Leave partial and skipped tools out of the load (S5), and show both in `Get-DFToolStatus`
+- [x] Test the spec's matrix: fresh, native data, your variable, both places, leftovers, another PC's record
+- [x] Update the guide (with the `ExistingData` key), examples and changelog; rebuild the generated files; run the
   full suite; measure a load
-- [ ] Merge to `main` and push, with CI green
+- [x] Merge to `main` and push, with CI green
+
+Result (2026-12-29): `Install-DFTool -Pending` set up this PC's tool list in a sandbox: 28 tools, then nothing left to do.
+Nothing real changed. A shell load takes as long as before (median 7.7 s before, 7.9 s after; six runs each, varying by more
+than a second).
+
+- A question is asked before the package plan is final. A tool you leave for later, or skip, isn't installed, and neither is
+  what needs it. These show as `Undecided` and `Skipped`.
+- `-Existing` works with tool names only, not with `-Pending` or `-Missing`.
+- `-Pending` leaves skipped tools alone, except when `Skip` came from the config and the config now says something else.
+- A partly set up tool that was uninstalled shows as `Missing`, so `-Missing` brings it back.
+- Only `Install-DFTool` reads `ExistingData`. A load still follows existing data by itself until slice 3.
+- With a damaged `tools.json`, `Install-DFTool` installs nothing and names the file, as the spec says.
+- `tests/ModuleState.Tests.ps1` now rejects two files that define the same function: that hid a bug here.
 
 ### Part 2: desktop config, deployed files and checks
 

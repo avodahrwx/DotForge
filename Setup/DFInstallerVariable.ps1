@@ -95,6 +95,11 @@ function Invoke-DFInstalledToolSetup {
     )
     $current = Update-DFSetupForInstaller -Tool $Tool -Setup $Setup -Before $Before -ToolsPath $ToolsPath
     $run = Invoke-DFToolSetupPlan -Tool $Tool -Plan $current.Plan -ChosenBy $current.ChosenBy -ToolsPath $ToolsPath
-    if ($run.State -eq 'ready' -and -not $run.Reason) { return }
+    foreach ($note in $run.Notes) { Write-Warning "DotForge: $($Tool.name): $note" }
+    if ($run.State -eq 'ready' -and -not $run.Reason) {
+        # From here a reload between two install stages may load it.
+        if ($script:DFSetupHold) { $null = $script:DFSetupHold.Remove($Tool.name) }
+        return
+    }
     if ($run.Step) { "couldn't $($run.Step): $($run.Reason)" } else { $run.Reason }
 }

@@ -9,12 +9,15 @@ function Get-DFToolStatus {
             Name         the tool
             State        Active, Missing (not installed), Blocked (installed,
                          but a tool it requires isn't active), Failed (setup or
-                         activation threw), Excluded (by ExcludeTools), or
+                         activation threw), Excluded (by ExcludeTools),
                          Conflict (its old config location holds your config;
-                         see Resolve-DFToolConflict)
-            RequestedBy  Tools, the +group that requested it, or Register-DFTool
+                         see Resolve-DFToolConflict), Partial (a setup step
+                         failed; Install-DFTool -Pending continues from it), or
+                         Skipped (you told Install-DFTool to leave it alone)
+            RequestedBy  Tools, the +group that requested it, Install-DFTool
+                         (installed by name, not in Tools), or Register-DFTool
             Roles        roles it won this session, e.g. prompt
-            Detail       why it is Missing, Failed or in Conflict, or the tool standing in for it
+            Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
         It reports what already happened, so it is instant. Pipe -Missing
         into Install-DFTool to install those tools.
     .PARAMETER Name

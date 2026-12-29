@@ -1,0 +1,265 @@
+#Requires -Version 7.2
+BeforeAll {
+    . "$PSScriptRoot/TestSupport.ps1"
+    foreach ($f in Get-DFTestModuleFile) { . $f }
+
+    function New-TestFile([string]$Path, [string]$Text = 'data') { $null = New-Item -ItemType File -Force $Path; Set-Content -LiteralPath $Path $Text }
+    function Set-TestRecord([string]$Name, [hashtable]$Field = @{}) { (@{ name = $Name; executable = "$Name.exe"; packages = @{ scoop = $Name } } + $Field) | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json") }
+    function Get-TestEntry([string]$Name = 'runa') { (Get-DFMachineRecordState).Tools[$Name] }
+    function Install-Test([hashtable]$With = @{}) { Install-DFTool @With -PassThru -ToolsPath $script:Tools -WarningVariable script:Warned 3>$null 6>$null }
+    # What a new shell knows: the config and the machine record, nothing from this session.
+    function Start-TestShell([string[]]$Tools = @(), [hashtable]$With = @{}) {
+        Reset-DFTestSession
+        [Environment]::SetEnvironmentVariable('RUN_A', $null, 'Process')
+        Start-DFSession -Config (@{ Tools = $Tools } + $With) -ToolsPath $script:Tools -WarningVariable script:Warned 3>$null 6>$null
+    }
+}
+
+Describe 'Install-DFTool sets tools up' {
+    BeforeEach {
+        Get-ChildItem $TestDrive -Recurse -Force | Where-Object LinkTarget | ForEach-Object { Remove-DFToolLink $_.FullName }
+        Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
+        Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
+        [Environment]::SetEnvironmentVariable('RUN_A', $null, 'Process')
+        $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
+        $script:Old = ConvertTo-DFPath (Join-Path $script:DFTestNativeRoot 'HOME' '.runa')
+        $script:Xdg = ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'runa')
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}') } }
+        Set-TestRecord runa @{
+            xdg = @{ method = 'env'; vars = @{ RUN_A = '${XDG_CONFIG_HOME}/runa' }; native = @{ RUN_A = @('${HOME}/.runa') }; dirs = @('${XDG_CONFIG_HOME}/runa') }
+            setup = @{ seed = @{ '${XDG_CONFIG_HOME}/runa/a.conf' = 'seed.conf' } }
+        }
+        Set-TestRecord plain
+        Set-TestRecord needs @{ requires = @('runa') }
+        New-TestFile (Join-Path $script:Tools 'seed.conf') 'seeded'
+        $script:Installed = @('scoop.exe', 'runa.exe')
+        $script:Calls = [System.Collections.Generic.List[string]]::new()
+        Mock Test-DFToolAvailable { $Executable -in $script:Installed }
+        Mock Invoke-DFManagerCommand { $script:Calls.Add($Argv -join ' '); $script:Installed += "$($Argv[2]).exe"; [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        Mock Update-DFPathFromRegistry {}
+        Mock Test-DFElevated { $false }
+        Mock Write-DFConflictNotice {}
+        Mock Test-DFInteractiveHost { $false }
+        Mock Read-DFInstallChoice { $Default }
+    }
+    AfterEach {
+        [Environment]::SetEnvironmentVariable('RUN_A', $null, 'Process')
+        Set-DFToolLinkState -Name runa
+        Set-DFTestConfig $null; Restore-DFTestXdg
+    }
+
+    Context 'every starting point' {
+        It 'fresh: installed and set up' {
+            $script:Installed = @('scoop.exe')
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Installed'
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'seeded'
+            "$((Get-TestEntry)['state']) $((Get-TestEntry)['choice'])" | Should -Be 'ready Fresh'
+            $Env:RUN_A | Should -Be $script:Xdg
+        }
+        It 'installed, with nothing else: only set up' {
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'SetUp'
+            $script:Calls | Should -BeNullOrEmpty
+            (Get-DFToolStatus runa).State | Should -Be 'Active'
+        }
+        It 'its own data: left alone until you choose, then followed' {
+            New-TestFile "$script:Old/cfg"
+            $row = Install-Test @{ Name = 'runa' }
+            $row.Result | Should -Be 'Undecided'
+            $row.Detail | Should -Match 'already has data in .*\.runa: choose with -Existing'
+            Get-TestEntry | Should -BeNullOrEmpty
+            (Install-Test @{ Name = 'runa'; Existing = 'Follow' }).Result | Should -Be 'SetUp'
+            Get-DFToolLinkTarget $script:Xdg | Should -Be $script:Old
+            "$((Get-TestEntry)['choice']) $((Get-TestEntry)['chosenBy'])" | Should -Be 'Follow asked'
+        }
+        It 'your variable, naming a place with data: followed there' {
+            $mine = ConvertTo-DFPath (Join-Path $TestDrive 'mine'); New-TestFile "$mine/cfg"
+            $Env:RUN_A = $mine
+            (Install-Test @{ Name = 'runa'; UseDefaults = $true }).Result | Should -Be 'SetUp'
+            $Env:RUN_A | Should -Be $mine
+            (Get-TestEntry)['choice'] | Should -Be 'Follow'
+        }
+        It 'data in both places: -UseDefaults never picks one, your config can' {
+            New-TestFile "$script:Old/cfg" 'old'; New-TestFile "$script:Xdg/cfg" 'xdg'
+            (Install-Test @{ Name = 'runa'; UseDefaults = $true }).Result | Should -Be 'Undecided'
+            Get-Content "$script:Old/cfg", "$script:Xdg/cfg" | Should -Be 'old', 'xdg'
+            Set-DFTestConfig @{ ExistingData = @{ runa = 'KeepXdg' } }
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'SetUp'
+            Get-Content "$script:Xdg/cfg" | Should -Be 'xdg'
+            (Get-TestEntry)['chosenBy'] | Should -Be 'config'
+        }
+        It 'leftovers of an uninstalled tool: asked about before it is installed again' {
+            $script:Installed = @('scoop.exe')
+            New-TestFile "$script:Old/cfg"
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Undecided'
+            $script:Calls | Should -BeNullOrEmpty
+            (Install-Test @{ Name = 'runa'; Existing = 'Follow' }).Result | Should -Be 'Installed'
+            $script:Calls | Should -Be 'scoop install runa'
+            Get-DFToolLinkTarget $script:Xdg | Should -Be $script:Old
+        }
+        It "another PC's record: set aside, and the tool set up for this one" {
+            $null = Install-Test @{ Name = 'runa' }
+            $path = Get-DFMachineRecordPath
+            $other = Get-Content $path -Raw | ConvertFrom-Json; $other.machine = 'other'; $other | ConvertTo-Json -Depth 12 | Set-Content $path
+            Remove-Item $script:Xdg -Recurse
+            Reset-DFTestSession
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'SetUp'
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'seeded'
+        }
+        It 'set up already: says so and changes nothing' {
+            $null = Install-Test @{ Name = 'runa' }
+            $before = Get-Content (Get-DFMachineRecordPath) -Raw
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Ready'
+            Get-Content (Get-DFMachineRecordPath) -Raw | Should -Be $before
+        }
+        It 'a damaged record: nothing is installed or set up' {
+            New-TestFile (Get-DFMachineRecordPath) '{ broken'
+            $null = Install-DFTool plain -ToolsPath $script:Tools -ErrorVariable failed -ErrorAction SilentlyContinue 3>$null
+            "$failed" | Should -Match "can't be read"
+            $script:Calls | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'one plan, one confirmation' {
+        BeforeEach { Mock Test-DFInteractiveHost { $true } }
+        It 'asks once for installs and setups together, and n changes nothing' {
+            Mock Read-DFInstallChoice { 'n' }
+            $null = Install-Test @{ Name = 'runa', 'plain' }
+            Should -Invoke Read-DFInstallChoice -Times 1 -Exactly -ParameterFilter { $Prompt -eq 'Install 1 tool and set up 1 more, as planned above?' }
+            $script:Calls | Should -BeNullOrEmpty
+            Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
+        }
+        It 'does not install a tool you leave for later, nor one that needs it' {
+            $script:Installed = @('scoop.exe')
+            New-TestFile "$script:Old/cfg"
+            $rows = Install-Test @{ Name = 'runa', 'needs', 'plain' }
+            $script:Calls | Should -Be 'scoop install plain'
+            ($rows | Where-Object Tool -eq runa).Result | Should -Be 'Undecided'
+            ($rows | Where-Object Tool -eq needs).Detail | Should -Be 'waits on runa'
+            Should -Invoke Read-DFInstallChoice -Times 1 -Exactly -ParameterFilter { $Options -contains 'Follow' }
+        }
+        It '-WhatIf lists the changes, asks nothing and makes none' {
+            New-TestFile "$script:Old/cfg"
+            $text = Install-DFTool runa, plain -WhatIf -ToolsPath $script:Tools *>&1 | Out-String
+            $text | Should -Match 'scoop: plain'
+            $text | Should -Match 'Undecided: runa'
+            Install-DFTool runa -Existing Follow -WhatIf -ToolsPath $script:Tools *>&1 | Out-String | Should -Match 'link .*runa -> '
+            Should -Invoke Read-DFInstallChoice -Times 0
+            Test-Path $script:Xdg | Should -BeFalse
+            Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
+        }
+    }
+
+    Context 'Skip' {
+        BeforeEach { New-TestFile "$script:Old/cfg" }
+        It 'keeps the tool out of new shells, silently, until you name it again' {
+            (Install-Test @{ Name = 'runa'; Existing = 'Skip' }).Result | Should -Be 'Skipped'
+            Start-TestShell runa
+            (Get-DFToolStatus runa).State | Should -Be 'Skipped'
+            "$script:Warned" | Should -Not -Match 'runa'
+            $Env:RUN_A | Should -BeNullOrEmpty
+            Test-Path $script:Xdg | Should -BeFalse
+            Install-Test @{ Pending = $true } | Should -BeNullOrEmpty
+            (Install-Test @{ Name = 'runa'; Existing = 'Follow' }).Result | Should -Be 'SetUp'
+            Start-TestShell runa
+            (Get-DFToolStatus runa).State | Should -Be 'Active'
+        }
+        It 'from your config is firm, says how to override it, and ends when your config changes' {
+            Set-DFTestConfig @{ Tools = @('runa'); ExistingData = @{ runa = 'Skip' } }
+            (Install-Test @{ Name = 'runa' }).Detail | Should -Match '-Existing overrides'
+            Install-Test @{ Pending = $true } | Should -BeNullOrEmpty
+            Set-DFTestConfig @{ Tools = @('runa'); ExistingData = @{ runa = 'Follow' } }
+            (Install-Test @{ Pending = $true }).Result | Should -Be 'SetUp'
+        }
+        It 'Register-DFTool says why it does not load it' {
+            $null = Install-Test @{ Name = 'runa'; Existing = 'Skip' }
+            Register-DFTool runa -ToolsPath $script:Tools -WarningVariable w 3>$null
+            "$w" | Should -Match "runa wasn't loaded: left alone"
+        }
+    }
+
+    Context 'a step that fails' {
+        BeforeEach { Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "throw 'no network'" }
+        It 'keeps the tool, and what requires it, out of new shells; -Pending finishes it' {
+            $script:Installed += 'needs.exe'
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'NotSetUp'
+            Start-TestShell 'runa', 'needs'
+            (Get-DFToolStatus runa).State | Should -Be 'Partial'
+            (Get-DFToolStatus needs).State | Should -Be 'Blocked'
+            "$script:Warned" | Should -Match "1 tool isn't fully set up, so it wasn't loaded: runa \(couldn't run .*: no network\)\. Run Install-DFTool -Pending"
+            $Env:RUN_A | Should -BeNullOrEmpty
+            Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Complete-DFToolSetup -Name 'runa'"
+            $rows = Install-Test @{ Pending = $true }
+            ($rows | Where-Object Tool -eq runa).Result | Should -Be 'SetUp'
+            (Get-DFToolStatus runa).State | Should -Be 'Active'
+            Start-TestShell 'runa', 'needs'
+            (Get-DFToolStatus needs).State | Should -Be 'Active'
+        }
+        It 'is Missing, not Partial, once uninstalled, so -Missing brings it back' {
+            $null = Install-Test @{ Name = 'runa' }
+            $script:Installed = @('scoop.exe')
+            Start-TestShell runa
+            (Get-DFToolStatus runa).State | Should -Be 'Missing'
+        }
+    }
+
+    It '-Pending covers Tools, what they require and tools you named, but not excluded ones, and works with -WhatIf' {
+        $script:Installed += 'needs.exe', 'plain.exe'
+        Set-DFTestConfig @{ Tools = @('needs', 'plain'); ExcludeTools = @('plain') }
+        $text = Install-DFTool -Pending -WhatIf -ToolsPath $script:Tools *>&1 | Out-String
+        $text | Should -Match 'runa +folder'
+        $text | Should -Not -Match 'plain'
+        (Install-Test @{ Pending = $true }).Tool | Should -Be 'runa'
+        (Get-TestEntry runa)['requestedBy'] | Should -Be 'dependency'
+        Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'every installed tool is set up'
+    }
+
+    Context 'a tool that is not in Tools' {
+        It 'loads in the next shell, until Remove-DFTool ends it' {
+            $null = Install-Test @{ Name = 'plain' }
+            "$script:Warned" | Should -Match "plain isn't in Tools. Every shell on this PC loads it"
+            Start-TestShell
+            "$((Get-DFToolStatus plain).State) $((Get-DFToolStatus plain).RequestedBy)" | Should -Be 'Active Install-DFTool'
+
+            Mock Find-DFToolSource {
+                $scoop = (Import-DFToolDb -ToolsPath $script:Tools)['scoop']
+                [pscustomobject]@{ Tool = 'plain'; Source = 'scoop'; Manager = $scoop; Block = $scoop.installs[0]; Id = 'plain'; Installed = '1'; Detail = 'via scoop' }
+            }
+            Mock Get-DFManagerPackage {}
+            Mock Invoke-DFManagerBatch { [pscustomobject]@{ Id = 'plain'; ExitCode = 0; Output = '' } }
+            (Remove-DFTool plain -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
+            (Get-TestEntry plain)?['requestedBy'] | Should -BeNullOrEmpty
+            Start-TestShell
+            Get-DFToolStatus plain 3>$null | Should -BeNullOrEmpty
+        }
+        It 'stays out when ExcludeTools names it, without a warning about Tools' {
+            $null = Install-Test @{ Name = 'plain' }
+            Start-TestShell @() @{ ExcludeTools = @('plain') }
+            (Get-DFToolStatus plain).State | Should -Be 'Excluded'
+            "$script:Warned" | Should -Not -Match 'plain'
+        }
+        It 'becomes config once it is in Tools and you name it again, and never the other way round' {
+            $null = Install-Test @{ Name = 'plain' }
+            (Get-TestEntry plain)['requestedBy'] | Should -Be 'manual'
+            Set-DFTestConfig @{ Tools = @('plain') }
+            $null = Install-Test @{ Name = 'plain' }
+            (Get-TestEntry plain)['requestedBy'] | Should -Be 'config'
+        }
+    }
+
+    It 'sets a new tool up once, even when its manager is reloaded between stages' {
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); reactivate = $true } }
+        Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Add-Content '$TestDrive/ran' x; Complete-DFToolSetup -Name 'runa'"
+        $script:Installed = @('scoop.exe')
+        Set-DFTestConfig @{ Tools = @('scoop', 'runa') }
+        Start-TestShell 'scoop', 'runa'
+        ($rows = Install-Test @{ Missing = $true }).Result | Should -Be 'Installed'
+        @(Get-Content "$TestDrive/ran").Count | Should -Be 1
+        @((Get-TestEntry)['artifacts'] | Where-Object { $_['type'] -eq 'seed' }).Count | Should -Be 1
+    }
+    It "installs nothing through a manager that couldn't be set up" {
+        Set-Content (Join-Path $script:Tools 'scoop.setup.ps1') "throw 'no'"
+        $rows = Install-Test @{ Name = 'scoop', 'plain' }
+        ($rows | Where-Object Tool -eq plain).Detail | Should -Be "skipped: scoop isn't set up"
+        $script:Calls | Should -BeNullOrEmpty
+    }
+}

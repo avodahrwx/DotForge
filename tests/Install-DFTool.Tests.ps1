@@ -17,6 +17,7 @@ BeforeAll {
 
 Describe 'Install-DFTool' {
     BeforeEach {
+        Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:Tools = New-InstallTools
         $script:Installed = @('scoop.cmd')
@@ -44,7 +45,7 @@ Describe 'Install-DFTool' {
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'
         (Get-DFToolStatus -Name glow).State | Should -Be 'Active'
     }
-    It 'reports a tool it installed that ends in Conflict as NotActive, with what to do' {
+    It 'leaves a tool whose data is in both places uninstalled, with what to do' {
         '{ "name": "glow", "executable": "glow.exe", "packages": { "scoop": "glow" }, "xdg": { "method": "env", "vars": { "GLOW_DIR": "${XDG_CONFIG_HOME}/glow" }, "native": { "GLOW_DIR": ["${HOME}/.dftest-glow"] } } }' |
             Set-Content (Join-Path $script:Tools 'glow.json')
         Mock Find-DFToolConflict {
@@ -53,15 +54,16 @@ Describe 'Install-DFTool' {
         } -ParameterFilter { $Tool.name -eq 'glow' }
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
         $row = $r | Where-Object Tool -eq glow
-        $row.Result | Should -Be 'NotActive'
-        $row.Detail | Should -Match 'via scoop.*Conflict.*Resolve-DFToolConflict glow'
-        "$w" | Should -Not -Match 'active now'
+        $row.Result | Should -Be 'Undecided'
+        $row.Detail | Should -Match 'both .* hold data: choose with -Existing'
+        $script:Calls | Should -BeNullOrEmpty
     }
-    It 'shows a setup failure from the activation after an install' {
+    It 'reports a tool whose setup script fails as NotSetUp, and does not load it' {
         Set-Content (Join-Path $script:Tools 'glow.setup.ps1') 'throw "no themes"'
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
-        "$w" | Should -Match 'glow one-time setup failed: no themes'
-        ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'
+        ($r | Where-Object Tool -eq glow).Result | Should -Be 'NotSetUp'
+        ($r | Where-Object Tool -eq glow).Detail | Should -Match 'no themes'
+        Get-DFToolStatus glow 3>$null | Should -BeNullOrEmpty
     }
     It 'takes the tool names by position' {
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools 6>$null
@@ -129,7 +131,7 @@ Describe 'Install-DFTool' {
         "$w" | Should -Match "InstallVia.*glow.*winget.*not installed"
         $script:Calls | Should -Be @('scoop install glow')
     }
-    It 'warns that a tool installed by name but not in Tools loads only this session' {
+    It 'says that a tool installed by name but not in Tools loads in every shell' {
         Start-DFSession -Config @{ Tools = @() } -ToolsPath $script:Tools 3>$null
         $null = Install-DFTool -Name glow -UseDefaults -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
         "$w" | Should -Match 'glow.*add it to Tools'

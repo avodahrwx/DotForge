@@ -62,6 +62,9 @@ function Invoke-DFSessionActivation {
 
     $requirements = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy $requestedBy `
         -Excluded @(Get-DFExcludedToolNames) @pathArgs
+    # Tools Install-DFTool couldn't finish, or that you told it to skip, stay unloaded.
+    $held = Get-DFHeldTool
+    $records = Select-DFLoadableRecord -Records $records -Held $held -RequestedBy $requestedBy
     # A tool whose old config location still holds the user's config is left
     # alone entirely until they resolve it (Resolve-DFToolConflict).
     $owned = Select-DFOwnedRecord -Records $records -RequestedBy $requestedBy -Reactivate $Reactivate
@@ -95,6 +98,11 @@ function Invoke-DFSessionActivation {
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
                 $detail = if ($state -eq 'Missing') { @($blocker) + @(Get-DFDesktopEnvNote -Tool $tool) } else { $blocker }
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $detail
+                continue
+            }
+            # Partly set up, and found only now.
+            if ($held.ContainsKey($tool.name) -and -not (Test-DFToolActive $tool.name)) {
+                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $held[$tool.name].State -RequestedBy $requestedBy[$tool.name] -Detail $held[$tool.name].Detail
                 continue
             }
             # Installed only now (an earlier companion put it on PATH, as fnm does
@@ -295,8 +303,9 @@ function New-DFToolStatus {
         Tool name.
     .PARAMETER State
         Active, Missing (not installed), Blocked (installed, but a tool it
-        requires isn't active), Failed, Excluded or Conflict (its old config
-        location holds the user's config; see Resolve-DFToolConflict).
+        requires isn't active), Failed, Excluded, Conflict (its old config
+        location holds the user's config; see Resolve-DFToolConflict), Partial
+        (Install-DFTool couldn't finish it) or Skipped (left alone, as chosen).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -307,7 +316,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'Partial', 'Skipped')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -422,6 +431,11 @@ function Write-DFSessionNotice {
     if ($failed) {
         $what = if ($failed.Count -eq 1) { '1 tool failed to load' } else { "$($failed.Count) tools failed to load" }
         Write-Warning "DotForge: $what`: $($failed.Name -join ', '). See Get-DFToolStatus -Failed."
+    }
+    $partial = @($all | Where-Object State -eq 'Partial')
+    if ($partial) {
+        $what = if ($partial.Count -eq 1) { "1 tool isn't fully set up, so it wasn't loaded" } else { "$($partial.Count) tools aren't fully set up, so they weren't loaded" }
+        Write-Warning "DotForge: $what`: $(($partial | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to finish."
     }
     # One line for every tool waiting on the user; each one's advice is in Get-DFToolStatus -Conflict.
     $waiting = @($all | Where-Object { $_.State -eq 'Conflict' -and -not $_.Warned })

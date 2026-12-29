@@ -84,7 +84,7 @@ function Start-DFSession {
     Set-DFXdgEnvironment
 
     $request = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -ExcludeTools @(Get-DFConfig ExcludeTools) `
-        -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs))
+        -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Manual @(Get-DFManualTool))
     # ShowBanner: the first line now, the rest's slow parts in the background while tools load.
     $banner = Start-DFBanner -Tools @($request | Where-Object { -not $_.Excluded } | ForEach-Object Name)
 

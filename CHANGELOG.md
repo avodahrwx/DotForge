@@ -6,6 +6,16 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every
+  link, folder, config file and one-time change in the same plan as the packages, and asks once. Each
+  package is set up before the next stage installs, so fnm's folder is in place before Node goes into it.
+  - `-Pending` finishes every installed tool that isn't fully set up.
+  - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
+    or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
+    The copy that isn't used is renamed, never deleted.
+  - If a step fails, what worked is kept and the next run continues from there. Until then the tool isn't
+    loaded, and each new shell names the step. `Get-DFToolStatus` shows it as `Partial`.
+  - A tool you skip isn't loaded either, and shows as `Skipped`.
 - **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
   or symbolic link is removed without touching what it points to. It refuses a drive root, your home
@@ -48,6 +58,13 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **A tool you install by name loads in every shell.** `Install-DFTool glow` used to load glow only in the
+  current shell when it wasn't in `Tools`. Now it stays until `Remove-DFTool` removes it; `ExcludeTools`
+  keeps it out of your shells.
+- **`Install-DFTool` stops when its record can't be read.** If `tools.json` is damaged, it names the file and
+  installs nothing, because it couldn't record what it did.
+- **Your own location variables reach the package manager.** When you set, say, `FNM_DIR` yourself, installs
+  and updates now run with your value instead of DotForge's.
 - **Links point to the project's new address.** The GitHub account is now `avodahrwx`: help links, the
   gallery page and the package catalog's downloads use `github.com/avodahrwx/DotForge`. Old links redirect.
 - **One record of what DotForge set up on this machine.** `tools.json` in `$XDG_STATE_HOME\dotforge`

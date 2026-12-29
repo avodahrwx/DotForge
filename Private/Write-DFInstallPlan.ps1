@@ -49,7 +49,7 @@ function Get-DFInstallGapResult {
 function Set-DFInstallActivationResult {
     <#
     .SYNOPSIS
-        Marks the installed tools the session couldn't load as NotActive, with the reason from their status.
+        Marks the installed or set up tools the session couldn't load as NotActive, with the reason from their status.
     .PARAMETER Result
         Rows from Invoke-DFInstallPlan, after Register-DFTool ran for the installed ones. Changed in place.
     .OUTPUTS
@@ -58,11 +58,11 @@ function Set-DFInstallActivationResult {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the in-memory rows.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result)
-    foreach ($row in $Result | Where-Object Result -eq 'Installed') {
+    foreach ($row in $Result | Where-Object Result -in 'Installed', 'SetUp', 'Ready') {
         $status = if ($script:DFSessionStatus) { $script:DFSessionStatus[$row.Tool] }
-        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed') { continue }
+        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed', 'Partial') { continue }
+        $row.Detail = "$(if ($row.Result -eq 'Installed') { 'installed ' })$($row.Detail), but $($status.State): $($status.Detail)"
         $row.Result = 'NotActive'
-        $row.Detail = "installed $($row.Detail), but $($status.State): $($status.Detail)"
     }
 }
 
@@ -78,6 +78,6 @@ function Write-DFInstallSummary {
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Result = @())
     foreach ($g in $Result | Group-Object Result) {
-        Write-Host "  $($g.Name): $(@($g.Group | ForEach-Object { if ($_.Result -eq 'Installed') { $_.Tool } else { "$($_.Tool) ($($_.Detail))" } }) -join ', ')"
+        Write-Host "  $($g.Name): $(@($g.Group | ForEach-Object { if ($_.Result -in 'Installed', 'SetUp', 'Ready') { $_.Tool } else { "$($_.Tool) ($($_.Detail))" } }) -join ', ')"
     }
 }

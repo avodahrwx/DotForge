@@ -90,5 +90,9 @@ function Register-DFTool {
     if ($reapply) { $null = Import-DFToolDb -Name $reapply -Force @pathArgs 3>$null }
     $active = @(Invoke-DFSessionActivation -Request $request.ToArray() -Reactivate $reapply @pathArgs)
     if (-not (Get-DFConfig SkipConflictCheck -Default $false)) { Write-DFConflictNotice -Tools $active }
+    foreach ($tool in $reapply) {
+        $status = $script:DFSessionStatus[$tool]
+        if ($status -and $status.State -eq 'Skipped') { Write-Warning "DotForge: $tool wasn't loaded: $($status.Detail)." }
+    }
     Write-DFSessionNotice
 }

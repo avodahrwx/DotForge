@@ -53,6 +53,7 @@ each one is self-contained; the same keys go in your file.
 | `ExcludeSources` | string[] | none | Sources `Install-DFTool` never uses, unless `InstallVia` names one for a tool. |
 | `Tools` | string[] | none | Tool names and `+groups` to configure. |
 | `ExcludeTools` | string[] | none | Tools and `+groups` removed from `Tools`; exclusions win. |
+| `ExistingData` | hashtable | ask | What `Install-DFTool` does with data a tool already has: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
 | `SkipSetup` | string[] | none | Tools whose one-time setup script never runs (`delta`, `mdv`). See [Safety](safety.md). |
 | `Defaults` | hashtable | none | Role → tool: which installed tool fills each role (`prompt`, `pager`, `listing`, …). See [Choose a tool for each role](#choose-a-tool-for-each-role). |
 | `DirectoryJumpDepth` | int | `6` | How many levels below the current folder Alt+C's folder list scans. |
@@ -332,6 +333,38 @@ WARNING: DotForge: 2 tools are waiting on your existing config: bat, zoxide. See
 | DotForge to leave the tool alone | Remove it from `Tools` |
 
 Then load it with `Register-DFTool -Name bat`, or open a new shell.
+
+### Deciding with Install-DFTool
+
+`Install-DFTool` asks before it installs or changes anything. For a tool you already have, it only does the setup:
+
+| Answer | What happens |
+| --- | --- |
+| `Follow` | The tool keeps using your data where it is, and the XDG location is linked to it. If the XDG location holds data too, that copy is renamed to `<name>.dotforge-moved` |
+| `KeepXdg` | Only when both places hold data: the tool uses the XDG copy, and the other one is renamed |
+| `Skip` | DotForge leaves the tool alone on this PC and new shells don't load it. `Install-DFTool <tool>` asks again |
+| `Later` (or Enter) | Nothing changes. A tool that isn't installed yet stays uninstalled |
+
+To answer without being asked, use `-Existing` for one call:
+
+<!-- system -->
+
+```powershell
+Install-DFTool -Name bat -Existing Follow
+```
+
+Or set `ExistingData` in your config file, which is useful on a new PC:
+
+<!-- fragment -->
+
+```powershell
+@{
+    Tools        = @('bat', 'fnm', 'rustup')
+    ExistingData = @{ '*' = 'Ask'; fnm = 'Follow'; rustup = 'Skip' }
+}
+```
+
+With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. Only `Install-DFTool` reads `ExistingData`; a shell that loads a listed tool still follows rules 1 to 4 above.
 
 `Remove-DFTool` removes the links DotForge made, never what they point to. When a link's target disappears (you uninstalled the tool another way), DotForge removes the link on the next load and says so. A target on a drive or network share that isn't connected right now is left alone, and checked again on later loads.
 

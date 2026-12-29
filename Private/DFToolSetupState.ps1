@@ -1,0 +1,166 @@
+#Requires -Version 7.2
+
+# What Install-DFTool recorded about a tool's setup, as a load and the other commands use it. The code
+# that sets tools up is in Setup/, loaded only by Install-DFTool.
+
+# The tools an Install-DFTool run is about to set up. A manager reloaded between two install stages
+# reloads the session, which must not load (and set up) them first.
+$script:DFSetupHold = $null
+
+function Set-DFSetupHold {
+    <#
+    .SYNOPSIS
+        Names the tools an Install-DFTool run is about to set up, so a reload in between leaves them alone.
+    .PARAMETER Name
+        The tools; none ends the hold.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][string[]]$Name = @())
+    $script:DFSetupHold = [System.Collections.Generic.HashSet[string]]::new($Name, [System.StringComparer]::OrdinalIgnoreCase)
+}
+
+function Get-DFSetupFile {
+    <#
+    .SYNOPSIS
+        The Setup/ files Install-DFTool dot-sources into its own scope, or nothing when they are loaded already (tests).
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    if (Test-Path function:New-DFSetupStep) { return }
+    [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../Setup'), '*.ps1') | Sort-Object
+}
+
+function Get-DFManualTool {
+    <#
+    .SYNOPSIS
+        The tools you installed by name that aren't in Tools: every shell loads them.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -eq 'manual') { $name } }) | Sort-Object
+}
+
+function Set-DFToolRequestedBy {
+    <#
+    .SYNOPSIS
+        Records why tools are here: config, manual or dependency.
+    .DESCRIPTION
+        config always wins. A tool you installed by name stays manual when
+        something else needs it too. Writes nothing when nothing changes.
+    .PARAMETER Mark
+        Tool name -> config, manual or dependency.
+    .OUTPUTS
+        System.String[]: the tools that became manual.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][hashtable]$Mark)
+    $current = (Get-DFMachineRecordState).Tools
+    $newMark = @{}
+    foreach ($name in $Mark.Keys) {
+        $now = if ($current -and $current.ContainsKey($name)) { $current[$name]['requestedBy'] }
+        if ($now -eq $Mark[$name] -or ($now -and $Mark[$name] -eq 'dependency')) { continue }
+        $newMark[$name] = $Mark[$name]
+    }
+    if (-not $newMark.Count) { return }
+    # (Not named $change: Update-DFMachineRecord's own $Change would hide it from this scriptblock.)
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        foreach ($name in $newMark.Keys) { (Get-DFMachineRecordEntry -Tools $Tools -Name $name)['requestedBy'] = $newMark[$name] }
+    }
+    @($newMark.Keys | Where-Object { $newMark[$_] -eq 'manual' } | Sort-Object)
+}
+
+function Clear-DFToolRequest {
+    <#
+    .SYNOPSIS
+        Forgets that a removed tool was wanted and how far its setup got. What its setup made stays recorded.
+    .PARAMETER Name
+        The removed tool.
+    .OUTPUTS
+        None. Warns when the machine record can't be changed.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Remove-DFTool asks first.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($tools -and -not $tools.ContainsKey($Name)) { return }
+    try {
+        Update-DFMachineRecord {
+            param([hashtable]$Tools)
+            $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+            foreach ($field in 'requestedBy', 'state', 'problem') { $entry.Remove($field) }
+            if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
+        }
+    } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
+}
+
+function Get-DFHeldTool {
+    <#
+    .SYNOPSIS
+        The tools a load leaves alone: partly set up, skipped, or being set up right now.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> { State (Partial, Skipped, or empty for one being set up), Detail }.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+    $held = @{}
+    $tools = (Get-DFMachineRecordState).Tools
+    foreach ($name in $(if ($tools) { $tools.Keys })) {
+        $entry = $tools[$name]
+        if ($entry['state'] -eq 'partial') {
+            $problem = $entry['problem']
+            $what = if ($problem) { "couldn't $($problem['step']): $($problem['reason'])" } else { 'its setup stopped' }
+            $held[$name] = [pscustomobject]@{ State = 'Partial'; Detail = "$what. Install-DFTool $name continues from there" }
+        } elseif ($entry['state'] -eq 'skipped') {
+            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again" }
+        }
+    }
+    foreach ($name in $script:DFSetupHold) { $held[$name] = [pscustomobject]@{ State = ''; Detail = '' } }
+    $held
+}
+
+function Select-DFLoadableRecord {
+    <#
+    .SYNOPSIS
+        Drops the tools a load leaves alone, recording their status, before roles are given out.
+    .DESCRIPTION
+        A partly set up tool that isn't installed any more stays in: it is
+        reported as Missing, so Install-DFTool -Missing finds it.
+    .PARAMETER Records
+        The requested records.
+    .PARAMETER Held
+        Get-DFHeldTool's result.
+    .PARAMETER RequestedBy
+        Name -> RequestedBy.
+    .OUTPUTS
+        List[object].
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$Records,
+        [Parameter(Mandatory)][hashtable]$Held,
+        [Parameter(Mandatory)][hashtable]$RequestedBy
+    )
+    $kept = [System.Collections.Generic.List[object]]::new()
+    foreach ($record in $Records) {
+        $hold = $Held[$record.name]
+        if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
+        if ($hold.State -eq 'Partial' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
+        if ($hold.State) { $script:DFSessionStatus[$record.name] = New-DFToolStatus -Name $record.name -State $hold.State -RequestedBy $RequestedBy[$record.name] -Detail $hold.Detail }
+    }
+    , $kept
+}

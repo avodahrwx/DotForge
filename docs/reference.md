@@ -23,7 +23,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Get-DFToolGroup](#get-dftoolgroup) |  | Lists DotForge's predefined tool groups and their members. |
 | [Get-DFToolStatus](#get-dftoolstatus) |  | Shows what this session's Start-DFSession decided for each requested tool. |
 | [Install-DFNerdFont](#install-dfnerdfont) |  | Installs a Nerd Font for the current user, so tools can draw their icons. |
-| [Install-DFTool](#install-dftool) |  | Installs missing tools: everything the session reported missing (-Missing), or the named tools. |
+| [Install-DFTool](#install-dftool) |  | Installs tools and sets them up: the named ones, everything the session reported missing (-Missing), or everything not fully set up (-Pending). |
 | [Invoke-DFPicker](#invoke-dfpicker) |  | Generalized fzf picker. Handles list -&gt; fzf -&gt; parse -&gt; action skeleton. |
 | [Invoke-DFToolSetup](#invoke-dftoolsetup) |  | Runs a tool's one-time setup again: its seeded config files, then its setup script. |
 | [Invoke-DFWithPager](#invoke-dfwithpager) | `pg` | Pipes output through the pager named by $Env:Pager, or prints it when none is set. |
@@ -520,12 +520,15 @@ One object per requested (or excluded) tool:
     Name         the tool
     State        Active, Missing (not installed), Blocked (installed,
                  but a tool it requires isn't active), Failed (setup or
-                 activation threw), Excluded (by ExcludeTools), or
+                 activation threw), Excluded (by ExcludeTools),
                  Conflict (its old config location holds your config;
-                 see Resolve-DFToolConflict)
-    RequestedBy  Tools, the +group that requested it, or Register-DFTool
+                 see Resolve-DFToolConflict), Partial (a setup step
+                 failed; Install-DFTool -Pending continues from it), or
+                 Skipped (you told Install-DFTool to leave it alone)
+    RequestedBy  Tools, the +group that requested it, Install-DFTool
+                 (installed by name, not in Tools), or Register-DFTool
     Roles        roles it won this session, e.g. prompt
-    Detail       why it is Missing, Failed or in Conflict, or the tool standing in for it
+    Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
 It reports what already happened, so it is instant. Pipe -Missing
 into Install-DFTool to install those tools.
 ```
@@ -603,15 +606,23 @@ Asks which font to install.
 
 ### Install-DFTool
 
-Installs missing tools: everything the session reported missing (-Missing), or the named tools.
+Installs tools and sets them up: the named ones, everything the session reported missing (-Missing), or everything not fully set up (-Pending).
 
 ```text
 Install-DFTool -Missing [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 
-Install-DFTool [-Name] <string[]> [-Via <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Install-DFTool -Pending [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+
+Install-DFTool [-Name] <string[]> [-Via <string>] [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Builds one plan for all targets: a source and manager per tool (InstallVia, the tool's install.prefer, InstallOrder, DotForge's order; ExcludeSources never used unless InstallVia names it), in stages so that a manager or runtime installs before the tools that need it. Nothing you didn't ask for is installed, unless you choose it or pass -UseDefaults.
+Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, and its one-time setup runs. A tool that is installed already is only set up, and one that is set up is left as it is.
+
+Existing data: when a tool already has data in its own folder, you choose what happens to it before anything is installed. Follow uses it where it is, KeepXdg uses the copy in the XDG folder (when both hold data) and Skip leaves the tool alone on this PC. The copy that isn't used is renamed, never deleted. The answer comes from -Existing, from ExistingData in your config, or from a question. A tool you leave undecided isn't installed or changed.
+
+If a step fails, what worked is kept and the tool isn't loaded until you run the command again, which continues from that step.
+
+It builds one plan for all targets: a source and manager per tool (InstallVia, the tool's install.prefer, InstallOrder, DotForge's order; ExcludeSources never used unless InstallVia names it), in stages so that a manager or runtime installs before the tools that need it. Nothing you didn't ask for is installed, unless you choose it or pass -UseDefaults.
 
 ```text
 Modes:
@@ -619,25 +630,28 @@ Modes:
     shows its default ("Enter keeps it"); then the whole plan is shown,
     including third-party feeds and elevation, and confirmed once.
   - -UseDefaults: no questions; DotForge's and the tool specs'
-    defaults fill every gap.
+    defaults fill every gap. Existing data is followed, unless both
+    places hold some: that tool is left undecided.
   - No one to ask and no -UseDefaults (a script): only what needs no
     decision installs; each gap is reported with the tools waiting on it.
   - -WhatIf: the plan only.
   - -Confirm:$false: interactive, but without the final confirmation.
 ```
 
-Afterwards, new tools are activated in this session. A tool you named that isn't in your Tools setting is active only until the shell closes. It ends with a summary, one line per result; -PassThru also returns the results as objects, for a script.
+Afterwards, the tools are activated in this session. A tool you named that isn't in your Tools setting is loaded in every shell on this PC, until Remove-DFTool removes it. It ends with a summary, one line per result; -PassThru also returns the results as objects, for a script.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
 | `-Missing` | switch |  | yes |  | Install the tools Get-DFToolStatus -Missing lists. |
-| `-Name` | string[] |  | yes |  | Tools (and +groups) to install. |
+| `-Pending` | switch |  | yes |  | Finish every installed tool that isn't fully set up. Tools you skipped are left alone; name one to be asked again. |
+| `-Name` | string[] |  | yes |  | Tools (and +groups) to install and set up. |
 | `-Via` | string |  |  |  | Install the named tools from this source, for this call only. |
+| `-Existing` | string |  |  |  | What to do with the named tools' existing data: Follow, KeepXdg or Skip. It wins over ExistingData, and is recorded. Allowed: Follow, KeepXdg, Skip. |
 | `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice. |
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, NotActive, Failed, Skipped, NotFound, Gap), Detail. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NotSetUp: a setup step failed. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
 
 **Example 1**
 
@@ -662,6 +676,22 @@ Install-DFTool -Missing -WhatIf
 ```
 
 Shows what would be installed, in which stage, and from where.
+
+**Example 4**
+
+```powershell
+Install-DFTool -Pending -WhatIf
+```
+
+Lists what is left to set up, and every link, file and change that would be made.
+
+**Example 5**
+
+```powershell
+Install-DFTool -Name bat -Existing Follow
+```
+
+Uses the bat config you already have, linked into the XDG folder.
 
 **See also:** [getting-started](guide/getting-started.md)
 
@@ -1038,7 +1068,7 @@ Dependents: a tool that another active tool requires (directly, or as the only a
 
 A package manager that still has packages installed is always refused unless you pass -Force, and the packages it installed are never removed with it. So is a version manager (fnm, mise), which can't list what it installed.
 
-Afterwards it lists what is left: config files DotForge seeded, the changes a tool's one-time setup recorded, and the tool's entry in your Tools setting (DotForge never edits your profile). The setup record is kept, so a reinstall doesn't run setup again. The tool shows as Missing in Get-DFToolStatus; its aliases and functions stay until you open a new shell.
+Afterwards it lists what is left: config files DotForge seeded, the changes a tool's one-time setup recorded, and the tool's entry in your Tools setting (DotForge never edits your profile). The setup record is kept, so a reinstall doesn't run setup again. The tool shows as Missing in Get-DFToolStatus, and one you installed by name is no longer loaded in new shells; its aliases and functions stay until you open a new shell.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |

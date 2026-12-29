@@ -1,0 +1,384 @@
+#Requires -Version 7.2
+
+# Install-DFTool's steps: which tools, what each needs, the answers, one plan, and the run.
+
+function Get-DFInstallRequest {
+    <#
+    .SYNOPSIS
+        The tools a call is about, and why each is wanted.
+    .DESCRIPTION
+        -Pending takes the installed tools in Tools, those they require, those
+        you installed by name and those that are partly set up. It leaves alone
+        excluded tools and skipped ones, unless Skip came from your config and
+        your config now says something else.
+    .PARAMETER Mode
+        Missing, Name or Pending.
+    .PARAMETER Name
+        The names given.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        { param($record) } -> whether that tool is installed.
+    .PARAMETER Setting
+        Get-DFExistingDataSetting's result.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        pscustomobject: Names; Mark (name -> config, manual or dependency).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('Missing', 'Name', 'Pending')][string]$Mode,
+        [AllowEmptyCollection()][string[]]$Name = @(),
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable,
+        [hashtable]$Setting = @{},
+        [string]$ToolsPath
+    )
+    $groups = Get-DFGroupDb
+    $known = @($ToolDb.Keys)
+    $config = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb $groups -KnownTools $known 3>$null | ForEach-Object { $_.Name })
+    $names = switch ($Mode) {
+        'Missing' { @(Get-DFToolStatus -Missing 3>$null | ForEach-Object { $_.Name }) }
+        'Name' { @(Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' | ForEach-Object { $_.Name }) }
+        'Pending' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath) }
+    }
+    $names = @($names | Where-Object { $ToolDb.ContainsKey($_) } | Select-Object -Unique)
+    $mark = @{}
+    foreach ($tool in $names) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($Mode -eq 'Name') { 'manual' } else { 'dependency' } }
+    [pscustomobject]@{ Names = [string[]]$names; Mark = $mark }
+}
+
+function Get-DFPendingCandidate {
+    <#
+    .SYNOPSIS
+        The installed tools -Pending looks at. Whether each still has something to do is its plan's to say.
+    .PARAMETER Config
+        The tools in Tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .PARAMETER Setting
+        See Get-DFInstallRequest.
+    .PARAMETER ToolsPath
+        See Get-DFInstallRequest.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [AllowEmptyCollection()][string[]]$Config = @(),
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable,
+        [hashtable]$Setting = @{},
+        [string]$ToolsPath
+    )
+    $entries = (Get-DFMachineRecordState).Tools
+    $excluded = @(Get-DFExcludedToolNames)
+    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -eq 'partial') { $tool } })
+    $records = [System.Collections.Generic.List[object]]::new()
+    $wanted = @{}
+    foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
+        if ($tool -in $excluded -or -not $ToolDb.ContainsKey($tool)) { continue }
+        $records.Add($ToolDb[$tool])
+        $wanted[$tool] = $ToolDb[$tool]
+    }
+    # Adds what they require, as a load does.
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $null = Resolve-DFToolRequirements -Records $records -ToolDb $wanted -RequestedBy @{} -Excluded $excluded @pathArgs
+    foreach ($record in $records) {
+        $entry = if ($entries.ContainsKey($record.name)) { $entries[$record.name] } else { @{} }
+        if ($entry['state'] -eq 'skipped') {
+            $intent = $Setting[$record.name] ?? $Setting['*'] ?? 'Ask'
+            if ($entry['chosenBy'] -ne 'config' -or $intent -eq 'Skip') { continue }
+        }
+        if (& $IsAvailable $record) { $record.name }
+    }
+}
+
+function Get-DFSetupDecision {
+    <#
+    .SYNOPSIS
+        One tool's setup plan with its existing data decided, or why it can't go ahead.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Answer
+        Resolve-DFSetupChoice's Existing, Setting, Interactive and UseDefaults.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        pscustomobject: Tool; Plan; ChosenBy; Action (Go, Ready, Skip, Undecided or Problem); Reason.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [hashtable]$Answer = @{}, [string]$ToolsPath)
+    $decision = [pscustomobject]@{ Tool = $Tool.name; Plan = Get-DFToolSetupPlan -Tool $Tool -ToolsPath $ToolsPath; ChosenBy = 'default'; Action = 'Go'; Reason = '' }
+    if ($decision.Plan.Question.Count) {
+        $choice = Resolve-DFSetupChoice -Plan $decision.Plan @Answer
+        $decision.ChosenBy = $choice.ChosenBy
+        $decision.Reason = $choice.Reason
+        if (-not $choice.Choice) { $decision.Action = 'Undecided'; return $decision }
+        if ($choice.Choice -eq 'Skip') {
+            $decision.Action = 'Skip'
+            $decision.Reason = if ($choice.ChosenBy -eq 'config') { 'your config says to leave it alone (ExistingData); -Existing overrides that' } else { 'left alone, as you chose' }
+            return $decision
+        }
+        $decision.Plan = Get-DFToolSetupPlan -Tool $Tool -Choice $choice.Choice -ToolsPath $ToolsPath
+    } elseif ($Answer['Existing']) {
+        Write-Warning "DotForge: $($Tool.name) has no existing data left to decide about, so -Existing isn't used for it."
+    }
+    if ($decision.Plan.Problem) { $decision.Action = 'Problem'; $decision.Reason = $decision.Plan.Problem }
+    elseif ($decision.Plan.Done) { $decision.Action = 'Ready' }
+    $decision
+}
+
+function New-DFInstallRun {
+    <#
+    .SYNOPSIS
+        Everything a call will do: the packages to install, and what setting each tool up changes. Asks what is still open; changes nothing.
+    .DESCRIPTION
+        A tool whose existing data stays undecided or is to be left alone isn't
+        installed either, nor is anything that needs it: the package plan is
+        made again without them.
+    .PARAMETER Names
+        The tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .PARAMETER Via
+        Tool -> source, for this call.
+    .PARAMETER Answer
+        See Get-DFSetupDecision.
+    .PARAMETER AskManager
+        How to pick a manager for a source that has none: Default, Ask, or None to report it.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        pscustomobject: Install (New-DFInstallPlan's result); Decision (name -> Get-DFSetupDecision's result); Waiting (name -> what it waits for).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Names,
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable,
+        [hashtable]$Via = @{},
+        [hashtable]$Answer = @{},
+        [ValidateSet('Default', 'Ask', 'None')][string]$AskManager = 'None',
+        [string]$ToolsPath
+    )
+    $decision = [ordered]@{}
+    $waiting = [ordered]@{}
+    $install = [System.Collections.Generic.List[string]]::new()
+    foreach ($name in $Names) {
+        if (& $IsAvailable $ToolDb[$name]) { $decision[$name] = Get-DFSetupDecision -Tool $ToolDb[$name] -Answer $Answer -ToolsPath $ToolsPath }
+        else { $install.Add($name) }
+    }
+    $choice = @{}
+    while ($true) {
+        $plan = Resolve-DFInstallGap -Names $install.ToArray() -ToolDb $ToolDb -IsAvailable $IsAvailable -Via $Via -Choice $choice -AskManager $AskManager
+        foreach ($item in $plan.Items) {
+            if (-not $decision.Contains($item.Tool)) { $decision[$item.Tool] = Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -ToolsPath $ToolsPath }
+        }
+        $held = @($plan.Items | Where-Object { $decision[$_.Tool].Action -notin 'Go', 'Ready' } | ForEach-Object { $_.Tool })
+        if (-not $held) { break }
+        $drop = [System.Collections.Generic.List[string]]::new([string[]]$held)
+        do {
+            $more = @($plan.Items | Where-Object { $_.Tool -notin $drop -and @($_.DependsOn | Where-Object { $_ -in $drop }).Count })
+            foreach ($item in $more) { $drop.Add($item.Tool); $waiting[$item.Tool] = @($item.DependsOn | Where-Object { $_ -in $drop })[0]; $decision.Remove($item.Tool) }
+        } while ($more)
+        foreach ($name in $drop) { $null = $install.Remove($name) }
+        # A manager picked for a source, and left alone after all, must not join the plan again.
+        foreach ($source in @($choice.Keys)) { if ($choice[$source] -in $drop) { $choice.Remove($source) } }
+    }
+    [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting }
+}
+
+function Resolve-DFInstallGap {
+    <#
+    .SYNOPSIS
+        The package plan, after picking a manager for each source that has none.
+    .PARAMETER Names
+        The tools to install.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .PARAMETER Via
+        Tool -> source, for this call.
+    .PARAMETER Choice
+        Source -> manager. Answers are added, so a second call doesn't ask again.
+    .PARAMETER AskManager
+        See New-DFInstallRun.
+    .OUTPUTS
+        New-DFInstallPlan's result.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Names,
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable,
+        [hashtable]$Via = @{},
+        [Parameter(Mandatory)][hashtable]$Choice,
+        [Parameter(Mandatory)][string]$AskManager
+    )
+    if (-not $Names) { return [pscustomobject]@{ Items = @(); Stages = @(); Gaps = @() } }
+    while ($true) {
+        $plan = New-DFInstallPlan -Name $Names -ToolDb $ToolDb -IsAvailable $IsAvailable -Choice $Choice -Via $Via
+        $open = @($plan.Gaps | Where-Object { $_.Options -and $_.Source -and -not $Choice.ContainsKey($_.Source) })
+        if (-not $open -or $AskManager -eq 'None') { return $plan }
+        $gap = $open[0]
+        $Choice[$gap.Source] = if ($AskManager -eq 'Default') { $gap.Options[0] }
+            else { Read-DFInstallChoice -Prompt "$($gap.Tool) needs a manager for $($gap.Source)" -Options $gap.Options -Default $gap.Options[0] }
+    }
+}
+
+function Write-DFInstallRun {
+    <#
+    .SYNOPSIS
+        Prints what a run will install and change.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Run)
+    Write-DFInstallPlan -Plan $Run.Install
+    $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
+    # A tool on its install line with nothing else to change needs no second line.
+    $plans = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and ($_.Tool -notin $installing -or $_.Plan.Steps.Count) } | ForEach-Object { $_.Plan })
+    Write-DFToolSetupPlan -Plan $plans
+}
+
+function Get-DFInstallRunQuestion {
+    <#
+    .SYNOPSIS
+        The confirmation for a run, or nothing when there is nothing to confirm.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Run)
+    $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
+    $only = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and $_.Tool -notin $installing }).Count
+    $count = { param($Number) "$Number tool$(if ($Number -ne 1) { 's' })" }
+    if ($installing -and $only) { "Install $(& $count $installing.Count) and set up $only more, as planned above?" }
+    elseif ($installing) { "Install $(& $count $installing.Count) as planned above?" }
+    elseif ($only) { "Set up $(& $count $only) as planned above?" }
+}
+
+function Get-DFInstallHeldResult {
+    <#
+    .SYNOPSIS
+        Result rows for the tools a run leaves as they are.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .OUTPUTS
+        pscustomobject[]: Tool, Result (Undecided, Skipped, NotSetUp), Detail.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Run)
+    $result = @{ Undecided = 'Undecided'; Skip = 'Skipped'; Problem = 'NotSetUp' }
+    foreach ($item in $Run.Decision.Values) {
+        if ($result.ContainsKey($item.Action)) { [pscustomobject]@{ Tool = $item.Tool; Result = $result[$item.Action]; Detail = $item.Reason } }
+    }
+    foreach ($name in $Run.Waiting.Keys) { [pscustomobject]@{ Tool = $name; Result = 'Skipped'; Detail = "waits on $($Run.Waiting[$name])" } }
+}
+
+function Invoke-DFInstallRun {
+    <#
+    .SYNOPSIS
+        Carries a run out: sets up what is installed, then installs the rest, setting each stage up before the next.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        { param($record) } -> whether that tool is installed now, with no cached answer.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        pscustomobject[]: Tool, Result (SetUp, Ready, Installed, NotSetUp, Failed, Skipped, NotFound), Detail.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Run,
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable,
+        [string]$ToolsPath
+    )
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    foreach ($item in $Run.Decision.Values) {
+        if ($item.Action -ne 'Skip') { continue }
+        try { Set-DFToolSkipped -Name $item.Tool -ChosenBy $item.ChosenBy }
+        catch { Write-Warning "DotForge: couldn't record that $($item.Tool) is skipped ($($_.Exception.Message))." }
+    }
+    $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
+    $setup = @{}
+    foreach ($name in $installing) { $setup[$name] = $Run.Decision[$name] }
+    Set-DFSetupHold -Name $installing
+    try {
+        $rows = @(
+            $here = @($Run.Decision.Values | Where-Object { $_.Tool -notin $installing -and $_.Action -in 'Go', 'Ready' })
+            # What others build on first, as a load orders them.
+            foreach ($tool in Invoke-DFTopoSort -Tools @($here | ForEach-Object { $ToolDb[$_.Tool] })) {
+                if (-not $tool) { continue }
+                $item = $Run.Decision[$tool.name]
+                if ($item.Action -eq 'Ready') { [pscustomobject]@{ Tool = $tool.name; Result = 'Ready'; Detail = 'installed and set up' }; continue }
+                $why = Invoke-DFInstalledToolSetup -Tool $tool -Setup $item -Before (Get-DFInstallerVariable -Tool $tool) @pathArgs
+                [pscustomobject]@{ Tool = $tool.name; Result = $(if ($why) { 'NotSetUp' } else { 'SetUp' }); Detail = $(if ($why) { $why } else { 'set up' }) }
+            }
+        )
+        $rows
+        $broken = @($rows | Where-Object Result -eq 'NotSetUp' | ForEach-Object { $_.Tool })
+        if ($installing) { Invoke-DFInstallPlan -Plan $Run.Install -ToolDb $ToolDb -IsAvailable $IsAvailable -Setup $setup -NotSetUp $broken @pathArgs }
+    } finally { Set-DFSetupHold }
+}
+
+function Complete-DFInstallRun {
+    <#
+    .SYNOPSIS
+        Records why each tool is here, loads the tools in this session, and says which ones aren't in Tools.
+    .PARAMETER Result
+        Invoke-DFInstallRun's rows. A tool the session can't load becomes NotActive.
+    .PARAMETER Mark
+        Get-DFInstallRequest's Mark. A tool without one was installed for another: dependency.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result,
+        [Parameter(Mandatory)][hashtable]$Mark,
+        [string]$ToolsPath
+    )
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $here = @($Result | Where-Object { $_.Result -in 'Installed', 'SetUp', 'Ready', 'NotSetUp', 'NotFound' })
+    $marks = @{}
+    foreach ($row in $here) { $marks[$row.Tool] = $Mark[$row.Tool] ?? 'dependency' }
+    $manual = @()
+    try { $manual = @(Set-DFToolRequestedBy -Mark $marks) }
+    catch { Write-Warning "DotForge: couldn't record the tools you asked for ($($_.Exception.Message)); new shells may not load them." }
+
+    $load = @($here | Where-Object {
+        $_.Result -in 'Installed', 'SetUp' -or
+        # Set up before, and only a new step failed: it still works.
+        ($_.Result -in 'Ready', 'NotSetUp' -and (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $_.Tool)) -and -not (Test-DFToolActive $_.Tool))
+    } | ForEach-Object { $_.Tool })
+    if ($load) {
+        Register-DFTool -Name $load @pathArgs
+        Set-DFInstallActivationResult -Result $Result
+    }
+    $excluded = @(Get-DFExcludedToolNames)
+    foreach ($name in $manual) {
+        if ($name -in $excluded) { Write-Warning "DotForge: $name is in ExcludeTools, so new shells won't load it." }
+        else { Write-Warning "DotForge: $name isn't in Tools. Every shell on this PC loads it from now on; add it to Tools to have it on your other PCs." }
+    }
+}

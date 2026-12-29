@@ -182,6 +182,13 @@ Describe 'Remove-DFTool' {
         $text | Should -BeLike "*remove 'glow' from Tools in your profile*"
         $text | Should -BeLike '*new shell*'
     }
+    It 'forgets that the tool was wanted, skipped or partly set up, and keeps what its setup made' {
+        Update-DFMachineRecord { param([hashtable]$Tools)
+            $Tools['glow'] = [ordered]@{ requestedBy = 'manual'; state = 'skipped'; choice = 'Skip'; chosenBy = 'asked'; chosenAt = 'x'; problem = @{ step = 's' }; setupAt = 'y'; artifacts = @(@{ type = 'setupAction'; action = 'a' }) }
+        }
+        $null = Remove-DFTool -Name glow -Confirm:$false
+        @((Get-DFMachineRecordState).Tools['glow'].Keys | Sort-Object) | Should -Be 'artifacts', 'setupAt'
+    }
     It 'keeps the setup record, so a reinstall does not run setup again' {
         Complete-DFToolSetup -Name glow
         $null = Remove-DFTool -Name glow -Confirm:$false

@@ -159,6 +159,7 @@ Install-DFTool -Missing -WhatIf
 <!-- output: varies -->
 ```text
   stage 1  scoop: ripgrep (ripgrep)
+  ripgrep  file    ~\.config\ripgrep\ripgreprc
 ```
 
 Then install everything that's missing at once:
@@ -174,7 +175,19 @@ Install-DFTool -Missing
 1. `Install-DFTool` builds one plan: a source for each tool (scoop, winget, choco, or a registry such as npm or the PowerShell Gallery), in stages, so that a manager or runtime installs before the tools that need it (for example fnm, then node, then a tool from npm).
 2. It never installs something you didn't ask for. When a tool needs a manager you don't have (say, a JavaScript package manager), it asks which one, showing a default; Enter keeps it. Third-party feeds (a scoop bucket) and admin prompts (choco) appear in the plan before you confirm.
 3. `-UseDefaults` answers every question with the default and doesn't ask for confirmation. From a script with no one to ask, and no `-UseDefaults`, only the tools that need no decision are installed; the rest are reported with the reason.
-4. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name; add it to `Tools` to load it in future shells.
+4. Each tool is also set up: its folders, links and default config files are created, and its one-time setup runs. The plan lists these changes too. If a tool already has data of its own, you choose what happens to it first; see [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config).
+5. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name. If it isn't in `Tools`, every shell on this PC still loads it until you remove it with `Remove-DFTool`; add it to `Tools` to have it on your other PCs too.
+
+`Install-DFTool` also works on tools you already have: it sets them up. To see what's left to set up on this PC, and then do it, run:
+
+<!-- system -->
+
+```powershell
+Install-DFTool -Pending -WhatIf
+Install-DFTool -Pending
+```
+
+If a step fails, what worked is kept, and the tool isn't loaded until you run `Install-DFTool -Pending` again, which continues from that step.
 
 ## Updating and removing tools
 

@@ -20,6 +20,9 @@ function Resolve-DFRequestedTools {
         The Tools config list.
     .PARAMETER ExcludeTools
         The ExcludeTools config list.
+    .PARAMETER Manual
+        Tools installed by name that aren't in Tools (Get-DFManualTool), added
+        last. One without a record any more is left out silently.
     .PARAMETER GroupDb
         Get-DFGroupDb output.
     .PARAMETER KnownTools
@@ -33,6 +36,7 @@ function Resolve-DFRequestedTools {
     param(
         [AllowEmptyCollection()][string[]]$Tools = @(),
         [AllowEmptyCollection()][string[]]$ExcludeTools = @(),
+        [AllowEmptyCollection()][string[]]$Manual = @(),
         [Parameter(Mandatory)][System.Collections.IDictionary]$GroupDb,
         [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools,
         [string]$Source = 'Tools'
@@ -70,6 +74,12 @@ function Resolve-DFRequestedTools {
             } elseif ($by -eq 'Tools') {
                 $entries[$name].RequestedBy = 'Tools'
             }
+        }
+    }
+
+    foreach ($name in $Manual) {
+        if ($name -and $canonical.ContainsKey($name) -and -not $entries.Contains($canonical[$name])) {
+            $entries[$canonical[$name]] = [pscustomobject]@{ Name = $canonical[$name]; RequestedBy = 'Install-DFTool'; Excluded = $false }
         }
     }
 

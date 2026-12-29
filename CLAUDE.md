@@ -38,6 +38,7 @@ DotForge/
 ├── Private/         # The core's internal functions
 ├── Shared/          # Stateless helpers the core and the on-demand modules both load
 ├── Setup/           # Install-DFTool's setup step, loaded when it runs, never at startup
+├── Setup/           # Setting a tool up; dot-sourced by Install-DFTool when it runs, never at load
 ├── Bundle/          # Generated: the startup core as one file (build/Build-DFCoreBundle.ps1)
 ├── Modules/         # On-demand modules, auto-loaded on first use of one of their commands
 │   ├── DotForge.Catalog/   # trifle: package catalogs, identity, categories (Private/, Public/)
