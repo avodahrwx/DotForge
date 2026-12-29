@@ -161,6 +161,8 @@ Gaps among these:
   - csharpier (C#): `dotnet tool install -g csharpier`; roslynator (C#): `dotnet tool install -g roslynator.dotnet.cli`, whose rules are a separate NuGet package (`Roslynator.Analyzers`)
   - clang-format, clang-tidy (C/C++): part of scoop `llvm`
   - tsc (TypeScript type checks): `bun add -g typescript`
+- **AI harness:**
+  - Antigravity CLI (`agy`): install with Google's own installer, `irm https://antigravity.google/cli/install.ps1 | iex` (the user's choice, 2026-12-28), into `%LOCALAPPDATA%\agy\bin`; `agy install` sets up the PATH. Also winget `Google.AntigravityCLI`. Its data is in `~\.gemini\antigravity-cli`. Once the record is released, delete its line in the dotfiles' `packages.yaml`
 - **grep / file-search:** grep, findutils (rust rewrite), locate / mlocate, pseverything
 
 ### Remaining, no role (single tools)
