@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 0fa53c9298df69fa101f7cdbf4c0a6db5056a8882fc05315d5b11891a16a2e4b
+# sources-sha256: b8d5e00077d3f946c32b14fb0f5f5486026c8f83b8081a87a0478f9db5057d46
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -5176,7 +5176,7 @@ function Test-DFElevated {
 function Read-DFInstallChoice {
     <#
     .SYNOPSIS
-        Asks one install question, showing the default; Enter keeps it.
+        Asks one install question, showing the default; Enter keeps it. The start of an answer is enough when only one answer starts that way.
     .PARAMETER Prompt
         The question.
     .PARAMETER Options
@@ -5194,6 +5194,8 @@ function Read-DFInstallChoice {
         if (-not $a) { return $Default }
         $hit = $Options | Where-Object { $_ -eq $a.Trim() } | Select-Object -First 1
         if ($hit) { return $hit }
+        $starts = @($Options | Where-Object { $_.StartsWith($a.Trim(), [StringComparison]::OrdinalIgnoreCase) })
+        if ($starts.Count -eq 1 -and $a.Trim()) { return $starts[0] }
         Write-Host "  Choose one of: $($Options -join ', ')"
     }
 }
@@ -5394,6 +5396,7 @@ $script:DFConfigKeys = [ordered]@{
     Defaults           = 'Role -> preferred tool'
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
+    ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
     IgnoreConflicts    = 'Command names left out of the shadowing check'
     ShimsPath          = 'Folder New-DFShim writes to'

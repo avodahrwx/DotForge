@@ -12,7 +12,8 @@ BeforeAll {
     function New-TestFile([string]$Path) { $null = New-Item -ItemType File -Force $Path; Set-Content -LiteralPath $Path 'data' }
     function Set-TestEntry([hashtable]$Entry) { Update-DFMachineRecord { param($Tools) $Tools['plana'] = $Entry } }
     # Every file and folder under the test drive, to show that a plan changes nothing.
-    function Get-TestTree { (Get-ChildItem $TestDrive -Recurse -Force | ForEach-Object { "$($_.FullName)|$($_.LinkTarget)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" }
+    # Times are read from each item: a folder listing can show a folder's previous time.
+    function Get-TestTree { (Get-ChildItem $TestDrive -Recurse -Force | ForEach-Object { "$($_.FullName)|$($_.LinkTarget)|$([IO.File]::GetLastWriteTimeUtc($_.FullName).Ticks)" }) -join "`n" }
 }
 
 Describe 'Get-DFToolSetupPlan' {

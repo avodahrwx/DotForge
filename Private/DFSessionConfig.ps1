@@ -14,6 +14,7 @@ $script:DFConfigKeys = [ordered]@{
     Defaults           = 'Role -> preferred tool'
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
+    ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
     IgnoreConflicts    = 'Command names left out of the shadowing check'
     ShimsPath          = 'Folder New-DFShim writes to'

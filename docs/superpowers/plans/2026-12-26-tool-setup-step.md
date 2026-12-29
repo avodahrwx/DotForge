@@ -276,9 +276,17 @@ about existing data and none is planned without asking.
 
 #### Task 3: Choosing
 
-- [ ] Add the `ExistingData` config key and `-Existing`, with checks for wrong tool names and values
-- [ ] Ask with paths, sizes and dates; offer `KeepXdg` only when both places hold data
-- [ ] With no one to ask, report a gap; with `-UseDefaults`, follow D2
+- [x] Add the `ExistingData` config key and the `-Existing` answer, with checks for wrong tool names and values
+- [x] Ask with paths, sizes and dates; offer `KeepXdg` only when both places hold data
+- [x] With no one to ask, report a gap; with `-UseDefaults`, follow D2
+
+Result (2026-12-28), tried on this PC with an empty record: five tools ask, each within half a second. `-UseDefaults`
+settles three; zoxide and claude-code stay open because both places hold data.
+
+- `KeepXdg` for a tool with no XDG copy means `Follow`, so `'*' = 'KeepXdg'` in the config suits a restore.
+- `ExistingData` is checked when `Install-DFTool` runs, not when a shell starts, since nothing else reads it.
+- Counting stops at 20,000 files, and then no date is shown.
+- `Install-DFTool` gets the `-Existing` parameter in task 5, with the code that uses it.
 
 #### Task 4: Running it
 
@@ -289,12 +297,13 @@ about existing data and none is planned without asking.
 
 #### Task 5: The command and the load
 
-- [ ] Split `Install-DFTool` into named steps; add `-Pending`; one plan and one confirmation
+- [ ] Split `Install-DFTool` into named steps; add `-Pending` and `-Existing`; one plan and one confirmation
 - [ ] Write `requestedBy`, and load `manual` tools in every shell (S1). Test that a second shell gets them, and
   that `Remove-DFTool` ends it
 - [ ] Leave partial and skipped tools out of the load (S5), and show both in `Get-DFToolStatus`
 - [ ] Test the spec's matrix: fresh, native data, your variable, both places, leftovers, another PC's record
-- [ ] Update the guide, examples and changelog; rebuild the generated files; run the full suite; measure a load
+- [ ] Update the guide (with the `ExistingData` key), examples and changelog; rebuild the generated files; run the
+  full suite; measure a load
 - [ ] Merge to `main` and push, with CI green
 
 ### Part 2: desktop config, deployed files and checks

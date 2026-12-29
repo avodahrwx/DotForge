@@ -17,7 +17,7 @@ function Test-DFElevated {
 function Read-DFInstallChoice {
     <#
     .SYNOPSIS
-        Asks one install question, showing the default; Enter keeps it.
+        Asks one install question, showing the default; Enter keeps it. The start of an answer is enough when only one answer starts that way.
     .PARAMETER Prompt
         The question.
     .PARAMETER Options
@@ -35,6 +35,8 @@ function Read-DFInstallChoice {
         if (-not $a) { return $Default }
         $hit = $Options | Where-Object { $_ -eq $a.Trim() } | Select-Object -First 1
         if ($hit) { return $hit }
+        $starts = @($Options | Where-Object { $_.StartsWith($a.Trim(), [StringComparison]::OrdinalIgnoreCase) })
+        if ($starts.Count -eq 1 -and $a.Trim()) { return $starts[0] }
         Write-Host "  Choose one of: $($Options -join ', ')"
     }
 }
