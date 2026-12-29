@@ -271,7 +271,7 @@
       }
     },
     "broot": {
-      "sha256": "0c09d25ad8be6d0d264f697616272a655ddd19e0ac000796f835d63c3406ce9d",
+      "sha256": "d48d819c8b833c365cac596f78c7031ace3b84e072a5f20a6e430ac1ce9d56d6",
       "record": {
         "name": "broot",
         "executable": "broot.exe",
@@ -358,7 +358,10 @@
             "${XDG_CONFIG_HOME}/broot/conf.hjson": "broot/conf.hjson",
             "${XDG_CONFIG_HOME}/broot/verbs.hjson": "broot/verbs.hjson"
           },
-          "notes": []
+          "notes": [],
+          "changes": [
+            "tells broot its br function is handled, so it never offers to edit your shell profiles"
+          ]
         },
         "banner": null,
         "installs": null,
@@ -371,7 +374,7 @@
       }
     },
     "btop": {
-      "sha256": "771cba18024fc1d6c038899d7f9db562a98bb55e52731b5ec44a61bf47f54ec7",
+      "sha256": "518d92ecf00368db137f6414e39e65c989898093e1b4ffa508c1b4943dfcb240",
       "record": {
         "name": "btop",
         "executable": "btop.exe",
@@ -444,7 +447,13 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "notes": [],
+          "changes": [
+            "copies the catppuccin themes into btop's own themes folder, keeping any already there"
+          ]
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -909,7 +918,7 @@
       }
     },
     "claude-code": {
-      "sha256": "3bc8e61dffdf81b409d758c5051b00334cb1b1ef1fc2a1e367d8115235d07608",
+      "sha256": "f4f509adb9db073b27c0b272c660f27c59898038eeb800866b97599d54a733de",
       "record": {
         "name": "claude-code",
         "executable": "claude.exe",
@@ -1033,7 +1042,13 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "notes": [],
+          "changes": [
+            "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
+          ]
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -1121,7 +1136,7 @@
       }
     },
     "delta": {
-      "sha256": "639fe75bb86eabd5e02aa9d53234504442df123652e36a19b186636203e6172e",
+      "sha256": "e7982f6fa6c47a25852336f2aeaea99a357ef8b508dc0a77a15bec8aaa50dcb2",
       "record": {
         "name": "delta",
         "executable": "delta.exe",
@@ -1187,7 +1202,13 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "notes": [],
+          "changes": [
+            "adds an include.path line to your global git config, if it isn't there"
+          ]
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -1767,7 +1788,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": "fastfetch/config.jsonc"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": {
           "script": "fastfetch.banner.ps1",
@@ -2046,7 +2068,8 @@
             {
               "text": "FontGet's per-user installs don't survive a reboot yet (https://github.com/Graphixa/FontGet/issues/9). Install with --scope machine (admin), or use Install-DFNerdFont or the NerdFonts module."
             }
-          ]
+          ],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -2187,7 +2210,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/fzf/fzfrc": "fzf/fzfrc"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -2689,7 +2713,8 @@
             {
               "text": "Install a font with Install-GoogleFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
             }
-          ]
+          ],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -2840,7 +2865,7 @@
       }
     },
     "inshellisense": {
-      "sha256": "370d7bafab31627e344ee34c9d489574c1453482c17702afa9c23b39fe521f1c",
+      "sha256": "47c7c2b3822c26a832c1176e8ba7dc22a375e5537211c37cf3ac2a4a893d1a1d",
       "record": {
         "name": "inshellisense",
         "executable": "is",
@@ -2918,7 +2943,10 @@
           "seed": {
             "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml"
           },
-          "notes": []
+          "notes": [],
+          "changes": [
+            "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
+          ]
         },
         "banner": null,
         "installs": null,
@@ -3250,7 +3278,8 @@
               "text": "Your lesskey (LESSKEYIN) was kept. DotForge no longer sets LESS; to keep its options, add two lines to it: #env and LESS = --RAW-CONTROL-CHARS --quit-if-one-screen --no-init",
               "ifFile": "${XDG_CONFIG_HOME}/less/lesskey"
             }
-          ]
+          ],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -3489,7 +3518,7 @@
       }
     },
     "mdv": {
-      "sha256": "9ce33425919e9edb23ec9e1f34a87ce4be185e641524602138ef7964cff0dad0",
+      "sha256": "7a22eb0901c0b662423582de33e3d09cd80e2a25696b971a866a0b405e43b1f5",
       "record": {
         "name": "mdv",
         "executable": "mdv.exe",
@@ -3571,7 +3600,13 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "notes": [],
+          "changes": [
+            "writes config.yaml with your theme in mdv's config folder, if there is none"
+          ]
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -3744,7 +3779,8 @@
               "text": "mise now loads .env files from each folder and its parents, after you approve each one. You have a .env in your home folder, a parent of almost every folder: until you run 'mise trust $HOME\\.env' (it then loads in every shell under your home) or move it, the shell warns that it isn't trusted and mise's own commands stop with an error.",
               "ifFile": "~/.env"
             }
-          ]
+          ],
+          "changes": null
         },
         "banner": null,
         "installs": [
@@ -3967,7 +4003,8 @@
             {
               "text": "Install a font with Install-NerdFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
             }
-          ]
+          ],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -4503,7 +4540,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/peco/config.json": "{theme}"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -5653,7 +5691,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/ripgrep/ripgreprc": "ripgrep/ripgreprc"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -6113,7 +6152,7 @@
       }
     },
     "starship": {
-      "sha256": "8eca2a670b070a87e3fecc9237e4bb13452863bb5c804d30116ce50da397e8c9",
+      "sha256": "37c794fbcf6aaf98ccbd66d86c7b82a61897c24c9161c6199b9b10049a85d601",
       "record": {
         "name": "starship",
         "executable": "starship.exe",
@@ -6197,7 +6236,11 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "notes": [],
+          "changes": []
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -6297,7 +6340,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/tealdeer/config.toml": "{theme}/config.toml"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -6314,7 +6358,7 @@
       }
     },
     "television": {
-      "sha256": "0dad6099e64827b26c4680cb2e98d2400595f9795dbff8152c66665c2c6b9ae0",
+      "sha256": "762f5a77d78eecd4413f232c978c0d3a312727183d9d8b9b2a98c25d66420f02",
       "record": {
         "name": "television",
         "executable": "tv.exe",
@@ -6454,6 +6498,9 @@
               "text": "your television config.toml predates DotForge; set ui.theme = \"catppuccin-mocha\" (or catppuccin-macchiato, -frappe, -latte) in it to use the DotForge theme.",
               "ifFile": "${XDG_CONFIG_HOME}/television/config.toml"
             }
+          ],
+          "changes": [
+            "downloads television's channels into its config folder"
           ]
         },
         "banner": null,
@@ -6604,7 +6651,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/tlrc/config.toml": "{theme}/config.toml"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -6899,7 +6947,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/vivid/filetypes.yml": "vivid/filetypes.yml"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,
@@ -6983,7 +7032,8 @@
           "seed": {
             "${XDG_CONFIG_HOME}/wget/wgetrc": "wget/wgetrc"
           },
-          "notes": []
+          "notes": [],
+          "changes": null
         },
         "banner": null,
         "installs": null,

@@ -31,6 +31,7 @@
     "valid": ["terminal", "solarized-dark", "nord", "tokyonight", "kanagawa", "gruvbox", "monokai", "material-ocean", "catppuccin"],
     "fallback": "terminal"
   },
+  "setup": { "changes": ["writes config.yaml with your theme in mdv's config folder, if there is none"] },
   "aliases": {},
   "picker": null
 }

@@ -51,8 +51,25 @@ function Test-DFInLinkedPath {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Path)
     if ($script:DFToolLinks -isnot [hashtable] -or -not $script:DFToolLinks.ContainsKey($Name)) { return $false }
+    Test-DFPathInLink -Path $Path -Links @($script:DFToolLinks[$Name])
+}
+
+function Test-DFPathInLink {
+    <#
+    .SYNOPSIS
+        Whether a path is one of the given linked XDG locations or inside one.
+    .PARAMETER Path
+        A canonical path.
+    .PARAMETER Links
+        Links, each with a path.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path, [AllowEmptyCollection()][object[]]$Links = @())
     $sep = [IO.Path]::DirectorySeparatorChar
-    foreach ($link in $script:DFToolLinks[$Name]) {
+    foreach ($link in $Links) {
         if ($Path -eq $link.path -or $Path.StartsWith($link.path + $sep, [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     $false

@@ -263,12 +263,16 @@ An entry written by slice 1 has no `state`. It counts as `ready` when its setup 
 
 #### Task 2: The plan for one tool
 
-- [ ] Create `Setup/` and move the set-aside steps there, with `Resolve-DFToolConflict` unchanged for users
-- [ ] Add `Setup/` to `Get-DFTestSourceDir`, `Get-DFSourceFile`, `New-DFDocModuleCopy` and the tests that list the
+- [x] Create `Setup/` and move the set-aside steps there, with `Resolve-DFToolConflict` unchanged for users
+- [x] Add `Setup/` to `Get-DFTestSourceDir`, `Get-DFSourceFile`, `New-DFDocModuleCopy` and the tests that list the
   source folders by hand (`DFSessionConfig`, `ModuleState`, `TabCompletionRole`); have those use `Get-DFTestSourceDir`
-- [ ] Build the plan: links, folders, seeds, script changes, and what the record says is done
-- [ ] Add `setup.changes` to the schema and to the eight tools with a script; a test requires it
-- [ ] Try it: print the plan for all your tools, read-only
+- [x] Build the plan: links, folders, seeds, script changes, and what the record says is done
+- [x] Add `setup.changes` to the schema and to the eight tools with a script; a test requires it
+- [x] Try it: print the plan for all your tools, read-only
+
+Result (2026-12-28): with the user's config, all 46 installed tools were planned in 0.2 s. 43 need nothing; the
+other three appeared only because the trial used a copy of the state folder. With an empty record, five tools ask
+about existing data and none is planned without asking.
 
 #### Task 3: Choosing
 

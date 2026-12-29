@@ -107,7 +107,7 @@ function Get-DFTestModuleFile {
         The on-demand modules (Modules/DotForge.Catalog, Modules/DotForge.Helpers)
         are loaded into the same scope, so a test can reach any function.
     .OUTPUTS
-        System.String[]. Absolute paths: Shared/, Private/, Public/, then each
+        System.String[]. Absolute paths: Shared/, Private/, Public/, Setup/, then each
         on-demand module's Private/ and Public/.
     #>
     $root = Split-Path $PSScriptRoot -Parent
@@ -208,12 +208,12 @@ function Remove-DFTestGlobal {
 function Get-DFTestSourceDir {
     <#
     .SYNOPSIS
-        Every folder of module source files, in load order: Shared, the core's Private and Public, then each on-demand module's.
+        Every folder of module source files, in load order: Shared, the core's Private and Public, Setup, then each on-demand module's.
     .OUTPUTS
         System.String[]. Absolute folder paths.
     #>
     $root = Split-Path $PSScriptRoot -Parent
-    foreach ($d in 'Shared', 'Private', 'Public') { Join-Path $root $d }
+    foreach ($d in 'Shared', 'Private', 'Public', 'Setup') { Join-Path $root $d }
     foreach ($m in 'DotForge.Catalog', 'DotForge.Helpers') {
         foreach ($d in 'Private', 'Public') { Join-Path $root 'Modules' $m $d }
     }

@@ -32,7 +32,7 @@ Describe 'Bundle/DotForge.Core.ps1' {
     It 'is skipped when a core source changed since it was built' {
         $copy = Join-Path $TestDrive 'edited'
         New-Item -ItemType Directory $copy | Out-Null
-        foreach ($i in 'DotForge.psd1', 'DotForge.psm1', 'Shared', 'Private', 'Public', 'Bundle', 'Modules') { Copy-Item (Join-Path $script:Repo $i) $copy -Recurse }
+        foreach ($i in 'DotForge.psd1', 'DotForge.psm1', 'Shared', 'Private', 'Public', 'Setup', 'Bundle', 'Modules') { Copy-Item (Join-Path $script:Repo $i) $copy -Recurse }
         Add-Content (Join-Path $copy 'Private' 'Invoke-DFTopoSort.ps1') "`n# an edit not yet bundled"
         $r = @(Invoke-DFChild $copy "(Get-Command Start-DFSession).ScriptBlock.File")
         $r[-1] | Should -BeLike '*edited*Public*Start-DFSession.ps1'

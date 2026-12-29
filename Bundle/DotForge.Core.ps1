@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: df5f046e62b70e8bfa64cc8f4e97b970433166a14fab1039de0ba0fc8aeffd52
+# sources-sha256: 0fa53c9298df69fa101f7cdbf4c0a6db5056a8882fc05315d5b11891a16a2e4b
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2903,10 +2903,14 @@ function ConvertTo-DFSetupBlock {
     param($RawSetup)
 
     if (-not $RawSetup) { return $null }
+    # $null when not declared, [] when the script changes nothing. Read directly: a helper would unroll [].
+    $changes = $null
+    if ($RawSetup.PSObject.Properties['changes']) { $changes = [string[]]@($RawSetup.changes) }
 
     [pscustomobject]@{
-        seed  = Get-DFToolRecordProperty $RawSetup 'seed' $null
-        notes = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
+        notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        changes = $changes
     }
 }
 
@@ -3090,7 +3094,8 @@ function ConvertTo-DFToolRecord {
 
         Nested shapes are normalized too: xdg always has method, vars, dirs,
         instructions and compliance; setup, when present, has seed (an object
-        mapping destination path template to a file under Tools/, or $null);
+        mapping destination path template to a file under Tools/, or $null), notes
+        and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate and reactivate ($false by
@@ -3750,7 +3755,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed and setup.notes.
+        Schema errors in setup, setup.seed, setup.notes and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -3770,6 +3775,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
                 @('ifFile', 'unlessFile' | Where-Object { $null -ne $note.PSObject.Properties[$_]?.Value -and $note.$_ -isnot [string] }).Count
             }).Count
             if ($bad) { 'setup.notes must be an array of { text, ifFile?, unlessFile? } objects with string values' }
+        }
+        $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
+        if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
+            'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
         }
     }
 }
@@ -3956,7 +3965,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
-        setup  = 'seed'
+        setup  = 'seed', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -5764,8 +5773,25 @@ function Test-DFInLinkedPath {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Path)
     if ($script:DFToolLinks -isnot [hashtable] -or -not $script:DFToolLinks.ContainsKey($Name)) { return $false }
+    Test-DFPathInLink -Path $Path -Links @($script:DFToolLinks[$Name])
+}
+
+function Test-DFPathInLink {
+    <#
+    .SYNOPSIS
+        Whether a path is one of the given linked XDG locations or inside one.
+    .PARAMETER Path
+        A canonical path.
+    .PARAMETER Links
+        Links, each with a path.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path, [AllowEmptyCollection()][object[]]$Links = @())
     $sep = [IO.Path]::DirectorySeparatorChar
-    foreach ($link in $script:DFToolLinks[$Name]) {
+    foreach ($link in $Links) {
         if ($Path -eq $link.path -or $Path.StartsWith($link.path + $sep, [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     $false

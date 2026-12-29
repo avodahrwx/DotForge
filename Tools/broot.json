@@ -25,6 +25,7 @@
   },
   "theme": { "key": "BrootTheme", "default": "catppuccin-mocha", "files": "broot" },
   "setup": {
+    "changes": ["tells broot its br function is handled, so it never offers to edit your shell profiles"],
     "seed": {
       "${XDG_CONFIG_HOME}/broot/conf.hjson": "broot/conf.hjson",
       "${XDG_CONFIG_HOME}/broot/verbs.hjson": "broot/verbs.hjson"

@@ -18,6 +18,7 @@
     "method": "default",
     "instructions": "btop4win keeps btop.conf and its themes folder beside btop.exe (scoop persists them) and has no config flag, so it can't be relocated. Setup copies the catppuccin themes into that themes folder; choosing one (color_theme in btop.conf, or btop's options menu) is yours."
   },
+  "setup": { "changes": ["copies the catppuccin themes into btop's own themes folder, keeping any already there"] },
   "aliases": {},
   "picker": null
 }

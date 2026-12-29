@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 
-# The steps of Resolve-DFToolConflict. See
+# The steps of Resolve-DFToolConflict, except setting a copy aside (Setup/DFSetAside.ps1). See
 # docs/superpowers/specs/2026-10-25-link-existing-design.md.
 
 function New-DFConflictResult {
@@ -23,51 +23,6 @@ function New-DFConflictResult {
         Aside      = [string[]]@()
         Problems   = [string[]]@()
     }
-}
-
-function Invoke-DFConflictSetAside {
-    <#
-    .SYNOPSIS
-        Renames each path aside (Rename-DFOldCopy), all or none: if one fails, those already renamed are renamed back (Problems names any that can't be).
-    .PARAMETER Paths
-        The copies to set aside.
-    .PARAMETER Result
-        New-DFConflictResult; Aside gets the new paths, or Problems why nothing changed.
-    .PARAMETER Tool
-        The tool's name, for the warning.
-    .OUTPUTS
-        System.Boolean: whether every path was set aside.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Paths,
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [Parameter(Mandatory)][string]$Tool
-    )
-    $renamed = [System.Collections.Generic.List[object]]::new()
-    foreach ($path in $Paths) {
-        try {
-            $aside = Rename-DFOldCopy -Path $path
-            $renamed.Add([pscustomobject]@{ From = $path; To = $aside })
-        } catch {
-            $Result.Problems = [string[]](@($Result.Problems) + "couldn't set $path aside: $($_.Exception.Message)")
-            $stuck = @(foreach ($done in $renamed) {
-                try { Rename-Item -LiteralPath $done.To -NewName (Split-Path $done.From -Leaf) -ErrorAction Stop }
-                catch { "$($done.To) (was $($done.From))" }
-            })
-            if ($stuck) {
-                $Result.Problems = [string[]](@($Result.Problems) + "couldn't rename $($stuck -join ', ') back: rename it to its old name yourself")
-                Write-Warning "DotForge: $Tool is only partly set aside: $($Result.Problems -join '; ')"
-            } else {
-                Write-Warning "DotForge: nothing changed for ${Tool}: $($Result.Problems -join '; ')"
-            }
-            return $false
-        }
-    }
-    $Result.Aside = [string[]]@($renamed.To)
-    if ($renamed.Count) { Write-Host "Set aside (delete when you're satisfied): $($renamed.To -join ', ')" }
-    $true
 }
 
 function Invoke-DFConflictAdopt {
@@ -154,12 +109,7 @@ function Invoke-DFConflictKeepXdg {
         $Result.Action = 'Nothing'
         return $Result
     }
-    foreach ($item in $items) {
-        $value = if ($item.Key -cnotmatch '^\$\{') { [Environment]::GetEnvironmentVariable($item.Key, 'Process') }
-        if ($value -and (ConvertTo-DFPath $value) -eq $item.Existing) {
-            $Result.Problems = [string[]](@($Result.Problems) + "your $($item.Key) points at $($item.Existing): remove that variable (from your profile or user environment), open a new shell, and run this again")
-        }
-    }
+    $Result.Problems = [string[]]@(Get-DFKeepXdgProblem -Conflicts $items)
     if (@($Result.Problems)) {
         Write-Warning "DotForge: nothing changed for $($Tool.name): $($Result.Problems -join '; ')"
         return $Result

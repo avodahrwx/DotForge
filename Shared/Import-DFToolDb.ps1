@@ -411,10 +411,14 @@ function ConvertTo-DFSetupBlock {
     param($RawSetup)
 
     if (-not $RawSetup) { return $null }
+    # $null when not declared, [] when the script changes nothing. Read directly: a helper would unroll [].
+    $changes = $null
+    if ($RawSetup.PSObject.Properties['changes']) { $changes = [string[]]@($RawSetup.changes) }
 
     [pscustomobject]@{
-        seed  = Get-DFToolRecordProperty $RawSetup 'seed' $null
-        notes = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
+        notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        changes = $changes
     }
 }
 
@@ -598,7 +602,8 @@ function ConvertTo-DFToolRecord {
 
         Nested shapes are normalized too: xdg always has method, vars, dirs,
         instructions and compliance; setup, when present, has seed (an object
-        mapping destination path template to a file under Tools/, or $null);
+        mapping destination path template to a file under Tools/, or $null), notes
+        and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate and reactivate ($false by

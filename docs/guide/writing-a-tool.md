@@ -306,6 +306,7 @@ A file that already exists is kept. Because seeding is part of setup, a file the
 - It must call `Complete-DFToolSetup -Name <name>` as its last line, and only after its work succeeded. If it throws, nothing is recorded and it runs again next time.
 - Once recorded in `$XDG_STATE_HOME\dotforge\tools.json`, it never runs again, so a user's edit or removal sticks.
 - Print what you changed and how to undo it.
+- Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools.
 - Without a script, DotForge records the seeds itself.
 - Users can opt out of the whole setup step with `SkipSetup = @('<name>')` in their `Start-DFSession` config.
 - `Invoke-DFToolSetup -Name <name>` runs setup again (a deleted seed comes back; `-Force` also replaces an edited one).

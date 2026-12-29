@@ -314,7 +314,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed and setup.notes.
+        Schema errors in setup, setup.seed, setup.notes and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -334,6 +334,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
                 @('ifFile', 'unlessFile' | Where-Object { $null -ne $note.PSObject.Properties[$_]?.Value -and $note.$_ -isnot [string] }).Count
             }).Count
             if ($bad) { 'setup.notes must be an array of { text, ifFile?, unlessFile? } objects with string values' }
+        }
+        $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
+        if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
+            'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
         }
     }
 }
@@ -520,7 +524,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
-        setup  = 'seed'
+        setup  = 'seed', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'

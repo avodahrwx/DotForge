@@ -37,6 +37,7 @@ DotForge/
 ├── Public/          # The startup core's exported commands (+ DFAliases.ps1: every alias)
 ├── Private/         # The core's internal functions
 ├── Shared/          # Stateless helpers the core and the on-demand modules both load
+├── Setup/           # Install-DFTool's setup step, loaded when it runs, never at startup
 ├── Bundle/          # Generated: the startup core as one file (build/Build-DFCoreBundle.ps1)
 ├── Modules/         # On-demand modules, auto-loaded on first use of one of their commands
 │   ├── DotForge.Catalog/   # trifle: package catalogs, identity, categories (Private/, Public/)
@@ -279,7 +280,8 @@ Each `Tools/*.json` must have at minimum:
   (`docs/superpowers/specs/2026-10-17-directory-jump-design.md`).
 - `setup` (optional): `seed` (destination → file under `Tools/`; a source may use `{theme}`) and `notes` (`{ text,
   ifFile?, unlessFile? }`, checked before seeding, printed once at the end of the load and kept in `Get-DFToolStatus`;
-  a setup script adds one with `Add-DFToolSetupNote`).
+  a setup script adds one with `Add-DFToolSetupNote`), and `changes` (one text per thing the setup script
+  changes, shown before it runs; `[]` for none; required with a script).
 - `requires` (optional): tools (`"fzf"`) or roles (`"role:js-runtime"`) the tool can't work without.
   Read a `requires`/`after` entry only through `ConvertFrom-DFToolReference`, and list a role's members
   among records only through `Get-DFRoleMember` (`Shared/DFToolReference.ps1`).

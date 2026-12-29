@@ -236,6 +236,13 @@ Describe 'Test-DFToolSchema' {
         It 'rejects xdg.method config, pointing at setup.seed' {
             Get-SchemaErrors @{ xdg = [pscustomobject]@{ method = 'config' } } | Should -Match 'setup\.seed'
         }
+        It 'requires setup.changes to be a list of texts, which may be empty' {
+            Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = @() } } | Should -BeNullOrEmpty
+            Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = @('adds a line') } } | Should -BeNullOrEmpty
+            foreach ($bad in 'adds a line', @(''), @(3), $null) {
+                Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = $bad } } | Should -Match 'setup\.changes'
+            }
+        }
         It 'requires setup.seed to map destinations to file names' {
             Get-SchemaErrors @{ setup = [pscustomobject]@{ seed = [pscustomobject]@{ '${XDG_CONFIG_HOME}/t/c' = 't/c' } } } | Should -BeNullOrEmpty
             Get-SchemaErrors @{ setup = [pscustomobject]@{ seed = [pscustomobject]@{ '${XDG_CONFIG_HOME}/t/c' = 3 } } } | Should -Match 'setup\.seed'

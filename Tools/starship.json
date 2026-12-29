@@ -34,5 +34,6 @@
       "${XDG_CACHE_HOME}/starship"
     ]
   },
+  "setup": { "changes": [] },
   "aliases": {}
 }

@@ -19,6 +19,7 @@
     "native": { "${XDG_CONFIG_HOME}/inshellisense/rc.toml": ["${HOME}/.inshellisenserc"] }
   },
   "setup": {
+    "changes": ["unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"],
     "seed": { "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml" }
   },
   "aliases": {},

@@ -1,0 +1,186 @@
+#Requires -Version 7.2
+
+# What setting one tool up would still change. Files in Setup/ are loaded by Install-DFTool when it
+# runs, never at startup. See docs/superpowers/specs/2026-12-24-tool-setup-design.md.
+
+function Get-DFToolSetupPlan {
+    <#
+    .SYNOPSIS
+        Lists what setting one tool up still has to do. Changes nothing.
+    .DESCRIPTION
+        Compares the tool record with this machine and with what the machine
+        record says is done. A recorded seed or script counts as done even when
+        what it made is gone: you may have removed it on purpose.
+
+        When existing data was found and no -Choice given, Question holds it
+        and Steps is empty: the steps depend on the answer.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Choice
+        The answer for existing data: Follow (use it where it is) or KeepXdg
+        (keep the XDG copy, where both places hold data). Ignored when there is
+        no undecided existing data.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        DotForge.SetupPlan: Tool; Steps (New-DFSetupStep); Question
+        (Find-DFToolConflict's items, undecided); Links (the links in effect
+        once it has run); Unrecorded (the machine record needs an entry even if
+        nothing else changes); Problem (why it can't be set up); Done.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [ValidateSet('', 'Follow', 'KeepXdg')][string]$Choice = '',
+        [string]$ToolsPath
+    )
+    $plan = [pscustomobject]@{
+        PSTypeName = 'DotForge.SetupPlan'
+        Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@()
+        Unrecorded = $false; Problem = ''; Done = $false
+    }
+    $tools = (Get-DFMachineRecordState).Tools
+    if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
+    $entry = if ($tools.ContainsKey($Tool.name)) { $tools[$Tool.name] } else { @{} }
+
+    $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
+    $plan.Question = [object[]]@($place.Question)
+    $plan.Links = [object[]]@($place.Links)
+    $plan.Problem = $place.Problem
+    if ($plan.Problem -or $plan.Question.Count) { return $plan }
+
+    $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
+    $plan.Steps = [object[]]@(@($place.Steps) + @($configure.Steps) | Where-Object { $_ })
+    $plan.Unrecorded = $place.Unrecorded -or $configure.Unrecorded
+    $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
+    $plan
+}
+
+function New-DFSetupStep {
+    <#
+    .SYNOPSIS
+        One step of a setup plan.
+    .PARAMETER Action
+        Aside, Link, Folder, Seed or SetupScript.
+    .PARAMETER Path
+        What the step creates, renames or runs.
+    .PARAMETER Target
+        What a link points to.
+    .PARAMETER Text
+        What a script changes, one line each.
+    .OUTPUTS
+        pscustomobject: Action, Path, Target, Text.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Seed', 'SetupScript')][string]$Action,
+        [Parameter(Mandatory)][string]$Path,
+        [string]$Target,
+        [AllowEmptyCollection()][string[]]$Text = @()
+    )
+    [pscustomobject]@{ Action = $Action; Path = $Path; Target = $Target; Text = $Text }
+}
+
+function Get-DFSetupPlacement {
+    <#
+    .SYNOPSIS
+        The Place steps: copies to set aside, links to make and folders to create.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Entry
+        Its machine record entry; empty when it has none.
+    .PARAMETER Choice
+        Get-DFToolSetupPlan's Choice.
+    .OUTPUTS
+        pscustomobject: Steps, Question, Links, Unrecorded, Problem.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
+        [string]$Choice
+    )
+    $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); Unrecorded = $false; Problem = '' }
+    $owned = Get-DFEntryOwnership -Entry $Entry
+    $steps = [System.Collections.Generic.List[object]]::new()
+    if ($owned) {
+        if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
+        # Recorded but never made: it waited for Developer Mode, or failed.
+        foreach ($link in $place.Links) { if (-not $link.made) { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) } }
+    } else {
+        $found = @((Find-DFToolConflict -Tool $Tool -Ownership @{} -Written (Get-DFEnvState).Written).Conflicts)
+        if ($found -and -not $Choice) { $place.Question = $found; return $place }
+        $both = @($found | Where-Object Action -eq 'Conflict')
+        # KeepXdg settles only the places where both hold data; an empty XDG place is linked either way.
+        $toLink = if ($Choice -eq 'KeepXdg') { @($found | Where-Object Action -eq 'Link') } else { $found }
+        if ($Choice -eq 'KeepXdg') {
+            $place.Problem = @(Get-DFKeepXdgProblem -Conflicts $both) -join '; '
+            if ($place.Problem) { return $place }
+        }
+        $aside = if ($Choice -eq 'KeepXdg') { @($both | ForEach-Object { $_.OldPaths }) } else { @($both | ForEach-Object { $_.Target }) }
+        foreach ($path in $aside | Select-Object -Unique) { $steps.Add((New-DFSetupStep -Action Aside -Path $path)) }
+        foreach ($item in $toLink) { $steps.Add((New-DFSetupStep -Action Link -Path $item.Target -Target $item.Existing)) }
+        $place.Links = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
+        $place.Unrecorded = [bool]@(Get-DFToolRelocation -Tool $Tool).Count
+    }
+    if ($Tool.xdg -and $Tool.xdg.method -eq 'env') {
+        foreach ($folder in @($Tool.xdg.dirs | Where-Object { $_ })) {
+            $path = ConvertTo-DFPath (Expand-DFXdgPath $folder)
+            if ((Test-DFPathInLink -Path $path -Links $place.Links) -or (Test-Path -LiteralPath $path)) { continue }
+            $steps.Add((New-DFSetupStep -Action Folder -Path $path))
+        }
+    }
+    $place.Steps = $steps.ToArray()
+    $place
+}
+
+function Get-DFSetupConfiguration {
+    <#
+    .SYNOPSIS
+        The Configure steps: default config files to copy, and the setup script.
+    .DESCRIPTION
+        None for a tool in SkipSetup. A script runs once. A default config file
+        is offered when it was never recorded and its destination is free, so
+        one added by a newer DotForge is found on a tool that is already set up.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Entry
+        Its machine record entry; empty when it has none.
+    .PARAMETER Links
+        The tool's links: nothing is copied into linked data.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        pscustomobject: Steps, Unrecorded.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
+        [AllowEmptyCollection()][object[]]$Links = @(),
+        [string]$ToolsPath
+    )
+    $result = [pscustomobject]@{ Steps = [object[]]@(); Unrecorded = $false }
+    if ($Tool.name -in @(Get-DFConfig SkipSetup)) { return $result }
+    $steps = [System.Collections.Generic.List[object]]::new()
+    $recorded = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'seed' } | ForEach-Object { $_['path'] })
+    $seeds = @(if ($Tool.setup -and $Tool.setup.seed) { $Tool.setup.seed.PSObject.Properties.Name })
+    foreach ($template in $seeds) {
+        $path = ConvertTo-DFPath (Expand-DFXdgPath $template)
+        if ($path -in $recorded -or (Test-DFPathInLink -Path $path -Links $Links) -or (Test-Path -LiteralPath $path)) { continue }
+        $steps.Add((New-DFSetupStep -Action Seed -Path $path))
+    }
+    $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
+    $script = if ($folder) { Join-Path $folder "$($Tool.name).setup.ps1" }
+    $hasScript = $script -and (Test-Path -LiteralPath $script -PathType Leaf)
+    $notes = @(if ($Tool.setup) { $Tool.setup.notes | Where-Object { $_ } })
+    if (-not $Entry['setupAt']) {
+        $changes = if ($Tool.setup -and $null -ne $Tool.setup.changes) { @($Tool.setup.changes) } else { @("runs its setup script, $script") }
+        if ($hasScript -and $changes.Count) { $steps.Add((New-DFSetupStep -Action SetupScript -Path $script -Text $changes)) }
+        $result.Unrecorded = $hasScript -or $seeds.Count -or $notes.Count
+    }
+    $result.Steps = $steps.ToArray()
+    $result
+}

@@ -6,3 +6,5 @@
 foreach ($dir in (Join-Path $PSScriptRoot '..' '..' 'Shared'), (Join-Path $PSScriptRoot 'Private'), (Join-Path $PSScriptRoot 'Public')) {
     Get-ChildItem -Path $dir -Filter '*.ps1' | ForEach-Object { . $_.FullName }
 }
+# The one setup step Resolve-DFToolConflict shares with Install-DFTool.
+. (Join-Path $PSScriptRoot '..' '..' 'Setup' 'DFSetAside.ps1')
