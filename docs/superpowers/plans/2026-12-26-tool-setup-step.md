@@ -372,11 +372,17 @@ fnm to the plan, set up 29 tools, then had nothing left to do.
 #### Task 8: Finish
 
 - [x] Update the guide, `writing-a-tool.md` and the changelog; rebuild the generated files
-- [ ] Run the full suite and measure a load; merge, push, and check that CI is green
+- [x] Run the full suite and measure a load; merge, push, and check that CI is green
 
 ### Task 9: Try it on your PC
 
 You run this, or ask me to. It changes your installed DotForge.
 
-- [ ] Finish slice 1's trial first, so a problem can be traced to one slice
-- [ ] Install the dev build, run `Install-DFTool -Pending -WhatIf`, and read the plan before running it
+- [x] Finish slice 1's trial first, so a problem can be traced to one slice
+- [x] Install the dev build, run `Install-DFTool -Pending -WhatIf`, and read the plan before running it
+
+Result (2026-12-29): CI passed on `c0ce83f`. A load took about 2.2 s, against 2.4 s before part 2. With the dev build
+installed, `Install-DFTool -Pending` recorded carapace's 18 files and delta's one, and changed nothing else: not those
+files, the user environment or the global git config. A second run had nothing left to do, and a new shell loaded 46
+tools with none needing action. Accepting, declining and failing the `finish` step were tested only with a pretend
+package manager, because fnm already has a default Node on this PC.
