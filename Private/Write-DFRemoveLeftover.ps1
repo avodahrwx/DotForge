@@ -62,6 +62,10 @@ function Write-DFRemoveLeftover {
             if (Test-Path -LiteralPath $path) { $lines.Add("config file DotForge seeded: $path") }
         }
     }
+    $tools = (Get-DFMachineRecordState).Tools
+    foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
+        if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
+    }
     $record = (Get-DFToolSetupState).PSObject.Properties[$Tool.name]?.Value
     foreach ($action in @(${record}?.actions | Where-Object { $_ })) {
         # Type first, then the other fields by name: a setup script's hashtable has no stable order.

@@ -128,6 +128,8 @@ function Invoke-DFSessionActivation {
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
     Add-DFRoleOutcomeStatus -RoleWinners $winners
 
+    Update-DFToolCheckStatus -Recorded
+
     # Install hints are built later, when the status is read (Add-DFInstallHint).
     $script:DFSessionToolsPath = $ToolsPath
 
@@ -326,6 +328,7 @@ function New-DFToolStatus {
         State       = $State
         RequestedBy = $RequestedBy
         Roles       = [string[]]@()
+        NeedsAction = ''
         DetailItems = [System.Collections.Generic.List[string]]::new()
     }
     foreach ($line in $Detail) { if ($line) { $status.DetailItems.Add($line) } }
@@ -436,6 +439,11 @@ function Write-DFSessionNotice {
     if ($partial) {
         $what = if ($partial.Count -eq 1) { "1 tool isn't fully set up, so it wasn't loaded" } else { "$($partial.Count) tools aren't fully set up, so they weren't loaded" }
         Write-Warning "DotForge: $what`: $(($partial | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to finish."
+    }
+    $unfinished = @($all | Where-Object NeedsAction)
+    if ($unfinished) {
+        $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }
+        Write-Warning "DotForge: $what`: $(($unfinished | ForEach-Object { "$($_.Name) ($($_.NeedsAction))" }) -join ', ')."
     }
     # One line for every tool waiting on the user; each one's advice is in Get-DFToolStatus -Conflict.
     $waiting = @($all | Where-Object { $_.State -eq 'Conflict' -and -not $_.Warned })

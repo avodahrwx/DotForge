@@ -51,12 +51,13 @@ function Get-DFToolSetupPlan {
     $plan.Problem = $place.Problem
     if ($plan.Problem -or $plan.Question.Count) { return $plan }
 
+    $deploy = Get-DFSetupDeploy -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links
-    $plan.Notes = $desktop.Notes
-    $plan.Steps = [object[]]@(@($place.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
+    $plan.Notes = [string[]]@(@($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
+    $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
     # Partial with no steps left: it stopped after the last one, before it could be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'partial'
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'partial'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }
@@ -66,7 +67,7 @@ function New-DFSetupStep {
     .SYNOPSIS
         One step of a setup plan.
     .PARAMETER Action
-        Aside, Link, Folder, Seed, SetupScript, DesktopVariable or DesktopPath.
+        Aside, Link, Folder, Deploy, Seed, SetupScript, DesktopVariable or DesktopPath.
     .PARAMETER Path
         What the step creates, renames or runs; a desktop variable's name.
     .PARAMETER Target
@@ -79,7 +80,7 @@ function New-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
+        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
         [Parameter(Mandatory)][string]$Path,
         [string]$Target,
         [AllowEmptyCollection()][string[]]$Text = @()

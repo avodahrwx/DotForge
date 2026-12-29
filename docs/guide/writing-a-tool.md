@@ -60,6 +60,7 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 | `xdg` | | How the tool's files move to XDG folders; see below. |
 | `env` | | Other environment variables to set every session. When the tool reads a config file, put settings there instead (`setup.seed`) and keep only a variable that points at it; `env` is for settings a tool takes only from a variable (fzf's `FZF_DEFAULT_COMMAND`), live theme values, and role variables. Values may use `${XDG_*}`. A role's variables (`PAGER`, `EDITOR`, `GIT_PAGER`, …) go in the role block instead. A value you set outside DotForge is kept (see [Your own environment values win](configuration.md#your-own-environment-values-win)). |
 | `desktop` | | Variables from `xdg.vars` or `env` that programs started outside pwsh need too (a sign-in task, a desktop app): `["KOMOREBI_CONFIG_HOME"]`. DotForge writes them to the Windows user environment when the user runs `Install-DFTool` or `Set-DFDesktopEnv`, never at load; until then the tool's status notes them. See [Desktop apps](configuration.md#desktop-apps). |
+| `verify` | | Paths that exist once the tool is usable, for a tool that installing alone doesn't make usable: `[{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "message": "fnm has no default Node version", "finish": { "tool": "node", "source": "fnm" } }]`. `path` starts with `${XDG_CONFIG_HOME}`, `${XDG_DATA_HOME}`, `${XDG_STATE_HOME}` or `${XDG_CACHE_HOME}`, or is a full path; it follows the tool's own variable when the user set that elsewhere. `finish` (optional) names a tool that fixes it and the source to install it from; `Install-DFTool` offers it. While a path is missing the tool still loads, and `message` is shown. Nothing is run. |
 | `desktopPath` | | Folders desktop apps need on the Windows user `PATH`: `[{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "commands": ["node", "npm", "npx"] }]`. `path` starts with `${XDG_CONFIG_HOME}`, `${XDG_DATA_HOME}`, `${XDG_STATE_HOME}` or `${XDG_CACHE_HOME}`, or is a full path: a relative folder is a schema error. `commands` (optional) are the command names the folder provides; DotForge looks for another copy of them on the `PATH` before it adds the folder. Written by `Install-DFTool` and `Set-DFDesktopEnv`, never at load. See [Desktop apps](configuration.md#desktop-apps). |
 | `aliases` | | `{ "<alias>": { "command": "...", "args": [ ... ], "ifFree": true } }`; `args` is optional. `ifFree` skips the alias, with a status note, when a program of that name is on PATH (claude-code's `cc` never hides a C compiler). A role's aliases (`ls`, `ll`, …) go in the role block instead. |
 | `picker` | | A declarative fzf picker, or a list of them; see below. |
@@ -71,7 +72,7 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 | `themeMap` | | Legacy: use `theme.map`. Still read when `theme.map` is absent. |
 | `settings` | | Free-form values for the tool's companion script (`$DFCurrentTool.settings`). |
 | `prewarm` | | `false` stops DotForge pre-loading a module tool in the background. |
-| `setup` | | `{ "seed": { "<destination>": "<file under Tools/>" }, "notes": [ { "text", "ifFile"?, "unlessFile"? } ] }`: default config files copied once, and notes for steps only the user can take, in the one-time setup step (see below). |
+| `setup` | | `{ "seed": { "<destination>": "<file under Tools/>" }, "deploy": { "<destination>": "<file or folder under Tools/>" }, "notes": [ { "text", "ifFile"?, "unlessFile"? } ] }`: default config files copied once, files DotForge keeps up to date, and notes for steps only the user can take, in the one-time setup step (see below). |
 
 ### `xdg.method`
 
@@ -290,6 +291,8 @@ function Initialize-DFRolePrompt {
 ## One-time setup
 
 Setup runs at most once per machine, the first time the tool is activated, before its companion script. It has two parts, either or both.
+
+**Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited. Shell loads don't read `setup.deploy` yet, so a companion that needs the file at once still copies it.
 
 **Seeding a default config file.** Ship the file under `Tools/<name>/` and declare it in `setup.seed`, keyed by its destination:
 

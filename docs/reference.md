@@ -512,7 +512,7 @@ Shows which tools +core requests.
 Shows what this session's Start-DFSession decided for each requested tool.
 
 ```text
-Get-DFToolStatus [[-Name] <string[]>] [-Missing] [-Failed] [-Conflict] [<CommonParameters>]
+Get-DFToolStatus [[-Name] <string[]>] [-Missing] [-Failed] [-Conflict] [-NeedsAction] [<CommonParameters>]
 ```
 
 ```text
@@ -528,8 +528,11 @@ One object per requested (or excluded) tool:
     RequestedBy  Tools, the +group that requested it, Install-DFTool
                  (installed by name, not in Tools), or Register-DFTool
     Roles        roles it won this session, e.g. prompt
+    NeedsAction  for a loaded tool that isn't usable yet, what is missing
+                 and how to fix it (also in Detail); otherwise empty
     Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
-It reports what already happened, so it is instant. Pipe -Missing
+It reports what already happened, and tests only the paths that tell
+whether a tool is usable, so it is instant. Pipe -Missing
 into Install-DFTool to install those tools.
 ```
 
@@ -539,6 +542,7 @@ into Install-DFTool to install those tools.
 | `-Missing` | switch |  |  |  | Only tools that aren't installed. |
 | `-Failed` | switch |  |  |  | Only tools that failed to load. |
 | `-Conflict` | switch |  |  |  | Only tools left inactive because their old config location holds your config. Resolve-DFToolConflict hands one over to DotForge. |
+| `-NeedsAction` | switch |  |  |  | Only loaded tools that aren't usable yet. |
 
 **Outputs:** DotForge.ToolStatus objects.
 
@@ -620,6 +624,8 @@ Each tool is installed if it's missing, then set up: its existing data is linked
 
 Existing data: when a tool already has data in its own folder, you choose what happens to it before anything is installed. Follow uses it where it is, KeepXdg uses the copy in the XDG folder (when both hold data) and Skip leaves the tool alone on this PC. The copy that isn't used is renamed, never deleted. The answer comes from -Existing, from ExistingData in your config, or from a question. A tool you leave undecided isn't installed or changed.
 
+Some tools need one more thing before they work: fnm needs a default Node version. You're asked whether to install that too. If it stays missing, the tool is loaded and marked as needing action.
+
 If a step fails, what worked is kept and the tool isn't loaded until you run the command again, which continues from that step.
 
 It builds one plan for all targets: a source and manager per tool (InstallVia, the tool's install.prefer, InstallOrder, DotForge's order; ExcludeSources never used unless InstallVia names it), in stages so that a manager or runtime installs before the tools that need it. Nothing you didn't ask for is installed, unless you choose it or pass -UseDefaults.
@@ -651,7 +657,7 @@ Afterwards, the tools are activated in this session. A tool you named that isn't
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NotSetUp: a setup step failed. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
 
 **Example 1**
 
@@ -3156,6 +3162,7 @@ Resource monitor (btop4win): processes, CPU, memory, disks and network. The btop
 | XDG method | `default` |
 | Theme | key `BtopTheme`, default `catppuccin-mocha` |
 | Registers after | `role:elevator` |
+| Keeps up to date | `${EXECUTABLE_DIR}/themes/catppuccin_frappe.theme`<br>`${EXECUTABLE_DIR}/themes/catppuccin_latte.theme`<br>`${EXECUTABLE_DIR}/themes/catppuccin_macchiato.theme`<br>`${EXECUTABLE_DIR}/themes/catppuccin_mocha.theme` |
 | Roles | [`process-viewer`](#process-viewer-role) |
 | Companion | [`Tools/btop.ps1`](#btop-companion), one-time `Tools/btop.setup.ps1` |
 
@@ -3186,6 +3193,7 @@ Multi-shell completion engine — argument completers for 500+ CLI tools
 | Install ids | scoop: `carapace-bin`<br>winget: `rsteube.Carapace` |
 | XDG method | `default` |
 | Registers after | `fnm`, `psreadline`, `inshellisense` |
+| Keeps up to date | `${XDG_CONFIG_HOME}/carapace/specs` |
 | Roles | [`completion`](#completion-role), [`tab-completion`](#tab-completion-role) |
 | Companion | `Tools/carapace.ps1` |
 
@@ -3267,6 +3275,7 @@ Syntax-highlighting pager for git diff output
 | Install ids | scoop: `delta`<br>winget: `dandavison.delta`<br>choco: `delta` |
 | XDG method | `default` |
 | Theme | key `DeltaTheme`, default `catppuccin-mocha`; sets `DELTA_FEATURES` = `+{theme}` |
+| Keeps up to date | `${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig` |
 | Roles | [`diff`](#diff-role) |
 | Sets, as the diff tool | `GIT_PAGER` = `delta` |
 | Companion | `Tools/delta.ps1`, one-time `Tools/delta.setup.ps1` |
@@ -3394,6 +3403,7 @@ Fast Node.js version manager with automatic per-directory switching
 | XDG variables | `FNM_DIR` = `${XDG_DATA_HOME}/fnm` |
 | Creates | `${XDG_DATA_HOME}/fnm` |
 | Registers after | `zoxide` |
+| Checks after setup | `${XDG_DATA_HOME}/fnm/aliases/default` exists |
 | Roles | [`version-manager`](#version-manager-role) |
 | Companion | [`Tools/fnm.ps1`](#fnm-companion) |
 

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: cdbc61cb527be8abda0f89c1f8e0952012ee782e951117ba0798119c56f07ff0
+# sources-sha256: ca530b6baad7974a23aeedd5c10ae3aa4d8164f86c3d5328c2c1aef38b59d907
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1581,7 +1581,7 @@ function Set-DFMachineRecordArtifact {
     .PARAMETER Entry
         The tool's entry.
     .PARAMETER Group
-        Link, Desktop, or Setup (every other type).
+        Link, Desktop, Deployed, or Setup (every other type).
     .PARAMETER Artifact
         The group's new artifacts; none removes them.
     .OUTPUTS
@@ -1590,7 +1590,7 @@ function Set-DFMachineRecordArtifact {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
-        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Setup')][string]$Group,
+        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Deployed', 'Setup')][string]$Group,
         [AllowEmptyCollection()][object[]]$Artifact = @()
     )
     $others = @($Entry['artifacts'] | Where-Object { $_ -and (Get-DFArtifactGroup -Type $_['type']) -ne $Group })
@@ -1600,7 +1600,7 @@ function Set-DFMachineRecordArtifact {
 function Get-DFArtifactGroup {
     <#
     .SYNOPSIS
-        Which part of DotForge owns an artifact type: Link, Desktop or Setup.
+        Which part of DotForge owns an artifact type: Link, Desktop, Deployed or Setup.
     .PARAMETER Type
         The artifact's type.
     .OUTPUTS
@@ -1611,6 +1611,7 @@ function Get-DFArtifactGroup {
     param([AllowNull()][string]$Type)
     switch ($Type) {
         'link' { 'Link' }
+        'deployed' { 'Deployed' }
         { $_ -in 'desktopVariable', 'desktopPath' } { 'Desktop' }
         default { 'Setup' }
     }
@@ -2925,6 +2926,7 @@ function ConvertTo-DFSetupBlock {
 
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
+        deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         changes = $changes
     }
@@ -3078,6 +3080,28 @@ function ConvertTo-DFDesktopPathBlock {
     }
 }
 
+function ConvertTo-DFVerifyBlock {
+    <#
+    .SYNOPSIS
+        Normalizes a tool's verify list into { path; message; finish } entries, finish { tool; source } or $null.
+    .PARAMETER RawChecks
+        The parsed verify list, or $null.
+    .OUTPUTS
+        PSCustomObject[]. Empty when there are no checks.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][object]$RawChecks)
+    foreach ($check in @($RawChecks)) {
+        if ($null -eq $check) { continue }
+        $finish = $check.PSObject.Properties['finish']?.Value
+        [pscustomobject]@{
+            path    = [string]$check.PSObject.Properties['path']?.Value
+            message = [string]$check.PSObject.Properties['message']?.Value
+            finish  = if ($finish) { [pscustomobject]@{ tool = [string]$finish.tool; source = [string]$finish.source } }
+        }
+    }
+}
+
 function ConvertTo-DFToolRecord {
     <#
     .SYNOPSIS
@@ -3093,6 +3117,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
+            verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
 
@@ -3110,7 +3135,8 @@ function ConvertTo-DFToolRecord {
 
         Nested shapes are normalized too: xdg always has method, vars, dirs,
         instructions and compliance; setup, when present, has seed (an object
-        mapping destination path template to a file under Tools/, or $null), notes
+        mapping destination path template to a file under Tools/, or $null), deploy
+        (the same, for files DotForge keeps up to date; a source may be a folder), notes
         and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
@@ -3156,6 +3182,7 @@ function ConvertTo-DFToolRecord {
         env               = Get-DFToolRecordProperty $Tool 'env' $null
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
+        verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker
         after             = [object[]]@(Get-DFToolRecordProperty $Tool 'after' @())
@@ -3694,6 +3721,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     # Read directly: a function's return would unwrap a one-name list into a string.
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
+    $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
         foreach ($r in $roles.PSObject.Properties) {
@@ -3754,6 +3782,28 @@ function Get-DFDesktopPathSchemaError ([PSCustomObject]$Tool, $Entries) {
     }
 }
 
+function Get-DFVerifySchemaError ($Checks) {
+    <#
+    .SYNOPSIS
+        Schema errors in verify: a list of { path, message, finish? }, finish { tool, source }.
+    .PARAMETER Checks
+        The verify value.
+    .OUTPUTS
+        String. The error message, or nothing.
+    #>
+    $message = 'verify must be a list of { path, message, finish? } objects (strings; finish is { tool, source })'
+    if ($Checks -isnot [array]) { return $message }
+    foreach ($check in $Checks) {
+        if ($check -isnot [pscustomobject]) { return $message }
+        foreach ($field in 'path', 'message') { $v = $check.PSObject.Properties[$field]?.Value; if ($v -isnot [string] -or -not $v) { return $message } }
+        $finish = $check.PSObject.Properties['finish']?.Value
+        if ($null -eq $finish) { continue }
+        foreach ($field in 'tool', 'source') { $v = $finish.PSObject.Properties[$field]?.Value; if ($v -isnot [string] -or -not $v) { return $message } }
+    }
+    $relative = @($Checks.path | Where-Object { $_ -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE|CACHE)_HOME\}([\\/]|$)' -and -not [IO.Path]::IsPathFullyQualified($_) })
+    if ($relative) { 'verify path must start with ${XDG_CONFIG_HOME}, ${XDG_DATA_HOME}, ${XDG_STATE_HOME} or ${XDG_CACHE_HOME}, or be a full path: ' + ($relative -join ', ') }
+}
+
 function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -3771,7 +3821,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.notes and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.notes and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -3780,6 +3830,11 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
             'setup must be an object'
         } elseif ($null -ne $seed -and ($seed -isnot [pscustomobject] -or @($seed.PSObject.Properties | Where-Object { $_.Value -isnot [string] -or -not $_.Value }).Count)) {
             'setup.seed must map destination paths to files under Tools/'
+        }
+        $deploy = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deploy']?.Value }
+        if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
+                $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
+            'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
         }
         # Assigned directly: an if-statement's output would unroll a one-note array.
         $notes = $null
@@ -3977,11 +4032,11 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
-        setup  = 'seed', 'notes', 'changes'
+        setup  = 'seed', 'deploy', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -5736,6 +5791,102 @@ function Add-DFSetupNoteDetail {
         $entry = $state.PSObject.Properties[$status.Name]?.Value
         $notes = if ($entry) { $entry.PSObject.Properties['notes']?.Value }
         foreach ($text in @($notes)) { if ($text) { Add-DFToolStatusDetail -Status $status -Text "setup note: $text" } }
+    }
+}
+
+# ---- Private/DFToolCheck.ps1
+#Requires -Version 7.2
+
+# A record's verify checks: paths that exist once the tool is usable. Install-DFTool records a tool
+# whose check fails as needs-action; it still loads, and says what is missing.
+
+function Resolve-DFToolCheckPath {
+    <#
+    .SYNOPSIS
+        The path of a verify check on this PC: under the tool's own variable when you set that to another place.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Path
+        The check's path template.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Path)
+    $full = Expand-DFXdgPath $Path
+    if ([IO.Path]::IsPathFullyQualified($full)) { $full = ConvertTo-DFPath $full }
+    foreach ($variable in @(if ($Tool.xdg?.vars) { $Tool.xdg.vars.PSObject.Properties | Where-Object { $_.Value } })) {
+        $current = [Environment]::GetEnvironmentVariable($variable.Name, 'Process')
+        if (-not $current -or -not [IO.Path]::IsPathFullyQualified($current)) { continue }
+        $root = ConvertTo-DFPath (Expand-DFXdgPath "$($variable.Value)")
+        if ($full -eq $root) { return ConvertTo-DFPath $current }
+        if ($full.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            return (ConvertTo-DFPath $current) + $full.Substring($root.Length)
+        }
+    }
+    $full
+}
+
+function Test-DFToolCheckPath {
+    <#
+    .SYNOPSIS
+        Whether a path exists. A link whose target is gone doesn't count.
+    .PARAMETER Path
+        The path.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path)
+    $isFolder = [IO.Directory]::Exists($Path)
+    if (-not $isFolder -and -not [IO.File]::Exists($Path)) { return $false }
+    try {
+        $target = if ($isFolder) { [IO.Directory]::ResolveLinkTarget($Path, $true) } else { [IO.File]::ResolveLinkTarget($Path, $true) }
+        -not $target -or $target.Exists
+    } catch { $true }   # a link that can't be read isn't proof that something is missing
+}
+
+function Get-DFFailedToolCheck {
+    <#
+    .SYNOPSIS
+        A tool's verify checks whose path doesn't exist. Runs nothing.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        pscustomobject per failed check: Tool, Message, Finish ({ tool; source } or $null), Advice (the message, and what fixes it).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    foreach ($check in $Tool.verify) {
+        if (Test-DFToolCheckPath -Path (Resolve-DFToolCheckPath -Tool $Tool -Path $check.path)) { continue }
+        $fix = if ($check.finish) { "; Install-DFTool $($Tool.name) can install $($check.finish.tool) from $($check.finish.source)" }
+        [pscustomobject]@{ Tool = $Tool.name; Message = $check.message; Finish = $check.finish; Advice = "$($check.message)$fix" }
+    }
+}
+
+function Update-DFToolCheckStatus {
+    <#
+    .SYNOPSIS
+        Sets NeedsAction, and its line in Detail, on the status of each loaded tool, from its checks as they are now.
+    .PARAMETER Recorded
+        Test only tools recorded as needs-action: a load tests no others.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([switch]$Recorded)
+    if (-not $script:DFSessionStatus) { return }
+    $entries = if ($Recorded) { (Get-DFMachineRecordState).Tools }
+    foreach ($status in $script:DFSessionStatus.Values) {
+        $tool = $script:DFSessionToolDb[$status.Name]
+        if (-not $tool -or -not $tool.verify.Count) { continue }
+        if ($Recorded -and -not ($entries -and $entries.ContainsKey($status.Name) -and $entries[$status.Name]['state'] -eq 'needs-action')) { continue }
+        if ($status.NeedsAction) { $null = $status.DetailItems.Remove("needs action: $($status.NeedsAction)") }
+        $status.NeedsAction = if ($status.State -eq 'Active') { @(Get-DFFailedToolCheck -Tool $tool | ForEach-Object Advice) -join '. ' } else { '' }
+        if ($status.NeedsAction) { Add-DFToolStatusDetail -Status $status -Text "needs action: $($status.NeedsAction)" }
     }
 }
 
@@ -9495,6 +9646,8 @@ function Invoke-DFSessionActivation {
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
     Add-DFRoleOutcomeStatus -RoleWinners $winners
 
+    Update-DFToolCheckStatus -Recorded
+
     # Install hints are built later, when the status is read (Add-DFInstallHint).
     $script:DFSessionToolsPath = $ToolsPath
 
@@ -9693,6 +9846,7 @@ function New-DFToolStatus {
         State       = $State
         RequestedBy = $RequestedBy
         Roles       = [string[]]@()
+        NeedsAction = ''
         DetailItems = [System.Collections.Generic.List[string]]::new()
     }
     foreach ($line in $Detail) { if ($line) { $status.DetailItems.Add($line) } }
@@ -9803,6 +9957,11 @@ function Write-DFSessionNotice {
     if ($partial) {
         $what = if ($partial.Count -eq 1) { "1 tool isn't fully set up, so it wasn't loaded" } else { "$($partial.Count) tools aren't fully set up, so they weren't loaded" }
         Write-Warning "DotForge: $what`: $(($partial | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to finish."
+    }
+    $unfinished = @($all | Where-Object NeedsAction)
+    if ($unfinished) {
+        $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }
+        Write-Warning "DotForge: $what`: $(($unfinished | ForEach-Object { "$($_.Name) ($($_.NeedsAction))" }) -join ', ')."
     }
     # One line for every tool waiting on the user; each one's advice is in Get-DFToolStatus -Conflict.
     $waiting = @($all | Where-Object { $_.State -eq 'Conflict' -and -not $_.Warned })
@@ -12916,6 +13075,10 @@ function Write-DFRemoveLeftover {
             if (Test-Path -LiteralPath $path) { $lines.Add("config file DotForge seeded: $path") }
         }
     }
+    $tools = (Get-DFMachineRecordState).Tools
+    foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
+        if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
+    }
     $record = (Get-DFToolSetupState).PSObject.Properties[$Tool.name]?.Value
     foreach ($action in @(${record}?.actions | Where-Object { $_ })) {
         # Type first, then the other fields by name: a setup script's hashtable has no stable order.
@@ -13770,8 +13933,11 @@ function Get-DFToolStatus {
             RequestedBy  Tools, the +group that requested it, Install-DFTool
                          (installed by name, not in Tools), or Register-DFTool
             Roles        roles it won this session, e.g. prompt
+            NeedsAction  for a loaded tool that isn't usable yet, what is missing
+                         and how to fix it (also in Detail); otherwise empty
             Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
-        It reports what already happened, so it is instant. Pipe -Missing
+        It reports what already happened, and tests only the paths that tell
+        whether a tool is usable, so it is instant. Pipe -Missing
         into Install-DFTool to install those tools.
     .PARAMETER Name
         Only these tools.
@@ -13782,6 +13948,8 @@ function Get-DFToolStatus {
     .PARAMETER Conflict
         Only tools left inactive because their old config location holds your
         config. Resolve-DFToolConflict hands one over to DotForge.
+    .PARAMETER NeedsAction
+        Only loaded tools that aren't usable yet.
     .EXAMPLE
         Get-DFToolStatus
 
@@ -13803,7 +13971,8 @@ function Get-DFToolStatus {
         [Parameter(Position = 0)][string[]]$Name,
         [switch]$Missing,
         [switch]$Failed,
-        [switch]$Conflict
+        [switch]$Conflict,
+        [switch]$NeedsAction
     )
     if (-not $script:DFSessionStatus) {
         Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests.'
@@ -13811,11 +13980,13 @@ function Get-DFToolStatus {
     }
     Add-DFInstallHint
     Add-DFSetupNoteDetail
+    Update-DFToolCheckStatus
     foreach ($s in $script:DFSessionStatus.Values) {
         if ($Name -and $s.Name -notin $Name) { continue }
         if ($Missing -and $s.State -ne 'Missing') { continue }
         if ($Failed -and $s.State -ne 'Failed') { continue }
         if ($Conflict -and $s.State -ne 'Conflict') { continue }
+        if ($NeedsAction -and -not $s.NeedsAction) { continue }
         $s
     }
 }
@@ -13842,6 +14013,10 @@ function Install-DFTool {
         used is renamed, never deleted. The answer comes from -Existing, from
         ExistingData in your config, or from a question. A tool you leave
         undecided isn't installed or changed.
+
+        Some tools need one more thing before they work: fnm needs a default
+        Node version. You're asked whether to install that too. If it stays
+        missing, the tool is loaded and marked as needing action.
 
         If a step fails, what worked is kept and the tool isn't loaded until
         you run the command again, which continues from that step.
@@ -13910,8 +14085,8 @@ function Install-DFTool {
 
         Uses the bat config you already have, linked into the XDG folder.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
-        SetUp: it was installed already. NotSetUp: a setup step failed. Undecided: its existing data needs a choice.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
+        SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed. Undecided: its existing data needs a choice.
         NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why.
         A Failed Detail has the manager's last lines; -Verbose shows all of its output.
     .LINK
@@ -13961,12 +14136,13 @@ function Install-DFTool {
     $script:DFInstallWarned = [System.Collections.Generic.HashSet[string]]::new()
     $run = New-DFInstallRun -Names $request.Names -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
         -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
+        -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
         -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
     Write-DFInstallRun -Run $run
 
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
     $question = Get-DFInstallRunQuestion -Run $run
-    if (-not $question -and -not $untouched -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
+    if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
         Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })."
         return
     }
@@ -13983,8 +14159,9 @@ function Install-DFTool {
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }
     $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
+    Complete-DFInstallRun -Result @($results | Where-Object { -not $Pending -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
+    Set-DFSetupCheckResult -Result $results -ToolDb $db
     if ($Pending) { $results = @($results | Where-Object Result -ne 'Ready') }
-    Complete-DFInstallRun -Result $results -Mark $request.Mark @pathArgs
     $all = $results + $untouched
     Write-DFInstallSummary -Result $all
     if ($PassThru) { $all }

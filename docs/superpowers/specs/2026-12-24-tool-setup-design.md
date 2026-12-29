@@ -498,7 +498,7 @@ installed with no default Node.
 }]
 ```
 
-It checks paths only. A tool that needs a command run to check it does so in its setup script.
+It checks paths only, and fails for a link whose target is gone. A tool that needs a command run to check it does so in its setup script.
 
 **Finishing (D29).** `finish` is optional and names a tool to install, and the source to install it from, when
 the check fails. Core reads both names from the record.

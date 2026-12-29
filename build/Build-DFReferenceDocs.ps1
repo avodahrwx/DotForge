@@ -317,6 +317,10 @@ function Get-ToolMarkdown($Tool, [string]$ToolsDir, [string[]]$ToolsWithFunction
     $setup = & $prop $Tool 'setup'
     $seed = if ($setup) { $setup.PSObject.Properties['seed']?.Value }
     if ($seed) { & $add 'Seeds once' ((@($seed.PSObject.Properties.Name) | ForEach-Object { & $code $_ }) -join '<br>') }
+    $deploy = if ($setup) { $setup.PSObject.Properties['deploy']?.Value }
+    if ($deploy) { & $add 'Keeps up to date' ((@($deploy.PSObject.Properties.Name) | ForEach-Object { & $code $_ }) -join '<br>') }
+    $checks = @(& $prop $Tool 'verify' | Where-Object { $_ })
+    if ($checks) { & $add 'Checks after setup' (($checks | ForEach-Object { "$(& $code $_.path) exists" }) -join '<br>') }
     $roles = & $prop $Tool 'roles'
     $roleNames = @(if ($roles) { $roles.PSObject.Properties.Name })
     if (& $prop $Tool 'role') { $roleNames += & $prop $Tool 'role' }

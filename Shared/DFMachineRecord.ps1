@@ -254,7 +254,7 @@ function Set-DFMachineRecordArtifact {
     .PARAMETER Entry
         The tool's entry.
     .PARAMETER Group
-        Link, Desktop, or Setup (every other type).
+        Link, Desktop, Deployed, or Setup (every other type).
     .PARAMETER Artifact
         The group's new artifacts; none removes them.
     .OUTPUTS
@@ -263,7 +263,7 @@ function Set-DFMachineRecordArtifact {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
-        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Setup')][string]$Group,
+        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Deployed', 'Setup')][string]$Group,
         [AllowEmptyCollection()][object[]]$Artifact = @()
     )
     $others = @($Entry['artifacts'] | Where-Object { $_ -and (Get-DFArtifactGroup -Type $_['type']) -ne $Group })
@@ -273,7 +273,7 @@ function Set-DFMachineRecordArtifact {
 function Get-DFArtifactGroup {
     <#
     .SYNOPSIS
-        Which part of DotForge owns an artifact type: Link, Desktop or Setup.
+        Which part of DotForge owns an artifact type: Link, Desktop, Deployed or Setup.
     .PARAMETER Type
         The artifact's type.
     .OUTPUTS
@@ -284,6 +284,7 @@ function Get-DFArtifactGroup {
     param([AllowNull()][string]$Type)
     switch ($Type) {
         'link' { 'Link' }
+        'deployed' { 'Deployed' }
         { $_ -in 'desktopVariable', 'desktopPath' } { 'Desktop' }
         default { 'Setup' }
     }

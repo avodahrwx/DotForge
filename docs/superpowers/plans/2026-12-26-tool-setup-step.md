@@ -350,18 +350,28 @@ variables and fnm's `PATH` folder, then had nothing left to do. The real user en
 
 #### Task 7: Deployed files and `verify`
 
-- [ ] Declare the files DotForge deploys (carapace's specs, delta's and btop's themes) and record their hashes
-- [ ] Until slice 3, let the load keep refreshing carapace's and delta's copies as it does now
-- [ ] Add `verify` to the schema, with paths only and an optional `finish`; add fnm's check; run all checks at the end
-- [ ] Offer the `finish` step before the plan is shown, and include it in the plan. It installs from the named
+- [x] Declare the files DotForge deploys (carapace's specs, delta's and btop's themes) and record their hashes
+- [x] Until slice 3, let the load keep refreshing carapace's and delta's copies as it does now
+- [x] Add `verify` to the schema, with paths only and an optional `finish`; add fnm's check; run all checks at the end
+- [x] Offer the `finish` step before the plan is shown, and include it in the plan. It installs from the named
   source even when the tool is already there from another one (Node from winget doesn't give fnm a default). Test it accepted, declined,
   failing, and with no one to ask
-- [ ] Record `needs-action`, load those tools, and show the message at load and in `Get-DFToolStatus`. Test that
+- [x] Record `needs-action`, load those tools, and show the message at load and in `Get-DFToolStatus`. Test that
   it goes away once the path exists, and that `-Pending` offers the step again
+
+Result (2026-12-29): in a sandbox with a pretend Node install, `Install-DFTool -Pending -UseDefaults` added Node through
+fnm to the plan, set up 29 tools, then had nothing left to do.
+
+- Such a tool's `State` in `Get-DFToolStatus` stays `Active`, because it is loaded. `NeedsAction` holds the message, and
+  `-NeedsAction` lists those tools.
+- The fix isn't offered when `ExcludeSources` or `IncludeSources` rules its source out.
+- A check follows the tool's own variable when you set it elsewhere, and a link whose target is gone counts as missing.
+- btop's theme files go beside `btop.exe`, so `setup.deploy` also knows `${EXECUTABLE_DIR}`.
+- Until slice 3 a load still overwrites an edited copy of carapace's and delta's files; `Install-DFTool` keeps it.
 
 #### Task 8: Finish
 
-- [ ] Update the guide, `writing-a-tool.md` and the changelog; rebuild the generated files
+- [x] Update the guide, `writing-a-tool.md` and the changelog; rebuild the generated files
 - [ ] Run the full suite and measure a load; merge, push, and check that CI is green
 
 ### Task 9: Try it on your PC

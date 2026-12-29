@@ -417,6 +417,7 @@ function ConvertTo-DFSetupBlock {
 
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
+        deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         changes = $changes
     }
@@ -570,6 +571,28 @@ function ConvertTo-DFDesktopPathBlock {
     }
 }
 
+function ConvertTo-DFVerifyBlock {
+    <#
+    .SYNOPSIS
+        Normalizes a tool's verify list into { path; message; finish } entries, finish { tool; source } or $null.
+    .PARAMETER RawChecks
+        The parsed verify list, or $null.
+    .OUTPUTS
+        PSCustomObject[]. Empty when there are no checks.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][object]$RawChecks)
+    foreach ($check in @($RawChecks)) {
+        if ($null -eq $check) { continue }
+        $finish = $check.PSObject.Properties['finish']?.Value
+        [pscustomobject]@{
+            path    = [string]$check.PSObject.Properties['path']?.Value
+            message = [string]$check.PSObject.Properties['message']?.Value
+            finish  = if ($finish) { [pscustomobject]@{ tool = [string]$finish.tool; source = [string]$finish.source } }
+        }
+    }
+}
+
 function ConvertTo-DFToolRecord {
     <#
     .SYNOPSIS
@@ -585,6 +608,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
+            verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
 
@@ -602,7 +626,8 @@ function ConvertTo-DFToolRecord {
 
         Nested shapes are normalized too: xdg always has method, vars, dirs,
         instructions and compliance; setup, when present, has seed (an object
-        mapping destination path template to a file under Tools/, or $null), notes
+        mapping destination path template to a file under Tools/, or $null), deploy
+        (the same, for files DotForge keeps up to date; a source may be a folder), notes
         and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
@@ -648,6 +673,7 @@ function ConvertTo-DFToolRecord {
         env               = Get-DFToolRecordProperty $Tool 'env' $null
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
+        verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker
         after             = [object[]]@(Get-DFToolRecordProperty $Tool 'after' @())

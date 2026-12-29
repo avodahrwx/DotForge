@@ -44,7 +44,12 @@ function Get-DFSetupPlanLine {
         $both = if ($item.TargetHasContent) { ", and also in $(Format-DFHomePath $item.Target)" }
         & $line 'asks' "about your existing data in $where$both" $true
     }
-    foreach ($step in $Plan.Steps) {
+    # One line per folder: a tool can have many.
+    foreach ($folder in $Plan.Steps | Where-Object Action -eq 'Deploy' | Group-Object { Split-Path $_.Path }) {
+        $where = (Format-DFHomePath $folder.Name).Replace('${EXECUTABLE_DIR}', "$($Plan.Tool)'s program folder")
+        & $line 'file' $(if ($folder.Count -eq 1) { Join-Path $where (Split-Path $folder.Group[0].Path -Leaf) } else { "$($folder.Count) of DotForge's files in $where" })
+    }
+    foreach ($step in $Plan.Steps | Where-Object Action -ne 'Deploy') {
         $path = Format-DFHomePath $step.Path
         switch ($step.Action) {
             'Aside'  { & $line 'aside' "$path is renamed, never deleted" }

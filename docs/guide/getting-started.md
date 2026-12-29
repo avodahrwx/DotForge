@@ -189,6 +189,8 @@ Install-DFTool -Pending
 
 If a step fails, what worked is kept, and the tool isn't loaded until you run `Install-DFTool -Pending` again, which continues from that step.
 
+Some tools need one more thing before they work. fnm, for example, needs a default Node version. `Install-DFTool` asks whether to install that too, as part of the same plan (`-UseDefaults` includes it). If you say no, or the install fails, the tool still loads, and each new shell tells you what is missing until it's there. `Get-DFToolStatus -NeedsAction` lists those tools, and `Install-DFTool -Pending` offers the fix again.
+
 ## Updating and removing tools
 
 To see updates for the active tools in your session, run the following command:

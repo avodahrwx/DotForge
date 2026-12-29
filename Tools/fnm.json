@@ -32,6 +32,11 @@
   },
   "desktop": ["FNM_DIR"],
   "desktopPath": [{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "commands": ["node", "npm", "npx"] }],
+  "verify": [{
+    "path": "${XDG_DATA_HOME}/fnm/aliases/default",
+    "message": "fnm has no default Node version",
+    "finish": { "tool": "node", "source": "fnm" }
+  }],
   "aliases": {},
   "picker": null
 }

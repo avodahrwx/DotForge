@@ -17,8 +17,11 @@ function Get-DFToolStatus {
             RequestedBy  Tools, the +group that requested it, Install-DFTool
                          (installed by name, not in Tools), or Register-DFTool
             Roles        roles it won this session, e.g. prompt
+            NeedsAction  for a loaded tool that isn't usable yet, what is missing
+                         and how to fix it (also in Detail); otherwise empty
             Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
-        It reports what already happened, so it is instant. Pipe -Missing
+        It reports what already happened, and tests only the paths that tell
+        whether a tool is usable, so it is instant. Pipe -Missing
         into Install-DFTool to install those tools.
     .PARAMETER Name
         Only these tools.
@@ -29,6 +32,8 @@ function Get-DFToolStatus {
     .PARAMETER Conflict
         Only tools left inactive because their old config location holds your
         config. Resolve-DFToolConflict hands one over to DotForge.
+    .PARAMETER NeedsAction
+        Only loaded tools that aren't usable yet.
     .EXAMPLE
         Get-DFToolStatus
 
@@ -50,7 +55,8 @@ function Get-DFToolStatus {
         [Parameter(Position = 0)][string[]]$Name,
         [switch]$Missing,
         [switch]$Failed,
-        [switch]$Conflict
+        [switch]$Conflict,
+        [switch]$NeedsAction
     )
     if (-not $script:DFSessionStatus) {
         Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests.'
@@ -58,11 +64,13 @@ function Get-DFToolStatus {
     }
     Add-DFInstallHint
     Add-DFSetupNoteDetail
+    Update-DFToolCheckStatus
     foreach ($s in $script:DFSessionStatus.Values) {
         if ($Name -and $s.Name -notin $Name) { continue }
         if ($Missing -and $s.State -ne 'Missing') { continue }
         if ($Failed -and $s.State -ne 'Failed') { continue }
         if ($Conflict -and $s.State -ne 'Conflict') { continue }
+        if ($NeedsAction -and -not $s.NeedsAction) { continue }
         $s
     }
 }

@@ -42,6 +42,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {
           "cat": {
             "command": "bat",
@@ -127,6 +128,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -185,6 +187,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -318,6 +321,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -358,6 +362,7 @@
             "${XDG_CONFIG_HOME}/broot/conf.hjson": "broot/conf.hjson",
             "${XDG_CONFIG_HOME}/broot/verbs.hjson": "broot/verbs.hjson"
           },
+          "deploy": null,
           "notes": [],
           "changes": [
             "tells broot its br function is handled, so it never offers to edit your shell profiles"
@@ -374,7 +379,7 @@
       }
     },
     "btop": {
-      "sha256": "518d92ecf00368db137f6414e39e65c989898093e1b4ffa508c1b4943dfcb240",
+      "sha256": "abf2a8d534787e5346c397269ef9cce351774842b034044aceb7e2490c2ad7f0",
       "record": {
         "name": "btop",
         "executable": "btop.exe",
@@ -400,6 +405,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -449,10 +455,14 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": {
+            "${EXECUTABLE_DIR}/themes/catppuccin_frappe.theme": "btop/catppuccin_frappe.theme",
+            "${EXECUTABLE_DIR}/themes/catppuccin_latte.theme": "btop/catppuccin_latte.theme",
+            "${EXECUTABLE_DIR}/themes/catppuccin_macchiato.theme": "btop/catppuccin_macchiato.theme",
+            "${EXECUTABLE_DIR}/themes/catppuccin_mocha.theme": "btop/catppuccin_mocha.theme"
+          },
           "notes": [],
-          "changes": [
-            "copies the catppuccin themes into btop's own themes folder, keeping any already there"
-          ]
+          "changes": []
         },
         "banner": null,
         "installs": null,
@@ -514,6 +524,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -595,7 +606,7 @@
       }
     },
     "carapace": {
-      "sha256": "0ce2e1fe67b83e0e957b05e89c9bdbe9b6c30f72127cb86404f0a62b0c9235c5",
+      "sha256": "a8e7b368010be9a5fa6ae498a7930a46a1b1b0862858ec5e70d56831ea42221c",
       "record": {
         "name": "carapace",
         "executable": "carapace.exe",
@@ -621,6 +632,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -662,7 +674,14 @@
         "executableExclude": [],
         "prewarm": true,
         "nerdFont": null,
-        "setup": null,
+        "setup": {
+          "seed": null,
+          "deploy": {
+            "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs"
+          },
+          "notes": [],
+          "changes": null
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -690,6 +709,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -783,6 +803,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {
           "cz": {
             "command": "chezmoi",
@@ -849,6 +870,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [
@@ -975,6 +997,7 @@
           "CLAUDE_CONFIG_DIR"
         ],
         "desktopPath": [],
+        "verify": [],
         "aliases": {
           "cc": {
             "command": "claude",
@@ -1044,6 +1067,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [],
           "changes": [
             "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
@@ -1099,6 +1123,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1136,7 +1161,7 @@
       }
     },
     "delta": {
-      "sha256": "e7982f6fa6c47a25852336f2aeaea99a357ef8b508dc0a77a15bec8aaa50dcb2",
+      "sha256": "d517da4b4aa1ae3a7704c16d5a33bc96f3a1a1b3dea472f05ae433dfee5e5a8b",
       "record": {
         "name": "delta",
         "executable": "delta.exe",
@@ -1163,6 +1188,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1204,6 +1230,9 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": {
+            "${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig": "delta/catppuccin.gitconfig"
+          },
           "notes": [],
           "changes": [
             "adds an include.path line to your global git config, if it isn't there"
@@ -1246,6 +1275,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1319,6 +1349,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": [
           {
@@ -1396,6 +1427,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1458,6 +1490,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1560,6 +1593,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1624,6 +1658,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1744,6 +1779,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -1788,6 +1824,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": "fastfetch/config.jsonc"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -1835,6 +1872,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": [
           {
@@ -1892,7 +1930,7 @@
       }
     },
     "fnm": {
-      "sha256": "c7885df87072536860ec65d9e9e54897c9224503a7854173ecc23227c2aa6db8",
+      "sha256": "517d6aa8f67f42933da6f6d3c8ac8f3e3450e4f0fd1307d960265caa04c4ed0b",
       "record": {
         "name": "fnm",
         "executable": "fnm.exe",
@@ -1944,6 +1982,16 @@
               "npm",
               "npx"
             ]
+          }
+        ],
+        "verify": [
+          {
+            "path": "${XDG_DATA_HOME}/fnm/aliases/default",
+            "message": "fnm has no default Node version",
+            "finish": {
+              "tool": "node",
+              "source": "fnm"
+            }
           }
         ],
         "aliases": {},
@@ -2037,6 +2085,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2064,6 +2113,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [
             {
               "text": "FontGet's per-user installs don't survive a reboot yet (https://github.com/Graphixa/FontGet/issues/9). Install with --scope machine (admin), or use Install-DFNerdFont or the NerdFonts module."
@@ -2121,6 +2171,7 @@
         },
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2210,6 +2261,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/fzf/fzfrc": "fzf/fzfrc"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -2258,6 +2310,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2333,6 +2386,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2399,6 +2453,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": [
           {
@@ -2483,6 +2538,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2580,6 +2636,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -2682,6 +2739,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2709,6 +2767,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [
             {
               "text": "Install a font with Install-GoogleFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
@@ -2755,6 +2814,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2818,6 +2878,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -2898,6 +2959,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -2943,6 +3005,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml"
           },
+          "deploy": null,
           "notes": [],
           "changes": [
             "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
@@ -2986,6 +3049,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -3072,6 +3136,7 @@
           "KOMOREBI_CONFIG_HOME"
         ],
         "desktopPath": [],
+        "verify": [],
         "aliases": null,
         "picker": null,
         "after": [],
@@ -3140,6 +3205,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {
           "lg": {
             "command": "lazygit",
@@ -3228,6 +3294,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3273,6 +3340,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/less/lesskey": "less/lesskey"
           },
+          "deploy": null,
           "notes": [
             {
               "text": "Your lesskey (LESSKEYIN) was kept. DotForge no longer sets LESS; to keep its options, add two lines to it: #env and LESS = --RAW-CONTROL-CHARS --quit-if-one-screen --no-init",
@@ -3328,6 +3396,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3457,6 +3526,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3553,6 +3623,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3602,6 +3673,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [],
           "changes": [
             "writes config.yaml with your theme in mdv's config folder, if there is none"
@@ -3657,6 +3729,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3730,6 +3803,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -3774,6 +3848,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": "mise/dotenv.toml"
           },
+          "deploy": null,
           "notes": [
             {
               "text": "mise now loads .env files from each folder and its parents, after you approve each one. You have a .env in your home folder, a parent of almost every folder: until you run 'mise trust $HOME\\.env' (it then loads in every shell under your home) or move it, the shell warns that it isn't trusted and mise's own commands stop with an error.",
@@ -3837,6 +3912,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3923,6 +3999,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3972,6 +4049,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -3999,6 +4077,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [
             {
               "text": "Install a font with Install-NerdFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
@@ -4040,6 +4119,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -4137,6 +4217,7 @@
           "NPM_CONFIG_CACHE"
         ],
         "desktopPath": [],
+        "verify": [],
         "aliases": {
           "nls": {
             "command": "npm",
@@ -4242,6 +4323,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4318,6 +4400,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -4400,6 +4483,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4501,6 +4585,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4540,6 +4625,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/peco/config.json": "{theme}"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -4599,6 +4685,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4708,6 +4795,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4813,6 +4901,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -4910,6 +4999,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -4969,6 +5059,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -5083,6 +5174,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -5146,6 +5238,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -5261,6 +5354,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -5332,6 +5426,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -5426,6 +5521,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -5481,6 +5577,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -5578,6 +5675,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [
@@ -5662,6 +5760,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -5691,6 +5790,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/ripgrep/ripgreprc": "ripgrep/ripgreprc"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -5752,6 +5852,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": [
           {
@@ -5827,6 +5928,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -5926,6 +6028,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6007,6 +6110,7 @@
         },
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6122,6 +6226,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6191,6 +6296,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6238,6 +6344,7 @@
         "nerdFont": null,
         "setup": {
           "seed": null,
+          "deploy": null,
           "notes": [],
           "changes": []
         },
@@ -6297,6 +6404,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6340,6 +6448,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/tealdeer/config.toml": "{theme}/config.toml"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -6426,6 +6535,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6493,6 +6603,7 @@
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-frappe.toml": "television/catppuccin-frappe/theme.toml",
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-latte.toml": "television/catppuccin-latte/theme.toml"
           },
+          "deploy": null,
           "notes": [
             {
               "text": "your television config.toml predates DotForge; set ui.theme = \"catppuccin-mocha\" (or catppuccin-macchiato, -frappe, -latte) in it to use the DotForge theme.",
@@ -6539,6 +6650,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6608,6 +6720,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6651,6 +6764,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/tlrc/config.toml": "{theme}/config.toml"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -6731,6 +6845,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -6863,6 +6978,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -6921,6 +7037,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -6947,6 +7064,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/vivid/filetypes.yml": "vivid/filetypes.yml"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -7003,6 +7121,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": null,
         "after": [],
@@ -7032,6 +7151,7 @@
           "seed": {
             "${XDG_CONFIG_HOME}/wget/wgetrc": "wget/wgetrc"
           },
+          "deploy": null,
           "notes": [],
           "changes": null
         },
@@ -7068,6 +7188,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": "custom",
         "after": [],
@@ -7185,6 +7306,7 @@
         "env": null,
         "desktop": [],
         "desktopPath": [],
+        "verify": [],
         "aliases": {},
         "picker": [
           {

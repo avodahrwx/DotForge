@@ -63,8 +63,9 @@ Before registering a tool you already use, either move its old folder to the new
 | --- | --- | --- |
 | `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME`, `$XDG_BIN_HOME` | `Start-DFSession` | exports the folders for the session, and adds `$XDG_BIN_HOME` to the end of `PATH` |
 | Tool folders listed in each record's `xdg.dirs` | `Register-DFTool` | creates them if missing |
-| `$XDG_CONFIG_HOME\carapace\specs\scoop.yaml`, `mdv.yaml` | carapace companion | rewritten when DotForge's copy changes |
-| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | delta companion | rewritten when DotForge's copy changes |
+| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | `Install-DFTool`, carapace companion | rewritten when DotForge's copy changes |
+| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | `Install-DFTool`, delta companion | rewritten when DotForge's copy changes |
+| `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool`, btop setup | updated by `Install-DFTool` when DotForge's copy changes, unless you edited yours |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | fastfetch companion | only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | mdv setup | once per machine, only if missing |
 | `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Start-DFSession`, `Register-DFTool`, `Install-DFTool`, `Set-DFDesktopEnv` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, no setup runs, nothing is linked, and it's never overwritten |

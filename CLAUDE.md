@@ -280,7 +280,13 @@ Each `Tools/*.json` must have at minimum:
   does too; its folder list comes from role-block declarations (`navigation`: `directories`, `directoriesScored`, `enter`;
   `file-search`: `directoryScan`), read with `Get-DFRoleDeclaration`
   (`docs/superpowers/specs/2026-10-17-directory-jump-design.md`).
-- `setup` (optional): `seed` (destination → file under `Tools/`; a source may use `{theme}`) and `notes` (`{ text,
+- `verify` (optional): `[{ path, message, finish? }]`, paths that exist once the tool is usable (fnm's default Node);
+  `finish: { tool, source }` is what `Install-DFTool` offers to install when one is missing. Paths only, nothing runs.
+  A failing check makes the recorded state `needs-action`: the tool loads, and its status has `NeedsAction`. A load
+  tests only tools recorded so (`Private/DFToolCheck.ps1`, `Setup/DFSetupCheck.ps1`).
+- `setup` (optional): `seed` (destination → file under `Tools/`; a source may use `{theme}`), `deploy` (destination
+  → file or folder, for files that stay DotForge's: updated while unedited, tracked by hash; `${EXECUTABLE_DIR}` is the
+  program's folder; `Setup/DFSetupDeploy.ps1`) and `notes` (`{ text,
   ifFile?, unlessFile? }`, checked before seeding, printed once at the end of the load and kept in `Get-DFToolStatus`;
   a setup script adds one with `Add-DFToolSetupNote`), and `changes` (one text per thing the setup script
   changes, shown before it runs; `[]` for none; required with a script).

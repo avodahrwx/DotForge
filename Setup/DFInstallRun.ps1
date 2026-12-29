@@ -8,7 +8,7 @@ function Get-DFInstallRequest {
         The tools a call is about, and why each is wanted.
     .DESCRIPTION
         -Pending takes the installed tools in Tools, those they require, those
-        you installed by name and those that are partly set up. It leaves alone
+        you installed by name and those that are partly set up or need action. It leaves alone
         excluded tools and skipped ones, unless Skip came from your config and
         your config now says something else.
     .PARAMETER Mode
@@ -77,7 +77,7 @@ function Get-DFPendingCandidate {
     )
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
-    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -eq 'partial') { $tool } })
+    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'partial', 'needs-action') { $tool } })
     $records = [System.Collections.Generic.List[object]]::new()
     $wanted = @{}
     foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
@@ -153,10 +153,12 @@ function New-DFInstallRun {
         See Get-DFSetupDecision.
     .PARAMETER AskManager
         How to pick a manager for a source that has none: Default, Ask, or None to report it.
+    .PARAMETER AskFinish
+        Get-DFSetupCheck's Ask.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject: Install (New-DFInstallPlan's result); Decision (name -> Get-DFSetupDecision's result); Waiting (name -> what it waits for).
+        pscustomobject: Install (New-DFInstallPlan's result); Decision (name -> Get-DFSetupDecision's result); Waiting (name -> what it waits for); Check (Get-DFSetupCheck's results).
     #>
     [CmdletBinding()]
     param(
@@ -166,6 +168,7 @@ function New-DFInstallRun {
         [hashtable]$Via = @{},
         [hashtable]$Answer = @{},
         [ValidateSet('Default', 'Ask', 'None')][string]$AskManager = 'None',
+        [ValidateSet('Default', 'Ask', 'Later', 'None')][string]$AskFinish = 'None',
         [string]$ToolsPath
     )
     $decision = [ordered]@{}
@@ -176,13 +179,24 @@ function New-DFInstallRun {
         else { $install.Add($name) }
     }
     $choice = @{}
+    $check = $null
+    $Via = $Via.Clone()
     while ($true) {
         $plan = Resolve-DFInstallGap -Names $install.ToArray() -ToolDb $ToolDb -IsAvailable $IsAvailable -Via $Via -Choice $choice -AskManager $AskManager
         foreach ($item in $plan.Items) {
             if (-not $decision.Contains($item.Tool)) { $decision[$item.Tool] = Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -ToolsPath $ToolsPath }
         }
         $held = @($plan.Items | Where-Object { $decision[$_.Tool].Action -notin 'Go', 'Ready' } | ForEach-Object { $_.Tool })
-        if (-not $held) { break }
+        if (-not $held) {
+            if ($null -ne $check) { break }
+            # Asked once, when it's clear which tools go ahead. What fixes a check joins the plan, from the
+            # source the check names, even when you have that tool from elsewhere.
+            $check = @(Get-DFSetupCheck -Decision $decision -Install $plan -ToolDb $ToolDb -Ask $AskFinish)
+            $finish = @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool } | ForEach-Object Finish)
+            if (-not $finish) { break }
+            foreach ($item in $finish) { if (-not $install.Contains($item.tool)) { $install.Add($item.tool); $Via[$item.tool] = $item.source } }
+            continue
+        }
         $drop = [System.Collections.Generic.List[string]]::new([string[]]$held)
         do {
             $more = @($plan.Items | Where-Object { $_.Tool -notin $drop -and @($_.DependsOn | Where-Object { $_ -in $drop }).Count })
@@ -192,7 +206,9 @@ function New-DFInstallRun {
         # A manager picked for a source, and left alone after all, must not join the plan again.
         foreach ($source in @($choice.Keys)) { if ($choice[$source] -in $drop) { $choice.Remove($source) } }
     }
-    [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting }
+    # What would have fixed a check was itself left alone or can't be installed.
+    foreach ($item in @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool })) { $item.Included = $false; $item.Text = $item.Message }
+    [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting; Check = @($check) }
 }
 
 function Resolve-DFInstallGap {
@@ -251,6 +267,7 @@ function Write-DFInstallRun {
     # A tool on its install line with nothing else to change needs no second line.
     $plans = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and ($_.Tool -notin $installing -or $_.Plan.Steps.Count) } | ForEach-Object { $_.Plan })
     Write-DFToolSetupPlan -Plan $plans
+    foreach ($check in $Run.Check | Where-Object Text) { Write-Host "  $($check.Tool): $($check.Text)" -ForegroundColor Yellow }
     if (@($plans | ForEach-Object { $_.Steps } | Where-Object Action -in 'DesktopVariable', 'DesktopPath')) {
         Write-Host '  Desktop settings go to your Windows user environment. Programs that are already running see them after a restart.'
     }

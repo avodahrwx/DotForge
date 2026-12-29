@@ -237,6 +237,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     # Read directly: a function's return would unwrap a one-name list into a string.
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
+    $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
         foreach ($r in $roles.PSObject.Properties) {
@@ -297,6 +298,28 @@ function Get-DFDesktopPathSchemaError ([PSCustomObject]$Tool, $Entries) {
     }
 }
 
+function Get-DFVerifySchemaError ($Checks) {
+    <#
+    .SYNOPSIS
+        Schema errors in verify: a list of { path, message, finish? }, finish { tool, source }.
+    .PARAMETER Checks
+        The verify value.
+    .OUTPUTS
+        String. The error message, or nothing.
+    #>
+    $message = 'verify must be a list of { path, message, finish? } objects (strings; finish is { tool, source })'
+    if ($Checks -isnot [array]) { return $message }
+    foreach ($check in $Checks) {
+        if ($check -isnot [pscustomobject]) { return $message }
+        foreach ($field in 'path', 'message') { $v = $check.PSObject.Properties[$field]?.Value; if ($v -isnot [string] -or -not $v) { return $message } }
+        $finish = $check.PSObject.Properties['finish']?.Value
+        if ($null -eq $finish) { continue }
+        foreach ($field in 'tool', 'source') { $v = $finish.PSObject.Properties[$field]?.Value; if ($v -isnot [string] -or -not $v) { return $message } }
+    }
+    $relative = @($Checks.path | Where-Object { $_ -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE|CACHE)_HOME\}([\\/]|$)' -and -not [IO.Path]::IsPathFullyQualified($_) })
+    if ($relative) { 'verify path must start with ${XDG_CONFIG_HOME}, ${XDG_DATA_HOME}, ${XDG_STATE_HOME} or ${XDG_CACHE_HOME}, or be a full path: ' + ($relative -join ', ') }
+}
+
 function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -314,7 +337,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.notes and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.notes and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -323,6 +346,11 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
             'setup must be an object'
         } elseif ($null -ne $seed -and ($seed -isnot [pscustomobject] -or @($seed.PSObject.Properties | Where-Object { $_.Value -isnot [string] -or -not $_.Value }).Count)) {
             'setup.seed must map destination paths to files under Tools/'
+        }
+        $deploy = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deploy']?.Value }
+        if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
+                $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
+            'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
         }
         # Assigned directly: an if-statement's output would unroll a one-note array.
         $notes = $null
@@ -520,11 +548,11 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
-        setup  = 'seed', 'notes', 'changes'
+        setup  = 'seed', 'deploy', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'

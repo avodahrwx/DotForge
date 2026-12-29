@@ -54,6 +54,7 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | `installed, but '<exe>' isn't found yet: open a new shell` | the installer changed PATH in a way this shell can't pick up | Open a new shell. |
 | `skipped: <tool> failed` | an earlier stage failed, so tools that need it were not attempted | Fix the first failure (its output is in the summary) and run `Install-DFTool -Missing` again; installed tools aren't reinstalled. |
 | `<n> tools aren't fully set up, so they weren't loaded: <tool> (couldn't …)` | a setup step failed; the reason is in the message | Fix the cause, then run `Install-DFTool -Pending`: it continues from that step. |
+| `<n> tools are loaded but need action: <tool> (…)` or `NeedsAction: <tool> (…)` | the tool is set up, but something it needs is missing (fnm without a default Node version) | Run the command in the message, or `Install-DFTool -Pending`. The message goes away once the missing part exists. |
 | `NotSetUp: <tool> (…)` | the tool is installed, but a setup step failed | As above. Tools that need it were skipped; run `Install-DFTool` for them again afterwards. |
 | `Undecided: <tool> (it already has data in …)` | DotForge won't choose for you what happens to data you already have | Run `Install-DFTool <tool>` and answer, pass `-Existing`, or set `ExistingData`. See [the choices](configuration.md#deciding-with-install-dftool). |
 | `<tool> wasn't loaded: left alone, as you chose` | you answered `Skip` for it | `Install-DFTool <tool>` asks again. If your config says `Skip`, pass `-Existing`. |

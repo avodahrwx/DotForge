@@ -6,7 +6,7 @@
 function Invoke-DFToolSetupPlan {
     <#
     .SYNOPSIS
-        Sets one tool up as planned: places its data, copies its default config files, runs its setup script, then writes its desktop settings.
+        Sets one tool up as planned: places its data, copies DotForge's files and its default config files, runs its setup script, then writes its desktop settings.
     .DESCRIPTION
         Never throws. The first step that fails ends the run: the tool is
         recorded as partial with that step's name, and what worked is kept. A
@@ -43,6 +43,7 @@ function Invoke-DFToolSetupPlan {
     $wasReady = Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $Tool.name)
     try {
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
+        Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
         Set-DFSetupProgress -Name $Tool.name -State ready
@@ -118,13 +119,13 @@ function Test-DFSetupFinished {
 function Set-DFSetupProgress {
     <#
     .SYNOPSIS
-        Records a tool's state: ready, or partial with the step it stopped at.
+        Records a tool's state: ready, partial with the step it stopped at, or needs-action with what is missing.
     .PARAMETER Name
         The tool.
     .PARAMETER State
-        ready or partial.
+        ready, partial or needs-action.
     .PARAMETER Step
-        The step, for partial.
+        The step, for partial and needs-action.
     .PARAMETER Reason
         Why it stopped there. The default is what's true if the run never comes back.
     .OUTPUTS
@@ -134,7 +135,7 @@ function Set-DFSetupProgress {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('ready', 'partial')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('ready', 'partial', 'needs-action')][string]$State,
         [string]$Step,
         [string]$Reason = 'it was interrupted'
     )
@@ -142,7 +143,7 @@ function Set-DFSetupProgress {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
         $entry['state'] = $State
-        if ($State -eq 'partial') { $entry['problem'] = [ordered]@{ step = $Step; reason = $Reason } } else { $entry.Remove('problem') }
+        if ($State -ne 'ready') { $entry['problem'] = [ordered]@{ step = $Step; reason = $Reason } } else { $entry.Remove('problem') }
     }
 }
 
@@ -162,7 +163,7 @@ function Start-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady)
-    $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
+    $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
     $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path' }[$Step.Action]
     $Run.Step = "$verb $(Format-DFHomePath $Step.Path)$where"
     if (-not $KeepReady) { Set-DFSetupProgress -Name $Run.Tool -State partial -Step $Run.Step }

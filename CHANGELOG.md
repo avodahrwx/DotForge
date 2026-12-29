@@ -16,6 +16,11 @@ All notable changes to DotForge are documented here.
   - If a step fails, what worked is kept and the next run continues from there. Until then the tool isn't
     loaded, and each new shell names the step. `Get-DFToolStatus` shows it as `Partial`.
   - A tool you skip isn't loaded either, and shows as `Skipped`.
+  - When a tool needs one more thing before it works, you're asked whether to install that too: Node through
+    fnm, for an fnm with no default Node version. If it stays missing, the tool still loads, and new shells and
+    `Get-DFToolStatus` (`-NeedsAction` lists only those) say what to do until it's there.
+  - The files DotForge keeps up to date (carapace's completion specs, delta's and btop's themes) are part of
+    the plan, and are updated when DotForge's copy changes. `Install-DFTool` keeps a copy you edited.
   - The variables and `PATH` folders that desktop apps need are written to the Windows user environment as
     part of the setup, each listed in the plan first. A value you set yourself is kept, and one you removed
     isn't brought back. `DesktopConfig = $false` in your config turns this off. Loading a shell still never

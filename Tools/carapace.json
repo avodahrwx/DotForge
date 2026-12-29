@@ -17,6 +17,7 @@
     "compliance": "full",
     "method": "default"
   },
+  "setup": { "deploy": { "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs" } },
   "aliases": {},
   "picker": null
 }
