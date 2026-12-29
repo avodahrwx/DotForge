@@ -6,7 +6,7 @@
 **Goal:** one command takes a tool from any starting point to fully set up, shows everything it will
 change first, and asks once.
 
-**Status:** draft, S1 is decided; waiting for your answers to S2, S3 and S4. Nothing is built. Spec:
+**Status:** agreed 2026-12-28: S1 to S4 are decided. Nothing is built. Spec:
 `docs/superpowers/specs/2026-12-24-tool-setup-design.md`.
 
 ## What you'll notice
@@ -16,6 +16,8 @@ change first, and asks once.
 - The plan lists every change: packages, links, files, git config lines, desktop variables, Path entries.
 - `Install-DFTool -Pending` finishes every tool that isn't fully set up.
 - A tool you install by name stays, and loads in every shell, even if it isn't in `Tools`.
+- If a tool needs one more step before it's usable, `Install-DFTool` offers to do it. If it can't, the tool
+  still loads and is flagged `needs-action`.
 - Two new config keys: `ExistingData` and `DesktopConfig`.
 
 A run could look like this (the wording may change):
@@ -44,18 +46,18 @@ has little to do. That stops in slice 3. The old commands also stay until then.
 | What happens to a tool that isn't in `Tools`? | It's installed into its own default folders, then set up for the XDG folders in that shell only (S1) |
 | Does adding Python's `Scripts` folder fix T-92? | Not for uv's Python, which is what this PC has (S4) |
 
-S1 is already in the spec (D25 and D26). The spec changes for S2 and S4 once you answer.
+S1 is in the spec as D25 and D26, and S2 as D29.
 
 ## Decisions
 
-*Selected* is your decision. *Recommended* needs your answer. *Proposed* is my choice, and stands unless you object.
+*Selected* is your decision. *Proposed* is my choice, and stands unless you object.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
-| [S2](#s2-when-a-verify-check-fails) | When a `verify` check fails | **Recommended** | The tool is ready, with a note |
-| [S3](#s3-one-part-or-two) | One part or two | **Recommended** | Two |
-| [S4](#s4-pythons-scripts-folder-t-92) | Python's `Scripts` folder (T-92) | **Recommended** | Leave it out, solve it with T-97 |
 | [S1](#s1-a-tool-that-isnt-in-tools) | A tool that isn't in `Tools` | Selected (2026-12-26) | Set it up and load it in every shell |
+| [S2](#s2-when-a-verify-check-fails) | When a `verify` check fails | Selected (2026-12-28) | Finish it in the same run, else load and flag it |
+| [S3](#s3-one-delivery-or-two) | One delivery or two | Selected (2026-12-28) | Two |
+| [S4](#s4-pythons-scripts-folder-t-92) | Python's `Scripts` folder (T-92) | Selected (2026-12-28) | Leave it out, solve it with T-97 |
 | [S5](#s5-what-a-load-does-with-partial-and-skipped-tools) | What a load does with partial and skipped tools | Proposed | Doesn't load them, from now on |
 | [S6](#s6-what-enter-does-when-asked-about-existing-data) | What Enter does when asked about existing data | Proposed | Not now: nothing changes |
 | [S7](#s7-naming-a-tool-you-skipped) | Naming a tool you skipped | Proposed | Asks again |
@@ -64,46 +66,6 @@ S1 is already in the spec (D25 and D26). The spec changes for S2 and S4 once you
 | [S10](#s10-how--pending-finds-work) | How `-Pending` finds work | Proposed | It builds the same plan |
 | [S11](#s11-a-variable-the-installer-sets) | A variable the installer sets | Proposed | Look again after installing |
 | [S12](#s12-where-the-code-lives) | Where the code lives | Proposed | Its own folder, loaded on use |
-
-### Your answer needed
-
-#### S2. When a `verify` check fails
-
-The spec says the tool is then `partial` and isn't loaded. For fnm that's a trap: its check fails until
-a default Node exists, you install Node through fnm, and fnm wouldn't be loaded.
-
-| Option | Pros | Cons |
-|---|---|---|
-| **A. The tool is ready, with a note** (recommended) | You can use the tool to fix what's missing. The note says how | A tool can be loaded and not yet useful |
-| B. `partial`, as the spec says | "Ready" always means it works | fnm can't be used to install the Node it lacks |
-| C. Each check says whether it blocks | Covers both cases | One more thing for tool authors to get right, and no tool needs it today |
-
-**Why A:** a failed check means something is missing from the tool, not that DotForge's setup is
-unfinished. Steps 4 to 6 (Place, Configure, Desktop) still make a tool `partial` when they fail.
-
-#### S3. One part or two
-
-| Option | Pros | Cons |
-|---|---|---|
-| **A. Two parts, each merged on its own** (recommended) | Smaller changes to review and try. You could use the first while the second is built | Between them, desktop config still needs `Set-DFDesktopEnv` |
-| B. One part | The whole feature arrives at once | The largest change of T-91 in one piece, and a problem anywhere holds up all of it |
-
-**Why A:** the two halves barely depend on each other. Part 1 is existing data, installing, links, files
-and scripts. Part 2 is desktop config, the files DotForge deploys, and `verify`.
-
-#### S4. Python's `Scripts` folder (T-92)
-
-The spec has slice 2 add this folder to the Path. On this PC that wouldn't help. uv installed Python, and
-each Python version has its own `Scripts` folder, so no single entry stays right. Those Pythons are also
-marked as managed by uv, which tells `pip` to refuse to install into them.
-
-| Option | Pros | Cons |
-|---|---|---|
-| **A. Leave it out, and solve it with T-97** (recommended) | T-97 decides which Python you and DotForge's tools use, which is the real question | `pip` stays off the Path until then. `uv pip` and `uv tool install` work today |
-| B. Add the folder of the current version | `pip` is found | Wrong after the next Python version, and `pip install` would still refuse |
-| C. Add it only for Pythons not from uv | Helps those installs | The same version problem, and it doesn't help this PC |
-
-**Why A:** the Path entry treats the symptom. T-92 stays in `TODO.md` with these findings.
 
 ### Selected
 
@@ -126,6 +88,50 @@ it for your next PC.
 Slice 2 writes the mark and loads `manual` tools. Two parts of your model come with slice 3, because they
 change what a load does: a tool deleted from the config keeps loading, and `Sync-DFTool` matches a PC to
 the config.
+
+#### S2. When a `verify` check fails
+
+The spec said the tool is then `partial` and isn't loaded. For fnm that's a trap: its check fails until
+a default Node exists, you install Node through fnm, and fnm wouldn't be loaded. Your idea fixes it in
+two ways. The options and details are in the spec (D29 and "Setting a tool up").
+
+1. **Finish it in the same run.** The check can name what's missing. For fnm, `Install-DFTool` offers to
+   install Node through fnm, as part of the same plan. You can decline only that step.
+2. **Flag what's left.** If you decline, the step fails, or only you can do it, the tool is `needs-action`.
+
+| State | Meaning | Loaded | Shown |
+|---|---|---|---|
+| `ready` | Set up, and its checks pass | Yes | Nothing |
+| `needs-action` | DotForge's part is done, but a check fails | Yes | What to do |
+| `partial` | One of DotForge's steps failed | No | The failed step |
+| `skipped` | You told DotForge to leave it alone | No | Nothing at load |
+
+#### S3. One delivery or two
+
+The finished feature is the same either way. The question is whether you get it, and try it, in one go.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Two deliveries, each merged on its own** (selected) | The riskier half, which handles your existing data, gets its own trial. A problem is easier to find | Two rounds of trying it out |
+| B. One delivery | You try it once | It arrives later, and a problem in either half holds up everything |
+
+After part 1, `Install-DFTool` handles existing data, packages, links, config files, setup scripts and
+`-Pending`. Until part 2 you still run `Set-DFDesktopEnv` yourself, and there are no checks or
+`needs-action` state: fnm behaves as it does today. Part 2 adds all of that.
+
+#### S4. Python's `Scripts` folder (T-92)
+
+The spec has slice 2 add this folder to the Path. On this PC that wouldn't help. uv installed Python, and
+each Python version has its own `Scripts` folder, so no single entry stays right. Those Pythons are also
+marked as managed by uv, which tells `pip` to refuse to install into them.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Leave it out, and solve it with T-97** (selected) | T-97 decides which Python you and DotForge's tools use, which is the real question | `pip` stays off the Path until then. `uv pip` and `uv tool install` work today |
+| B. Add the folder of the current version | `pip` is found | Wrong after the next Python version, and `pip install` would still refuse |
+| C. Add it only for Pythons not from uv | Helps those installs | The same version problem, and it doesn't help this PC |
+
+**Why A:** the Path entry treats the symptom. T-92 stays in `TODO.md` with these findings.
 
 ### Proposed
 
@@ -217,13 +223,13 @@ them from there until slice 3 removes them.
 | `Setup/Get-DFToolSetupPlan.ps1` | Look: what one tool still needs, as a list of steps. Changes nothing |
 | `Setup/DFSetupChoice.ps1` | Choose: the config's intent, `-Existing`, or a question |
 | `Setup/Invoke-DFToolSetupPlan.ps1` | Place, Configure, Desktop: runs the steps and records each one |
-| `Setup/Test-DFToolVerify.ps1` | Verify (part 2) |
+| `Setup/Test-DFToolVerify.ps1` | Verify, and the `finish` step (part 2) |
 | `Setup/Write-DFToolSetupPlan.ps1` | prints the plan and the summary |
 | `Setup/DFDesktop*.ps1`, `Setup/DFSetAside.ps1` | moved from `Modules/DotForge.Helpers/Private/` |
 | `Public/Install-DFTool.ps1` | split into named steps; gains `-Pending` and `-Existing` |
 | `Private/Invoke-DFInstallPlan.ps1` | sets a stage's tools up before the next stage |
 | `Private/Get-DFInstallEnvironment.ps1` | uses the tool's choice, not its status in the session |
-| `Private/Invoke-DFSessionActivation.ps1` | leaves partial and skipped tools alone (S5), and loads `manual` tools (S1) |
+| `Private/Invoke-DFSessionActivation.ps1` | leaves partial and skipped tools alone (S5), loads `manual` tools (S1), and shows what `needs-action` tools need (S2) |
 | `Shared/DFMachineRecord*.ps1` | writes `state`, `requestedBy`, `source`, and the `deployed` artifact type |
 
 An entry written by slice 1 has no `state`. It counts as `ready` when its setup is finished.
@@ -244,11 +250,11 @@ An entry written by slice 1 has no `state`. It counts as `ready` when its setup 
 
 ### Task 1: Settle the design
 
-- [ ] Put your answers into this plan
+- [x] Put your answers into this plan
 - [x] Update the spec for S1 (D25 and D26)
-- [ ] Update the spec: S2 (D16 and step 7), S4 (T-92), and add T-92's findings to `TODO.md`
+- [x] Update the spec: S2 (D29 and step 7), S4 (T-92), and add T-92's findings to `TODO.md`
 - [ ] In an isolated folder, install fnm and then Node with the real commands. Check that a default
-  Node exists afterwards, which S2's note and S8 depend on
+  Node exists afterwards, which S2's `finish` step and S8 depend on
 - [ ] Check that `Get-DFTestModuleFile`, the bundle and the publish script handle a `Setup/` folder
 
 ### Part 1: existing data, installing and files
@@ -295,7 +301,11 @@ An entry written by slice 1 has no `state`. It counts as `ready` when its setup 
 
 - [ ] Declare the files DotForge deploys (carapace's specs, delta's and btop's themes) and record their hashes
 - [ ] Until slice 3, let the load keep refreshing carapace's and delta's copies as it does now
-- [ ] Add `verify` to the schema, with paths only; add fnm's check; run all checks at the end
+- [ ] Add `verify` to the schema, with paths only and an optional `finish`; add fnm's check; run all checks at the end
+- [ ] Offer the `finish` step before the plan is shown, and include it in the plan. Test it accepted, declined,
+  failing, and with no one to ask
+- [ ] Record `needs-action`, load those tools, and show the message at load and in `Get-DFToolStatus`. Test that
+  it goes away once the path exists, and that `-Pending` offers the step again
 
 #### Task 8: Finish
 

@@ -1,7 +1,7 @@
 # One setup step for every starting point (T-91)
 
 **Status:** design agreed 2026-12-26 (drafted 2026-12-24), slice 1 built. D25 and D26 were added the same
-day; D27 and D28 are new and open. Builds on the analysis
+day, and D29 on 2026-12-28; D27 and D28 are new and open. Builds on the analysis
 (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
 [Decisions](#decisions).
 
@@ -81,6 +81,7 @@ numbers stay the same.
 | [D13](#d13-the-command) | The command | Settled | `Install-DFTool` does it all |
 | [D23](#d23-tools-with-nothing-to-set-up) | Tools with nothing to set up | Settled (2026-12-26) | Always ready |
 | [D24](#d24-a-dotforge-update-that-adds-a-setup-step) | A DotForge update that adds a setup step | Settled (2026-12-26) | The tool stays ready |
+| [D29](#d29-when-a-verify-check-fails) | When a `verify` check fails | Settled (2026-12-28) | Finish it in the same run, else load and flag it |
 | [D28](#d28-the-command-that-matches-the-config) | The command that matches the config | Proposed | `Sync-DFTool` |
 | [D14](#d14-how-the-record-is-stored) | How the record is stored | Proposed | One file |
 | [D15](#d15-how-a-record-from-another-machine-is-recognized) | How a record from another machine is recognized | Proposed | Hash of the machine ID |
@@ -297,6 +298,22 @@ For example, a new version ships a default config file for a tool that is alread
 **Why A:** the tool is still in the complete state it was set up to. `Get-DFToolStatus` lists the new
 step.
 
+#### D29. When a `verify` check fails
+
+The package is installed and DotForge's own steps worked, but the tool isn't usable yet. fnm with no
+default Node is the known case. Your idea, 2026-12-28.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Finish it in the same run where DotForge can. Otherwise load the tool and flag it `needs-action`** (selected) | Usually no middle state. When there is one, it's visible, and you can use the tool to fix it | A fourth state, and a new field for tool authors |
+| B. Only finish it in the same run | No new state | Can't cover a step you decline, a download that fails, or a sign-in only you can do |
+| C. `partial`: don't load it | "Loaded" always means it works | fnm can't be used to install the Node it lacks |
+| D. `ready`, with a note | No new state | A failed check looks almost like success |
+
+**Why A:** the states then say who has to act. `partial` means one of DotForge's steps failed, so loading the
+tool could make it use the wrong folders. `needs-action` means the folders are right and something is
+missing from the tool itself.
+
 ### Proposed in this draft
 
 #### D28. The command that matches the config
@@ -436,7 +453,8 @@ version may add one (D24).
 - **`machine`** is a hash of the Windows `MachineGuid` (`/etc/machine-id` elsewhere). It changes when
   Windows is reinstalled, which a computer name doesn't. A record from another machine is set aside
   as `tools.<date>.json`, and every tool is then not set up here.
-- **`state`** is `ready`, `partial` with the step that failed, or `skipped`. A tool that needs setup and has
+- **`state`** is `ready`, `needs-action` with the check that failed (D29), `partial` with the step that
+  failed, or `skipped`. `ready` and `needs-action` tools are loaded. A tool that needs setup and has
   no entry isn't ready.
 - **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
   was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
@@ -461,7 +479,7 @@ version may add one (D24).
 | 4. Place | Create folders and links; set the variables | `partial` |
 | 5. Configure | Seeds, DotForge's deployed files, the setup script | `partial` |
 | 6. Desktop | The record's desktop variables and Path entries | `partial` |
-| 7. Verify | Run the tool record's `verify` checks | `partial` |
+| 7. Verify | Run the tool record's `verify` checks, after its `finish` step if it has one | `needs-action` |
 
 Look and Choose come **before** the install. Today the check runs after it, so an installer can
 fill the XDG folder while your old data exists, which creates the conflict.
@@ -473,10 +491,28 @@ the last step succeeds, the tool is loaded in the current shell too.
 installed with no default Node.
 
 ```json
-"verify": [{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "message": "fnm has no default Node version" }]
+"verify": [{
+  "path": "${XDG_DATA_HOME}/fnm/aliases/default",
+  "message": "fnm has no default Node version",
+  "finish": { "tool": "node", "source": "fnm" }
+}]
 ```
 
 It checks paths only. A tool that needs a command run to check it does so in its setup script.
+
+**Finishing (D29).** `finish` is optional and names a tool to install, and the source to install it from, when
+the check fails. Core reads both names from the record.
+
+- You're asked about it before the plan is shown, because it installs something you didn't name. If you
+  agree, it's part of the plan and the one confirmation, and is marked `dependency`.
+- `-UseDefaults` includes it. With no one to ask and no `-UseDefaults`, it's left out.
+- If you decline, if it fails, or if the check has no `finish`, the tool becomes `needs-action`. The
+  summary, `Get-DFToolStatus` and the load show the check's message.
+- `Install-DFTool -Pending` offers it again.
+- A load tests the paths of `needs-action` tools only, and stops showing the message once they exist. It
+  doesn't write the record: the next `Install-DFTool` run that checks the tool marks it `ready`.
+- `Get-DFToolStatus` and `-Pending` test every tool's checks, so they also notice a tool that stopped
+  working later.
 
 ### The choice for existing data
 
@@ -514,7 +550,7 @@ Intent lives in the config, so it travels with your dotfiles:
 |---|---|
 | `Install-DFTool <name>` | installs if missing, then sets up. A tool that isn't in `Tools` is marked `manual` and loads in every shell. For a tool that is ready, says so |
 | `Install-DFTool -Missing` | as today, plus setup |
-| `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready, and new steps for ready ones (D24) |
+| `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready (`needs-action` included), and new steps for ready ones (D24) |
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
 | `Sync-DFTool` | makes this PC match the config (D28) |
 | `Repair-DFTool [<name>]` | re-verifies now, with the code a load runs after an update |
@@ -530,7 +566,7 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
 
 1. Read the config and `tools.json`. The tools to load are those in the record, whether or not `Tools` still
    names them, minus `ExcludeTools`. Other settings, such as themes, still come from the config.
-2. For a `ready` tool: set its variables from `locations`, then its aliases, functions, theme and
+2. For a `ready` or `needs-action` tool: set its variables from `locations`, then its aliases, functions, theme and
    completions, and run its companion.
 3. For a tool in `Tools` with nothing to set up: the same, with no entry needed first (D23, D27). Which tools these are is
    worked out when the tool registry is built, not at load.
@@ -538,7 +574,7 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
    message names the one to set up.
 5. Compare each tool's executable with the record. On a difference, repair that tool (below).
 6. Print one line when installed tools aren't ready: `3 tools aren't set up and weren't loaded: a, b, c.
-   Run Install-DFTool -Pending.`
+   Run Install-DFTool -Pending.` A `needs-action` tool gets its own line with the check's message.
 
 Removed from the load: ownership probes, links, seeds, setup scripts, `xdg.dirs`, deployed files, and
 the registry reads for desktop notes (those move to `Get-DFToolStatus`).
@@ -617,7 +653,9 @@ merge if it's slower.
   with your variable, both places full, leftovers, restored record from another machine. Each must
   end `ready` with the same locations, or in the recorded choice.
 - **Every step fails once:** the record says `partial`, the tool isn't loaded, and a second run finishes it.
-- **A tool that isn't ready leaves no trace in the shell:** no alias, function, variable, completion or
+- **A failed check:** the tool is `needs-action` and loaded, and the message goes away once the path
+  exists. Test it with the `finish` step accepted, declined and failing.
+- **A tool that isn't loaded leaves no trace in the shell:** no alias, function, variable, completion or
   role.
 - **Migration:** a machine set up by today's version loads the same tools before and after.
 - **Nothing is written during a load** beyond the exceptions in Goals: hash the sentinel folders
@@ -633,7 +671,7 @@ Each slice is releasable alone.
 | Slice | Contents | Breaking |
 |---|---|---|
 | 1 | `tools.json`: read, write, migrate; typed artifacts. Today's code uses it in place of the three files | no |
-| 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` and desktop config; `requestedBy`, with `manual` tools loading in every shell | no |
+| 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` with `needs-action`, and desktop config; `requestedBy`, with `manual` tools loading in every shell. Delivered in two parts | no |
 | 3 | The lighter load, driven by the record (D26); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go | **yes** |
 | 4 | Updates: detection, `Repair-DFTool`, pickers | no |
 | 5 | Relocate | no |
@@ -641,4 +679,5 @@ Each slice is releasable alone.
 Slice 3 must follow slice 2: until setup is explicit and covers existing data, a lighter load would
 leave tools unloaded with no way to finish.
 
-T-92 (Python's Scripts folder) becomes a `desktopPath` and `verify` entry in slice 2.
+T-92 (Python's Scripts folder) isn't part of this work. It's solved with T-97, which decides which Python
+you and DotForge's tools use (2026-12-28).
