@@ -90,6 +90,25 @@ function Set-DFEnv {
     if ($state.Kept[$Tool]) { $state.Kept[$Tool].Remove($Name) }
 }
 
+function Test-DFEnvSetOutside {
+    <#
+    .SYNOPSIS
+        Whether a location variable points somewhere of the user's own: set outside DotForge, to another place than DotForge's.
+    .PARAMETER Name
+        The variable. A path template (a key that names no variable) is never set.
+    .PARAMETER Value
+        The path DotForge would set.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string]$Value)
+    if ($Name.StartsWith('${')) { return $false }
+    $current = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    [bool]$current -and (Get-DFEnvState).Written[$Name] -cne $current -and (ConvertTo-DFPath $current) -ne (ConvertTo-DFPath $Value)
+}
+
 function Get-DFEnvKeptNote {
     <#
     .SYNOPSIS

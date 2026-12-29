@@ -52,7 +52,8 @@ function Get-DFToolSetupPlan {
 
     $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $plan.Steps = [object[]]@(@($place.Steps) + @($configure.Steps) | Where-Object { $_ })
-    $plan.Unrecorded = $place.Unrecorded -or $configure.Unrecorded
+    # Partial with no steps left: it stopped after the last one, before it could be recorded as ready.
+    $plan.Unrecorded = $place.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'partial'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }
@@ -136,6 +137,26 @@ function Get-DFSetupPlacement {
     $place
 }
 
+function Get-DFSetupScriptPath {
+    <#
+    .SYNOPSIS
+        A tool's setup script, or nothing when it has none.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
+    $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
+    if (-not $folder) { return }
+    $path = Join-Path $folder "$($Tool.name).setup.ps1"
+    if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+}
+
 function Get-DFSetupConfiguration {
     <#
     .SYNOPSIS
@@ -172,14 +193,12 @@ function Get-DFSetupConfiguration {
         if ($path -in $recorded -or (Test-DFPathInLink -Path $path -Links $Links) -or (Test-Path -LiteralPath $path)) { continue }
         $steps.Add((New-DFSetupStep -Action Seed -Path $path))
     }
-    $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
-    $script = if ($folder) { Join-Path $folder "$($Tool.name).setup.ps1" }
-    $hasScript = $script -and (Test-Path -LiteralPath $script -PathType Leaf)
+    $script = Get-DFSetupScriptPath -Tool $Tool -ToolsPath $ToolsPath
     $notes = @(if ($Tool.setup) { $Tool.setup.notes | Where-Object { $_ } })
     if (-not $Entry['setupAt']) {
         $changes = if ($Tool.setup -and $null -ne $Tool.setup.changes) { @($Tool.setup.changes) } else { @("runs its setup script, $script") }
-        if ($hasScript -and $changes.Count) { $steps.Add((New-DFSetupStep -Action SetupScript -Path $script -Text $changes)) }
-        $result.Unrecorded = $hasScript -or $seeds.Count -or $notes.Count
+        if ($script -and $changes.Count) { $steps.Add((New-DFSetupStep -Action SetupScript -Path $script -Text $changes)) }
+        $result.Unrecorded = [bool]$script -or $seeds.Count -or $notes.Count
     }
     $result.Steps = $steps.ToArray()
     $result

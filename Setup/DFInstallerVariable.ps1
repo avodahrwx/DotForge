@@ -1,0 +1,100 @@
+#Requires -Version 7.2
+
+# Some packages set the tool's own location variable (scoop's fnm sets FNM_DIR). DotForge then follows
+# that location: the variable reaches every new shell, whatever DotForge does.
+
+function Get-DFInstallerVariable {
+    <#
+    .SYNOPSIS
+        The values your user environment holds for a tool's location variables, to compare before and after an install.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.Collections.Hashtable: variable -> value, only for those that are set.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $values = @{}
+    foreach ($item in @(Get-DFToolRelocation -Tool $Tool)) {
+        if ($item.Key -cmatch '^\$\{') { continue }
+        $value = Get-DFDesktopEnvValue -Name $item.Key
+        if ($value) { $values[$item.Key] = [Environment]::ExpandEnvironmentVariables($value) }
+    }
+    $values
+}
+
+function Update-DFSetupForInstaller {
+    <#
+    .SYNOPSIS
+        A tool's plan after its install: the same, or one that follows a location its installer set.
+    .DESCRIPTION
+        When the install changed one of the tool's location variables, this
+        shell gets the new value and the plan is made again with Follow. If the
+        XDG location holds data too, the plan comes back with the question
+        open: your data is never set aside for an installer.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Setup
+        Plan and ChosenBy, as planned before the install.
+    .PARAMETER Before
+        Get-DFInstallerVariable's result from before the install.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        pscustomobject: Plan, ChosenBy.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only this session, after an install.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][pscustomobject]$Setup,
+        [Parameter(Mandatory)][hashtable]$Before,
+        [string]$ToolsPath
+    )
+    $after = Get-DFInstallerVariable -Tool $Tool
+    $targets = @{}
+    foreach ($item in @(Get-DFToolRelocation -Tool $Tool)) { $targets[$item.Key] = $item.Target }
+    $set = @($after.Keys | Where-Object { $after[$_] -ne $Before[$_] -and (ConvertTo-DFPath $after[$_]) -ne $targets[$_] })
+    # A choice already recorded, or existing data already followed, stands.
+    if (-not $set -or $Setup.Plan.Links.Count -or (Get-DFEntryOwnership -Entry (Get-DFSetupEntry -Name $Tool.name))) { return $Setup }
+    foreach ($name in $set) {
+        [Environment]::SetEnvironmentVariable($name, $after[$name], 'Process')
+        # No longer a value DotForge wrote, so it's treated as one set outside it.
+        (Get-DFEnvState).Written.Remove($name)
+    }
+    $plan = Get-DFToolSetupPlan -Tool $Tool -ToolsPath $ToolsPath
+    if ($plan.Question.Count -and -not @($plan.Question | Where-Object TargetHasContent)) {
+        $plan = Get-DFToolSetupPlan -Tool $Tool -Choice Follow -ToolsPath $ToolsPath
+    }
+    [pscustomobject]@{ Plan = $plan; ChosenBy = 'default' }
+}
+
+function Invoke-DFInstalledToolSetup {
+    <#
+    .SYNOPSIS
+        Sets up a tool that was just installed, and says why when it can't.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Setup
+        Plan and ChosenBy, as planned before the install.
+    .PARAMETER Before
+        Get-DFInstallerVariable's result from before the install.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        System.String: why it isn't set up; nothing when it is.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][pscustomobject]$Setup,
+        [Parameter(Mandatory)][hashtable]$Before,
+        [string]$ToolsPath
+    )
+    $current = Update-DFSetupForInstaller -Tool $Tool -Setup $Setup -Before $Before -ToolsPath $ToolsPath
+    $run = Invoke-DFToolSetupPlan -Tool $Tool -Plan $current.Plan -ChosenBy $current.ChosenBy -ToolsPath $ToolsPath
+    if ($run.State -eq 'ready' -and -not $run.Reason) { return }
+    if ($run.Step) { "couldn't $($run.Step): $($run.Reason)" } else { $run.Reason }
+}

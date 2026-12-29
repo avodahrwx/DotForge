@@ -21,8 +21,10 @@ function Invoke-DFInstallPlan {
           - PATH is merged from the registry;
           - managers with installs.reactivate that installed something are
             re-activated (Register-DFTool -Name), so new runtimes reach PATH;
-          - each tool is re-checked with no cached answer.
-        A tool whose dependency failed or was skipped is skipped, naming it.
+          - each tool is re-checked with no cached answer;
+          - each installed tool in -Setup is set up, so the next stage's
+            commands find it in its place.
+        A tool whose dependency failed, was skipped or couldn't be set up is skipped, naming it.
     .PARAMETER Plan
         From New-DFInstallPlan.
     .PARAMETER ToolDb
@@ -31,8 +33,11 @@ function Invoke-DFInstallPlan {
         { param($record) } -> whether that tool is installed now.
     .PARAMETER ToolsPath
         Tools folder for re-activation. Default: the module's Tools/.
+    .PARAMETER Setup
+        Tools to set up once installed: name -> an object with Plan (a
+        Get-DFToolSetupPlan result) and ChosenBy. Needs the Setup/ files loaded.
     .OUTPUTS
-        PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound), Detail.
+        PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound, NotSetUp), Detail.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
@@ -40,7 +45,8 @@ function Invoke-DFInstallPlan {
         [Parameter(Mandatory)][pscustomobject]$Plan,
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
-        [string]$ToolsPath
+        [string]$ToolsPath,
+        [hashtable]$Setup = @{}
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $result = [ordered]@{}
@@ -48,17 +54,20 @@ function Invoke-DFInstallPlan {
     $badDep = {
         param($item)
         foreach ($d in $item.DependsOn) {
-            if ($result.Contains($d) -and $result[$d].Result -in 'Failed', 'Skipped', 'NotFound') { return $d }
+            if ($result.Contains($d) -and $result[$d].Result -in 'Failed', 'Skipped', 'NotFound', 'NotSetUp') { return $d }
         }
     }
     $skipFor = {
         param($d)
-        $why = @{ Failed = 'failed'; Skipped = 'was skipped'; NotFound = "isn't found yet" }[$result[$d].Result]
+        $why = @{ Failed = 'failed'; Skipped = 'was skipped'; NotFound = "isn't found yet"; NotSetUp = "isn't set up" }[$result[$d].Result]
         "skipped: $d $why"
     }
 
     foreach ($stage in $Plan.Stages) {
         $reactivate = [System.Collections.Generic.List[string]]::new()
+        $toSetUp = @(@($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided) | Where-Object { $_ -and $Setup.ContainsKey($_.Tool) } | ForEach-Object { $_.Tool })
+        $before = @{}
+        foreach ($name in $toSetUp) { $before[$name] = Get-DFInstallerVariable -Tool $ToolDb[$name] }
         foreach ($batch in $stage.Batches) {
             $m = $batch.Manager
             $blk = $batch.Block
@@ -69,7 +78,7 @@ function Invoke-DFInstallPlan {
             if (-not $ready) { continue }
             # Feeds first, each once, and only those the manager doesn't list yet.
             if ($blk.feeds) {
-                $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb
+                $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb -Setup $Setup
                 $feeds = @($ready | Where-Object { $_.Ref.Feed } | ForEach-Object { $_.Ref.Feed } | Sort-Object name -Unique)
                 if ($feeds) {
                     $listed = (Invoke-DFManagerCommand -Operation install -Manager $m -Argv (Expand-DFInstallArgv -Template $blk.feeds.list -Values @{}) -Environment $feedEnvironment).Output
@@ -87,7 +96,7 @@ function Invoke-DFInstallPlan {
             }
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
-            $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb
+            $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
@@ -113,6 +122,11 @@ function Invoke-DFInstallPlan {
             if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
+        }
+        foreach ($name in $toSetUp) {
+            if ($result[$name].Result -ne 'Installed') { continue }
+            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] @pathArgs
+            if ($why) { & $set $name 'NotSetUp' "installed, but not set up: $why" }
         }
     }
     @($result.Values)

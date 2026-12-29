@@ -290,10 +290,20 @@ settles three; zoxide and claude-code stay open because both places hold data.
 
 #### Task 4: Running it
 
-- [ ] Run Place and Configure, recording each step; a failure records `partial` with the step's name
-- [ ] Set tools up between install stages, with their variables set for the manager's command
-- [ ] Look for variables the installer set (S11)
-- [ ] Test each step failing once: a second run finishes the job
+- [x] Run Place and Configure, recording each step; a failure records `partial` with the step's name
+- [x] Set tools up between install stages, with their variables set for the manager's command
+- [x] Look for variables the installer set (S11)
+- [x] Test each step failing once: a second run finishes the job
+
+Result (2026-12-28): each kind of step was made to fail once, and a second run finished the job. This PC's tool list
+was set up in a sandbox with its own home, AppData, XDG and git config: 28 tools had something to do, all ended ready, and the
+second plan was empty. Two setup scripts were left out (inshellisense, claude-code). Nothing real changed.
+
+- A tool that was already set up stays `ready` when a step a newer DotForge added fails. `-Pending` offers it again.
+- When an installer sets the tool's variable but the XDG folder holds data too, the tool is left with an open question.
+- A tool that is installed but can't be set up is reported as `NotSetUp`, and the tools that need it are skipped.
+- A package manager's command now keeps a location variable you set yourself, instead of getting DotForge's.
+- Task 5 must print the new results in the summary, and clear a removed tool's state in `Remove-DFTool`.
 
 #### Task 5: The command and the load
 

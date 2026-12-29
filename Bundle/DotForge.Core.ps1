@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: b8d5e00077d3f946c32b14fb0f5f5486026c8f83b8081a87a0478f9db5057d46
+# sources-sha256: 7cdaaf77e7692ad86c92e737567ac9ca01e529b018b346349c943ee01750a49a
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1622,10 +1622,12 @@ function Set-DFEntryOwnership {
     [CmdletBinding()]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowNull()][pscustomobject]$Ownership)
     if (-not $Ownership) {
-        foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $Entry.Remove($field) }
+        foreach ($field in 'choice', 'chosenBy', 'chosenAt', 'state', 'problem') { $Entry.Remove($field) }
         Set-DFMachineRecordArtifact -Entry $Entry -Group Link
         return
     }
+    # A tool you told DotForge to skip, now handled after all.
+    if ($Entry['state'] -eq 'skipped') { $Entry.Remove('state') }
     # Older versions also wrote how 'move' and 'adopt': both ended in the XDG folders, like 'clean'.
     $Entry['choice'] = if ($Ownership.PSObject.Properties['how']?.Value -eq 'linked') { 'Follow' } else { 'Fresh' }
     if (-not $Entry['chosenBy']) { $Entry['chosenBy'] = 'default' }
@@ -1639,7 +1641,7 @@ function Set-DFEntryOwnership {
 function Get-DFEntryOwnership {
     <#
     .SYNOPSIS
-        An entry's ownership object: since, how (clean or linked) and, when linked, links. Nothing when it has no choice.
+        An entry's ownership object: since, how (clean or linked) and, when linked, links. Nothing when it has no choice, or the choice was to skip the tool.
     .PARAMETER Entry
         The tool's entry.
     .OUTPUTS
@@ -1647,7 +1649,7 @@ function Get-DFEntryOwnership {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
-    if (-not $Entry['choice']) { return }
+    if (-not $Entry['choice'] -or $Entry['choice'] -eq 'Skip') { return }
     if ($Entry['choice'] -ne 'Follow') { return [pscustomobject]@{ since = $Entry['chosenAt']; how = 'clean' } }
     $links = @(foreach ($artifact in @($Entry['artifacts'])) {
         if ($artifact -and $artifact['type'] -eq 'link') {
@@ -6461,12 +6463,13 @@ function Get-DFInstallEnvironment {
             chain (cargo -> rustup). Only tool references are followed: a
             role: requirement orders, it never names one tool. A name with no
             record is skipped.
-        Only tools this session requested count, Active or Missing (not yet
-        installed): those are the ones whose variables a session sets. A tool
-        in Conflict keeps its data where the user has it, and one the session
-        didn't request isn't relocated, so a cargo whose rustup lives in
-        ~\.rustup isn't pointed at an empty folder. Without a session nothing
-        is set. Only records whose xdg.method is env count, as at registration
+        Only tools DotForge points at the XDG folders count: those in -Setup,
+        those whose choice the machine record holds, and those this session
+        requested, Active or Missing (not yet installed). A tool
+        in Conflict or skipped keeps its data where the user has it, and one
+        nobody requested isn't relocated, so a cargo whose rustup lives in
+        ~\.rustup isn't pointed at an empty folder. A variable set
+        outside DotForge to another place is left as it is. Only records whose xdg.method is env count, as at registration
         (Set-DFToolXdgConfig), and only xdg.vars: the env map holds flags and
         themes, which an installer doesn't need. When two sources name the
         same variable with different values, the later one wins (the manager
@@ -6478,6 +6481,9 @@ function Get-DFInstallEnvironment {
         The manager's tool record.
     .PARAMETER ToolDb
         Name -> tool record, for the manager's requires chain.
+    .PARAMETER Setup
+        The tools this run sets up: name -> an object whose Plan is a
+        Get-DFToolSetupPlan result. Its links decide which variables stay unset.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary: variable -> expanded value.
     #>
@@ -6486,7 +6492,8 @@ function Get-DFInstallEnvironment {
     param(
         [AllowEmptyCollection()][pscustomobject[]]$Tool = @(),
         [Parameter(Mandatory)][pscustomobject]$Manager,
-        [Parameter(Mandatory)][hashtable]$ToolDb
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [hashtable]$Setup = @{}
     )
     $sources = [System.Collections.Generic.List[pscustomobject]]::new()
     foreach ($record in $Tool) { if ($record) { $sources.Add($record) } }
@@ -6509,15 +6516,14 @@ function Get-DFInstallEnvironment {
 
     $environment = [ordered]@{}
     $from = @{}
-    $status = $script:DFSessionStatus
     foreach ($source in $sources) {
         if ($source.xdg.method -ne 'env') { continue }
-        if (-not ($status -and $status.Contains($source.name) -and $status[$source.name].State -in 'Active', 'Missing')) { continue }
-        # A variable whose location is linked to existing data stays unset, as in the session.
-        $linked = Get-DFToolLinkedVar -Name $source.name
+        $placement = Get-DFInstallPlacement -Name $source.name -Setup $Setup
+        if (-not $placement.Relocated) { continue }
         foreach ($var in @($source.xdg.vars?.PSObject.Properties)) {
-            if (-not $var -or $var.Name -in $linked) { continue }
+            if (-not $var -or $var.Name -in $placement.Linked) { continue }
             $value = Expand-DFXdgPath $var.Value
+            if (Test-DFEnvSetOutside -Name $var.Name -Value $value) { continue }
             if ($environment.Contains($var.Name) -and $environment[$var.Name] -ne $value) {
                 Write-Verbose "DotForge: $($var.Name) from $($source.name) ($value) replaces the one from $($from[$var.Name]) ($($environment[$var.Name])) for this command."
             }
@@ -6526,6 +6532,36 @@ function Get-DFInstallEnvironment {
         }
     }
     $environment
+}
+
+function Get-DFInstallPlacement {
+    <#
+    .SYNOPSIS
+        Whether DotForge points a tool at the XDG folders, and which of its variables stay unset because their location links to existing data.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Setup
+        Get-DFInstallEnvironment's Setup.
+    .OUTPUTS
+        pscustomobject: Relocated, Linked (variable names).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [hashtable]$Setup = @{})
+    $links = @()
+    $relocated = $true
+    $tools = (Get-DFMachineRecordState).Tools
+    $entry = if ($tools -and $tools.ContainsKey($Name)) { $tools[$Name] }
+    $owned = if ($entry) { Get-DFEntryOwnership -Entry $entry }
+    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) }
+    elseif ($entry -and $entry['state'] -eq 'skipped') { $relocated = $false }
+    elseif ($owned) { if ($owned.how -eq 'linked') { $links = @($owned.links) } }
+    else {
+        $status = $script:DFSessionStatus
+        $relocated = [bool]($status -and $status.Contains($Name) -and $status[$Name].State -in 'Active', 'Missing')
+    }
+    # The session's own links too: one that couldn't be recorded still keeps its variable unset.
+    $linked = @(@($links | ForEach-Object { $_.key }) + @(Get-DFToolLinkedVar -Name $Name) | Where-Object { $_ })
+    [pscustomobject]@{ Relocated = $relocated; Linked = [string[]]$linked }
 }
 
 # ---- Private/Get-DFModuleManifest.ps1
@@ -7880,8 +7916,10 @@ function Invoke-DFInstallPlan {
           - PATH is merged from the registry;
           - managers with installs.reactivate that installed something are
             re-activated (Register-DFTool -Name), so new runtimes reach PATH;
-          - each tool is re-checked with no cached answer.
-        A tool whose dependency failed or was skipped is skipped, naming it.
+          - each tool is re-checked with no cached answer;
+          - each installed tool in -Setup is set up, so the next stage's
+            commands find it in its place.
+        A tool whose dependency failed, was skipped or couldn't be set up is skipped, naming it.
     .PARAMETER Plan
         From New-DFInstallPlan.
     .PARAMETER ToolDb
@@ -7890,8 +7928,11 @@ function Invoke-DFInstallPlan {
         { param($record) } -> whether that tool is installed now.
     .PARAMETER ToolsPath
         Tools folder for re-activation. Default: the module's Tools/.
+    .PARAMETER Setup
+        Tools to set up once installed: name -> an object with Plan (a
+        Get-DFToolSetupPlan result) and ChosenBy. Needs the Setup/ files loaded.
     .OUTPUTS
-        PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound), Detail.
+        PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound, NotSetUp), Detail.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
@@ -7899,7 +7940,8 @@ function Invoke-DFInstallPlan {
         [Parameter(Mandatory)][pscustomobject]$Plan,
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
-        [string]$ToolsPath
+        [string]$ToolsPath,
+        [hashtable]$Setup = @{}
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $result = [ordered]@{}
@@ -7907,17 +7949,20 @@ function Invoke-DFInstallPlan {
     $badDep = {
         param($item)
         foreach ($d in $item.DependsOn) {
-            if ($result.Contains($d) -and $result[$d].Result -in 'Failed', 'Skipped', 'NotFound') { return $d }
+            if ($result.Contains($d) -and $result[$d].Result -in 'Failed', 'Skipped', 'NotFound', 'NotSetUp') { return $d }
         }
     }
     $skipFor = {
         param($d)
-        $why = @{ Failed = 'failed'; Skipped = 'was skipped'; NotFound = "isn't found yet" }[$result[$d].Result]
+        $why = @{ Failed = 'failed'; Skipped = 'was skipped'; NotFound = "isn't found yet"; NotSetUp = "isn't set up" }[$result[$d].Result]
         "skipped: $d $why"
     }
 
     foreach ($stage in $Plan.Stages) {
         $reactivate = [System.Collections.Generic.List[string]]::new()
+        $toSetUp = @(@($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided) | Where-Object { $_ -and $Setup.ContainsKey($_.Tool) } | ForEach-Object { $_.Tool })
+        $before = @{}
+        foreach ($name in $toSetUp) { $before[$name] = Get-DFInstallerVariable -Tool $ToolDb[$name] }
         foreach ($batch in $stage.Batches) {
             $m = $batch.Manager
             $blk = $batch.Block
@@ -7928,7 +7973,7 @@ function Invoke-DFInstallPlan {
             if (-not $ready) { continue }
             # Feeds first, each once, and only those the manager doesn't list yet.
             if ($blk.feeds) {
-                $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb
+                $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb -Setup $Setup
                 $feeds = @($ready | Where-Object { $_.Ref.Feed } | ForEach-Object { $_.Ref.Feed } | Sort-Object name -Unique)
                 if ($feeds) {
                     $listed = (Invoke-DFManagerCommand -Operation install -Manager $m -Argv (Expand-DFInstallArgv -Template $blk.feeds.list -Values @{}) -Environment $feedEnvironment).Output
@@ -7946,7 +7991,7 @@ function Invoke-DFInstallPlan {
             }
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
-            $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb
+            $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
@@ -7972,6 +8017,11 @@ function Invoke-DFInstallPlan {
             if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
+        }
+        foreach ($name in $toSetUp) {
+            if ($result[$name].Result -ne 'Installed') { continue }
+            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] @pathArgs
+            if ($why) { & $set $name 'NotSetUp' "installed, but not set up: $why" }
         }
     }
     @($result.Values)
@@ -10116,6 +10166,10 @@ function Invoke-DFToolSeed {
     .PARAMETER ToolsPath
         The folder the seed sources are relative to, for a record with no folder
         of its own; a loaded record's seeds are next to its JSON.
+    .PARAMETER Only
+        Copy only the files with these destinations.
+    .PARAMETER Skip
+        Leave out the files with these destinations.
     .OUTPUTS
         System.Collections.Hashtable. One setup action per seed: type
         'seedConfig', path, and created ($false when an existing file was kept).
@@ -10124,13 +10178,16 @@ function Invoke-DFToolSeed {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
-        [Parameter(Mandatory)][string]$ToolsPath
+        [Parameter(Mandatory)][string]$ToolsPath,
+        [AllowEmptyCollection()][string[]]$Only = @(),
+        [AllowEmptyCollection()][string[]]$Skip = @()
     )
     $seed = $Tool.PSObject.Properties['setup']?.Value?.seed
     if (-not $seed) { return }
     $ToolsPath = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
     foreach ($s in $seed.PSObject.Properties) {
         $dest = ConvertTo-DFPath (Expand-DFXdgPath $s.Name)
+        if (($Only.Count -and $dest -notin $Only) -or $dest -in $Skip) { continue }
         # A linked location is the user's existing data: never seed into it.
         if (Test-DFInLinkedPath -Name $Tool.name -Path $dest) { continue }
         $source = [string]$s.Value
@@ -11917,6 +11974,25 @@ function Set-DFEnv {
     [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
     $state.Written[$Name] = $Value
     if ($state.Kept[$Tool]) { $state.Kept[$Tool].Remove($Name) }
+}
+
+function Test-DFEnvSetOutside {
+    <#
+    .SYNOPSIS
+        Whether a location variable points somewhere of the user's own: set outside DotForge, to another place than DotForge's.
+    .PARAMETER Name
+        The variable. A path template (a key that names no variable) is never set.
+    .PARAMETER Value
+        The path DotForge would set.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string]$Value)
+    if ($Name.StartsWith('${')) { return $false }
+    $current = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    [bool]$current -and (Get-DFEnvState).Written[$Name] -cne $current -and (ConvertTo-DFPath $current) -ne (ConvertTo-DFPath $Value)
 }
 
 function Get-DFEnvKeptNote {

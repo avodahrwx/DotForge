@@ -18,6 +18,10 @@ function Invoke-DFToolSeed {
     .PARAMETER ToolsPath
         The folder the seed sources are relative to, for a record with no folder
         of its own; a loaded record's seeds are next to its JSON.
+    .PARAMETER Only
+        Copy only the files with these destinations.
+    .PARAMETER Skip
+        Leave out the files with these destinations.
     .OUTPUTS
         System.Collections.Hashtable. One setup action per seed: type
         'seedConfig', path, and created ($false when an existing file was kept).
@@ -26,13 +30,16 @@ function Invoke-DFToolSeed {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
-        [Parameter(Mandatory)][string]$ToolsPath
+        [Parameter(Mandatory)][string]$ToolsPath,
+        [AllowEmptyCollection()][string[]]$Only = @(),
+        [AllowEmptyCollection()][string[]]$Skip = @()
     )
     $seed = $Tool.PSObject.Properties['setup']?.Value?.seed
     if (-not $seed) { return }
     $ToolsPath = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
     foreach ($s in $seed.PSObject.Properties) {
         $dest = ConvertTo-DFPath (Expand-DFXdgPath $s.Name)
+        if (($Only.Count -and $dest -notin $Only) -or $dest -in $Skip) { continue }
         # A linked location is the user's existing data: never seed into it.
         if (Test-DFInLinkedPath -Name $Tool.name -Path $dest) { continue }
         $source = [string]$s.Value

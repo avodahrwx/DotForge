@@ -14,12 +14,13 @@ function Get-DFInstallEnvironment {
             chain (cargo -> rustup). Only tool references are followed: a
             role: requirement orders, it never names one tool. A name with no
             record is skipped.
-        Only tools this session requested count, Active or Missing (not yet
-        installed): those are the ones whose variables a session sets. A tool
-        in Conflict keeps its data where the user has it, and one the session
-        didn't request isn't relocated, so a cargo whose rustup lives in
-        ~\.rustup isn't pointed at an empty folder. Without a session nothing
-        is set. Only records whose xdg.method is env count, as at registration
+        Only tools DotForge points at the XDG folders count: those in -Setup,
+        those whose choice the machine record holds, and those this session
+        requested, Active or Missing (not yet installed). A tool
+        in Conflict or skipped keeps its data where the user has it, and one
+        nobody requested isn't relocated, so a cargo whose rustup lives in
+        ~\.rustup isn't pointed at an empty folder. A variable set
+        outside DotForge to another place is left as it is. Only records whose xdg.method is env count, as at registration
         (Set-DFToolXdgConfig), and only xdg.vars: the env map holds flags and
         themes, which an installer doesn't need. When two sources name the
         same variable with different values, the later one wins (the manager
@@ -31,6 +32,9 @@ function Get-DFInstallEnvironment {
         The manager's tool record.
     .PARAMETER ToolDb
         Name -> tool record, for the manager's requires chain.
+    .PARAMETER Setup
+        The tools this run sets up: name -> an object whose Plan is a
+        Get-DFToolSetupPlan result. Its links decide which variables stay unset.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary: variable -> expanded value.
     #>
@@ -39,7 +43,8 @@ function Get-DFInstallEnvironment {
     param(
         [AllowEmptyCollection()][pscustomobject[]]$Tool = @(),
         [Parameter(Mandatory)][pscustomobject]$Manager,
-        [Parameter(Mandatory)][hashtable]$ToolDb
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [hashtable]$Setup = @{}
     )
     $sources = [System.Collections.Generic.List[pscustomobject]]::new()
     foreach ($record in $Tool) { if ($record) { $sources.Add($record) } }
@@ -62,15 +67,14 @@ function Get-DFInstallEnvironment {
 
     $environment = [ordered]@{}
     $from = @{}
-    $status = $script:DFSessionStatus
     foreach ($source in $sources) {
         if ($source.xdg.method -ne 'env') { continue }
-        if (-not ($status -and $status.Contains($source.name) -and $status[$source.name].State -in 'Active', 'Missing')) { continue }
-        # A variable whose location is linked to existing data stays unset, as in the session.
-        $linked = Get-DFToolLinkedVar -Name $source.name
+        $placement = Get-DFInstallPlacement -Name $source.name -Setup $Setup
+        if (-not $placement.Relocated) { continue }
         foreach ($var in @($source.xdg.vars?.PSObject.Properties)) {
-            if (-not $var -or $var.Name -in $linked) { continue }
+            if (-not $var -or $var.Name -in $placement.Linked) { continue }
             $value = Expand-DFXdgPath $var.Value
+            if (Test-DFEnvSetOutside -Name $var.Name -Value $value) { continue }
             if ($environment.Contains($var.Name) -and $environment[$var.Name] -ne $value) {
                 Write-Verbose "DotForge: $($var.Name) from $($source.name) ($value) replaces the one from $($from[$var.Name]) ($($environment[$var.Name])) for this command."
             }
@@ -79,4 +83,34 @@ function Get-DFInstallEnvironment {
         }
     }
     $environment
+}
+
+function Get-DFInstallPlacement {
+    <#
+    .SYNOPSIS
+        Whether DotForge points a tool at the XDG folders, and which of its variables stay unset because their location links to existing data.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Setup
+        Get-DFInstallEnvironment's Setup.
+    .OUTPUTS
+        pscustomobject: Relocated, Linked (variable names).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [hashtable]$Setup = @{})
+    $links = @()
+    $relocated = $true
+    $tools = (Get-DFMachineRecordState).Tools
+    $entry = if ($tools -and $tools.ContainsKey($Name)) { $tools[$Name] }
+    $owned = if ($entry) { Get-DFEntryOwnership -Entry $entry }
+    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) }
+    elseif ($entry -and $entry['state'] -eq 'skipped') { $relocated = $false }
+    elseif ($owned) { if ($owned.how -eq 'linked') { $links = @($owned.links) } }
+    else {
+        $status = $script:DFSessionStatus
+        $relocated = [bool]($status -and $status.Contains($Name) -and $status[$Name].State -in 'Active', 'Missing')
+    }
+    # The session's own links too: one that couldn't be recorded still keeps its variable unset.
+    $linked = @(@($links | ForEach-Object { $_.key }) + @(Get-DFToolLinkedVar -Name $Name) | Where-Object { $_ })
+    [pscustomobject]@{ Relocated = $relocated; Linked = [string[]]$linked }
 }

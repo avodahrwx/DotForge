@@ -17,10 +17,12 @@ function Set-DFEntryOwnership {
     [CmdletBinding()]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowNull()][pscustomobject]$Ownership)
     if (-not $Ownership) {
-        foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $Entry.Remove($field) }
+        foreach ($field in 'choice', 'chosenBy', 'chosenAt', 'state', 'problem') { $Entry.Remove($field) }
         Set-DFMachineRecordArtifact -Entry $Entry -Group Link
         return
     }
+    # A tool you told DotForge to skip, now handled after all.
+    if ($Entry['state'] -eq 'skipped') { $Entry.Remove('state') }
     # Older versions also wrote how 'move' and 'adopt': both ended in the XDG folders, like 'clean'.
     $Entry['choice'] = if ($Ownership.PSObject.Properties['how']?.Value -eq 'linked') { 'Follow' } else { 'Fresh' }
     if (-not $Entry['chosenBy']) { $Entry['chosenBy'] = 'default' }
@@ -34,7 +36,7 @@ function Set-DFEntryOwnership {
 function Get-DFEntryOwnership {
     <#
     .SYNOPSIS
-        An entry's ownership object: since, how (clean or linked) and, when linked, links. Nothing when it has no choice.
+        An entry's ownership object: since, how (clean or linked) and, when linked, links. Nothing when it has no choice, or the choice was to skip the tool.
     .PARAMETER Entry
         The tool's entry.
     .OUTPUTS
@@ -42,7 +44,7 @@ function Get-DFEntryOwnership {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
-    if (-not $Entry['choice']) { return }
+    if (-not $Entry['choice'] -or $Entry['choice'] -eq 'Skip') { return }
     if ($Entry['choice'] -ne 'Follow') { return [pscustomobject]@{ since = $Entry['chosenAt']; how = 'clean' } }
     $links = @(foreach ($artifact in @($Entry['artifacts'])) {
         if ($artifact -and $artifact['type'] -eq 'link') {
