@@ -58,13 +58,13 @@ Describe 'Register-DFTool' {
 
     It 'skips tools not found on PATH (no error)' {
         Mock Get-Command { $null }
-        { Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools } |
+        { Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools } |
             Should -Not -Throw
     }
 
     It 'sets XDG env vars when method is env' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         $Env:TESTTOOL_CONFIG | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'testtool' 'config.conf')
     }
 
@@ -82,7 +82,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 }
 '@ | Set-Content (Join-Path $script:TmpTools 'envtool.json')
         try {
-            Register-DFTool -Name 'envtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envtool' -ToolsPath $script:TmpTools
             # Flag string preserved byte-for-byte (including the newline)
             $Env:ENVTOOL_OPTS   | Should -Be "--layout=reverse`n--border"
             # ${XDG_*} inside an env value still expands
@@ -94,20 +94,20 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 
     It 'creates XDG dirs when method is env' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'testtool') -PathType Container |
             Should -BeTrue
     }
 
     It 'creates a Set-Alias for zero-arg aliases' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         Get-Alias tt -ErrorAction Ignore | Should -Not -BeNullOrEmpty
     }
 
     It 'creates a wrapper function for arg-bearing aliases' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         Test-Path 'function:global:tt-v' | Should -BeTrue
     }
 
@@ -118,7 +118,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
         Set-Alias -Name 'tt-v' -Value Get-ChildItem -Scope Global -Force
         try {
-            Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
             # Alias > Function in resolution, so the colliding alias must be
             # gone and the wrapper function present for the wrapper to win.
             Test-Path 'Alias:\tt-v'          | Should -BeFalse
@@ -138,7 +138,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         # function named 'testtool' stands in for the real executable.
         function global:testtool { $global:TTCaptured = $args }
         try {
-            Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
             & 'tt-v' 'somepath'
             $global:TTCaptured | Should -Be @('--verbose', 'somepath')
         } finally {
@@ -149,13 +149,13 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 
     It 'creates a global picker function from declarative picker JSON' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         Test-Path 'function:global:Select-TestTool' | Should -BeTrue
     }
 
     It 'creates a picker alias when picker.alias is set' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testtool.exe' } }
-Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         Get-Alias ftt -ErrorAction Ignore | Should -Not -BeNullOrEmpty
     }
 
@@ -164,7 +164,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 # Create a companion that sets a sentinel variable
         '$global:CompanionLoaded = $true' |
             Set-Content (Join-Path $script:TmpTools 'testtool.ps1')
-        Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         $Global:CompanionLoaded | Should -BeTrue
         Remove-Variable CompanionLoaded -Scope Global -ErrorAction Ignore
     }
@@ -177,7 +177,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
             Set-Content (Join-Path $script:TmpTools 'testtool.ps1')
         $toolsPathWithParent = Join-Path $subdir '..'
 
-        Register-DFTool -Name 'testtool' -ToolsPath $toolsPathWithParent
+        Register-DFTestTool -Name 'testtool' -ToolsPath $toolsPathWithParent
 
         $Global:CompanionLoaded | Should -BeTrue
         Remove-Variable CompanionLoaded -Scope Global -ErrorAction Ignore
@@ -195,7 +195,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 
         $ErrorActionPreference = 'Stop'
         try {
-            Register-DFTool -Name 'aaa-broken', 'testtool' -ToolsPath $script:TmpTools -WarningVariable warns 3>$null
+            Register-DFTestTool -Name 'aaa-broken', 'testtool' -ToolsPath $script:TmpTools -WarningVariable warns 3>$null
         } finally { $ErrorActionPreference = 'Continue' }
 
         # The failure is recorded with its message, and the end-of-load notice names it.
@@ -210,7 +210,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
     }
 
     It 'warns for unknown tool name' {
-        Register-DFTool -Name 'nosuch' -ToolsPath $script:TmpTools `
+        Register-DFTestTool -Name 'nosuch' -ToolsPath $script:TmpTools `
             -WarningVariable warns 3>$null
         $warns | Where-Object { $_ -match 'nosuch' } | Should -Not -BeNullOrEmpty
     }
@@ -232,7 +232,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 '@ | Set-Content (Join-Path $script:TmpTools 'pathtool.json')
 
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\pathtool.exe' } }
-{ Register-DFTool -Name 'pathtool' -ToolsPath $script:TmpTools } | Should -Not -Throw
+{ Register-DFTestTool -Name 'pathtool' -ToolsPath $script:TmpTools } | Should -Not -Throw
         Test-Path 'function:global:Select-PathTool' | Should -BeTrue
 
         Remove-DFTestGlobal -Function 'Select-PathTool'
@@ -248,9 +248,9 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         $script:DFToolDb = $null
 
         Mock Get-Module { $null }
-        { Register-DFTool -Name 'mymod' -ToolsPath $script:TmpTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'mymod' -ToolsPath $script:TmpTools } | Should -Not -Throw
         Mock Get-Module { [PSCustomObject]@{ Name = 'MyModule' } }
-        { Register-DFTool -Name 'mymod' -ToolsPath $script:TmpTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'mymod' -ToolsPath $script:TmpTools } | Should -Not -Throw
 
         Remove-Item (Join-Path $script:TmpTools 'mymod.json') -ErrorAction Ignore
         $script:DFToolDb = $null
@@ -273,7 +273,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 
         $Global:RegOrder = [System.Collections.Generic.List[string]]::new()
         Mock Get-Module { [PSCustomObject]@{ Name = $Name } }
-        Register-DFTool -Name 'PSFzf', 'psreadline' -ToolsPath $script:TmpTools  # listed out of order on purpose
+        Register-DFTestTool -Name 'PSFzf', 'psreadline' -ToolsPath $script:TmpTools  # listed out of order on purpose
 
         $Global:RegOrder[0] | Should -Be 'psreadline'
         $Global:RegOrder[1] | Should -Be 'PSFzf'
@@ -291,7 +291,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         '$global:CapturedTool = $DFCurrentTool' |
             Set-Content (Join-Path $script:TmpTools 'testtool.ps1')
 
-        Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
         $Global:CapturedTool | Should -Not -BeNullOrEmpty
         $Global:CapturedTool.name | Should -Be 'testtool'
 
@@ -303,7 +303,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         # With no -ToolsPath, the default is Join-Path $PSScriptRoot '../Tools'; it must
         # resolve to a canonical path with no '..' segment. Registering an absent tool by
         # name exercises the resolver without needing a real binary.
-        { Register-DFTool -Name '___nope___' } | Should -Not -Throw
+        { Register-DFTestTool -Name '___nope___' } | Should -Not -Throw
         # The resolved path is internal; assert the observable rule via a real tools dir:
         $canon = ConvertTo-DFPath (Join-Path $PSScriptRoot '..' 'Tools')
         $canon | Should -Not -Match '\.\.'
@@ -318,7 +318,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Get-Module { [PSCustomObject]@{ Name = 'ModuleToolExe' } }
         Mock Start-DFModulePrewarm { $null } -Verifiable
 
-        Register-DFTool -Name 'moduletool' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'moduletool' -ToolsPath $script:TmpTools
 
         Should -Invoke Start-DFModulePrewarm -Times 1 -ParameterFilter {
             @($ModuleNames) -contains 'ModuleToolExe'
@@ -332,7 +332,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\tool.exe' } }
         Mock Start-DFModulePrewarm { $null } -Verifiable
 
-        Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
 
         Should -Invoke Start-DFModulePrewarm -Times 0
     }
@@ -354,7 +354,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Get-Module { $null } -ParameterFilter { $Name -eq 'UnavailModuleExe' }
         Mock Start-DFModulePrewarm { $null } -Verifiable
 
-        Register-DFTool -Name 'moduletool', 'unavailmodule' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'moduletool', 'unavailmodule' -ToolsPath $script:TmpTools
 
         Should -Invoke Start-DFModulePrewarm -Times 1 -ParameterFilter {
             @($ModuleNames) -contains 'ModuleToolExe' -and
@@ -380,9 +380,9 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         $fakeJob = Start-ThreadJob -ScriptBlock { Start-Sleep -Seconds 30 }
         Mock Start-DFModulePrewarm { $fakeJob }
 
-        Register-DFTool -Name 'moduletool' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'moduletool' -ToolsPath $script:TmpTools
 
-        # Register-DFTool force-removes the job whether or not it finished --
+        # Register-DFTestTool force-removes the job whether or not it finished --
         # proven by using a job that is still running when the function
         # returns, then confirming it is really gone (not mocked away).
         Get-Job -Id $fakeJob.Id -ErrorAction Ignore | Should -BeNullOrEmpty
@@ -404,7 +404,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Get-Module { [PSCustomObject]@{ Name = 'NoPrewarmModuleExe' } } -ParameterFilter { $Name -eq 'NoPrewarmModuleExe' }
         Mock Start-DFModulePrewarm { $null } -Verifiable
 
-        Register-DFTool -Name 'moduletool', 'noprewarmmodule' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'moduletool', 'noprewarmmodule' -ToolsPath $script:TmpTools
 
         Should -Invoke Start-DFModulePrewarm -Times 1 -ParameterFilter {
             @($ModuleNames) -contains 'ModuleToolExe' -and
@@ -435,7 +435,7 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
         Mock Start-DFModulePrewarm { $fakeJob }
 
         # The throw is caught per tool (warned, not propagated); the job is still removed.
-        { Register-DFTool -Name 'moduletool', 'throwtool' -ToolsPath $script:TmpTools 3>$null } | Should -Not -Throw
+        { Register-DFTestTool -Name 'moduletool', 'throwtool' -ToolsPath $script:TmpTools 3>$null } | Should -Not -Throw
 
         Get-Job -Id $fakeJob.Id -ErrorAction Ignore | Should -BeNullOrEmpty
 
@@ -461,32 +461,32 @@ Register-DFTool -Name 'testtool' -ToolsPath $script:TmpTools
 
         It 'keeps an env value set outside DotForge, and says so in the status' {
             $Env:ENVKEEP_OPTS = '--mine'
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             $Env:ENVKEEP_OPTS | Should -Be '--mine'
             (Get-DFToolStatus -Name 'envkeep').Detail | Should -Match "ENVKEEP_OPTS kept as set outside DotForge \('--mine'\); DotForge wanted '--dotforge'"
         }
 
         It 'keeps an xdg.vars value set outside DotForge' {
             $Env:ENVKEEP_CONFIG = 'C:\mine'
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             $Env:ENVKEEP_CONFIG | Should -Be 'C:\mine'
         }
 
         It 'rewrites a value DotForge wrote on re-registration' {
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             Set-Content (Join-Path $script:TmpTools 'envkeep.json') ((Get-Content (Join-Path $script:TmpTools 'envkeep.json') -Raw).Replace('--dotforge', '--changed'))
             Reset-DFTestSession
             $global:DFEnvState = @{ Written = @{ ENVKEEP_OPTS = '--dotforge' }; Warned = @{}; Kept = @{} }   # the ledger survives a session reset
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             $Env:ENVKEEP_OPTS | Should -Be '--changed'
         }
 
         It 'has no kept note once the value is DotForge''s again' {
             $Env:ENVKEEP_OPTS = '--mine'
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             Remove-Item Env:ENVKEEP_OPTS
             Reset-DFTestSession
-            Register-DFTool -Name 'envkeep' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
             (Get-DFToolStatus -Name 'envkeep').Detail | Should -Be ''
         }
     }
@@ -549,7 +549,7 @@ throw 'boom: setup deliberately fails'
 
     It 'dot-sources <name>.setup.ps1 on first registration and records state' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testsetup.exe' } }
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 1
         $state = Get-DFToolSetupState
@@ -559,19 +559,19 @@ throw 'boom: setup deliberately fails'
 
     It 'does not run setup.ps1 again on a second registration' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testsetup.exe' } }
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 1
     }
 
     It 'runs setup.ps1 again if the state file is deleted' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testsetup.exe' } }
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
         $Global:__DFTestSetupRunCount | Should -Be 1
 
         Remove-Item (Join-Path $Env:XDG_STATE_HOME 'dotforge' 'tools.json') -Force
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 2
     }
@@ -579,22 +579,19 @@ throw 'boom: setup deliberately fails'
     It 'never dot-sources setup.ps1 when the tool is in $DFConfig.SkipSetup' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testsetup.exe' } }
         Set-DFTestConfig @{ SkipSetup = @('testsetup') }
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 0
         (Get-DFToolSetupState).PSObject.Properties['testsetup'] | Should -BeNullOrEmpty
     }
 
-    It 'warns and records no state when setup.ps1 throws, but still finishes registering the tool normally' {
+    It 'doesn''t load a tool whose setup.ps1 threw, and records no finished setup' {
         Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\testsetupfail.exe' } }
-        $warnings = Register-DFTool -Name 'testsetupfail' -ToolsPath $script:TmpTools 3>&1 |
-            Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
-
-        $warnings | Where-Object { $_ -match 'testsetupfail' } | Should -Not -BeNullOrEmpty
+        { Set-DFTestToolReady testsetupfail -ToolsPath $script:TmpTools } | Should -Throw '*setup deliberately fails*'
+        Register-DFTool -Name 'testsetupfail' -ToolsPath $script:TmpTools 3>$null
+        (Get-DFToolStatus testsetupfail).State | Should -Be 'NotSetUp'
         (Get-DFToolSetupState).PSObject.Properties['testsetupfail'] | Should -BeNullOrEmpty
-        # The tool's own declared alias still gets set -- one tool's setup
-        # failure must not break the rest of its own registration.
-        Get-Alias tsf -ErrorAction Ignore | Should -Not -BeNullOrEmpty
+        Get-Alias tsf -ErrorAction Ignore | Should -BeNullOrEmpty
     }
 
     Context 'setup.seed' {
@@ -619,7 +616,7 @@ throw 'boom: setup deliberately fails'
         }
 
         It 'copies the seed before the companion runs, and records it' {
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             Get-Content $script:SeedDest -Raw | Should -Be '# seeded default'
             $global:__DFTestSeenSeed | Should -BeTrue
             $a = (Get-DFToolSetupState).seedtool.actions[0]
@@ -630,22 +627,22 @@ throw 'boom: setup deliberately fails'
         It 'keeps an existing file, and records that it was kept' {
             New-Item -ItemType Directory -Force (Split-Path $script:SeedDest) | Out-Null
             Set-Content $script:SeedDest 'user content' -NoNewline
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             Get-Content $script:SeedDest -Raw | Should -Be 'user content'
             (Get-DFToolSetupState).seedtool.actions[0].created | Should -BeFalse
         }
 
         It 'does not recreate a seeded file the user deleted' {
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             Remove-Item $script:SeedDest
             Reset-DFTestSession
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             Test-Path $script:SeedDest | Should -BeFalse
         }
 
         It 'seeds nothing when the tool is in SkipSetup' {
             Set-DFTestConfig @{ SkipSetup = @('seedtool') }
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             Test-Path $script:SeedDest | Should -BeFalse
             (Get-DFToolSetupState).PSObject.Properties['seedtool'] | Should -BeNullOrEmpty
         }
@@ -653,22 +650,20 @@ throw 'boom: setup deliberately fails'
         It 'runs a setup script after the seeds, which records them with its own actions' {
             'if (Test-Path (Join-Path $Env:XDG_CONFIG_HOME "seedtool" "config.conf")) { Complete-DFToolSetup -Name seedtool -Actions @(@{ type = "script" }) }' |
                 Set-Content (Join-Path $script:TmpTools 'seedtool.setup.ps1')
-            Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools
+            Register-DFTestTool -Name 'seedtool' -ToolsPath $script:TmpTools
             @((Get-DFToolSetupState).seedtool.actions.type) | Should -Be @('seedConfig', 'script')
         }
 
-        It 'warns and records nothing when a seed source is missing, so the next load retries' {
+        It 'fails, and records nothing, when a seed source is missing' {
             Remove-Item (Join-Path $script:TmpTools 'seedtool' 'default.conf')
-            $w = Register-DFTool -Name 'seedtool' -ToolsPath $script:TmpTools 3>&1 |
-                Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
-            "$w" | Should -Match 'seedtool one-time setup failed: seed source'
+            { Set-DFTestToolReady seedtool -ToolsPath $script:TmpTools } | Should -Throw '*seed source*'
             (Get-DFToolSetupState).PSObject.Properties['seedtool'] | Should -BeNullOrEmpty
         }
     }
 
     It 'never dot-sources setup.ps1 for a tool not found on PATH' {
         Mock Get-Command { $null }
-        Register-DFTool -Name 'testsetup' -ToolsPath $script:TmpTools
+        Register-DFTestTool -Name 'testsetup' -ToolsPath $script:TmpTools
 
         $Global:__DFTestSetupRunCount | Should -Be 0
     }

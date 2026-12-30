@@ -74,12 +74,12 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
     }
 
     It 'wraps glow as a global function' {
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         Test-Path 'function:global:glow' | Should -BeTrue
     }
 
     It 'resolves the bundled theme by default' {
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         # The sidecar builds this from its own $PSScriptRoot, which is already
         # canonical — resolve the test's ../Tools form so the comparison matches.
         $expected = (Resolve-Path (Join-Path $script:RealTools 'glow' 'catppuccin-mocha.json')).Path
@@ -87,12 +87,12 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
     }
 
     It 'creates the XDG config directory' {
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'glow') | Should -BeTrue
     }
 
     It 'sets GLOW_CONFIG_HOME, and the wrapper and picker pass no --config' {
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         $Env:GLOW_CONFIG_HOME | Should -Be (ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'glow'))
         $Env:GLOW_CONFIG_DIR | Should -BeNullOrEmpty
         ${function:global:glow}.ToString() | Should -Not -Match '--config'
@@ -105,32 +105,32 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
         $userTheme = Join-Path $userDir 'catppuccin-mocha.json'
         '{ "document": {}, "h1": {} }' | Set-Content $userTheme
 
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         (Get-DFSessionThemeValue -Name glow) | Should -Be $userTheme
     }
 
     It 'passes a glow built-in style name through unchanged' {
         Set-DFTestConfig @{ GlowTheme = 'dracula' }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         (Get-DFSessionThemeValue -Name glow) | Should -Be 'dracula'
     }
 
     It 'follows the shared $DFConfig[Theme] key (catppuccin-mocha -> bundled mocha)' {
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha' }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         $expected = (Resolve-Path (Join-Path $script:RealTools 'glow' 'catppuccin-mocha.json')).Path
         (Get-DFSessionThemeValue -Name glow) | Should -Be $expected
     }
 
     It 'lets GlowTheme override the shared Theme key' {
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha'; GlowTheme = 'dracula' }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         (Get-DFSessionThemeValue -Name glow) | Should -Be 'dracula'
     }
 
     It 'no longer treats the bare "catppuccin" alias as the mocha family (retired)' {
         Set-DFTestConfig @{ Theme = 'catppuccin' }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         # Old code mapped 'catppuccin' -> catppuccin-mocha.json; new code passes it
         # through and glow, not recognizing it, falls back to 'auto'.
         (Get-DFSessionThemeValue -Name glow) | Should -Be 'auto'
@@ -140,7 +140,7 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
         # A -s path glow cannot load makes it exit 1, so an unresolved name must
         # never reach the flag.
         Set-DFTestConfig @{ GlowTheme = 'no-such-theme' }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools -WarningVariable warnings -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools -WarningVariable warnings -WarningAction SilentlyContinue
         (Get-DFSessionThemeValue -Name glow) | Should -Be 'auto'
         $warnings -join "`n" | Should -Match "glow theme 'no-such-theme' not recognized — falling back to 'auto'"
     }
@@ -149,7 +149,7 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
         # Regression: guarding on the variable's existence rather than its value
         # threw "Cannot index into a null array" for a profile with $DFConfig = $null.
         Set-DFTestConfig $null
-        { Register-DFTool -Name 'glow' -ToolsPath $script:RealTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools } | Should -Not -Throw
         (Get-DFSessionThemeValue -Name glow) | Should -Not -BeNullOrEmpty
     }
 
@@ -157,7 +157,7 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
         $custom = Join-Path $TestDrive 'my-style.json'
         '{ "document": {} }' | Set-Content $custom
         Set-DFTestConfig @{ GlowTheme = $custom }
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         (Get-DFSessionThemeValue -Name glow) | Should -Be $custom
     }
 
@@ -167,7 +167,7 @@ Describe 'glow tool sidecar' -Skip:(-not (Get-Command glow.exe -ErrorAction Igno
         # forwards $input; the job checks that pattern with findstr.exe, which
         # blocks the same way: running the real glow would create
         # %LOCALAPPDATA%\glow, which no environment variable can redirect.
-        Register-DFTool -Name 'glow' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'glow' -ToolsPath $script:RealTools
         ${function:global:glow}.ToString() | Should -Match ([regex]::Escape('$input | & $_dfExe @declared'))
         $job = Start-Job -ScriptBlock {
             Set-Item -Path 'function:global:glow' -Value ([scriptblock]::Create(

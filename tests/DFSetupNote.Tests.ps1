@@ -32,7 +32,7 @@ Describe 'setup notes' {
 
     It 'records a declared note with the setup and shows it once' {
         $tools = New-NoteTool $script:NotesJson
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         @((Get-DFToolSetupState).nt.notes) | Should -Be @('always')
         Should -Invoke Write-Host -Times 1 -ParameterFilter { $Object -eq 'DotForge: nt: always' }
     }
@@ -41,23 +41,23 @@ Describe 'setup notes' {
         $own = Join-Path $Env:XDG_CONFIG_HOME 'nt' 'c.conf'
         New-Item -ItemType Directory (Split-Path $own) -Force | Out-Null
         Set-Content $own 'mine' -NoNewline
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         @((Get-DFToolSetupState).nt.notes) | Should -Be @('always', 'you had a config')
         Get-Content $own -Raw | Should -Be 'mine'
     }
     It 'does not show the note again on a later load, but keeps it in the status' {
         $tools = New-NoteTool $script:NotesJson
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         Reset-DFTestSession
         Mock Write-Host { }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         # Only the first load printed it.
         Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like 'DotForge: nt:*' }
         (Get-DFToolStatus nt).Detail | Should -Match 'setup note: always'
     }
     It 'shows and records nothing for a tool in SkipSetup' {
         $tools = New-NoteTool $script:NotesJson
-        Start-DFSession -Config @{ Tools = @('nt'); SkipSetup = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt'); SkipSetup = @('nt') } -ToolsPath $tools 3>$null
         (Get-DFToolSetupState).PSObject.Properties['nt'] | Should -BeNullOrEmpty
         Should -Invoke Write-Host -Times 0 -ParameterFilter { "$Object" -like 'DotForge: nt:*' }
     }
@@ -65,19 +65,19 @@ Describe 'setup notes' {
         $tools = New-NoteTool '{ "name": "nt", "executable": "nt.exe" }' @{
             'nt.setup.ps1' = "Add-DFToolSetupNote -Name nt -Text 'from the script'`nComplete-DFToolSetup -Name nt"
         }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         @((Get-DFToolSetupState).nt.notes) | Should -Be @('from the script')
     }
     It 'records the seeds with the setup when a setup script completes it' {
         $json = $script:NotesJson
         $tools = New-NoteTool $json @{ 'nt.setup.ps1' = "Complete-DFToolSetup -Name nt -Actions @(@{ type = 'own' })" }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         @((Get-DFToolSetupState).nt.actions.type) | Should -Be @('seedConfig', 'own')
     }
     It 'does not mistake its own seeded file for the user''s when setup runs again' {
         $tools = New-NoteTool $script:NotesJson @{ 'nt.setup.ps1' = 'Complete-DFToolSetup -Name nt' }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
-        Invoke-DFToolSetup -Name nt -ToolsPath $tools -Confirm:$false
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Set-DFTestToolReady nt -ToolsPath $tools -Redo
         @((Get-DFToolSetupState).nt.notes) | Should -Be @('always')
     }
     It 'still notes the user''s own file when setup runs again' {
@@ -85,15 +85,15 @@ Describe 'setup notes' {
         $own = Join-Path $Env:XDG_CONFIG_HOME 'nt' 'c.conf'
         New-Item -ItemType Directory (Split-Path $own) -Force | Out-Null
         Set-Content $own 'mine' -NoNewline
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
-        Invoke-DFToolSetup -Name nt -ToolsPath $tools -Confirm:$false
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Set-DFTestToolReady nt -ToolsPath $tools -Redo
         @((Get-DFToolSetupState).nt.notes) | Should -Be @('always', 'you had a config')
     }
     It 'drops the notes of a setup that fails, so the retry starts clean' {
         $tools = New-NoteTool '{ "name": "nt", "executable": "nt.exe" }' @{
             'nt.setup.ps1' = "Add-DFToolSetupNote -Name nt -Text 'half done'`nthrow 'boom'"
         }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        { Set-DFTestToolReady nt -ToolsPath $tools } | Should -Throw '*boom*'
         (Get-DFToolSetupState).PSObject.Properties['nt'] | Should -BeNullOrEmpty
         Get-DFPendingSetupNote -Name nt | Should -BeNullOrEmpty
         Should -Invoke Write-Host -Times 0 -ParameterFilter { "$Object" -like 'DotForge: nt:*' }
@@ -114,14 +114,14 @@ Describe 'seed sources with {theme}' {
         $json = '{ "name": "nt", "executable": "nt.exe", "theme": { "key": "NtTheme", "default": "one", "files": "nt" },
                    "setup": { "seed": { "${XDG_CONFIG_HOME}/nt/conf.json": "{theme}" } } }'
         $tools = New-NoteTool $json @{ 'nt/one.json' = '{"n":1}'; 'nt/two.json' = '{"n":2}' }
-        Start-DFSession -Config @{ Tools = @('nt'); Theme = 'two' } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt'); Theme = 'two' } -ToolsPath $tools 3>$null
         Get-Content (Join-Path $Env:XDG_CONFIG_HOME 'nt' 'conf.json') -Raw | Should -Be '{"n":2}'
     }
     It 'copies a file inside a theme folder' {
         $json = '{ "name": "nt", "executable": "nt.exe", "theme": { "key": "NtTheme", "default": "one", "files": "nt" },
                    "setup": { "seed": { "${XDG_CONFIG_HOME}/nt/config.toml": "{theme}/config.toml" } } }'
         $tools = New-NoteTool $json @{ 'nt/one/config.toml' = 'theme = "one"' }
-        Start-DFSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('nt') } -ToolsPath $tools 3>$null
         Get-Content (Join-Path $Env:XDG_CONFIG_HOME 'nt' 'config.toml') -Raw | Should -Be 'theme = "one"'
     }
 }

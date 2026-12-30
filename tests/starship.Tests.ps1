@@ -53,7 +53,7 @@ Describe 'starship companion' {
         }
 
         It 'exposes Enable-TransientPrompt globally when run from a module scope' {
-            # Register-DFTool dot-sources companions inside DotForge's module session
+            # Register-DFTestTool dot-sources companions inside DotForge's module session
             # state; without the global re-import the helpers stay stranded there.
             $companion = (Resolve-Path "$PSScriptRoot/../Tools/starship.ps1").Path
             $null = New-Module DFCompanionHost -ArgumentList $companion {
@@ -205,23 +205,23 @@ Describe 'starship theme in a session' {
     }
 
     It 'points STARSHIP_CONFIG at a latte copy when Theme is catppuccin-latte' {
-        Start-DFSession -Config @{ Tools = @('starship'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
         $Env:STARSHIP_CONFIG | Should -Be $script:CopyPath
         Get-Content -LiteralPath $script:CopyPath -Raw | Should -Match 'palette = "catppuccin_latte"'
         Get-Content -LiteralPath $script:Source -Raw | Should -Match 'palette = "catppuccin_mocha"' -Because 'your file is never written'
     }
     It 'keeps your own file when the palette matches' {
-        Start-DFSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
         $Env:STARSHIP_CONFIG | Should -Be $script:Source
     }
     It 'switches live with Set-DFToolTheme' {
-        Start-DFSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
         $null = Set-DFToolTheme -Name starship -Theme catppuccin-frappe 3>$null
         $Env:STARSHIP_CONFIG | Should -Be (Join-Path $script:CopyDir 'starship-catppuccin_frappe.toml')
         Get-Content -LiteralPath $Env:STARSHIP_CONFIG -Raw | Should -Match 'palette = "catppuccin_frappe"'
     }
     It 'gives each palette its own copy, so a switch in one shell doesn''t change another' {
-        Start-DFSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
         $null = Set-DFToolTheme -Name starship -Theme catppuccin-latte 3>$null
         $latte = $Env:STARSHIP_CONFIG
         $null = Set-DFToolTheme -Name starship -Theme catppuccin-frappe 3>$null
@@ -237,7 +237,7 @@ Describe 'starship theme in a session' {
         foreach ($config in @{ Tools = @('starship'); Theme = 'catppuccin-latte' }, @{ Tools = @('starship'); StarshipTheme = 'catppuccin-latte' }) {
             Reset-DFTestSession
             $Env:STARSHIP_CONFIG = $mine
-            $warnings = @(Start-DFSession -Config $config -ToolsPath $script:Tools 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] -and "$_" -match 'STARSHIP_CONFIG' })
+            $warnings = @(Start-DFTestSession -Config $config -ToolsPath $script:Tools 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] -and "$_" -match 'STARSHIP_CONFIG' })
             $warnings | Should -BeNullOrEmpty
             $Env:STARSHIP_CONFIG | Should -Be $script:CopyPath
             Get-Content -LiteralPath $script:CopyPath -Raw | Should -Match 'palette = "catppuccin_latte"'
@@ -249,12 +249,12 @@ Describe 'starship theme in a session' {
         New-Item -ItemType Directory (Split-Path $script:CopyPath) -Force | Out-Null
         Set-Content -LiteralPath $script:CopyPath -Value 'palette = "catppuccin_latte"'
         $Env:STARSHIP_CONFIG = $script:CopyPath
-        Start-DFSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
         $Env:STARSHIP_CONFIG | Should -Be $script:Source
     }
     It 'notes once when your config sets no palette' {
         Set-Content -LiteralPath $script:Source -Value 'format = "$all"' -NoNewline
-        Start-DFSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('starship') } -ToolsPath $script:Tools 3>$null
         "$((Get-DFToolSetupState).starship.notes)" | Should -Match 'sets no palette'
     }
     It 'knows the StarshipTheme setting' {

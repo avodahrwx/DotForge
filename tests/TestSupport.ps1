@@ -72,6 +72,70 @@ function Reset-DFTestSession {
     $script:DFNerdFontNoticed = $true
 }
 
+function Set-DFTestToolReady {
+    <#
+    .SYNOPSIS
+        Sets tools up as Install-DFTool does (the real setup step, on the test drive), so a load applies them.
+    .DESCRIPTION
+        A load leaves a tool that isn't set up alone. Skips a tool that isn't
+        installed. Throws when a setup fails or needs an answer: a test of that
+        belongs with the setup step's own tests.
+    .PARAMETER Name
+        The tools, or groups (+core).
+    .PARAMETER ToolsPath
+        Their folder, when not the module's.
+    .PARAMETER Redo
+        Set them up again (Install-DFTool -Redo).
+    .OUTPUTS
+        None.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Name, [string]$ToolsPath, [switch]$Redo)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $wanted = @(Resolve-DFRequestedTools -Tools $Name -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) 3>$null)
+    $records = if ($wanted) { Import-DFToolDb -Name $wanted.Name @pathArgs 3>$null } else { @{} }
+    foreach ($tool in $records.Values) {
+        if (-not (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { continue }
+        $plan = Get-DFToolSetupPlan -Tool $tool -ToolsPath $ToolsPath -Redo:$Redo
+        # What -UseDefaults answers.
+        if ($plan.Question.Count) { $plan = Get-DFToolSetupPlan -Tool $tool -ToolsPath $ToolsPath -Choice Follow }
+        if ($plan.Problem) { continue }   # a record that can't be read is the load's to report
+        if ($plan.Done) {
+            Update-DFMachineRecord { param([hashtable]$Tools) Set-DFEntryReady -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $tool.name) -Tool $tool }
+            continue
+        }
+        $run = Invoke-DFToolSetupPlan -Tool $tool -Plan $plan -ToolsPath $ToolsPath
+        if ($run.Reason) { throw "setup of $($tool.name): $($run.Reason)" }
+    }
+}
+
+function Register-DFTestTool {
+    <#
+    .SYNOPSIS
+        Sets tools up (Set-DFTestToolReady), then loads them with Register-DFTool.
+    .OUTPUTS
+        What Register-DFTool gives.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory, Position = 0)][string[]]$Name, [string]$ToolsPath)
+    Set-DFTestToolReady @PSBoundParameters
+    Register-DFTool @PSBoundParameters
+}
+
+function Start-DFTestSession {
+    <#
+    .SYNOPSIS
+        Sets the config's tools up (Set-DFTestToolReady), then starts the session with it.
+    .OUTPUTS
+        What Start-DFSession gives.
+    #>
+    [CmdletBinding()]
+    param([System.Collections.IDictionary]$Config, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    Set-DFTestConfig $Config
+    if ($Config -and $Config['Tools']) { Set-DFTestToolReady -Name $Config['Tools'] @pathArgs }
+    Start-DFSession @PSBoundParameters
+}
+
 function Get-DFTestToolRecord {
     <#
     .SYNOPSIS

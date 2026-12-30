@@ -61,28 +61,28 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'sets LS_COLORS to vivid catppuccin-mocha output by default' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $Env:LS_COLORS | Should -Not -BeNullOrEmpty
         $Env:LS_COLORS | Should -Match 'di=0;38;2;137;180;250'
     }
 
     It 'registers Invoke-DFApplyLSColorsTheme as a global function' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         Test-Path 'function:global:Invoke-DFApplyLSColorsTheme' | Should -BeTrue
     }
 
     It 'registers Select-LSColorsTheme as a global function' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         Test-Path 'function:global:Select-LSColorsTheme' | Should -BeTrue
     }
 
     It 'registers fls as an alias for Select-LSColorsTheme' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         Get-Alias fls -ErrorAction Ignore | Should -Not -BeNullOrEmpty
     }
 
     It 'generates from the seeded database: under 8,191 characters with the default theme' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'vivid' 'filetypes.yml') | Should -BeTrue
         $Env:LS_COLORS.Length | Should -BeLessThan 8191
         $Env:LS_COLORS | Should -Not -Match '\*\.nim='
@@ -90,14 +90,14 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'falls back to vivid''s own database when the seeded one is gone' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         Remove-Item (Join-Path $Env:XDG_CONFIG_HOME 'vivid' 'filetypes.yml')
         Invoke-DFApplyLSColorsTheme -Name 'catppuccin-mocha'
         $Env:LS_COLORS | Should -Match '\*\.nim='
     }
 
     It 'regenerates after the database changes' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.txt'
         Set-Content -Path $cacheFile -Value 'SENTINEL-CACHED-VALUE' -Encoding UTF8
         $database = Get-Item (Join-Path $Env:XDG_CONFIG_HOME 'vivid' 'filetypes.yml')
@@ -110,7 +110,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
 
     It 'regenerates after a linked database''s target changes' {
         if (-not (Test-DFDeveloperMode)) { Set-ItResult -Skipped -Because 'file symlinks need Developer Mode'; return }
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $seeded = Join-Path $Env:XDG_CONFIG_HOME 'vivid' 'filetypes.yml'
         $target = Join-Path $TestDrive 'appdata-vivid' 'filetypes.yml'
         New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
@@ -129,7 +129,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'caches the generated value and reuses it for a matching theme name' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.txt'
         Set-Content -Path $cacheFile -Value 'SENTINEL-CACHED-VALUE' -Encoding UTF8
 
@@ -139,7 +139,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'regenerates when the theme name differs from the cached key' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.txt'
         Set-Content -Path $cacheFile -Value 'SENTINEL-CACHED-VALUE' -Encoding UTF8
 
@@ -150,7 +150,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'always regenerates when -Force is passed, even on a matching cache key' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.txt'
         Set-Content -Path $cacheFile -Value 'SENTINEL-CACHED-VALUE' -Encoding UTF8
 
@@ -161,7 +161,7 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
     }
 
     It 'warns and leaves LS_COLORS unchanged for an unrecognized theme name' {
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         [System.Environment]::SetEnvironmentVariable('LS_COLORS', 'PRE-EXISTING', 'Process')
 
         $warnings = Invoke-DFApplyLSColorsTheme -Name 'not-a-real-theme' 3>&1 |
@@ -173,21 +173,21 @@ Describe 'vivid tool sidecar' -Skip:(-not (Get-Command vivid.exe -ErrorAction Ig
 
     It 'follows the shared $DFConfig[Theme] key' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte' }
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $keyFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.key'
         (Get-Content $keyFile -Raw).Trim() | Should -BeLike 'catppuccin-latte|*'
     }
 
     It 'lets VividTheme override the shared Theme key' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte'; VividTheme = 'catppuccin-mocha' }
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $keyFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'ls-colors.key'
         (Get-Content $keyFile -Raw).Trim() | Should -BeLike 'catppuccin-mocha|*'
     }
 
     It 'keeps an LS_COLORS set outside DotForge when VividTheme is not set' {
         [System.Environment]::SetEnvironmentVariable('LS_COLORS', 'di=01;34', 'Process')
-        Register-DFTool -Name 'vivid' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'vivid' -ToolsPath $script:RealTools
         $Env:LS_COLORS | Should -Be 'di=01;34'
     }
 }

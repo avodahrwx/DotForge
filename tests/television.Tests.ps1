@@ -69,7 +69,7 @@ Describe 'television setup' {
     }
 
     It 'seeds the config with the theme, the four theme files, and downloads the channels once' {
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Match 'theme = "catppuccin-mocha"'
         @(Get-ChildItem (Join-Path $Env:XDG_CONFIG_HOME 'television' 'themes') -Filter 'catppuccin-*.toml').Count | Should -Be 4
         @($global:DFTestTvCalls | Where-Object { $_ -contains 'update-channels' }).Count | Should -Be 1
@@ -77,28 +77,26 @@ Describe 'television setup' {
         $Env:TELEVISION_CONFIG | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'television')
     }
     It 'follows Theme in the seeded config' {
-        Start-DFSession -Config @{ Tools = @('television'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('television'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Match 'theme = "catppuccin-latte"'
     }
     It 'keeps an existing config and leaves a note about ui.theme' {
         New-Item -ItemType Directory (Split-Path $script:Config) -Force | Out-Null
         Set-Content $script:Config 'mine' -NoNewline
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Be 'mine'
         "$((Get-DFToolSetupState).television.notes)" | Should -Match 'ui\.theme'
     }
     It 'fails when the download fails twice, and says how to see why' {
         Mock Invoke-DFBoundedProcess { [pscustomobject]@{ ExitCode = 1 } }
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        { Set-DFTestToolReady television -ToolsPath $script:Tools } | Should -Throw '*tv update-channels*'
         Should -Invoke Invoke-DFBoundedProcess -Times 2 -Exactly
         (Get-DFToolSetupState).PSObject.Properties['television'] | Should -BeNullOrEmpty
-        "$warned" | Should -Match 'tv update-channels'
     }
     It 'gives up on a download that hangs, without a second try' {
         Mock Invoke-DFBoundedProcess { throw "DotForge: 'tv update-channels' did not finish within 60 s and was stopped." }
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        { Set-DFTestToolReady television -ToolsPath $script:Tools } | Should -Throw '*did not finish within 60 s*'
         Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter { $TimeoutSeconds -le 120 -and $ArgumentList -contains 'update-channels' }
         (Get-DFToolSetupState).PSObject.Properties['television'] | Should -BeNullOrEmpty
-        "$warned" | Should -Match 'did not finish within 60 s'
     }
 }

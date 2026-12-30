@@ -16,17 +16,17 @@ Describe 'peco tool' {
     AfterEach { Restore-DFTestXdg; Set-DFTestConfig $null }
 
     It 'seeds its config with the catppuccin-mocha style' {
-        Start-DFSession -Config @{ Tools = @('peco') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('peco') } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Be (Get-Content (Join-Path $script:Tools 'peco' 'catppuccin-mocha.json') -Raw)
     }
     It 'follows Theme' {
-        Start-DFSession -Config @{ Tools = @('peco'); Theme = 'catppuccin-frappe' } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('peco'); Theme = 'catppuccin-frappe' } -ToolsPath $script:Tools 3>$null
         (Get-Content $script:Config -Raw | ConvertFrom-Json).Style.Matched | Should -Be @('#e78284')
     }
     It 'keeps an existing config' {
         New-Item -ItemType Directory (Split-Path $script:Config) -Force | Out-Null
         Set-Content $script:Config '{}' -NoNewline
-        Start-DFSession -Config @{ Tools = @('peco') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('peco') } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Be '{}'
     }
 }

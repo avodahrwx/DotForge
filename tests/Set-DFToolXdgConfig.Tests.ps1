@@ -19,7 +19,7 @@ Describe 'Set-DFToolXdgConfig' {
         Restore-DFTestXdg
     }
 
-    It 'method env: sets env vars and creates directories' {
+    It 'method env: sets env vars and creates no directories' {
         $tool = @'
 {
   "name": "envtool",
@@ -32,7 +32,7 @@ Describe 'Set-DFToolXdgConfig' {
 '@ | ConvertFrom-Json
         Set-DFToolXdgConfig -Tool $tool
         $Env:TESTXDG_CONFIG | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'envtool' 'config.conf')
-        Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'envtool') | Should -BeTrue
+        Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'envtool') | Should -BeFalse
     }
 
     It 'method env: never overwrites a variable the user already set' {

@@ -1,6 +1,5 @@
 # Companion for carapace — registers native argument completers for ~519 commands.
-# Writes: bundled specs to $XDG_CONFIG_HOME\carapace\specs\*.yaml, and the cached
-# init script under $XDG_CACHE_HOME\dotforge\ (Get-DFCachedCommandOutput).
+# Writes: only its cached init script, under $XDG_CACHE_HOME\dotforge\ (Get-DFCachedCommandOutput).
 # Sets: CARAPACE_BRIDGES (adds 'inshellisense', see below); carapace's own init
 # prepends $XDG_CONFIG_HOME\carapace\bin to PATH.
 # Invoke-Expression is required by carapace's init pattern — no alternative exists.
@@ -62,24 +61,9 @@ function Enable-DFCarapaceInshellisenseBridge {
 $_tabWinner = (Get-DFRole 'tab-completion').Winner
 Enable-DFCarapaceInshellisenseBridge -TabCompletionWinner $_tabWinner | Out-Null
 
-# Deploy bundled specs (e.g. scoop, which carapace ships no completer for) into
-# carapace's spec directory. carapace auto-loads *.yaml from there — see
-# `carapace --help` ("Specs are loaded from ..."). We overwrite DotForge-shipped
-# specs (matched by filename) so fixes propagate; users wanting a custom scoop
-# spec can place it elsewhere or edit the deployed copy, which is refreshed only
-# when the bundled content changes.
-$_bundledSpecs = Join-Path $PSScriptRoot 'carapace' 'specs'
-if (Test-Path $_bundledSpecs) {
-    $_specDir = Join-Path (Get-DFXdgPath Config) 'carapace' 'specs'
-    New-DFDirectory $_specDir | Out-Null
-    Get-ChildItem $_bundledSpecs -Filter '*.yaml' | ForEach-Object {
-        $_dest = Join-Path $_specDir $_.Name
-        $_new = Get-Content $_.FullName -Raw
-        if (-not (Test-Path $_dest) -or (Get-Content $_dest -Raw) -ne $_new) {
-            Set-Content -Path $_dest -Value $_new -Encoding UTF8 -NoNewline   # byte-identical, so the compare above matches next time
-        }
-    }
-}
+# DotForge's own specs (scoop's, for one, which carapace has no completer for) are copied here by
+# Install-DFTool (setup.deploy in carapace.json), next to any of yours.
+$_specDir = Join-Path (Get-DFXdgPath Config) 'carapace' 'specs'
 
 # carapace appends a trailing space to each CompletionText (its "token complete"
 # convention). PSFzf's FixCompletionResult quotes any completion containing a
@@ -98,7 +82,7 @@ if (Test-Path $_bundledSpecs) {
 # carapace registers a completer per command it knows, including commands that
 # only have a user spec in the specs folder, so the folder's contents are part of
 # the cache key: adding, removing or editing a spec regenerates the init script.
-$_specKey = if ($_specDir -and (Test-Path $_specDir)) {
+$_specKey = if (Test-Path $_specDir) {
     (Get-ChildItem $_specDir -Filter '*.yaml' -File | Sort-Object Name |
         ForEach-Object { "$($_.Name):$($_.LastWriteTimeUtc.Ticks)" }) -join ','
 }

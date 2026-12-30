@@ -3,11 +3,6 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '')]
 param()
 
-# Scoop requires git for bucket operations (scoop bucket add, scoop update, etc.)
-if (-not (Get-Command git -ErrorAction Ignore)) {
-    Write-Warning 'DotForge: git is not installed — scoop bucket operations will fail. Fix: scoop install git'
-}
-
 # If scoop-search is installed, hook it as the default search provider.
 # It is dramatically faster than built-in scoop search.
 # To install: scoop install scoop-search

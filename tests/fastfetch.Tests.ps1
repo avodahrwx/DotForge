@@ -87,33 +87,33 @@ Describe 'fastfetch tool sidecar' -Skip:(-not (Get-Command fastfetch.exe -ErrorA
     }
 
     It 'wraps fastfetch as a global function' {
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         Test-Path 'function:global:fastfetch' | Should -BeTrue
     }
 
     It 'seeds the themed config on first registration' {
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'fastfetch/config.jsonc'
         Test-Path $cfg | Should -BeTrue
         { Get-Content $cfg -Raw | ConvertFrom-Json } | Should -Not -Throw
     }
 
     It 'does not overwrite an existing config on re-registration' {
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'fastfetch/config.jsonc'
         Add-Content $cfg "`n// user edit marker"
 
         Reset-DFTestSession
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         Get-Content $cfg -Raw | Should -Match 'user edit marker'
     }
 
     It 'runs without --config, and does not recreate the config, after the user deletes it' {
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'fastfetch/config.jsonc'
         Remove-Item $cfg
         Reset-DFTestSession
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         Test-Path $cfg | Should -BeFalse
         { fastfetch --logo none --structure OS } | Should -Not -Throw
     }
@@ -123,7 +123,7 @@ Describe 'fastfetch tool sidecar' -Skip:(-not (Get-Command fastfetch.exe -ErrorA
         # whole reason for this wrapper); this proves the explicit --config flag
         # still resolves to our seeded file even when XDG_CONFIG_HOME points
         # somewhere fastfetch would never look on its own.
-        Register-DFTool -Name 'fastfetch' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fastfetch' -ToolsPath $script:RealTools
         { fastfetch } | Should -Not -Throw
     }
 }

@@ -49,21 +49,9 @@ Describe 'carapace tool sidecar caching' -Skip:(-not (Get-Command carapace.exe -
         (Get-Item $cacheFile).LastWriteTimeUtc | Should -Be $writtenAfterFirst
     }
 
-    It 'deploys byte-identical specs and leaves them untouched on a second load' {
+    It 'copies no specs: Install-DFTool does' {
         . $script:CompanionPath
-        $specDir = Join-Path $Env:XDG_CONFIG_HOME 'carapace' 'specs'
-        $bundled = Join-Path $PSScriptRoot '..' 'Tools' 'carapace' 'specs'
-        $times = @{}
-        foreach ($f in Get-ChildItem $bundled -Filter '*.yaml') {
-            $dest = Join-Path $specDir $f.Name
-            (Get-Content $dest -Raw) | Should -BeExactly (Get-Content $f.FullName -Raw)
-            $times[$f.Name] = (Get-Item $dest).LastWriteTimeUtc
-        }
-        Start-Sleep -Milliseconds 50
-        . $script:CompanionPath
-        foreach ($name in $times.Keys) {
-            (Get-Item (Join-Path $specDir $name)).LastWriteTimeUtc | Should -Be $times[$name]
-        }
+        Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'carapace' 'specs' 'scoop.yaml') | Should -BeFalse
     }
 
     It 'regenerates the cached init when a user adds a spec' {
@@ -71,6 +59,7 @@ Describe 'carapace tool sidecar caching' -Skip:(-not (Get-Command carapace.exe -
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'carapace-init.txt'
         $before = (Get-Item $cacheFile).LastWriteTimeUtc
         Start-Sleep -Milliseconds 50
+        New-DFDirectory (Join-Path $Env:XDG_CONFIG_HOME 'carapace' 'specs')
         Set-Content (Join-Path $Env:XDG_CONFIG_HOME 'carapace' 'specs' 'dfdemo.yaml') -Value 'name: dfdemo'
         . $script:CompanionPath
         (Get-Item $cacheFile).LastWriteTimeUtc | Should -BeGreaterThan $before

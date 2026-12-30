@@ -6,5 +6,5 @@
 foreach ($dir in (Join-Path $PSScriptRoot '..' '..' 'Shared'), (Join-Path $PSScriptRoot 'Private'), (Join-Path $PSScriptRoot 'Public')) {
     Get-ChildItem -Path $dir -Filter '*.ps1' | ForEach-Object { . $_.FullName }
 }
-# The setup steps Resolve-DFToolConflict and Set-DFDesktopEnv share with Install-DFTool.
+# The setup steps Set-DFDesktopEnv shares with Install-DFTool.
 foreach ($file in 'DFSetAside.ps1', 'DFDesktopEnv.Steps.ps1', 'DFDesktopPath.Steps.ps1') { . (Join-Path $PSScriptRoot '..' '..' 'Setup' $file) }

@@ -31,7 +31,6 @@
         'Update-DFTool',
         'Update-DFModule',
         'Remove-DFTool',
-        'Invoke-DFToolSetup',
         'New-DFShim',
         'Get-DFCommandConflict'
         # The general helpers and the package catalog are the on-demand modules

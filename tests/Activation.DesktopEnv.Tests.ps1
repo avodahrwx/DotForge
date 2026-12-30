@@ -1,6 +1,14 @@
 BeforeAll {
     . "$PSScriptRoot/TestSupport.ps1"
     foreach ($f in Get-DFTestModuleFile) { . $f }
+
+    # Set up with DesktopConfig off, then loaded with it on.
+    function Register-WithoutDesktop([string]$Name) {
+        Set-DFTestConfig @{ DesktopConfig = $false }
+        Set-DFTestToolReady $Name
+        Set-DFTestConfig $null
+        Register-DFTool -Name $Name 3>$null
+    }
 }
 
 # An active tool's status says which of its desktop variables desktop apps lack
@@ -28,7 +36,7 @@ Describe 'Activation: desktop variables note' -Skip:(-not $IsWindows) {
     }
 
     It 'an active tool''s status says which desktop variables desktop apps lack' {
-        Register-DFTool -Name deska 3>$null
+        Register-WithoutDesktop deska
         (Get-DFToolStatus deska).State | Should -Be 'Active'
         (Get-DFToolStatus deska).Detail | Should -Match "DESK_A isn't set for desktop apps; Install-DFTool deska sets it"
     }
@@ -36,18 +44,18 @@ Describe 'Activation: desktop variables note' -Skip:(-not $IsWindows) {
         @{ name = 'deskm'; executable = 'no-such-deskm.exe'
            xdg = @{ method = 'env'; vars = @{ DESK_A = '${XDG_CONFIG_HOME}/deska' }; native = @{ DESK_A = @() } }
            desktop = @('DESK_A') } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $script:UserTools 'deskm.json')
-        Register-DFTool -Name deskm 3>$null 6>$null
+        Register-DFTestTool -Name deskm 3>$null 6>$null
         (Get-DFToolStatus deskm).State | Should -Be 'Missing'
         (Get-DFToolStatus deskm).Detail | Should -Match "DESK_A isn't set for desktop apps"
     }
     It 'no note once the value is set' {
         Set-DFDesktopEnvValue -Name DESK_A -Value (ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'deska'))
-        Register-DFTool -Name deska 3>$null
+        Register-DFTestTool -Name deska 3>$null
         "$((Get-DFToolStatus deska).Detail)" | Should -Not -Match 'desktop apps'
     }
     It 'a record without desktop reads no registry' {
         Mock Get-DFDesktopEnvValue { }
-        Register-DFTool -Name plainz 3>$null
+        Register-DFTestTool -Name plainz 3>$null
         Should -Invoke Get-DFDesktopEnvValue -Times 0 -Exactly
     }
     It 'an active tool''s status notes a missing desktop Path entry' {
@@ -55,7 +63,7 @@ Describe 'Activation: desktop variables note' -Skip:(-not $IsWindows) {
         @{ name = 'deskp'; executable = 'Pester'; type = 'module'
            desktopPath = @(@{ path = '${XDG_DATA_HOME}/deskp/current'; commands = @('deskp') }) } |
             ConvertTo-Json -Depth 6 | Set-Content (Join-Path $script:UserTools 'deskp.json')
-        Register-DFTool -Name deskp 3>$null
+        Register-WithoutDesktop deskp
         (Get-DFToolStatus deskp).Detail | Should -Match "deskp's folder isn't on the desktop Path; Install-DFTool deskp adds it"
     }
 }

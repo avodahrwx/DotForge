@@ -12,16 +12,15 @@ function Register-DFTool {
 
         Each named tool goes through the same steps Start-DFSession uses: its
         record is read, role winners are recomputed over the session's tools
-        plus the new ones, and an installed tool is set up (once ever) and
-        activated:
+        plus the new ones, and an installed tool that is set up is activated.
+        One that isn't set up is left alone, and the warning names the
+        Install-DFTool command. What activating does:
 
-          1. Its XDG configuration: the env vars in xdg.vars and the
-             directories in xdg.dirs.
+          1. Its XDG configuration: the env vars in xdg.vars.
           2. The non-XDG env vars in its "env" block.
           3. Its aliases and wrapper functions, and its declarative picker.
           4. For each role it wins, that role's variables and aliases.
-          5. Its companion Tools/<name>.ps1 and its role hooks; and once
-             ever per machine, Tools/<name>.setup.ps1.
+          5. Its companion Tools/<name>.ps1 and its role hooks.
 
         A tool that isn't installed is reported as missing, a tool that fails
         is reported and the rest continue, and a tool you name is applied again
@@ -30,12 +29,8 @@ function Register-DFTool {
         sessions.
 
         Side effects: changes are scoped to the current session (env vars,
-        functions, aliases, key bindings), except what a companion or setup
-        script writes to disk: deployed config and theme files under
-        $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the machine record (tools.json),
-        and for delta, one include.path line in your global git config. Some
-        tools relocate their data to XDG paths, so a tool that already had
-        files in its old default location stops seeing them.
+        functions, aliases, key bindings), except caches under
+        $XDG_CACHE_HOME.
     .PARAMETER Name
         Tool names and +groups to add. An unknown name warns and is skipped.
     .PARAMETER ToolsPath
@@ -50,7 +45,7 @@ function Register-DFTool {
 
         Adds every tool in the +git group (delta, gh, lazygit) to this session.
     .OUTPUTS
-        None. Changes the current session and may write the files listed above.
+        None. Changes the current session.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/configuration.md
     .LINK
@@ -92,7 +87,7 @@ function Register-DFTool {
     if (-not (Get-DFConfig SkipConflictCheck -Default $false)) { Write-DFConflictNotice -Tools $active }
     foreach ($tool in $reapply) {
         $status = $script:DFSessionStatus[$tool]
-        if ($status -and $status.State -eq 'Skipped') { Write-Warning "DotForge: $tool wasn't loaded: $($status.Detail)." }
+        if ($status -and $status.State -in 'Skipped', 'NotSetUp') { Write-Warning "DotForge: $tool wasn't loaded: $($status.Detail)." }
     }
     Write-DFSessionNotice
 }

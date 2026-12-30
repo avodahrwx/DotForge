@@ -103,7 +103,7 @@ Where the tool keeps its config, data or state when DotForge doesn't relocate it
 }
 ```
 
-The object form `{ "paths": [...], "guide": "..." }` adds a guide: what to do before keeping the XDG copy instead (`Resolve-DFToolConflict -KeepXdg`), shown when both locations hold content (`move` and `block` were retired: DotForge never moves data).
+The object form `{ "paths": [...], "guide": "..." }` adds a guide: what to do before keeping the XDG copy instead (`Install-DFTool`'s `KeepXdg` answer), shown when both locations hold content (`move` and `block` were retired: DotForge never moves data).
 
 1. List the defaults for Windows, Linux and macOS as `${HOME}`, `${APPDATA}`, `${LOCALAPPDATA}`, `${SCOOP}` (where a manager keeps data beside the program, e.g. `${SCOOP}/persist/bitwarden-cli/bw-data`) or `${XDG_*}` templates; a path that doesn't exist on a machine is skipped.
 2. Use `[]` when the tool's own default already is the XDG location.
@@ -292,9 +292,9 @@ function Initialize-DFRolePrompt {
 
 ## One-time setup
 
-Setup runs at most once per machine, the first time the tool is activated, before its companion script. It has two parts, either or both.
+`Install-DFTool` runs a tool's setup, once per machine. A load never does: it applies tools that are set up, and leaves the others alone. A tool with nothing to set up (no `xdg.dirs`, `setup`, `desktop`, `verify` or `native` paths, and no setup script) loads wherever it is installed. So a companion must never create files, except caches: declare them here. It has two parts, either or both.
 
-**Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited. Shell loads don't read `setup.deploy` yet, so a companion that needs the file at once still copies it.
+**Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited.
 
 **Seeding a default config file.** Ship the file under `Tools/<name>/` and declare it in `setup.seed`, keyed by its destination:
 
@@ -304,7 +304,7 @@ Setup runs at most once per machine, the first time the tool is activated, befor
 
 A source may use `{theme}`, the tool's theme this session. With `theme.files` that's the theme's own file or folder, so a tool can seed a themed config: `"${XDG_CONFIG_HOME}/peco/config.json": "{theme}"` or `"…/config.toml": "{theme}/config.toml"`.
 
-A file that already exists is kept. Because seeding is part of setup, a file the user deletes on purpose isn't recreated on the next load. Files DotForge owns and must keep current (carapace's specs, delta's theme) are deployed by the companion on every load instead.
+A file that already exists is kept. Because seeding is part of setup, a file the user deletes on purpose isn't recreated.
 
 **A setup script.** For a persistent change the user may later undo, such as a line in their global git config, add `Tools/<name>.setup.ps1`. It runs after the seeds:
 
@@ -315,7 +315,7 @@ A file that already exists is kept. Because seeding is part of setup, a file the
 - Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools.
 - Without a script, DotForge records the seeds itself.
 - Users can opt out of the whole setup step with `SkipSetup = @('<name>')` in their `Start-DFSession` config.
-- `Invoke-DFToolSetup -Name <name>` runs setup again (a deleted seed comes back; `-Force` also replaces an edited one).
+- `Install-DFTool <name> -Redo` runs setup again: a deleted seed comes back, an edited one is kept.
 
 **Setup notes.** When the user has to do something DotForge can't, say so with a note rather than printing from the script. Declare it in `setup.notes`, optionally with `ifFile`/`unlessFile` (read like a role flag group's). Conditions are checked *before* the seeds are copied, so `ifFile` on a seed's own destination means "the user already had one" (television's note about `ui.theme`). A setup script adds one with `Add-DFToolSetupNote -Name <name> -Text '…'` before `Complete-DFToolSetup`. Notes are printed once, at the end of the load, and stay in `Get-DFToolStatus <name>`.
 

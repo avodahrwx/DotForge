@@ -76,20 +76,20 @@ Describe 'eza theme' {
     }
 
     It 'points EZA_CONFIG_DIR at the theme folder' -Skip:(-not (Get-Command eza.exe -ErrorAction Ignore)) {
-        Register-DFTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
         Split-Path $Env:EZA_CONFIG_DIR -Leaf | Should -Be 'catppuccin-mocha'
     }
 
     It 'leaves your own %APPDATA%\eza\theme.yml in effect' -Skip:(-not (Get-Command eza.exe -ErrorAction Ignore)) {
         New-Item -ItemType Directory -Force (Join-Path $Env:APPDATA 'eza') | Out-Null
         'date: {foreground: "#ff0000"}' | Set-Content (Join-Path $Env:APPDATA 'eza' 'theme.yml')
-        Register-DFTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
         $Env:EZA_CONFIG_DIR | Should -BeNullOrEmpty
         (Get-DFToolStatus -Name 'eza').Detail -join ';' | Should -Match 'theme.yml'
     }
 
     It 'colors dates with the theme, not eza''s default blue' -Skip:(-not (Get-Command eza.exe -ErrorAction Ignore)) {
-        Register-DFTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'eza' -ToolsPath $script:RealTools 3>$null 6>$null
         $line = & eza.exe --long --color=always $PSScriptRoot 2>$null | Select-Object -First 1
         $line | Should -Match ([regex]::Escape("`e[38;2;249;226;175m"))
     }

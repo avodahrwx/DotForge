@@ -63,8 +63,8 @@ Describe 'Get-DFInstallEnvironment' {
         $script:DFSessionStatus['bat'] = New-DFToolStatus -Name bat -State Missing -RequestedBy 'Tools'
         @((& $script:Env 'bat' 'scoop').Keys) | Should -Be @('BAT_CONFIG_DIR')
     }
-    It "skips a tool in Conflict: its data stays where the user has it" {
-        $script:DFSessionStatus['rustup'] = New-DFToolStatus -Name rustup -State Conflict -RequestedBy 'Tools'
+    It "skips a tool that isn't set up" {
+        $script:DFSessionStatus['rustup'] = New-DFToolStatus -Name rustup -State NotSetUp -RequestedBy 'Tools'
         (& $script:Env @() 'cargo').Count | Should -Be 0
     }
     It "skips a tool the session didn't request" {

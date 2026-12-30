@@ -25,7 +25,7 @@ Describe 'bun, pnpm, python, pip and pipx under XDG' {
     }
 
     It 'sets each tool''s variables to its XDG folders' {
-        Start-DFSession -Config @{ Tools = @('bun', 'pnpm', 'python', 'pip', 'pipx') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('bun', 'pnpm', 'python', 'pip', 'pipx') } -ToolsPath $script:Tools 3>$null
         $Env:BUN_INSTALL | Should -Be (Join-Path $Env:XDG_DATA_HOME 'bun')
         $Env:BUN_INSTALL_CACHE_DIR | Should -Be (Join-Path $Env:XDG_CACHE_HOME 'bun' 'install' 'cache')
         $Env:PNPM_HOME | Should -Be (Join-Path $Env:XDG_DATA_HOME 'pnpm')
@@ -36,7 +36,7 @@ Describe 'bun, pnpm, python, pip and pipx under XDG' {
         $Env:PIPX_BIN_DIR | Should -BeNullOrEmpty -Because 'pipx already puts its commands in ~/.local/bin'
     }
     It 'puts bun''s and pnpm''s global bin folders on PATH' {
-        Start-DFSession -Config @{ Tools = @('bun', 'pnpm') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('bun', 'pnpm') } -ToolsPath $script:Tools 3>$null
         Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'bun' 'bin') }
         Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'pnpm') }
     }
@@ -44,19 +44,19 @@ Describe 'bun, pnpm, python, pip and pipx under XDG' {
         New-Item -ItemType File -Force (Join-Path $script:FakeRoot 'HOME' '.bun' 'install' 'cache' 'x') | Out-Null
         Set-Content (Join-Path $script:FakeRoot 'HOME' '.python_history') 'print(1)'
         New-Item -ItemType File -Force (Join-Path $script:FakeRoot 'LOCALAPPDATA' 'pipx' 'pipx' 'venvs' 'x') | Out-Null
-        Start-DFSession -Config @{ Tools = @('bun', 'python', 'pip', 'pipx') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('bun', 'python', 'pip', 'pipx') } -ToolsPath $script:Tools 3>$null
         foreach ($name in 'bun', 'python', 'pip', 'pipx') { (Get-DFToolStatus $name).State | Should -Be 'Active' -Because "$name never waits on its old home" }
         (Get-DFToolStatus bun).Detail | Should -Match '\.bun'
         (Get-DFToolStatus python).Detail | Should -Match 'python_history'
     }
     It 'keeps a value you set yourself' {
         $Env:PIPX_HOME = Join-Path $TestDrive 'my-pipx'
-        Start-DFSession -Config @{ Tools = @('pipx') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('pipx') } -ToolsPath $script:Tools 3>$null
         $Env:PIPX_HOME | Should -Be (Join-Path $TestDrive 'my-pipx')
     }
     It 'keeps an existing pip.ini where it is, and loads pip' {
         New-Item -ItemType File -Force (Join-Path $script:FakeRoot 'APPDATA' 'pip' 'pip.ini') | Out-Null
-        Start-DFSession -Config @{ Tools = @('python', 'pip') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('python', 'pip') } -ToolsPath $script:Tools 3>$null
         (Get-DFToolStatus pip).State | Should -Be 'Active'
         (Get-DFToolStatus pip).Detail | Should -Match 'pip\.ini'
         $Env:PIP_CONFIG_FILE | Should -BeNullOrEmpty

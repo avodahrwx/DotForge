@@ -98,16 +98,16 @@ Describe 'Register applies the migrated env settings (tools without a sidecar)' 
     }
 
     It 'points fzf at its seeded options file; FZF_DEFAULT_OPTS holds no layout' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS_FILE | Should -Be (ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'fzfrc'))
         $Env:FZF_DEFAULT_OPTS | Should -Not -Match '--layout'
     }
     It 'sets GIT_PAGER from delta.json env' {
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $Env:GIT_PAGER | Should -Be 'delta'
     }
     It 'leaves LESS unset (the seeded lesskey holds the flags) and still sets the XDG history path' {
-        Register-DFTool -Name 'less' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'less' -ToolsPath $script:RealTools
         $Env:LESS         | Should -BeNullOrEmpty
         Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'less' 'lesskey') | Should -BeTrue
         $Env:LESSHISTFILE | Should -Be (Join-Path $Env:XDG_STATE_HOME 'less' 'history')

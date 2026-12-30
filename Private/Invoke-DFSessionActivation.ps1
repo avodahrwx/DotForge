@@ -11,19 +11,20 @@ $script:DFSessionToolsPath = $null
 function Invoke-DFSessionActivation {
     <#
     .SYNOPSIS
-        Checks, sets up and activates a set of requested tools, recording each one's status for the session.
+        Loads a set of requested tools that are set up, recording each one's status for the session. Sets nothing up.
     .DESCRIPTION
         The shared core of Start-DFSession and Register-DFTool -Name. For the
         given request entries (Resolve-DFRequestedTools output):
           - reads only those tool records (Import-DFToolDb -Name);
+          - leaves out each tool the machine record doesn't say is set up
+            (Get-DFHeldTool);
           - orders them by after and requires;
           - picks role winners among them (Get-DFRoleWinners);
           - activates each installed one through Invoke-DFToolRegistration,
-            including its one-time setup. A failure is recorded as Failed with
-            its message, and the rest continue.
+            and records a failure as Failed with its message; the rest continue.
         A tool already Active in this session is not activated again, so a
-        second call only adds. Each tool's status (Active, Missing, Failed,
-        Excluded) goes into $script:DFSessionStatus, along with the roles it
+        second call only adds. Each tool's status (Active, Missing, NotSetUp,
+        Failed, Excluded) goes into $script:DFSessionStatus, along with the roles it
         won and the fallback detail for a missing preferred role tool.
     .PARAMETER Request
         Request entries: Name, RequestedBy, Excluded.
@@ -62,13 +63,10 @@ function Invoke-DFSessionActivation {
 
     $requirements = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy $requestedBy `
         -Excluded @(Get-DFExcludedToolNames) @pathArgs
-    # Tools Install-DFTool couldn't finish, or that you told it to skip, stay unloaded.
-    $held = Get-DFHeldTool
+    # A tool that isn't set up, or that you told Install-DFTool to skip, stays unloaded.
+    if ($null -eq (Get-DFMachineRecordState).Tools) { Write-DFMachineRecordWarning }
+    $held = Get-DFHeldTool -Records $records -ToolsPath $toolsDir
     $records = Select-DFLoadableRecord -Records $records -Held $held -RequestedBy $requestedBy
-    # A tool whose old config location still holds the user's config is left
-    # alone entirely until they resolve it (Resolve-DFToolConflict).
-    $owned = Select-DFOwnedRecord -Records $records -RequestedBy $requestedBy -Reactivate $Reactivate
-    $records = $owned.Records
     $tools = @(Get-DFActivationOrder -Records $records -ToolDb $toolDb -RequirementEdges $requirements.Edges)
     $roleDb = Get-DFRoleDb
     $winners = Get-DFRoleWinners -ToolDb $toolDb -Tools $tools -RoleDb $roleDb
@@ -80,7 +78,6 @@ function Invoke-DFSessionActivation {
         RoleWinners = $winners
         RoleDb      = $roleDb
         ToolsPath   = $toolsDir
-        SkipSetup   = @(Get-DFConfig SkipSetup)
     }
 
     $prewarmJob = Start-DFActivationPrewarm -Tools $tools
@@ -96,32 +93,28 @@ function Invoke-DFSessionActivation {
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
-                $detail = if ($state -eq 'Missing') { @($blocker) + @(Get-DFDesktopEnvNote -Tool $tool -Skip (Get-DFDesktopEnvSkip -Tool $tool -Linked (Get-DFToolLinkedVar -Name $tool.name))) } else { $blocker }
-                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $detail
+                # Deleted from the config and uninstalled: nobody is missing it.
+                if ($state -eq 'Missing' -and $requestedBy[$tool.name] -eq 'record') { continue }
+                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
                 continue
             }
-            # Partly set up, and found only now.
+            # Not set up, and found only now: an earlier companion put it on PATH, as fnm does for node and npm.
             if ($held.ContainsKey($tool.name) -and -not (Test-DFToolActive $tool.name)) {
-                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $held[$tool.name].State -RequestedBy $requestedBy[$tool.name] -Detail $held[$tool.name].Detail
+                Set-DFHeldToolStatus -Name $tool.name -Held $held[$tool.name] -RequestedBy $requestedBy[$tool.name]
                 continue
             }
-            # Installed only now (an earlier companion put it on PATH, as fnm does
-            # for node and npm): its ownership check couldn't run before.
-            if ($owned.State.Unchecked.Contains($tool.name) -and
-                -not (Test-DFToolOwnership -Record $tool -State $owned.State -RequestedBy $requestedBy)) { continue }
             # One tool's failure (a throwing companion, or any error under a
             # profile's $ErrorActionPreference = 'Stop') must not stop the rest.
             try {
+                Set-DFToolLinkState -Name $tool.name -Links @(Get-DFRecordedLink -Name $tool.name)
                 Invoke-DFToolRegistration -Tool $tool -Context $context
-                $oldLocations = if ($owned.State.Notes.ContainsKey($tool.name)) { $owned.State.Notes[$tool.name] } else { @() }
-                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Active -RequestedBy $requestedBy[$tool.name] -Detail @(@(Get-DFEnvKeptNote -Tool $tool.name) + @(Get-DFToolNote -Tool $tool.name) + @($oldLocations) + @(Get-DFDesktopEnvNote -Tool $tool -Skip (Get-DFDesktopEnvSkip -Tool $tool -Linked (Get-DFToolLinkedVar -Name $tool.name))))
+                $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Active -RequestedBy $requestedBy[$tool.name] -Detail @(@(Get-DFEnvKeptNote -Tool $tool.name) + @(Get-DFToolNote -Tool $tool.name))
             } catch {
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State Failed -RequestedBy $requestedBy[$tool.name] -Detail $_.Exception.Message
             }
         }
     } finally {
         if ($prewarmJob) { $prewarmJob | Remove-Job -Force -ErrorAction Ignore }
-        Complete-DFToolOwnership -State $owned.State
     }
 
     # A role nothing in the session fills may name a fallback (pager: more).
@@ -263,7 +256,11 @@ function Get-DFActivationBlocker {
     $unmet = @(foreach ($req in @($Tool.requires)) {
         if ((ConvertFrom-DFToolReference -Reference $req).Kind -eq 'Tool' -and $status.Contains($req) -and -not (Test-DFToolActive $req)) { $req }
     })
-    if ($unmet) { return "requires $($unmet -join ', '), which is not available" }
+    if ($unmet) {
+        $notSetUp = @($unmet | Where-Object { $status[$_].State -eq 'NotSetUp' })
+        if ($notSetUp) { return "requires $($notSetUp -join ', '), which isn't set up" }
+        return "requires $($unmet -join ', '), which is not available"
+    }
     if (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     "'$($Tool.executable)' is not installed"
@@ -305,9 +302,8 @@ function New-DFToolStatus {
         Tool name.
     .PARAMETER State
         Active, Missing (not installed), Blocked (installed, but a tool it
-        requires isn't active), Failed, Excluded, Conflict (its old config
-        location holds the user's config; see Resolve-DFToolConflict), NotSetUp
-        (its setup failed, and was undone) or Skipped (left alone, as chosen).
+        requires isn't active), Failed, Excluded, NotSetUp (installed, but
+        not set up, or its setup failed and was undone) or Skipped (left alone, as chosen).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -318,7 +314,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'NotSetUp', 'Skipped')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -329,6 +325,7 @@ function New-DFToolStatus {
         RequestedBy = $RequestedBy
         Roles       = [string[]]@()
         NeedsAction = ''
+        Warned      = $false   # a load's one-time line named it
         DetailItems = [System.Collections.Generic.List[string]]::new()
     }
     foreach ($line in $Detail) { if ($line) { $status.DetailItems.Add($line) } }
@@ -389,7 +386,8 @@ function Set-DFXdgEnvironment {
     foreach ($kind in 'Config', 'Data', 'State', 'Cache', 'Bin') {
         $path = Get-DFXdgPath $kind
         Set-Item -Path "Env:XDG_$($kind.ToUpperInvariant())_HOME" -Value $path
-        New-DFDirectory $path
+        # Kept in the load on purpose: programs expect these to exist, and asking costs nothing.
+        if (-not [IO.Directory]::Exists($path)) { New-DFDirectory $path }
     }
     Add-DFToPath (Get-DFXdgPath Bin)
 }
@@ -435,262 +433,20 @@ function Write-DFSessionNotice {
         $what = if ($failed.Count -eq 1) { '1 tool failed to load' } else { "$($failed.Count) tools failed to load" }
         Write-Warning "DotForge: $what`: $($failed.Name -join ', '). See Get-DFToolStatus -Failed."
     }
-    $notSetUp = @($all | Where-Object State -eq 'NotSetUp')
-    if ($notSetUp) {
+    # Register-DFTool names its own. With an unreadable record, that warning says it all.
+    $notSetUp = @($all | Where-Object { $_.State -eq 'NotSetUp' -and $_.RequestedBy -ne 'Register-DFTool' -and -not $_.Warned })
+    if ($notSetUp -and $null -ne (Get-DFMachineRecordState).Tools) {
         $what = if ($notSetUp.Count -eq 1) { "1 tool isn't set up, so it wasn't loaded" } else { "$($notSetUp.Count) tools aren't set up, so they weren't loaded" }
-        Write-Warning "DotForge: $what`: $(($notSetUp | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to try again."
+        foreach ($tool in $notSetUp) { $tool.Warned = $true }
+        # Which tools, unless there are many: after updating from an older DotForge it can be all of them.
+        $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
+        Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
     }
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {
         $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }
         Write-Warning "DotForge: $what`: $(($unfinished | ForEach-Object { "$($_.Name) ($($_.NeedsAction))" }) -join ', ')."
     }
-    # One line for every tool waiting on the user; each one's advice is in Get-DFToolStatus -Conflict.
-    $waiting = @($all | Where-Object { $_.State -eq 'Conflict' -and -not $_.Warned })
-    if ($waiting) {
-        foreach ($conflicted in $waiting) { $conflicted.Warned = $true }
-        $what = if ($waiting.Count -eq 1) { '1 tool is' } else { "$($waiting.Count) tools are" }
-        Write-Warning "DotForge: $what waiting on your existing config: $($waiting.Name -join ', '). See Get-DFToolStatus -Conflict, or run Resolve-DFToolConflict to go through them."
-    }
-}
-
-function Select-DFOwnedRecord {
-    <#
-    .SYNOPSIS
-        Drops requested tools whose config DotForge would hide, recording their Conflict status; records the rest as owned.
-    .DESCRIPTION
-        Runs before activation order and roles, so a tool in conflict gets no
-        role and blocks the tools that require it. Only installed tools that
-        aren't already active are checked here; one that isn't installed yet
-        is listed in State.Unchecked and checked by the activation loop when
-        its turn comes (an earlier companion may put it on PATH). Ownership
-        changes are saved once, after the loop. See
-        docs/superpowers/specs/2026-10-11-config-ownership-design.md.
-    .PARAMETER Records
-        The requested records (after Resolve-DFToolRequirements).
-    .PARAMETER RequestedBy
-        Name -> RequestedBy.
-    .PARAMETER Reactivate
-        Names re-registered on purpose (checked even when active).
-    .OUTPUTS
-        pscustomobject: Records (List[object], the records to activate) and
-        State (Test-DFToolOwnership's state: Table, Readable, Changed,
-        Unchecked, Clean).
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$Records,
-        [Parameter(Mandatory)][hashtable]$RequestedBy,
-        [AllowEmptyCollection()][string[]]$Reactivate = @()
-    )
-    $table = Read-DFToolOwnership
-    if ($null -eq $table) { Write-DFMachineRecordWarning }
-    $state = [pscustomobject]@{
-        # Unreadable: still check (nothing owned), but never write over the file.
-        Table     = if ($null -ne $table) { $table } else { @{} }
-        Readable  = $null -ne $table
-        Changed   = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        Unchecked = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        Clean     = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        Notes     = @{}   # tool -> notes about old locations that don't hold it back
-        Reactivate = $Reactivate
-    }
-    $kept = [System.Collections.Generic.List[object]]::new()
-    foreach ($record in $Records) {
-        if ((Test-DFToolActive $record.name) -and $record.name -notin $Reactivate) { $kept.Add($record); continue }
-        if (-not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) {
-            $null = $state.Unchecked.Add($record.name)
-            $kept.Add($record)
-            continue
-        }
-        if (Test-DFToolOwnership -Record $record -State $state -RequestedBy $RequestedBy) { $kept.Add($record) }
-    }
-    [pscustomobject]@{ Records = $kept; State = $state }
-}
-
-function Test-DFToolOwnership {
-    <#
-    .SYNOPSIS
-        Checks one installed tool against its existing data: links an empty XDG location to it, or returns false (status Conflict) when both hold content.
-    .DESCRIPTION
-        For each location Find-DFToolConflict classifies as Link, the XDG
-        location is linked to the existing data (New-DFToolLink) and the tool
-        is recorded as owned with how 'linked' and its links; registration then
-        leaves those variables unset and seeds nothing inside them. An owned
-        linked tool's links are checked: one whose target is gone is removed,
-        with a note, and the tool behaves as fresh again. A tool with no
-        conflict, a complete check and a relocated path is listed in
-        State.Clean, to be recorded as owned (how: clean) if it ends up active.
-        Changes go into State.Table and their names into State.Changed.
-    .PARAMETER Record
-        The tool record.
-    .PARAMETER State
-        Select-DFOwnedRecord's State.
-    .PARAMETER RequestedBy
-        Name -> RequestedBy.
-    .OUTPUTS
-        System.Boolean: whether the tool may be activated.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][PSCustomObject]$Record,
-        [Parameter(Mandatory)][PSCustomObject]$State,
-        [Parameter(Mandatory)][hashtable]$RequestedBy
-    )
-    $table = $State.Table
-    $name = $Record.name
-    $notes = [System.Collections.Generic.List[string]]::new()
-    if ($table.ContainsKey($name) -and $table[$name].how -eq 'linked') {
-        $kept = Confirm-DFToolLinks -Name $name -Entry $table[$name] -Notes $notes
-        $before = @($table[$name].links)
-        # Saved when a link went away, or one that waited (Developer Mode, a failed retry) is made now.
-        $changed = $kept.Count -ne $before.Count -or
-            @(for ($i = 0; $i -lt $kept.Count; $i++) { if ([bool]$kept[$i].made -ne [bool]$before[$i].made) { $i } }).Count
-        if ($changed) {
-            if ($kept.Count) { $table[$name].links = @($kept) } else { $table.Remove($name) }
-            $null = $State.Changed.Add($name)
-        }
-    }
-    $check = Find-DFToolConflict -Tool $Record -Ownership $table -Written (Get-DFEnvState).Written
-    $blocking = @($check.Conflicts | Where-Object Action -eq 'Conflict')
-    if ($blocking) {
-        Set-DFToolLinkState -Name $name
-        $paths = @($blocking.OldPaths) -join ', '
-        $status = New-DFToolStatus -Name $name -State Conflict -RequestedBy $RequestedBy[$name] -Detail "your existing data at $paths and the XDG location both hold content. $((Get-DFConflictAdvice -Name $name -Conflicts $blocking).Text)"
-        $status | Add-Member -NotePropertyName Conflicts -NotePropertyValue $blocking
-        # Write-DFSessionNotice warns once per conflict: a later Register-DFTool
-        # re-checks every requested tool, but warns again only for one it names.
-        $previous = $script:DFSessionStatus[$name]
-        $warned = $name -notin $State.Reactivate -and $previous -and $previous.State -eq 'Conflict' -and
-            $previous.PSObject.Properties['Warned'] -and $previous.Warned
-        $status | Add-Member -NotePropertyName Warned -NotePropertyValue ([bool]$warned)
-        $script:DFSessionStatus[$name] = $status
-        return $false
-    }
-    $toLink = @($check.Conflicts | Where-Object Action -eq 'Link')
-    # Every planned link keeps its variable unset and its folder seed-free this session, made or not:
-    # the tool then uses its existing data where it is.
-    $planned = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
-    if ($toLink -and -not $State.Readable) {
-        # Links can't be recorded, so none are made: an unrecorded link would never be cleaned up.
-        $notes.Add("$(Get-DFMachineRecordPath) can't be read right now, so DotForge uses your existing data where it is and links it on a later load")
-    } elseif ($toLink) {
-        foreach ($link in $planned) { $link.made = New-DFToolLinkFor -Path $link.path -Target $link.target -Notes $notes }
-        # A link that failed outright (not one waiting on Developer Mode) is retried next load, unrecorded.
-        # ($true -ne 'failed' is false in PowerShell: the string converts to a boolean, so test the type.)
-        $recorded = @($planned | Where-Object { $_.made -isnot [string] })
-        if ($recorded) {
-            $table[$name] = [pscustomobject]@{ since = [DateTime]::UtcNow.ToString('o'); how = 'linked'; links = $recorded }
-            $null = $State.Changed.Add($name)
-        }
-    }
-    $owned = @(if ($table.ContainsKey($name) -and $table[$name].how -eq 'linked') { $table[$name].links })
-    Set-DFToolLinkState -Name $name -Links @(if ($toLink) { $planned } else { $owned })
-    if ($notes.Count -and $State.PSObject.Properties['Notes']) { $State.Notes[$name] = [string[]]$notes }
-    if (-not $State.Readable) { return $true }
-    if ($check.Complete -and -not $toLink -and -not $table.ContainsKey($name) -and @(Get-DFToolRelocation -Tool $Record)) {
-        $null = $State.Clean.Add($name)
-    }
-    $true
-}
-
-function New-DFToolLinkFor {
-    <#
-    .SYNOPSIS
-        Links one XDG location to a tool's existing data and notes it in the tool's status: $true (linked), $false (waits on Developer Mode) or 'failed'.
-    .DESCRIPTION
-        A link that can't be made (a network-share target, a folder in use, a
-        race with another shell) never fails the load: it is noted, and the
-        tool keeps using its existing data.
-    .PARAMETER Path
-        The XDG location.
-    .PARAMETER Target
-        The existing data.
-    .PARAMETER Notes
-        The tool's status notes; one is added per link (or per link that can't be made).
-    .OUTPUTS
-        System.Boolean.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Notes)
-    try { $result = New-DFToolLink -Path $Path -Target $Target }
-    catch {
-        $Notes.Add("couldn't link $Path to your existing $Target ($($_.Exception.Message)); the tool uses it where it is, and DotForge tries again next load")
-        return 'failed'
-    }
-    if ($result.Made) { $Notes.Add("linked $Path to your existing $Target") } else { $Notes.Add("your existing data is at $Target; $($result.Note)") }
-    $result.Made
-}
-
-function Confirm-DFToolLinks {
-    <#
-    .SYNOPSIS
-        Checks an owned linked tool's links: removes one whose target is gone (with a note), keeps one whose drive or share can't be reached, retries one that couldn't be made, and returns the links still in use.
-    .PARAMETER Name
-        The tool.
-    .PARAMETER Entry
-        Its ownership entry (how linked).
-    .PARAMETER Notes
-        The tool's status notes.
-    .OUTPUTS
-        PSCustomObject[]: the links to keep.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][PSCustomObject]$Entry, [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Notes)
-    $kept = [System.Collections.Generic.List[object]]::new()
-    foreach ($link in @($Entry.links)) {
-        $root = [IO.Path]::GetPathRoot([string]$link.target)
-        if ($root -and -not (Test-Path -LiteralPath $root)) {
-            # Its drive or share isn't there (unplugged, offline): not gone. Checked again next load.
-            $Notes.Add("$($link.target) can't be reached right now, so DotForge keeps its link at $($link.path) and checks again next load")
-            $kept.Add($link)
-            continue
-        }
-        if (-not (Test-Path -LiteralPath $link.target)) {
-            try { Remove-DFToolLink -Path $link.path }
-            catch { $Notes.Add("couldn't remove the link at $($link.path) ($($_.Exception.Message))") }
-            $Notes.Add("$($link.target) is gone (was $Name uninstalled?), so DotForge removed its link at $($link.path) and uses the XDG location again")
-            continue
-        }
-        $made = if ((Get-DFToolLinkTarget -Path $link.path) -eq (ConvertTo-DFPath $link.target)) {
-            $Notes.Add("linked $($link.path) to your existing $($link.target)")
-            $true
-        } elseif (-not (Test-Path -LiteralPath $link.path)) {
-            (New-DFToolLinkFor -Path $link.path -Target $link.target -Notes $Notes) -eq $true
-        } else {
-            $Notes.Add("$($link.path) is no longer DotForge's link to $($link.target); DotForge leaves it alone")
-            $true
-        }
-        $kept.Add([pscustomobject]@{ key = $link.key; path = $link.path; target = $link.target; made = $made })
-    }
-    , $kept.ToArray()
-}
-
-function Complete-DFToolOwnership {
-    <#
-    .SYNOPSIS
-        Records as owned the checked tools that ended up active, then saves the ownership table if anything changed.
-    .DESCRIPTION
-        A tool that was blocked or failed isn't recorded: the user may keep
-        using it outside DotForge, and its config must still be found later.
-    .PARAMETER State
-        Select-DFOwnedRecord's State.
-    .OUTPUTS
-        None.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][PSCustomObject]$State)
-    if (-not $State.Readable) { return }
-    foreach ($name in $State.Clean) {
-        if (-not (Test-DFToolActive $name)) { continue }
-        $State.Table[$name] = [pscustomobject]@{ since = [DateTime]::UtcNow.ToString('o'); how = 'clean' }
-        $null = $State.Changed.Add($name)
-    }
-    if (-not $State.Changed.Count) { return }
-    # A record that can't be written never fails a load: the tools are checked again next time.
-    try { Save-DFToolOwnership -Ownership $State.Table -Name @($State.Changed) }
-    catch { Write-Warning "DotForge: couldn't record which tools it set up ($($_.Exception.Message)); it tries again next load." }
 }
 
 function Resolve-DFToolRequirements {
@@ -845,5 +601,26 @@ function Add-DFInstallHint {
         }
     } catch {
         Write-Verbose "DotForge: couldn't work out how missing tools would install: $($_.Exception.Message)"
+    }
+}
+
+function Write-DFSetupVersionNotice {
+    <#
+    .SYNOPSIS
+        One line when this DotForge has setup steps this PC hasn't been through.
+    .DESCRIPTION
+        Compares two values and looks at nothing else. Silent when there is no
+        record yet, or when the load already named Install-DFTool -Pending.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    $record = Get-DFMachineRecordState
+    if (-not $record.Tools -or -not $record.Tools.Count) { return }
+    if (@($script:DFSessionStatus.Values | Where-Object State -eq 'NotSetUp')) { return }
+    $version = Get-DFSetupVersion
+    if ($version -and $record.SetupVersion -ne $version) {
+        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
     }
 }

@@ -8,6 +8,7 @@ BeforeAll {
         New-Item -ItemType Directory -Force $script:Folder | Out-Null
         Set-Content -LiteralPath (Join-Path $script:Folder $Name) -Value $Text -NoNewline
     }
+    function Clear-RecordedSetup([string]$Tool) { Update-DFMachineRecord { param([hashtable]$Tools) Set-DFEntrySetup -Entry $Tools[$Tool] -Setup $null } }
     function Get-RecordJson { Get-Content -LiteralPath (Get-DFMachineRecordPath) -Raw | ConvertFrom-Json -AsHashtable }
 }
 
@@ -32,14 +33,14 @@ Describe 'Machine record' {
         $entry.choice | Should -Be 'Follow'
         @($entry.artifacts.type | Sort-Object) | Should -Be @('desktopVariable', 'link', 'seed')
 
-        Clear-DFToolSetupState -Name fnm
+        Clear-RecordedSetup fnm
         (Read-DFToolOwnership).fnm.links[0].target | Should -Be 'C:\old'
         (Read-DFDesktopEnvState).Vars['FNM_DIR'].value | Should -Be 'C:\x'
-        Test-DFToolSetupPending -Name fnm | Should -BeTrue
+        (Get-DFToolSetupState).PSObject.Properties['fnm'] | Should -BeNullOrEmpty
     }
     It 'drops an entry once nothing is recorded in it' {
         Complete-DFToolSetup -Name a
-        Clear-DFToolSetupState -Name a
+        Clear-RecordedSetup a
         (Get-RecordJson).tools.Count | Should -Be 0
     }
     It 'gives back the actions a setup recorded, known types or not' {
@@ -66,7 +67,6 @@ Describe 'Machine record' {
         (Get-DFMachineRecordState).Tools | Should -BeNullOrEmpty
         Get-DFMachineRecordError | Should -Match 'tools\.json can''t be read \(.+\)'
         { Complete-DFToolSetup -Name a } | Should -Throw '*can''t be read*'
-        Test-DFToolSetupPending -Name a 3>$null | Should -BeFalse
         [IO.File]::ReadAllText((Get-DFMachineRecordPath)) | Should -Be $Text
     }
     It 'parses the file once while it doesn''t change' {
@@ -79,7 +79,7 @@ Describe 'Machine record' {
         Complete-DFToolSetup -Name a
         $null = Get-DFMachineRecordState
         Write-OldFile 'tools.json' '{ "schema": 1, "tools": { "bb": { "setupAt": "x" } } }'
-        Test-DFToolSetupPending -Name bb | Should -BeFalse
+        (Get-DFToolSetupState).PSObject.Properties['bb'] | Should -Not -BeNullOrEmpty
     }
     It 'loses nothing when several shells write at once' {
         $files = @(Get-DFTestModuleFile)
@@ -136,9 +136,9 @@ Describe 'Moving the older state files into the machine record' {
         $owned.bat.how | Should -Be 'clean'
         $owned.gh.links[0].target | Should -Be 'C:\old'
         $owned.gh.links[0].made | Should -BeFalse
-        Get-DFSeededPath -Name bat | Should -Be 'C:\c'
+        (Get-DFToolSetupState).bat.actions[0].path | Should -Be 'C:\c'
         (Get-DFToolSetupState).bat.notes | Should -Be 'do it'
-        Test-DFToolSetupPending -Name delta | Should -BeFalse
+        (Get-DFToolSetupState).PSObject.Properties['delta'] | Should -Not -BeNullOrEmpty
         $desktop = Read-DFDesktopEnvState
         $desktop.Vars['FNM_DIR'].tool | Should -Be 'fnm'
         $desktop.Path['C:\f\bin'].tool | Should -Be 'fnm'
@@ -170,12 +170,12 @@ Describe 'Moving the older state files into the machine record' {
     It 'ignores the older files once tools.json exists' {
         Complete-DFToolSetup -Name a
         Write-OldFile 'setup-state.json' $script:Setup
-        Test-DFToolSetupPending -Name bat | Should -BeTrue
+        (Get-DFToolSetupState).PSObject.Properties['bat'] | Should -BeNullOrEmpty
     }
     It 'changes nothing on disk with -WhatIf' {
         Write-OldFile 'setup-state.json' $script:Setup
-        function Test-WhatIf { [CmdletBinding(SupportsShouldProcess)] param() Test-DFToolSetupPending -Name bat }
-        Test-WhatIf -WhatIf | Should -BeFalse
+        function Test-WhatIf { [CmdletBinding(SupportsShouldProcess)] param() (Get-DFToolSetupState).PSObject.Properties['bat'] }
+        Test-WhatIf -WhatIf | Should -Not -BeNullOrEmpty
         Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
         Test-Path (Join-Path $script:Folder 'setup-state.json') | Should -BeTrue
     }

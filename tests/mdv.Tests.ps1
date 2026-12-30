@@ -50,20 +50,20 @@ Describe 'mdv tool sidecar' -Skip:(-not (Get-Command mdv.exe -ErrorAction Ignore
     }
 
     It 'sets MDV_CONFIG_PATH and creates the dir' {
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         $Env:MDV_CONFIG_PATH | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'mdv')
         Test-Path $Env:MDV_CONFIG_PATH | Should -BeTrue
     }
 
     It 'seeds config.yaml with the catppuccin theme on first registration' {
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'mdv' 'config.yaml'
         Test-Path $cfg | Should -BeTrue
         (Get-Content $cfg -Raw) | Should -Match 'theme:\s*"catppuccin"'
     }
 
     It 'records setup state on first registration' {
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         (Get-DFToolSetupState).PSObject.Properties['mdv'] | Should -Not -BeNullOrEmpty
     }
 
@@ -72,25 +72,25 @@ Describe 'mdv tool sidecar' -Skip:(-not (Get-Command mdv.exe -ErrorAction Ignore
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $cfg = Join-Path $dir 'config.yaml'
         'theme: "nord"   # user edit' | Set-Content $cfg
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         (Get-Content $cfg -Raw) | Should -Match 'user edit'
         (Get-DFToolSetupState).PSObject.Properties['mdv'] | Should -Not -BeNullOrEmpty
     }
 
     It 'does not reseed config.yaml after the user deletes it post-setup (closes the presence-check bug)' {
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'mdv' 'config.yaml'
         Test-Path $cfg | Should -BeTrue
         Remove-Item $cfg -Force
 
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
 
         Test-Path $cfg | Should -BeFalse
     }
 
     It 'skips config seeding entirely when SkipSetup names mdv' {
         Set-DFTestConfig @{ SkipSetup = @('mdv') }
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'mdv' 'config.yaml'
         Test-Path $cfg | Should -BeFalse
         (Get-DFToolSetupState).PSObject.Properties['mdv'] | Should -BeNullOrEmpty
@@ -98,14 +98,14 @@ Describe 'mdv tool sidecar' -Skip:(-not (Get-Command mdv.exe -ErrorAction Ignore
 
     It 'maps the catppuccin family down to mdv''s catppuccin theme' {
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha' }
-        Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'mdv' 'config.yaml'
         (Get-Content $cfg -Raw) | Should -Match 'theme:\s*"catppuccin"'
     }
 
     It 'tolerates $DFConfig being set to $null' {
         Set-DFTestConfig $null
-        { Register-DFTool -Name 'mdv' -ToolsPath $script:RealTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'mdv' -ToolsPath $script:RealTools } | Should -Not -Throw
     }
 }
 

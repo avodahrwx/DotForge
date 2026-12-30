@@ -15,10 +15,6 @@ All notable changes to DotForge are documented here.
   - `Install-DFTool <tool> -Redo` sets a tool up again where something is missing: links, folders, config
     files and desktop settings you deleted come back, and its setup script runs once more. What is there is
     never overwritten.
-- **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
-  to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
-  installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and
-  a config file it can't read stops it before it changes anything.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
     or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
     The copy that isn't used is renamed, never deleted.
@@ -37,6 +33,10 @@ All notable changes to DotForge are documented here.
     part of the setup, each listed in the plan first. A value you set yourself is kept, and one you removed
     isn't brought back. `DesktopConfig = $false` in your config turns this off. Loading a shell still never
     writes them. For what is missing, `Get-DFToolStatus` now names `Install-DFTool`.
+- **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
+  to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
+  installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and
+  a config file it can't read stops it before it changes anything.
 - **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
   or symbolic link is removed without touching what it points to. It refuses a drive root, your home
@@ -50,7 +50,7 @@ All notable changes to DotForge are documented here.
   is loaded in the current shell or that another installed module needs. It doesn't ask first, so try
   it with `-WhatIf`. `-UpdateHelp` updates PowerShell's help files. Modules that DotForge's own tools
   install are left to `Update-DFTool`, and modules installed for all users need an administrator shell.
-- **DotForge sets inshellisense up.** With `inshellisense` in `Tools`, the first load unpacks its
+- **DotForge sets inshellisense up.** With `inshellisense` in `Tools`, `Install-DFTool` unpacks its
   completion specs, which installing it doesn't do, and creates `$XDG_CONFIG_HOME\inshellisense\rc.toml`
   with every option commented out (an existing `~\.inshellisenserc` is linked instead). After an
   inshellisense update the next load refreshes the specs.
@@ -79,6 +79,16 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **A new shell only loads tools that are set up.** Loading a shell no longer sets anything up: it makes no
+  links, folders or config files, runs no setup scripts, and doesn't look for data you already have. It is also
+  about 10% faster. **After updating, run `Install-DFTool -Pending` once**: until then, tools that need setup
+  aren't loaded, and each new shell says so in one line. A tool that isn't loaded works as it did before DotForge.
+  - A tool you delete from `Tools` keeps loading until you run `Sync-DFTool`, or add it to `ExcludeTools`.
+  - Each tool keeps the folders it was set up with, even if you change an `XDG_*` variable later. A
+    variable you set yourself still wins, and `Get-DFToolStatus` shows the difference.
+  - `Register-DFTool` doesn't set a tool up either. It names the `Install-DFTool` command.
+  - When DotForge's record can't be read, only tools with nothing to set up are loaded.
+  - `Get-DFToolStatus -NotSetUp` lists the tools that aren't set up. The `Conflict` state is gone.
 - **A tool you install by name loads in every shell.** `Install-DFTool glow` used to load glow only in the
   current shell when it wasn't in `Tools`. Now it stays until `Remove-DFTool` removes it; `ExcludeTools`
   keeps it out of your shells.
@@ -390,6 +400,11 @@ All notable changes to DotForge are documented here.
 - **`Invoke-DFToolSetup -WhatIf` changed state and could fail:** it cleared the tool's setup record
   before checking `-WhatIf`, and the skipped write then raised an error (a terminating one under
   `$ErrorActionPreference = 'Stop'`). `-WhatIf` now only reports what it would do.
+
+### Removed
+
+- **`Resolve-DFToolConflict` and `Invoke-DFToolSetup` are gone.** `Install-DFTool <tool>` asks what to do with data you
+  already have (`-Existing Follow` or `KeepXdg` answers it), and `Install-DFTool <tool> -Redo` sets a tool up again.
 
 ## [0.7.0-preview] - 2026-10-10
 

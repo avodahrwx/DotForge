@@ -153,22 +153,22 @@ Some tools are installed with their vendor's own script (`irm <url> | iex`). Dot
 
 ### delta
 
-delta becomes git's pager (`GIT_PAGER=delta`) when it wins the `diff` role. Its theme comes from `DELTA_FEATURES`, which adds a theme to the `features` in your git config rather than replacing them. The theme definitions are written to `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` on each registration.
+delta becomes git's pager (`GIT_PAGER=delta`) when it wins the `diff` role. Its theme comes from `DELTA_FEATURES`, which adds a theme to the `features` in your git config rather than replacing them. The theme definitions are in `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig`, which `Install-DFTool` keeps up to date.
 
-The first time delta is registered on a machine, DotForge adds one line to your **global git config** so git can find that file:
+When it sets delta up, `Install-DFTool` adds one line to your **global git config** so git can find that file:
 
 ```text
 [include]
 	path = C:\\Users\\you\\.config\\delta\\catppuccin.gitconfig
 ```
 
-It prints the command to remove the line, and never adds it again after you remove it. To skip this step, set `$DFConfig.SkipSetup = @('delta')` before delta is first registered.
+It prints the command to remove the line, and never adds it again after you remove it. To skip this step, set `$DFConfig.SkipSetup = @('delta')` before you set delta up.
 
 ### Per-folder environments: mise, ps-dotenv, direnv
 
 These fill the `project-env` role, so only one is active: your `Defaults['project-env']` choice, otherwise mise, then ps-dotenv, then direnv.
 
-- **mise** activates (`mise activate pwsh`) only when it's the `project-env` tool. Its shims folder is on PATH either way, so tools mise installed keep working under another `project-env` tool. On its first load DotForge adds `$XDG_CONFIG_HOME\mise\conf.d\dotenv.toml`, which makes mise load `.env` files as you change folders: the one in the current folder and each parent's, the nearest winning. A `.env` loads only after you approve its contents:
+- **mise** activates (`mise activate pwsh`) only when it's the `project-env` tool. Its shims folder is on PATH either way, so tools mise installed keep working under another `project-env` tool. Its setup adds `$XDG_CONFIG_HOME\mise\conf.d\dotenv.toml`, which makes mise load `.env` files as you change folders: the one in the current folder and each parent's, the nearest winning. A `.env` loads only after you approve its contents:
 
   <!-- system -->
   ```powershell
@@ -213,7 +213,7 @@ Ctrl+R (search history) and Ctrl+T (insert a path) are two roles, `history-searc
 - **skim** (`sk`) takes fzf's options, so it can also run every DotForge picker: `Defaults = @{ picker = 'skim' }`. It gets fzf's default layout through `SKIM_DEFAULT_OPTIONS`, plus catppuccin colors (`SkimTheme` or `Theme`).
 - **television** (`tv`): its one-time setup downloads its channels (`tv update-channels`) and seeds `config.toml` with a catppuccin theme (`TelevisionTheme` or `Theme`). If you already had a `config.toml`, it's kept and setup tells you to set `ui.theme` yourself. To change the theme later, edit `ui.theme` in `$XDG_CONFIG_HOME\television\config.toml`; `Set-DFToolTheme` can't change it. Its Ctrl+R searches history and its Ctrl+T is a smart autocomplete that picks a channel from what you've typed.
 - **fzf** and **skim** bind Ctrl+R and Ctrl+T through DotForge's own handler when they win: history is newest first without repeats, and picked paths are quoted when they hold a space.
-- **fzf**'s layout (`--layout=reverse`, `--height=40%`, …) is in `$XDG_CONFIG_HOME\fzf\fzfrc` (`FZF_DEFAULT_OPTS_FILE`), seeded once: edit it to change fzf everywhere. If you delete it, fzf uses its own defaults until `Invoke-DFToolSetup fzf` restores it. `FZF_DEFAULT_OPTS` holds only the theme colors, which a theme switch replaces.
+- **fzf**'s layout (`--layout=reverse`, `--height=40%`, …) is in `$XDG_CONFIG_HOME\fzf\fzfrc` (`FZF_DEFAULT_OPTS_FILE`), seeded once: edit it to change fzf everywhere. If you delete it, fzf uses its own defaults until `Install-DFTool fzf -Redo` restores it. `FZF_DEFAULT_OPTS` holds only the theme colors, which a theme switch replaces.
 
 ### Alt+C: change folder (fzf, skim, broot)
 
@@ -242,7 +242,7 @@ Both show [tldr pages](https://tldr.sh): short help for a command, made of examp
 - **tealdeer** reads `$XDG_CONFIG_HOME\tealdeer\config.toml` (DotForge sets `TEALDEER_CONFIG_DIR`).
 - **tlrc** reads `$XDG_CONFIG_HOME\tlrc\config.toml` (DotForge sets `TLRC_CONFIG`, which names the file itself).
 
-On first load DotForge creates that file with catppuccin colors (`TealdeerTheme`/`TlrcTheme`, or `Theme`), titles on, and pages downloaded on first use and refreshed weekly. After that the file is yours. The page cache stays in each tool's own folder under `%LOCALAPPDATA%`, since neither tool reads its cache location from a variable it supports.
+`Install-DFTool` creates that file with catppuccin colors (`TealdeerTheme`/`TlrcTheme`, or `Theme`), titles on, and pages downloaded on first use and refreshed weekly. After that the file is yours. The page cache stays in each tool's own folder under `%LOCALAPPDATA%`, since neither tool reads its cache location from a variable it supports.
 
 Install them with winget, DotForge's first choice for both. Scoop's packages set `TEALDEER_CONFIG_DIR` or `TLRC_CONFIG` in your Windows user environment to scoop's own folder, which competes with the one DotForge sets. Keep only one of the two installed: both are `tldr.exe`, so the one first on `PATH` runs whichever client wins the role.
 
@@ -274,7 +274,7 @@ glow hello.md
 ```
 
 1. `Set-DFToolTheme glow <style>` switches glow's style for the rest of the session.
-2. fastfetch's config file is created from DotForge's template the first time, then left for you to edit.
+2. fastfetch's config file is created from DotForge's template when it is set up, then left for you to edit.
 3. fastfetch and smartmontools make up the [startup banner](configuration.md#startup-banner): `ShowBanner = $true`. smartmontools adds no commands of its own; its `smartctl` reads each drive's health for the banner.
 
 ### gsudo
@@ -303,7 +303,7 @@ lsd crashes when pointed at a config file that doesn't exist (lsd 1.2.0), so Dot
 
 ### mdcat and mdv
 
-mdcat's theme is set through `MDCAT_THEME`, and its completions are registered. mdv has no theme variable, so its theme is written to `$XDG_CONFIG_HOME\mdv\config.yaml` the first time mdv is registered, and never changed after that.
+mdcat's theme is set through `MDCAT_THEME`, and its completions are registered. mdv has no theme variable, so its theme is written to `$XDG_CONFIG_HOME\mdv\config.yaml` when mdv is set up, and never changed after that.
 
 ### oh-my-posh and starship
 

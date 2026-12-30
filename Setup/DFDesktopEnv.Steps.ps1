@@ -237,3 +237,16 @@ function Invoke-DFDesktopEnvPlanWrite {
         [pscustomobject]@{ Items = $pathWrites; Message = "couldn't write the user Path ($($_.Exception.Message)), so $folders isn't on it or recorded." }
     }
 }
+
+function Test-DFConflictPrompt {
+    <#
+    .SYNOPSIS
+        Whether Set-DFDesktopEnv can ask: an interactive console whose input isn't redirected.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+    [Environment]::UserInteractive -and $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected
+}

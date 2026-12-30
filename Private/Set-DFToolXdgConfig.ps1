@@ -3,15 +3,15 @@
 function Set-DFToolXdgConfig {
     <#
     .SYNOPSIS
-        Applies one tool's xdg.method configuration: env vars, directories,
-        or a manual-instructions warning.
+        Applies one tool's xdg.method configuration: its variables, or a
+        manual-instructions warning. Creates nothing.
     .DESCRIPTION
         Reads $Tool.xdg.method and dispatches accordingly: 'env' sets env
-        vars from xdg.vars through Set-DFEnv (a value set outside DotForge is kept) and creates xdg.dirs;
+        vars from xdg.vars through Set-DFEnv (a value set outside DotForge is kept),
+        each to the folder the machine record says the tool was set up with, else to its XDG default;
         'manual' warns with any instructions; 'wrapper' and 'default' are
-        no-ops here (handled by a companion .ps1, or not needed at all). A
-        default config file is seeded once by the setup step (setup.seed,
-        Invoke-DFToolSetup), never here on every load.
+        no-ops here (handled by a companion .ps1, or not needed at all). Folders
+        and default config files are made by Install-DFTool, never here.
     .PARAMETER Tool
         The tool record (from the tool JSON database) to configure.
     .PARAMETER Skip
@@ -32,13 +32,13 @@ function Set-DFToolXdgConfig {
         'env' {
             # A tool's vars are defaults: a variable the user set outside DotForge
             # (profile, system) is kept, one DotForge wrote is updated (Set-DFEnv).
+            $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
+            $recorded = if ($entry) { $entry['locations'] }
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
-                if ($var -and $var.Name -notin $Skip) { Set-DFEnv -Name $var.Name -Value (Expand-DFXdgPath $var.Value) -Tool $Tool.name }
-            }
-            # Never inside a linked folder: that is the user's existing data.
-            foreach ($dir in @($xdg.dirs | Where-Object { $_ })) {
-                $path = ConvertTo-DFPath (Expand-DFXdgPath $dir)
-                if (-not (Test-DFInLinkedPath -Name $Tool.name -Path $path)) { New-DFDirectory $path }
+                if (-not $var -or $var.Name -in $Skip) { continue }
+                $location = if ($recorded) { $recorded[$var.Name] }
+                if ($location -and $location['how'] -eq 'link') { continue }
+                Set-DFEnv -Name $var.Name -Value $(if ($location) { $location['path'] } else { Expand-DFXdgPath $var.Value }) -Tool $Tool.name
             }
         }
         'manual' {

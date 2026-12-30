@@ -51,6 +51,36 @@ function Get-DFManualTool {
     @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -eq 'manual') { $name } }) | Sort-Object
 }
 
+function Get-DFSetUpTool {
+    <#
+    .SYNOPSIS
+        The tools that are set up because your config named them, whether or not it still does, or because another tool needs them.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -in 'config', 'dependency' -and $tools[$name]['state'] -in 'ready', 'needs-action') { $name } }) | Sort-Object
+}
+
+function Get-DFRecordedLink {
+    <#
+    .SYNOPSIS
+        The links the machine record lists for a tool: they keep its variables unset.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        pscustomobject per link: key, path, target, made.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    $entry = (Get-DFMachineRecordState).Tools?[$Name]
+    if ($entry) { (Get-DFEntryOwnership -Entry $entry)?.links | Where-Object { $_ } }
+}
+
 function Set-DFToolRequestedBy {
     <#
     .SYNOPSIS
@@ -110,13 +140,19 @@ function Clear-DFToolRequest {
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
-        The tools a load leaves alone: not set up because their setup failed, skipped, or being set up right now.
+        The tools a load leaves alone: not set up, skipped, or being set up right now.
+    .PARAMETER Records
+        The records to load: one that the machine record doesn't call set up is
+        held too, unless it has nothing to set up. With an unreadable record,
+        that is every tool that needs setup.
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
     .OUTPUTS
-        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, or empty for one being set up), Detail }.
+        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, or empty for one being set up); Detail; Failed (why its setup failed) }.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param()
+    param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
     $held = @{}
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
@@ -124,13 +160,45 @@ function Get-DFHeldTool {
         if ($entry['state'] -eq 'not-set-up') {
             $problem = $entry['problem']
             $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
-            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again" }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again"; Failed = $what }
         } elseif ($entry['state'] -eq 'skipped') {
-            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again" }
+            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again"; Failed = '' }
         }
     }
-    foreach ($name in $script:DFSetupHold) { $held[$name] = [pscustomobject]@{ State = ''; Detail = '' } }
+    foreach ($record in $Records) {
+        $entry = if ($tools) { $tools[$record.name] }
+        if ($held.ContainsKey($record.name) -or ($entry -and $entry['state'] -in 'ready', 'needs-action')) { continue }
+        if (-not (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)) { continue }
+        $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. Install-DFTool $($record.name) sets it up" }
+        $held[$record.name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = $detail; Failed = '' }
+    }
+    foreach ($name in $script:DFSetupHold) { $held[$name] = [pscustomobject]@{ State = ''; Detail = ''; Failed = '' } }
     $held
+}
+
+function Set-DFHeldToolStatus {
+    <#
+    .SYNOPSIS
+        Records the status of a tool a load leaves alone.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Held
+        Its Get-DFHeldTool item.
+    .PARAMETER RequestedBy
+        What requested it.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][pscustomobject]$Held, [string]$RequestedBy)
+    if (-not $Held.State) { return }
+    $status = New-DFToolStatus -Name $Name -State $Held.State -RequestedBy $RequestedBy -Detail $Held.Detail
+    $status | Add-Member -NotePropertyName SetupFailed -NotePropertyValue $Held.Failed
+    # Named by an earlier load of this session: not again.
+    $earlier = $script:DFSessionStatus[$Name]
+    if ($earlier -and $earlier.State -eq $Held.State) { $status.Warned = $earlier.Warned }
+    $script:DFSessionStatus[$Name] = $status
 }
 
 function Select-DFLoadableRecord {
@@ -138,7 +206,7 @@ function Select-DFLoadableRecord {
     .SYNOPSIS
         Drops the tools a load leaves alone, recording their status, before roles are given out.
     .DESCRIPTION
-        One whose setup failed and that isn't installed stays in: it is
+        One that isn't set up and isn't installed stays in: it is
         reported as Missing, so Install-DFTool -Missing finds it.
     .PARAMETER Records
         The requested records.
@@ -160,7 +228,7 @@ function Select-DFLoadableRecord {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
         if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
-        if ($hold.State) { $script:DFSessionStatus[$record.name] = New-DFToolStatus -Name $record.name -State $hold.State -RequestedBy $RequestedBy[$record.name] -Detail $hold.Detail }
+        Set-DFHeldToolStatus -Name $record.name -Held $hold -RequestedBy $RequestedBy[$record.name]
     }
     , $kept
 }

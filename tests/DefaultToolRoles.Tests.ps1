@@ -53,12 +53,12 @@ Describe 'eza/lsd share role: listing (real tool records)' {
 
     It 'gives the listing aliases to <Winner> when Defaults.listing = <Winner>' -ForEach @(@{ Winner = 'eza' }, @{ Winner = 'lsd' }) {
         Set-DFTestConfig @{ Defaults = @{ listing = $Winner } }
-        Register-DFTool -Name 'eza', 'lsd' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'eza', 'lsd' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         foreach ($a in 'ls', 'll', 'la', 'tree') { & $a; $global:LastCommandCalled | Should -Be $Winner -Because $a }
     }
 
     It 'gives the listing aliases to eza by priority when Defaults is absent' {
-        Register-DFTool -Name 'eza', 'lsd' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'eza', 'lsd' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         & 'ls'; $global:LastCommandCalled | Should -Be 'eza'
     }
 }
@@ -108,7 +108,7 @@ Describe 'oh-my-posh/starship share role: prompt (real tool records and sidecars
     }
 
     It 'initializes only oh-my-posh by priority, defines fpot, and warns once' {
-        Register-DFTool -Name 'oh-my-posh', 'starship' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'oh-my-posh', 'starship' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
         $global:PromptInits | Should -Be @('oh-my-posh')
         (Get-Alias fpot -ErrorAction Ignore).Definition | Should -Be 'Select-PoshTheme'
         "$w" | Should -Match 'prompt role; using oh-my-posh'
@@ -116,7 +116,7 @@ Describe 'oh-my-posh/starship share role: prompt (real tool records and sidecars
 
     It 'initializes only starship when Defaults.prompt = starship, and leaves fpot undefined' {
         Set-DFTestConfig @{ Defaults = @{ prompt = 'starship' } }
-        Register-DFTool -Name 'oh-my-posh', 'starship' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'oh-my-posh', 'starship' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
         $global:PromptInits | Should -Be @('starship')
         Get-Alias fpot -ErrorAction Ignore | Should -BeNullOrEmpty
         "$w" | Should -Not -Match 'prompt role'
@@ -177,7 +177,7 @@ Export-ModuleMember -Function * -Variable Dotenv
     }
 
     It 'activates only mise by priority, warns once, and seeds its .env loader' {
-        Register-DFTool -Name 'ps-dotenv', 'mise', 'direnv' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'ps-dotenv', 'mise', 'direnv' -ToolsPath $script:RealTools -WarningVariable w -WarningAction SilentlyContinue
         $global:ProjectEnvInits | Should -Be @('mise')
         @($w | Where-Object { "$_" -match 'can each fill the project-env role' }).Count | Should -Be 1
         "$w" | Should -Match 'project-env role; using mise'
@@ -187,7 +187,7 @@ Export-ModuleMember -Function * -Variable Dotenv
 
     It 'activates only ps-dotenv when Defaults.project-env = ps-dotenv, keeping mise''s shims on PATH' {
         Set-DFTestConfig @{ Defaults = @{ 'project-env' = 'ps-dotenv' } }
-        Register-DFTool -Name 'ps-dotenv', 'mise', 'direnv' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name 'ps-dotenv', 'mise', 'direnv' -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         $global:ProjectEnvInits | Should -Be @('ps-dotenv')
         ($Env:Path -split ';') | Should -Contain (Join-Path $Env:XDG_DATA_HOME 'mise\shims')
     }
@@ -232,19 +232,19 @@ Describe 'moor/ov/less share role: pager (real tool records)' {
     }
 
     It 'makes moor the pager by priority' {
-        Register-DFTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         $Env:PAGER | Should -Be 'C:/fake/moor.exe -quit-if-one-screen -no-clear-on-exit -mousemode scroll'
     }
 
     It 'uses ov with the pager role''s flags when Defaults.pager = ov' {
         Set-DFTestConfig @{ Defaults = @{ pager = 'ov' } }
-        Register-DFTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         $Env:PAGER | Should -BeLike 'C:/fake/ov.exe -F -X*'
     }
 
     It 'points PAGER at the native less, skipping Git''s MSYS build, when Defaults.pager = less' {
         Set-DFTestConfig @{ Defaults = @{ pager = 'less' } }
-        Register-DFTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
+        Register-DFTestTool -Name moor, ov, less, bat -ToolsPath $script:RealTools -WarningAction SilentlyContinue
         $Env:PAGER | Should -Be 'C:/scoop/shims/less.exe -F -R -X --mouse'
     }
 

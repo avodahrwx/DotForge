@@ -57,7 +57,7 @@ Describe 'delta tool sidecar' {
     }
 
     It 'deploys the bundled catppuccin theme file to $XDG_CONFIG_HOME/delta' {
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $deployed = Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig'
         Test-Path $deployed | Should -BeTrue
         (Get-Content $deployed -Raw) | Should -Match '\[delta "catppuccin-mocha"\]'
@@ -66,19 +66,19 @@ Describe 'delta tool sidecar' {
     It 'deploys a byte-identical copy and leaves it untouched on a second registration' {
         # Set-Content appends a newline, so a copy written without -NoNewline never
         # compares equal to the bundled file and was rewritten on every start.
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $deployed = Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig'
         $bundled  = Join-Path $script:RealTools 'delta' 'catppuccin.gitconfig'
         (Get-Content $deployed -Raw) | Should -BeExactly (Get-Content $bundled -Raw)
         $first = (Get-Item $deployed).LastWriteTimeUtc
 
         Start-Sleep -Milliseconds 50
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         (Get-Item $deployed).LastWriteTimeUtc | Should -Be $first
     }
 
     It 'adds exactly one include.path entry and records setup state on first registration' {
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $deployed = Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig'
 
         @(git config --global --get-all include.path) | Should -Contain $deployed
@@ -87,25 +87,25 @@ Describe 'delta tool sidecar' {
     }
 
     It 'does not re-invoke git config on a second registration (state entry short-circuits it)' {
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $deployed = Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig'
         git config --global --unset-all include.path *>$null
 
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
 
         @(git config --global --get-all include.path 2>$null) | Should -Not -Contain $deployed
     }
 
     It 'skips the git-config edit and setup state entirely when SkipSetup names delta' {
         Set-DFTestConfig @{ SkipSetup = @('delta') }
-        Register-DFTool -Name 'delta' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
 
         @(git config --global --get-all include.path 2>$null) | Should -BeNullOrEmpty
         (Get-DFToolSetupState).PSObject.Properties['delta'] | Should -BeNullOrEmpty
     }
 
     It 'prints a visible confirmation naming the removal command on first add' {
-        $out = Register-DFTool -Name 'delta' -ToolsPath $script:RealTools 6>&1 | Out-String
+        $out = Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools 6>&1 | Out-String
         $out | Should -Match 'git config --global --unset-all include\.path'
     }
 }

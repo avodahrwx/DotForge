@@ -242,7 +242,7 @@ Describe 'claude-code companion' {
     }
     It 'applies the session theme when the tool loads' {
         function script:Set-DFClaudeTheme { param($Name, [switch]$Background) }
-        Register-DFTool -Name 'claude-code' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'claude-code' -ToolsPath $script:RealTools 3>$null 6>$null
         Should -Invoke Set-DFClaudeTheme -Times 1 -Exactly -ParameterFilter { $Name -eq 'custom:catppuccin:catppuccin-mocha' -and $Background }
     }
 }

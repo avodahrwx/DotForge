@@ -59,17 +59,7 @@ Describe 'Complete-DFToolSetup' {
         New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
         Set-Content -Path $file -Value '{ "other": { "ranAt": "x" ' -NoNewline
         { Complete-DFToolSetup -Name a } | Should -Throw '*tools.json*can''t be read*'
-        { Clear-DFToolSetupState -Name a } | Should -Throw '*tools.json*can''t be read*'
         Get-Content $file -Raw | Should -Be '{ "other": { "ranAt": "x" '
         Remove-Item $file   # $TestDrive persists across this file's tests
-    }
-
-    It 'Clear-DFToolSetupState forgets one tool and keeps the others' {
-        Complete-DFToolSetup -Name a
-        Complete-DFToolSetup -Name b
-        Clear-DFToolSetupState -Name a
-        $state = Get-DFToolSetupState
-        $state.PSObject.Properties['a'] | Should -BeNullOrEmpty
-        $state.PSObject.Properties['b'] | Should -Not -BeNullOrEmpty
     }
 }

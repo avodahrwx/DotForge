@@ -75,13 +75,13 @@ Describe 'oh-my-posh follows Theme in a session' {
     }
 
     It 'starts with the bundled theme matching Theme' {
-        Start-DFSession -Config @{ Tools = @('oh-my-posh'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('oh-my-posh'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
         $global:OmpConfigs[-1] | Should -Be (Join-Path $script:Bundled 'catppuccin_latte.omp.json')
     }
     It 'switches with Set-DFToolTheme, even over your own config' {
         $dir = Join-Path $Env:XDG_CONFIG_HOME 'oh-my-posh'; New-Item -ItemType Directory $dir -Force | Out-Null
         Set-Content (Join-Path $dir 'mine.omp.json') '{}'
-        Start-DFSession -Config @{ Tools = @('oh-my-posh') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('oh-my-posh') } -ToolsPath $script:Tools 3>$null
         $global:OmpConfigs[-1] | Should -Be (Join-Path $dir 'mine.omp.json')
         $null = Set-DFToolTheme -Name oh-my-posh -Theme catppuccin-frappe
         $global:OmpConfigs[-1] | Should -Be (Join-Path $script:Bundled 'catppuccin_frappe.omp.json')

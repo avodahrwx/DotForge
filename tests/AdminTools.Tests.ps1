@@ -36,25 +36,25 @@ Describe 'process viewers follow the tool contract' {
     }
     It 'gives procs your theme and passes your arguments through unchanged' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte' }
-        Register-DFTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
         procs -d -p x | Should -Be 'args=--theme|light|-d|-p|x'
     }
     It 'loads procs'' config from its XDG folder once it exists' {
         $config = Join-Path $Env:XDG_CONFIG_HOME 'procs' 'config.toml'
         New-Item -ItemType File -Force $config | Out-Null
-        Register-DFTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
         procs | Should -Be "args=--load-config|$config"
     }
     It 'gives bottom a light or dark built-in theme and its XDG config' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte' }
-        Register-DFTool -Name bottom -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name bottom -ToolsPath $script:Tools 3>$null 6>$null
         btm -d | Should -Be 'args=--theme|default-light|-d'
         $config = Join-Path $Env:XDG_CONFIG_HOME 'bottom' 'bottom.toml'
         New-Item -ItemType File -Force $config | Out-Null
         btm | Should -Be "args=-C|$config"
     }
     It 'leaves your own --theme and -C to bottom, passing each only once' {
-        Register-DFTool -Name bottom -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name bottom -ToolsPath $script:Tools 3>$null 6>$null
         btm --theme nord | Should -Be 'args=--theme|nord'
         $config = Join-Path $Env:XDG_CONFIG_HOME 'bottom' 'bottom.toml'
         New-Item -ItemType File -Force $config | Out-Null
@@ -62,7 +62,7 @@ Describe 'process viewers follow the tool contract' {
         btm -C other.toml | Should -Be 'args=-C|other.toml'
     }
     It 'leaves your own --theme and --load-config to procs, passing each only once' {
-        Register-DFTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name procs -ToolsPath $script:Tools 3>$null 6>$null
         procs --theme light | Should -Be 'args=--theme|light'
         $config = Join-Path $Env:XDG_CONFIG_HOME 'procs' 'config.toml'
         New-Item -ItemType File -Force $config | Out-Null
@@ -70,7 +70,7 @@ Describe 'process viewers follow the tool contract' {
         procs --load-config x.toml | Should -Be 'args=--load-config|x.toml'
     }
     It 'passes glances its XDG config only once it exists' {
-        Register-DFTool -Name glances -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name glances -ToolsPath $script:Tools 3>$null 6>$null
         glances -1 | Should -Be 'args=-1'
         $config = Join-Path $Env:XDG_CONFIG_HOME 'glances' 'glances.conf'
         New-Item -ItemType File -Force $config | Out-Null
@@ -103,7 +103,7 @@ Describe 'disk-usage tools follow the tool contract' {
         $record.roles.PSObject.Properties.Name | Should -Contain 'disk-usage'
     }
     It 'passes gdu its XDG config only once it exists, and your arguments unchanged' {
-        Register-DFTool -Name gdu -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name gdu -ToolsPath $script:Tools 3>$null 6>$null
         gdu -d -p x | Should -Be 'args=-d|-p|x'
         $config = Join-Path $Env:XDG_CONFIG_HOME 'gdu' 'gdu.yaml'
         New-Item -ItemType File -Force $config | Out-Null
@@ -111,16 +111,16 @@ Describe 'disk-usage tools follow the tool contract' {
     }
     It 'gives duf a light or dark theme from Theme' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte' }
-        Register-DFTool -Name duf -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name duf -ToolsPath $script:Tools 3>$null 6>$null
         duf | Should -Be 'args=-theme|light'
         Reset-DFTestSession; Remove-DFTestGlobal -Function duf
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha' }
-        Register-DFTool -Name duf -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name duf -ToolsPath $script:Tools 3>$null 6>$null
         duf | Should -Be 'args=-theme|dark'
     }
     It 'registers dua''s own completions, cached' {
         Mock Get-DFCachedCommandOutput { '$global:DuaCompleterLoaded = $true' } -ParameterFilter { $Name -eq 'dua-completions' }
-        Register-DFTool -Name dua -ToolsPath $script:Tools 3>$null 6>$null
+        Register-DFTestTool -Name dua -ToolsPath $script:Tools 3>$null 6>$null
         $global:DuaCompleterLoaded | Should -BeTrue
         Remove-Variable DuaCompleterLoaded -Scope Global -ErrorAction Ignore
     }

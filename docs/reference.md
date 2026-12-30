@@ -25,7 +25,6 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Install-DFNerdFont](#install-dfnerdfont) |  | Installs a Nerd Font for the current user, so tools can draw their icons. |
 | [Install-DFTool](#install-dftool) |  | Installs tools and sets them up: the named ones, everything the session reported missing (-Missing), or everything not fully set up (-Pending). |
 | [Invoke-DFPicker](#invoke-dfpicker) |  | Generalized fzf picker. Handles list -&gt; fzf -&gt; parse -&gt; action skeleton. |
-| [Invoke-DFToolSetup](#invoke-dftoolsetup) |  | Runs a tool's one-time setup again: its seeded config files, then its setup script. |
 | [Invoke-DFWithPager](#invoke-dfwithpager) | `pg` | Pipes output through the pager named by $Env:Pager, or prints it when none is set. |
 | [New-DFDirectory](#new-dfdirectory) |  | Creates a directory if it does not exist. Idempotent. |
 | [New-DFShim](#new-dfshim) |  | Creates a .cmd shim that forwards invocations to a target executable, preserving the caller's working directory and exit code. |
@@ -33,7 +32,6 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Register-DFTool](#register-dftool) |  | Adds one or more tools to the current session, without restarting the shell. |
 | [Remove-DFDesktopEnv](#remove-dfdesktopenv) |  | Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Set-DFDesktopEnv), for some tools or all. |
 | [Remove-DFTool](#remove-dftool) |  | Removes tools through the package manager each one came from, then lists what DotForge left behind. |
-| [Resolve-DFToolConflict](#resolve-dftoolconflict) |  | Settles a tool whose existing data and XDG location both hold content: keep the existing copy (-Adopt) or the XDG copy (-KeepXdg). |
 | [Set-DFDesktopEnv](#set-dfdesktopenv) |  | Writes the desktop variables your tools suggest to the Windows user environment, so programs started outside pwsh see them. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
@@ -513,7 +511,7 @@ Shows which tools +core requests.
 Shows what this session's Start-DFSession decided for each requested tool.
 
 ```text
-Get-DFToolStatus [[-Name] <string[]>] [-Missing] [-Failed] [-Conflict] [-NeedsAction] [<CommonParameters>]
+Get-DFToolStatus [[-Name] <string[]>] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
 ```
 
 ```text
@@ -522,19 +520,19 @@ One object per requested (or excluded) tool:
     State        Active, Missing (not installed), Blocked (installed,
                  but a tool it requires isn't active), Failed (setup or
                  activation threw), Excluded (by ExcludeTools),
-                 Conflict (its old config location holds your config;
-                 see Resolve-DFToolConflict), NotSetUp (its setup
-                 failed and was undone; Install-DFTool -Pending tries
-                 again), or
+                 NotSetUp (installed, but not set up, or its setup
+                 failed and was undone; see Install-DFTool -Pending), or
                  Skipped (you told Install-DFTool to leave it alone)
     RequestedBy  Tools, the +group that requested it, Install-DFTool
-                 (installed by name, not in Tools), or Register-DFTool
+                 (installed by name, not in Tools), Register-DFTool, or
+                 record (set up, but not in Tools: you deleted it, or
+                 another tool needs it)
     Roles        roles it won this session, e.g. prompt
     NeedsAction  for a loaded tool that isn't usable yet, what is missing
                  and how to fix it (also in Detail); otherwise empty
-    Detail       why it is Missing, Failed, NotSetUp or in Conflict, or the tool standing in for it
-It reports what already happened, and tests only the paths that tell
-whether a tool is usable, so it is instant. Pipe -Missing
+    Detail       why it is Missing, Failed, or NotSetUp, or the tool standing in for it
+It reports what the load decided, and adds what a load doesn't look
+up: links, desktop settings, and whether each tool is usable. Pipe -Missing
 into Install-DFTool to install those tools.
 ```
 
@@ -543,7 +541,7 @@ into Install-DFTool to install those tools.
 | `-Name` | string[] |  |  |  | Only these tools. |
 | `-Missing` | switch |  |  |  | Only tools that aren't installed. |
 | `-Failed` | switch |  |  |  | Only tools that failed to load. |
-| `-Conflict` | switch |  |  |  | Only tools left inactive because their old config location holds your config. Resolve-DFToolConflict hands one over to DotForge. |
+| `-NotSetUp` | switch |  |  |  | Only installed tools that weren't loaded because they aren't set up. |
 | `-NeedsAction` | switch |  |  |  | Only loaded tools that aren't usable yet. |
 
 **Outputs:** DotForge.ToolStatus objects.
@@ -567,10 +565,10 @@ Lists the requested tools that aren't installed; Install-DFTool -Missing install
 **Example 3**
 
 ```powershell
-Get-DFToolStatus -Conflict
+Get-DFToolStatus -NotSetUp
 ```
 
-Lists the requested tools DotForge left alone because your existing config would be hidden.
+Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
 
 ### Install-DFNerdFont
 
@@ -766,42 +764,6 @@ Shows process names while carrying the id in a hidden field. Enter shows the pro
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
-### Invoke-DFToolSetup
-
-Runs a tool's one-time setup again: its seeded config files, then its setup script.
-
-```text
-Invoke-DFToolSetup [-Name] <string> [[-ToolsPath] <string>] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-Setup normally runs once per machine, the first time a tool is activated, and is then recorded so it never repeats (a config file you delete stays deleted). This clears that record for one tool and runs setup now. A seeded file that exists is kept, unless -Force, which overwrites it with DotForge's default after confirmation. The tool must be active in this session.
-
-| Parameter | Type | Default | Required | Pipeline | Description |
-| --- | --- | --- | --- | --- | --- |
-| `-Name` | string |  | yes |  | The tool. |
-| `-Force` | switch |  |  |  | Overwrite seeded files that exist (asks first). |
-| `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
-
-**Outputs:** None.
-
-**Example 1**
-
-```powershell
-Invoke-DFToolSetup -Name fastfetch
-```
-
-Recreates fastfetch's default config if you deleted it.
-
-**Example 2**
-
-```powershell
-Invoke-DFToolSetup -Name fastfetch -Force
-```
-
-Replaces your fastfetch config with DotForge's default.
-
-**See also:** [writing-a-tool](guide/writing-a-tool.md)
-
 ### Invoke-DFWithPager
 
 Alias: `pg`
@@ -988,28 +950,26 @@ Register-DFTool [-Name] <string[]> [-ToolsPath <string>] [<CommonParameters>]
 
 Start-DFSession configures the tools your profile requests. Use Register-DFTool to add another tool (or +group) to the session you are in, for example to try one out, or after installing it. Install-DFTool calls it for the tools it installs.
 
-Each named tool goes through the same steps Start-DFSession uses: its record is read, role winners are recomputed over the session's tools plus the new ones, and an installed tool is set up (once ever) and activated:
+Each named tool goes through the same steps Start-DFSession uses: its record is read, role winners are recomputed over the session's tools plus the new ones, and an installed tool that is set up is activated. One that isn't set up is left alone, and the warning names the Install-DFTool command. What activating does:
 
 ```text
-  1. Its XDG configuration: the env vars in xdg.vars and the
-     directories in xdg.dirs.
+  1. Its XDG configuration: the env vars in xdg.vars.
   2. The non-XDG env vars in its "env" block.
   3. Its aliases and wrapper functions, and its declarative picker.
   4. For each role it wins, that role's variables and aliases.
-  5. Its companion Tools/<name>.ps1 and its role hooks; and once
-     ever per machine, Tools/<name>.setup.ps1.
+  5. Its companion Tools/<name>.ps1 and its role hooks.
 ```
 
 A tool that isn't installed is reported as missing, a tool that fails is reported and the rest continue, and a tool you name is applied again even if it is already active (useful after changing its settings). Get-DFToolStatus shows the result. Registering a tool doesn't add it to your profile's Tools: add it there to load it in future sessions.
 
-Side effects: changes are scoped to the current session (env vars, functions, aliases, key bindings), except what a companion or setup script writes to disk: deployed config and theme files under $XDG_CONFIG_HOME, caches under $XDG_CACHE_HOME, the machine record (tools.json), and for delta, one include.path line in your global git config. Some tools relocate their data to XDG paths, so a tool that already had files in its old default location stops seeing them.
+Side effects: changes are scoped to the current session (env vars, functions, aliases, key bindings), except caches under $XDG_CACHE_HOME.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
 | `-Name` | string[] |  | yes |  | Tool names and +groups to add. An unknown name warns and is skipped. |
 | `-ToolsPath` | string |  |  |  | Read tool records and companions from this directory instead of the module's Tools folder. Intended for tests. |
 
-**Outputs:** None. Changes the current session and may write the files listed above.
+**Outputs:** None. Changes the current session.
 
 **Example 1**
 
@@ -1105,70 +1065,6 @@ Remove-DFTool -Name fzf -IncludeDependents -WhatIf
 Shows that PSFzf would be removed first, then fzf, without removing anything.
 
 **See also:** [getting-started](guide/getting-started.md)
-
-### Resolve-DFToolConflict
-
-Settles a tool whose existing data and XDG location both hold content: keep the existing copy (-Adopt) or the XDG copy (-KeepXdg).
-
-```text
-Resolve-DFToolConflict [-WhatIf] [-Confirm] [<CommonParameters>]
-
-Resolve-DFToolConflict [-Name] <string> -KeepXdg [-WhatIf] [-Confirm] [<CommonParameters>]
-
-Resolve-DFToolConflict [-Name] <string> -Adopt [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-DotForge links a requested tool's empty XDG locations to the data it already has (its own default folders, or where a variable set outside DotForge points), and leaves the variables that would hide that data unset. When an XDG location holds content too, DotForge can't choose, so the tool waits, inactive (Get-DFToolStatus -Conflict).
-
--Adopt keeps the existing data: each XDG copy in the way is renamed to &lt;name&gt;.dotforge-moved next to where it was, never deleted, and the XDG location is linked to the existing data. If a copy can't be renamed (a file in use), nothing is changed and Problems says why.
-
--KeepXdg keeps the XDG copy, such as config restored from your dotfiles: each existing copy in the way is renamed to &lt;name&gt;.dotforge-moved next to where it was, never deleted, and the tool uses the XDG folders from its next load. Read the tool's guide in its status first: some old folders hold installed packages to reinstall. When a variable you set points at the existing copy, nothing is changed: remove that variable first. Or remove the tool from Tools.
-
-With no tool name, it goes through every tool waiting on you and offers Adopt (Enter), Keep XDG or Skip. Where it can't ask, it only lists them.
-
-Links are recorded in $XDG_STATE_HOME\\dotforge\\tools.json; DotForge removes them with the tool (Remove-DFTool), never what they point to.
-
-| Parameter | Type | Default | Required | Pipeline | Description |
-| --- | --- | --- | --- | --- | --- |
-| `-Name` | string |  | yes |  | The tool. Leave it out to go through every tool waiting on you. |
-| `-Adopt` | switch |  | yes |  | Keep the existing data: set the XDG copies aside and link to it. |
-| `-KeepXdg` | switch |  | yes |  | Keep the XDG copies: set the existing copies aside. |
-
-**Outputs:** DotForge.ConflictResult: Tool, Action (Adopt, KeepXdg, AlreadyOwned or Nothing), Linked (the XDG locations now linked), Aside (where the copies set aside went) and Problems (why nothing was changed).
-
-**Example 1**
-
-```powershell
-Resolve-DFToolConflict
-```
-
-Goes through every tool waiting on you, one at a time, offering Adopt, Keep XDG or Skip.
-
-**Example 2**
-
-```powershell
-Resolve-DFToolConflict bat -Adopt -WhatIf
-```
-
-Shows what would be set aside and linked, without changing anything.
-
-**Example 3**
-
-```powershell
-Resolve-DFToolConflict bat -Adopt
-```
-
-Renames $XDG_CONFIG_HOME\\bat to bat.dotforge-moved and links $XDG_CONFIG_HOME\\bat to your existing bat config.
-
-**Example 4**
-
-```powershell
-Resolve-DFToolConflict bat -KeepXdg
-```
-
-Renames your existing bat config folder to bat.dotforge-moved, so bat uses $XDG_CONFIG_HOME\\bat from its next load.
-
-**See also:** [configuration](guide/configuration.md)
 
 ### Set-DFDesktopEnv
 
@@ -1277,18 +1173,19 @@ Start-DFSession is DotForge's profile entry point:
   3. Resolves Tools and ExcludeTools: +groups expand, exclusions win.
   4. Reads only the requested tools' records, checks which are
      installed, and picks role winners among them.
-  5. Runs each installed tool's one-time setup (first time only), then
-     activates it: environment variables, aliases, pickers, companion,
-     role hook. One tool's failure never stops the rest.
+  5. Activates each installed tool that is set up: environment
+     variables, aliases, pickers, companion, role hook. One tool's
+     failure never stops the rest. Nothing is set up here: that is
+     Install-DFTool's work.
   6. Checks for coreutils shadowing DotForge's commands (SkipConflictCheck
      turns this off).
-  7. Warns about requested tools that aren't installed or failed, with
-     the command that installs them.
+  7. Warns about requested tools that aren't installed, aren't set up
+     or failed, with the command to run.
 ```
 
 With ShowBanner, it clears the screen (unless BannerClear is $false) and prints one line at once; slow banner work (fastfetch, drive health, the public IP) runs in the background while tools load, and the banner prints a line at a time when the load ends.
 
-Tools that aren't requested are never looked at. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
+Tools that aren't requested are never looked at, except those set up earlier: one you deleted from Tools loads until you run Sync-DFTool, and one another tool needs loads too. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
 
 ```text
 Config keys (see docs/guide/configuration.md for all of them):
@@ -3332,7 +3229,7 @@ Syntax-highlighting pager for git diff output
 | Keeps up to date | `${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig` |
 | Roles | [`diff`](#diff-role) |
 | Sets, as the diff tool | `GIT_PAGER` = `delta` |
-| Companion | `Tools/delta.ps1`, one-time `Tools/delta.setup.ps1` |
+| Companion | one-time `Tools/delta.setup.ps1` |
 
 ### direnv tool
 

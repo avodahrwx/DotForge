@@ -6,7 +6,7 @@
 **Goal:** all the slow work happens once, when a tool is set up. Opening a shell only loads. A setup that fails leaves
 the tool as it was and tells you why.
 
-**Status:** agreed 2026-12-29, chunks 1 to 3 built. D31 and D32 were answered on 2026-12-30.
+**Status:** agreed 2026-12-29, chunks 1 to 4 built. D31 and D32 were answered on 2026-12-30.
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
@@ -83,12 +83,15 @@ the files were the same as before the run. A run killed during television's down
 WARNING: DotForge: 3 tools aren't set up, so they weren't loaded: bat, delta, fzf. Run Install-DFTool -Pending.
 ```
 
-- [ ] Measure each exception in D30's table on your 46 tools. Move it to setup, or list it with its reason
-- [ ] Load only what the record says is ready or needs action, plus tools with nothing to set up
-- [ ] Take the setup work out of the load, and stop carapace and delta from copying files on every load
-- [ ] Test that a load writes nothing but its caches, and that a tool that isn't loaded leaves nothing in the shell
-- [ ] Check that the load isn't slower. If it is, this chunk doesn't merge
+- [x] Measure each exception in D30's table on your 46 tools. Move it to setup, or list it with its reason
+- [x] Load only what the record says is ready or needs action, plus tools with nothing to set up
+- [x] Take the setup work out of the load, and stop carapace and delta from copying files on every load
+- [x] Test that a load writes nothing but its caches, and that a tool that isn't loaded leaves nothing in the shell
+- [x] Check that the load isn't slower. If it is, this chunk doesn't merge
 - [ ] Merge, then compare the tools that load on your PC before and after
+
+**Result:** a load takes 1.88 s instead of 2.09 s with 46 tools. `Resolve-DFToolConflict` and `Invoke-DFToolSetup` went
+in this chunk, not in chunk 5: they only worked with the code this chunk removed.
 
 ## Chunk 5: remove the old commands
 

@@ -44,8 +44,7 @@ Describe 'Files of a user tool record' {
     It 'runs the setup script next to the user record' {
         '{ "name": "mytool", "executable": "Pester", "type": "module" }' | Set-Content (Join-Path $script:UserTools 'mytool.json')
         '$global:DFTestUserCompanion = "setup"; Complete-DFToolSetup -Name mytool' | Set-Content (Join-Path $script:UserTools 'mytool.setup.ps1')
-        $tool = (Import-DFToolDb -Name mytool).mytool
-        Invoke-DFToolCompanion -Tool $tool -ToolsPath $script:ShippedTools -SetupOnly
+        Set-DFTestToolReady mytool
         $global:DFTestUserCompanion | Should -Be 'setup'
     }
 

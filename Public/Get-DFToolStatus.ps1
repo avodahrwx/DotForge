@@ -10,19 +10,19 @@ function Get-DFToolStatus {
             State        Active, Missing (not installed), Blocked (installed,
                          but a tool it requires isn't active), Failed (setup or
                          activation threw), Excluded (by ExcludeTools),
-                         Conflict (its old config location holds your config;
-                         see Resolve-DFToolConflict), NotSetUp (its setup
-                         failed and was undone; Install-DFTool -Pending tries
-                         again), or
+                         NotSetUp (installed, but not set up, or its setup
+                         failed and was undone; see Install-DFTool -Pending), or
                          Skipped (you told Install-DFTool to leave it alone)
             RequestedBy  Tools, the +group that requested it, Install-DFTool
-                         (installed by name, not in Tools), or Register-DFTool
+                         (installed by name, not in Tools), Register-DFTool, or
+                         record (set up, but not in Tools: you deleted it, or
+                         another tool needs it)
             Roles        roles it won this session, e.g. prompt
             NeedsAction  for a loaded tool that isn't usable yet, what is missing
                          and how to fix it (also in Detail); otherwise empty
-            Detail       why it is Missing, Failed, NotSetUp or in Conflict, or the tool standing in for it
-        It reports what already happened, and tests only the paths that tell
-        whether a tool is usable, so it is instant. Pipe -Missing
+            Detail       why it is Missing, Failed, or NotSetUp, or the tool standing in for it
+        It reports what the load decided, and adds what a load doesn't look
+        up: links, desktop settings, and whether each tool is usable. Pipe -Missing
         into Install-DFTool to install those tools.
     .PARAMETER Name
         Only these tools.
@@ -30,9 +30,8 @@ function Get-DFToolStatus {
         Only tools that aren't installed.
     .PARAMETER Failed
         Only tools that failed to load.
-    .PARAMETER Conflict
-        Only tools left inactive because their old config location holds your
-        config. Resolve-DFToolConflict hands one over to DotForge.
+    .PARAMETER NotSetUp
+        Only installed tools that weren't loaded because they aren't set up.
     .PARAMETER NeedsAction
         Only loaded tools that aren't usable yet.
     .EXAMPLE
@@ -44,9 +43,9 @@ function Get-DFToolStatus {
 
         Lists the requested tools that aren't installed; Install-DFTool -Missing installs them.
     .EXAMPLE
-        Get-DFToolStatus -Conflict
+        Get-DFToolStatus -NotSetUp
 
-        Lists the requested tools DotForge left alone because your existing config would be hidden.
+        Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
     .OUTPUTS
         DotForge.ToolStatus objects.
     #>
@@ -56,7 +55,7 @@ function Get-DFToolStatus {
         [Parameter(Position = 0)][string[]]$Name,
         [switch]$Missing,
         [switch]$Failed,
-        [switch]$Conflict,
+        [switch]$NotSetUp,
         [switch]$NeedsAction
     )
     if (-not $script:DFSessionStatus) {
@@ -66,11 +65,12 @@ function Get-DFToolStatus {
     Add-DFInstallHint
     Add-DFSetupNoteDetail
     Update-DFToolCheckStatus
+    Update-DFToolStatusNote
     foreach ($s in $script:DFSessionStatus.Values) {
         if ($Name -and $s.Name -notin $Name) { continue }
         if ($Missing -and $s.State -ne 'Missing') { continue }
         if ($Failed -and $s.State -ne 'Failed') { continue }
-        if ($Conflict -and $s.State -ne 'Conflict') { continue }
+        if ($NotSetUp -and $s.State -ne 'NotSetUp') { continue }
         if ($NeedsAction -and -not $s.NeedsAction) { continue }
         $s
     }

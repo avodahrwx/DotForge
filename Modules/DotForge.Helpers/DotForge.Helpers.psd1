@@ -47,7 +47,6 @@
         'New-DFTool',
         # Layer 3 — Tool Operations: fonts
         'Install-DFNerdFont',
-        'Resolve-DFToolConflict',
         # Layer 3 — Tool Operations: desktop variables
         'Set-DFDesktopEnv',
         'Remove-DFDesktopEnv'

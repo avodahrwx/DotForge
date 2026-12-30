@@ -17,7 +17,7 @@
 
 ## Relocated tool data
 
-For many tools, DotForge sets environment variables that point the tool at XDG folders. A tool that already has files in its old default location keeps them there: DotForge links the empty XDG location to them and leaves that variable unset, so the tool still finds its toolchains, packages or history, inside and outside DotForge's shells ([When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config)). Only a tool with content in both places waits for you.
+For many tools, DotForge sets environment variables that point the tool at XDG folders. A tool that already has files in its old default location keeps them there: DotForge links the empty XDG location to them and leaves that variable unset, so the tool still finds its toolchains, packages or history, inside and outside DotForge's shells ([When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config)). `Install-DFTool` asks you first, and a new shell never makes links.
 
 DotForge never moves or deletes your files, and removing a link never touches what it points to. It also never overrides a variable you've already set; if that variable points elsewhere, DotForge links the XDG location there too.
 
@@ -53,22 +53,39 @@ DotForge never moves or deletes your files, and removing a link never touches wh
 
 glow and fastfetch get their config paths through wrapper functions instead (`$XDG_CONFIG_HOME\glow\glow.yml`, `$XDG_CONFIG_HOME\fastfetch\config.jsonc`). The [tool records](../reference.md#tool-records) are the authoritative list.
 
-ripgrep and wget stop working properly when their variable names a file that doesn't exist (rg reports an error on every search; wget won't run). So on first registration DotForge copies a starter file there, only when none exists: a `ripgreprc` with `--smart-case`, `--hidden` and `--glob=!.git/`, and a `wgetrc` that sets nothing. If you delete one, recreate it (an empty file is fine) or run `Invoke-DFToolSetup -Name ripgrep` (or `wget`).
+ripgrep and wget stop working properly when their variable names a file that doesn't exist (rg reports an error on every search; wget won't run). So `Install-DFTool` copies a starter file there, only when none exists: a `ripgreprc` with `--smart-case`, `--hidden` and `--glob=!.git/`, and a `wgetrc` that sets nothing. If you delete one, recreate it (an empty file is fine) or run `Install-DFTool ripgrep -Redo` (or `wget`).
 
-Before registering a tool you already use, either move its old folder to the new location or set the variable yourself to keep it in place.
+## What a new shell does
+
+A new shell loads the tools that are set up and nothing else. It sets variables, aliases, functions, completions and key bindings, all for that shell only. It doesn't look for your data, make links, copy config files or run setup scripts: `Install-DFTool` does that, after showing you a plan.
+
+A few things still happen on every load, each for a reason:
+
+| What | Why |
+| --- | --- |
+| Checks that each tool is still installed | Otherwise a tool you uninstalled would leave aliases that don't work |
+| Checks whether a cached startup script is older than its program | Otherwise an updated program would run an old script |
+| For a tool that needs action, checks whether the missing part is there now | So that the message goes away by itself |
+| Creates the five XDG folders if one is gone | Programs expect them to exist |
+| Looks up `btop`, `gsudo`, `sudo` and `scoop-search` on `PATH` | What DotForge defines depends on which one is installed |
+| Runs `fnm env`, `oh-my-posh init` and `mise activate`, and starts inshellisense when it owns Tab | Their output is different for each shell, so it can't be cached |
+| Imports the PowerShell modules in your `Tools` | They work only once imported |
+| Refreshes inshellisense's specs after inshellisense was updated | Old specs stop it from starting |
+| Writes your theme to Claude Code's settings when you changed it in your config | Claude Code has no variable for it |
+| Shows the startup banner, with `ShowBanner = $true` | You asked for it |
 
 ## Files DotForge writes
 
 | Path | Written by | When |
 | --- | --- | --- |
 | `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME`, `$XDG_BIN_HOME` | `Start-DFSession` | exports the folders for the session, and adds `$XDG_BIN_HOME` to the end of `PATH` |
-| Tool folders listed in each record's `xdg.dirs` | `Register-DFTool` | creates them if missing |
-| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | `Install-DFTool`, carapace companion | rewritten when DotForge's copy changes |
-| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | `Install-DFTool`, delta companion | rewritten when DotForge's copy changes |
-| `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool`, btop setup | updated by `Install-DFTool` when DotForge's copy changes, unless you edited yours |
-| `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | fastfetch companion | only if missing |
-| `$XDG_CONFIG_HOME\mdv\config.yaml` | mdv setup | once per machine, only if missing |
-| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Start-DFSession`, `Register-DFTool`, `Install-DFTool`, `Set-DFDesktopEnv` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, no setup runs, nothing is linked, and it's never overwritten |
+| Tool folders listed in each record's `xdg.dirs` | `Install-DFTool` | creates them if missing |
+| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
+| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
+| `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
+| `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | `Install-DFTool` | once, only if missing |
+| `$XDG_CONFIG_HOME\mdv\config.yaml` | `Install-DFTool` | once, only if missing |
+| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Install-DFTool`, `Sync-DFTool`, `Set-DFDesktopEnv` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
@@ -83,7 +100,7 @@ Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's reb
 
 ## Your global git config
 
-The first time delta is registered on a machine, DotForge runs `git config --global --add include.path <path>` to include its delta theme file, and prints the command that removes it again:
+When `Install-DFTool` sets delta up on a machine, it runs `git config --global --add include.path <path>` to include its delta theme file, and prints the command that removes it again:
 
 <!-- system -->
 
@@ -92,21 +109,22 @@ git config --global --get-all include.path
 git config --global --unset-all include.path "$Env:XDG_CONFIG_HOME\delta\catppuccin.gitconfig"
 ```
 
-The first line shows your includes; the second removes DotForge's. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before delta is first registered. Your existing delta settings aren't changed.
+The first line shows your includes; the second removes DotForge's. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before you set delta up. Your existing delta settings aren't changed.
 
 ## Programs DotForge runs
 
-While registering, for tools you have installed:
+While a shell loads, for tools that are set up:
 
 - each tool's own shell-setup command: `carapace _carapace powershell`, `zoxide init`, `starship init`, `oh-my-posh init`, `direnv hook pwsh`, `fnm env`, `mdcat --completions`, `scoop-search --hook`, `vivid generate`, `is init` (inshellisense mode). Their output is run in your session with `Invoke-Expression`, the way these tools document. Most of these outputs are cached and reused until the tool is upgraded.
-- `git config --global` (delta setup, once).
 - a background thread that pre-loads PowerShell modules being registered, to speed up startup. It's removed when registration finishes.
+
+When you run `Install-DFTool`: `git config --global` (delta's setup, once), and the setup commands the plan lists.
 
 When you use them: package managers (`Install-DFTool`, picker actions), `gsudo` (`please`, `sudo`, Chocolatey pickers), `pipx list` (`trifle`'s installed check), `gh` (`trifle -GitInfo`), and whatever command a picker's preview runs. `trifle` refreshes stale catalog data on background threads in the same PowerShell process.
 
 While a package manager installs, updates or removes a tool, DotForge sets the location variables of
-that tool, of the manager and of what the manager needs, for each of them you requested in `Tools` and
-haven't left in a conflict (cargo needs rustup's `RUSTUP_HOME` and
+that tool, of the manager and of what the manager needs, for each of them you requested in `Tools`
+that is set up (cargo needs rustup's `RUSTUP_HOME` and
 `CARGO_HOME`), for that one command, so the installer writes to the XDG folders. A variable you set
 outside DotForge is kept, and every variable goes back to what it was when the command ends, unless
 the manager itself changed it (scoop saves some to your Windows environment). gsudo passes

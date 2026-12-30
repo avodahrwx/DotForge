@@ -46,20 +46,23 @@ Import-Module DotForge
 Start-DFSession -Config @{ Tools = @('+core', '+prompt') }
 ```
 
-When every requested tool is installed, it prints nothing. Otherwise it ends with a notice like this:
+When every requested tool is installed and set up, it prints nothing. On a new PC it ends with notices like these:
 
 <!-- output: varies -->
 ```text
 WARNING: DotForge: 2 requested tools aren't installed: bat, eza. Run Install-DFTool -Missing to install them.
+WARNING: DotForge: 3 tools aren't set up, so they weren't loaded: delta, fzf, zoxide. Run Install-DFTool -Pending.
 ```
+
+A shell only loads tools that are set up, because setting one up can create files and links. You ask for that once, with a plan to look at first ([step 5](#step-5-install-and-set-up-your-tools)). Until then such a tool works as it did before DotForge.
 
 What each line does:
 
 1. `Import-Module DotForge` loads the module and defines the general helpers (`which`, `touch`, `up`, `mkcd`, …). Nothing else changes yet.
 2. `Start-DFSession` sets the XDG base-directory variables (`XDG_CONFIG_HOME` and the rest) and exports them, so the tools themselves use the same folders.
-3. Its `Tools` list configures only the requested installed tools: environment variables, aliases, pickers, completions, prompt and theme. Missing requested tools are reported with `Install-DFTool -Missing` as the next step.
+3. Its `Tools` list loads the requested tools that are installed and set up: environment variables, aliases, pickers, completions, prompt and theme. The others are named, with the command to run next.
 
-You may also see a few lines from individual tools, such as a note that delta added a theme include to your git config. The [troubleshooting page](troubleshooting.md) explains each warning.
+The [troubleshooting page](troubleshooting.md) explains each warning.
 
 ## Step 3: see what changed
 
@@ -146,9 +149,9 @@ Start-DFSession
 
 Open a new terminal to check that it loads without errors.
 
-## Step 5: install what's missing
+## Step 5: install and set up your tools
 
-When a requested tool isn't installed, the session lists it and points here. Preview the install first with `-WhatIf`:
+When a requested tool isn't installed or set up, the session says so and points here. Preview the install first with `-WhatIf`:
 
 ```powershell
 Import-Module DotForge
@@ -178,7 +181,7 @@ Install-DFTool -Missing
 4. Each tool is also set up: its folders, links and default config files are created, and its one-time setup runs. The plan lists these changes too. If a tool already has data of its own, you choose what happens to it first; see [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config).
 5. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name. If it isn't in `Tools`, every shell on this PC still loads it until you remove it with `Remove-DFTool`; add it to `Tools` to have it on your other PCs too.
 
-`Install-DFTool` also works on tools you already have: it sets them up. To see what's left to set up on this PC, and then do it, run:
+`Install-DFTool` also works on tools you already have: it sets them up. A tool that isn't set up isn't loaded. To see what's left to set up on this PC, and then do it, run:
 
 <!-- system -->
 

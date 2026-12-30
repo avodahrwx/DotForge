@@ -1,6 +1,6 @@
 # One-time setup for delta — add an [include] line to the user's real global
 # git config pointing at the bundled catppuccin theme file (deployed by
-# Tools/delta.ps1), so DELTA_FEATURES=+catppuccin-mocha resolves to a real
+# setup.deploy in delta.json), so DELTA_FEATURES=+catppuccin-mocha resolves to a real
 # [delta "catppuccin-mocha"] style block instead of a dead pointer. Runs at
 # most once ever per machine, gated by Invoke-DFToolCompanion on
 # Get-DFToolSetupState; a thrown error here is caught by the caller, which

@@ -43,7 +43,7 @@ Describe 'wget registration' -Skip:(-not (Get-Command wget.exe -ErrorAction Igno
     }
 
     It 'seeds wgetrc on first registration, and wget runs' {
-        Register-DFTool -Name 'wget' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'wget' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'wget' 'wgetrc'
         Test-Path $cfg | Should -BeTrue
         $Env:WGETRC | Should -Be (ConvertTo-DFPath $cfg)
@@ -57,7 +57,7 @@ Describe 'wget registration' -Skip:(-not (Get-Command wget.exe -ErrorAction Igno
         New-Item -ItemType Directory -Force -Path (Split-Path $cfg) | Out-Null
         'tries = 3' | Set-Content $cfg
 
-        Register-DFTool -Name 'wget' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'wget' -ToolsPath $script:RealTools
         Get-Content $cfg -Raw | Should -Match '^tries = 3'
     }
 }

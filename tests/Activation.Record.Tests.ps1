@@ -1,0 +1,225 @@
+BeforeAll {
+    . "$PSScriptRoot/TestSupport.ps1"
+    foreach ($f in Get-DFTestModuleFile) { . $f }
+
+    # A user tool record (installed: a module tool named Pester) whose variable moves its config from ~/.<name>.
+    function Write-LoadRecord([string]$Name, [string]$Var, [hashtable]$More = @{}) {
+        $record = [ordered]@{ name = $Name; executable = 'Pester'; type = 'module'
+            xdg = @{ method = 'env'; vars = @{ $Var = "`${XDG_CONFIG_HOME}/$Name" }; native = @{ $Var = @("`${HOME}/.$Name") } }
+            aliases = @{ "${Name}x" = @{ command = 'Get-Date' } } }
+        foreach ($key in $More.Keys) { $record[$key] = $More[$key] }
+        $record | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $script:UserTools "$Name.json")
+    }
+    function New-OldConfig([string]$Name) { $null = New-Item -ItemType File -Force (Join-Path $script:FakeHome ".$Name" 'cfg') }
+    # Every file and folder below the test drive's homes, except DotForge's own caches, with its time.
+    function Get-HomeListing {
+        Get-ChildItem $script:Root -Recurse -Force | Where-Object FullName -NotMatch '\\cache(\\|$)' |
+            ForEach-Object { "$($_.FullName)|$($_.PSIsContainer ? '' : $_.LastWriteTimeUtc.Ticks)" } | Sort-Object
+    }
+    function Set-LoadEntry([string]$Name, [hashtable]$Field) {
+        $values = $Field
+        Update-DFMachineRecord { param([hashtable]$Tools) $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name; foreach ($key in $values.Keys) { $entry[$key] = $values[$key] } }
+    }
+}
+
+# A load applies what the machine record says is set up, and nothing else
+# (docs/superpowers/specs/2026-12-24-tool-setup-design.md, "What a load does").
+Describe 'A load and the machine record' {
+    BeforeEach {
+        $script:Root = Join-Path $TestDrive ([guid]::NewGuid())
+        Set-DFTestXdg -Root $script:Root
+        Reset-DFTestSession
+        $script:FakeHome = Join-Path $script:Root 'home'
+        Mock Get-DFNativeRoot { if ($Name -eq 'HOME') { $script:FakeHome } }
+        $script:UserTools = Join-Path $Env:XDG_CONFIG_HOME 'dotforge' 'tools'
+        $null = New-Item -ItemType Directory -Force $script:UserTools
+        foreach ($v in 'LOAD_A', 'LOAD_B') { [Environment]::SetEnvironmentVariable($v, $null, 'Process') }
+        Write-LoadRecord loada LOAD_A
+        Write-LoadRecord loadb LOAD_B @{ requires = @('loada') }
+        @{ name = 'plain'; executable = 'Pester'; type = 'module'; aliases = @{ plainx = @{ command = 'Get-Date' } } } |
+            ConvertTo-Json -Depth 4 | Set-Content (Join-Path $script:UserTools 'plain.json')
+    }
+    AfterEach {
+        foreach ($v in 'LOAD_A', 'LOAD_B') { [Environment]::SetEnvironmentVariable($v, $null, 'Process') }
+        foreach ($a in 'loadax', 'loadbx', 'plainx') { Remove-DFTestGlobal -Alias $a }
+        Set-DFTestConfig $null
+        Restore-DFTestXdg
+    }
+
+    It 'leaves nothing of a tool that isn''t set up in the shell, and names the command' {
+        $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1)
+        (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
+        (Get-DFToolStatus loada).Detail | Should -Match 'Install-DFTool loada sets it up'
+        $Env:LOAD_A | Should -BeNullOrEmpty
+        Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
+        "$warnings" | Should -Match "1 tool .*loada.*Run Install-DFTool -Pending\."
+    }
+    It 'loads a tool with nothing to set up, without an entry' {
+        Start-DFSession -Config @{ Tools = @('plain') } 3>$null
+        (Get-DFToolStatus plain).State | Should -Be 'Active'
+        Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
+    }
+    It 'names every tool that isn''t set up in one line, once' {
+        Write-LoadRecord loadc LOAD_C
+        $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'loadc') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match '-Pending' })
+        $warnings.Count | Should -Be 1
+        $warnings[0] | Should -Match 'loada, loadc'
+        @(Register-DFTool -Name plain 3>&1 | Where-Object { "$_" -match 'loadc' }) | Should -BeNullOrEmpty
+    }
+    It 'writes nothing but caches' {
+        Set-DFTestToolReady loada, loadb
+        foreach ($kind in 'CONFIG', 'DATA', 'STATE', 'CACHE') { New-DFDirectory ([Environment]::GetEnvironmentVariable("XDG_${kind}_HOME")) }
+        $before = Get-HomeListing
+        Start-DFSession -Config @{ Tools = @('loada', 'loadb', 'plain') } 3>$null
+        (Get-DFToolStatus loadb).State | Should -Be 'Active'
+        Get-HomeListing | Should -Be $before
+    }
+    It 'looks for no existing data' {
+        Set-DFTestToolReady loada
+        New-OldConfig loada
+        Mock Find-DFToolConflict { throw 'looked' }
+        Mock Test-DFPathHasContent { throw 'looked' }
+        Start-DFSession -Config @{ Tools = @('loada') } 3>$null
+        (Get-DFToolStatus loada).State | Should -Be 'Active'
+    }
+    It 'doesn''t load a tool that requires one that isn''t set up, and names that one' {
+        Set-DFTestToolReady loadb; $Env:LOAD_B = $null   # the setup step sets it too
+        Set-LoadEntry loada @{ state = 'not-set-up'; problem = @{ reason = 'broke' } }
+        Start-DFSession -Config @{ Tools = @('loadb') } 3>$null
+        (Get-DFToolStatus loadb).State | Should -Be 'Blocked'
+        (Get-DFToolStatus loadb).Detail | Should -Match "requires loada, which isn't set up"
+        $Env:LOAD_B | Should -BeNullOrEmpty
+    }
+    It 'gives a role to a member that is set up' {
+        Write-LoadRecord loada LOAD_A @{ roles = @{ navigation = @{ priority = 90 } } }
+        Write-LoadRecord loadb LOAD_B @{ roles = @{ navigation = @{ priority = 10 } } }
+        Set-DFTestToolReady loadb
+        Start-DFSession -Config @{ Tools = @('loada', 'loadb') } 3>$null
+        (Get-DFToolStatus loadb).Roles | Should -Contain 'navigation'
+    }
+    It 'leaves alone a tool that isn''t set up and only reaches PATH during the load' {
+        $script:Calls = 0
+        Mock Test-DFToolAvailable { $script:Calls++; $script:Calls -gt 1 }
+        Start-DFSession -Config @{ Tools = @('loada') } 3>$null
+        (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
+        $Env:LOAD_A | Should -BeNullOrEmpty
+    }
+
+    Context 'folders' {
+        It 'sets a variable to the folder the tool was set up with, after XDG_CONFIG_HOME changed' {
+            Set-DFTestToolReady loada
+            $was = $Env:LOAD_A; [Environment]::SetEnvironmentVariable('LOAD_A', $null, 'Process'); $global:DFEnvState = $null
+            $tools = Import-DFToolDb -Name loada
+            $Env:XDG_CONFIG_HOME = Join-Path $script:Root 'moved'
+            Set-DFToolXdgConfig -Tool $tools.loada
+            $Env:LOAD_A | Should -Be $was
+        }
+        It 'keeps a value you set yourself' {
+            Set-DFTestToolReady loada
+            [Environment]::SetEnvironmentVariable('LOAD_A', 'C:\mine', 'Process'); $global:DFEnvState = $null
+            Start-DFSession -Config @{ Tools = @('loada') } 3>$null
+            $Env:LOAD_A | Should -Be 'C:\mine'
+            (Get-DFToolStatus loada).Detail | Should -Match 'kept as set outside'
+        }
+        It 'leaves the variable of a linked tool unset, and the status says where its data is' {
+            New-OldConfig loada
+            $tool = (Import-DFToolDb -Name loada).loada
+            (Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Choice Follow)).State | Should -Be 'ready'
+            Start-DFSession -Config @{ Tools = @('loada') } 3>$null
+            $Env:LOAD_A | Should -BeNullOrEmpty
+            (Get-DFToolStatus loada).State | Should -Be 'Active'
+            (Get-DFToolStatus loada).Detail | Should -Match 'linked .+ to your existing'
+        }
+        It 'keeps a link whose target is gone, and the status names the command' {
+            New-OldConfig loada
+            $tool = (Import-DFToolDb -Name loada).loada
+            $null = Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Choice Follow)
+            Remove-Item (Join-Path $script:FakeHome '.loada') -Recurse
+            Start-DFSession -Config @{ Tools = @('loada') } 3>$null
+            Get-DFToolLinkTarget -Path (Join-Path $Env:XDG_CONFIG_HOME 'loada') | Should -Not -BeNullOrEmpty
+            (Get-DFToolStatus loada).Detail | Should -Match 'is gone.+Install-DFTool loada -Redo'
+            $first = (Get-DFToolStatus loada).Detail
+            (Get-DFToolStatus loada).Detail | Should -Be $first -Because 'asking twice adds nothing'
+        }
+    }
+
+    Context 'the config and the record' {
+        It 'keeps loading a tool you deleted from Tools' {
+            Set-DFTestToolReady loada
+            Set-LoadEntry loada @{ requestedBy = 'config' }
+            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
+            (Get-DFToolStatus loada).State | Should -Be 'Active'
+            (Get-DFToolStatus loada).RequestedBy | Should -Be 'record'
+            (Get-DFToolStatus loada).Detail | Should -Match 'deleted from Tools'
+        }
+        It 'loads a tool that was installed because another one needs it' {
+            Set-DFTestToolReady loada
+            Set-LoadEntry loada @{ requestedBy = 'dependency' }
+            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
+            (Get-DFToolStatus loada).State | Should -Be 'Active'
+            (Get-DFToolStatus loada).Detail | Should -Match 'another tool needs it'
+        }
+        It 'doesn''t load it with ExcludeTools' {
+            Set-DFTestToolReady loada
+            Set-LoadEntry loada @{ requestedBy = 'config' }; $Env:LOAD_A = $null
+            Start-DFSession -Config @{ Tools = @('plain'); ExcludeTools = @('loada') } 3>$null
+            $Env:LOAD_A | Should -BeNullOrEmpty
+        }
+        It 'doesn''t call it missing once it is uninstalled' {
+            Set-DFTestToolReady loada
+            Set-LoadEntry loada @{ requestedBy = 'config' }
+            Mock Test-DFToolAvailable { $false } -ParameterFilter { $true }
+            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
+            @(Get-DFToolStatus -Missing).Name | Should -Not -Contain 'loada'
+        }
+    }
+
+    Context 'a record that can''t be read' {
+        BeforeEach {
+            $null = New-Item -ItemType Directory -Force (Split-Path (Get-DFMachineRecordPath))
+            Set-Content (Get-DFMachineRecordPath) '{ bad' -NoNewline
+        }
+        It 'loads only tools with nothing to set up, warns once and changes nothing' {
+            New-OldConfig loada
+            $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match "can't be read|-Pending" })
+            $warnings.Count | Should -Be 1
+            (Get-DFToolStatus plain).State | Should -Be 'Active'
+            (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
+            Get-Content (Get-DFMachineRecordPath) -Raw | Should -Be '{ bad'
+            Get-DFToolLinkTarget -Path (Join-Path $Env:XDG_CONFIG_HOME 'loada') | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'Register-DFTool' {
+        It 'doesn''t set a tool up, and names the command once' {
+            $warnings = @(Register-DFTool -Name loada 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'Install-DFTool' })
+            (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
+            $warnings | Should -HaveCount 1
+            $warnings[0] | Should -Match 'Install-DFTool loada'
+            Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
+        }
+    }
+
+    Context 'new setup steps' {
+        It 'says so in one line when this DotForge''s setup steps differ from the record''s' {
+            Set-DFTestToolReady loada
+            Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match 'new setup steps\. Run Install-DFTool -Pending'
+        }
+        It 'says nothing when they are the same, or nothing was ever set up' {
+            "$(Start-DFSession -Config @{ Tools = @('plain') } 3>&1)" | Should -Not -Match 'new setup steps'
+            Set-DFTestToolReady loada
+            Update-DFMachineRecord -SetupVersion (Get-DFSetupVersion) { param([hashtable]$Tools) }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Not -Match 'new setup steps'
+        }
+    }
+}
+
+Describe 'Test-DFToolNeedsSetup' {
+    It 'is false for <Name>' -ForEach @(@{ Name = 'fd' }, @{ Name = 'jq' }) {
+        Test-DFToolNeedsSetup -Tool (Get-DFTestToolRecord $Name) | Should -BeFalse
+    }
+    It 'is true for <Name>' -ForEach @(@{ Name = 'delta' }, @{ Name = 'fzf' }, @{ Name = 'fnm' }, @{ Name = 'carapace' }) {
+        Test-DFToolNeedsSetup -Tool (Get-DFTestToolRecord $Name) | Should -BeTrue
+    }
+}

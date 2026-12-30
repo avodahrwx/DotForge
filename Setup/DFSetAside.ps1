@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 
-# Setting a copy of a tool's data aside, for Install-DFTool's setup step and Resolve-DFToolConflict
+# Setting a copy of a tool's data aside, for Install-DFTool's setup step
 # (DotForge.Helpers loads this file too, so it uses only Shared/ functions).
 
 function Invoke-DFConflictSetAside {
@@ -10,7 +10,7 @@ function Invoke-DFConflictSetAside {
     .PARAMETER Paths
         The copies to set aside.
     .PARAMETER Result
-        New-DFConflictResult; Aside gets the new paths, or Problems why nothing changed.
+        { Aside; Problems }: Aside gets the new paths, or Problems why nothing changed.
     .PARAMETER Tool
         The tool's name, for the warning.
     .OUTPUTS

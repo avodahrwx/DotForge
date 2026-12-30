@@ -151,15 +151,23 @@ Your guide, 2026-12-29: normal startup rarely scans or checks. The slow work hap
 | **A. Nothing, except what is on a list with its reason** (selected) | Fast, and easy to predict | Something broken outside DotForge isn't noticed until you look or run a command |
 | B. Whatever is cheap enough | Notices more | Small checks add up, and no one decides on them |
 
-**The candidates for that list.** Each is measured in slice 3 and then either moved to setup or kept with its reason:
+**The list.** Each was measured on your 46 tools (2026-12-30; a whole load took 2.09 s before and 1.88 s after):
 
-| Check | Why it might stay |
-|---|---|
-| Is the tool still installed? | Without it, an uninstalled tool leaves aliases that don't work |
-| Is a cached startup script older than its program? | Without it, an updated program can run an old script |
-| Do the paths of a `needs-action` tool exist now? | Usually no tool is in that state |
-| Do the five XDG folders exist? | Every tool relies on them |
-| Lookups in tool scripts (btop, gsudo, scoop and carapace among them) | Case by case |
+| Check | Cost | Decision |
+|---|---|---|
+| Is the tool still installed? | 65 ms | Stays: an uninstalled tool would leave aliases that don't work, or win a role |
+| Is a cached startup script older than its program? | about 5 ms each | Stays: an updated program would run an old script |
+| Do the paths of a `needs-action` tool exist now? | 0.3 ms | Stays: the message goes away by itself |
+| Do the five XDG folders exist? | under 1 ms | Stays: programs expect them |
+| Which btop, gsudo, `sudo` and `scoop-search` are on `PATH`? | 12 ms | Stays: what DotForge defines depends on it |
+| Is git there, for scoop? | 2 ms | Gone |
+| Where is your existing data? | 88 ms | Moved to setup |
+| Folders in `xdg.dirs` | 27 ms | Moved to setup |
+| Has setup run, and is there a setup script? | 22 ms | Gone: the record says so |
+| Copies of carapace's specs and delta's theme | 16 ms | Moved to setup |
+| What desktop apps see | 23 ms | Moved to `Get-DFToolStatus` |
+
+Two writes outside the caches stay as well: inshellisense's specs after it was updated, and Claude Code's theme when you change it.
 
 #### D27. A tool with nothing to set up gets an entry
 
@@ -687,8 +695,8 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
    names them, minus `ExcludeTools`. Other settings, such as themes, still come from the config.
 2. For a `ready` or `needs-action` tool: set its variables from `locations`, then its aliases, functions, theme and
    completions, and run its companion.
-3. For a tool in `Tools` with nothing to set up: the same, with no entry needed first (D23, D27). Which tools these are is
-   worked out when the tool registry is built, not at load.
+3. For a tool in `Tools` with nothing to set up: the same, with no entry needed first (D23, D27). This is read
+   from the tool's own record, only for a tool with no entry (chunk 4: that made a list in the registry unnecessary).
 4. Skip every other tool completely. A tool that requires one of them isn't loaded either, and the
    message names the one to set up.
 5. Compare `setupVersion` with DotForge's own. If they differ, print one line that says to run `Install-DFTool -Pending` (D8).
@@ -703,7 +711,7 @@ through a link (`Tools/rustup.ps1` reads `$Env:CARGO_HOME`). A companion reads l
 `Get-DFToolLocation -Key CARGO_HOME`, which returns the recorded path, else your variable, else the
 native default. A contract test runs every companion with its variables unset.
 
-**What stays, and why it's allowed:** `fnm env`, `oh-my-posh init`, `mise activate`, inshellisense,
+**What stays, and why it's allowed:** the checks listed in D30, `fnm env`, `oh-my-posh init`, `mise activate`, inshellisense,
 module imports and the opt-in banner. Each gets a line in `docs/guide/safety.md`.
 
 ### After an update

@@ -27,14 +27,14 @@ Describe 'skim tool' {
         Restore-DFTestXdg
     }
     It 'gets fzf''s layout defaults and the catppuccin-mocha colors' {
-        Register-DFTool -Name skim -ToolsPath $script:Tools
+        Register-DFTestTool -Name skim -ToolsPath $script:Tools
         $Env:SKIM_DEFAULT_OPTIONS | Should -Match '--layout=reverse'
         $Env:SKIM_DEFAULT_OPTIONS | Should -Match 'current_bg:#313244'
         $Env:SKIM_DEFAULT_COMMAND | Should -Match '^fd '
     }
     It 'follows Theme' {
         Set-DFTestConfig @{ Theme = 'catppuccin-latte' }
-        Register-DFTool -Name skim -ToolsPath $script:Tools
+        Register-DFTestTool -Name skim -ToolsPath $script:Tools
         $Env:SKIM_DEFAULT_OPTIONS | Should -Match 'bg:#eff1f5'
     }
     It 'joins the picker role below fzf, setting Picker to sk' {

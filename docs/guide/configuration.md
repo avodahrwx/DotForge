@@ -155,7 +155,7 @@ It works for tools whose theme DotForge applies itself (bat, mdcat, moor, delta,
 and vivid have their own commands (`Invoke-DFApplyFzfTheme`, `Select-PSReadLineTheme`,
 `Select-LSColorsTheme`). To keep a theme, set the tool's key (`BatTheme`, ...) in your config.
 
-mdv's theme is written to its config file once, the first time mdv is registered. To change it later, edit `$XDG_CONFIG_HOME\mdv\config.yaml`.
+mdv's theme is written to its config file once, when mdv is set up. To change it later, edit `$XDG_CONFIG_HOME\mdv\config.yaml`.
 
 To try themes interactively before you choose, use the theme pickers `fprl` (PSReadLine), `fls` (directory colors) and `fpot` (oh-my-posh prompt). They apply a theme to the current session only; see [Tools](tools.md).
 
@@ -314,25 +314,9 @@ Why: you already use a tool, and its config or data is in the tool's own default
 DotForge never moves or hides it:
 
 1. A tool you don't list in `Tools` is never touched.
-2. A tool you list, with nothing in its old location, uses the XDG folders from then on.
-3. A tool you list whose data is already somewhere else, with the XDG location empty, keeps its data where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
-4. A tool whose old location and XDG location both hold content waits, inactive, until you decide. Each load warns:
-
-<!-- fragment -->
-
-```text
-WARNING: DotForge: 2 tools are waiting on your existing config: bat, zoxide. See Get-DFToolStatus -Conflict, or run Resolve-DFToolConflict to go through them.
-```
-
-`Resolve-DFToolConflict` with no tool name goes through them one at a time: Enter or `A` adopts, `K` keeps the XDG copy, `S` skips. Or decide for each tool yourself:
-
-| You want | Run |
-| --- | --- |
-| To keep your existing copy | `Resolve-DFToolConflict bat -Adopt`: the XDG copy is renamed to `<name>.dotforge-moved` (never deleted) and the XDG location linked to your existing copy |
-| To keep the XDG copy (say, config restored from your dotfiles) | `Resolve-DFToolConflict bat -KeepXdg`: your existing copy is renamed to `<name>.dotforge-moved` (never deleted), and bat uses the XDG copy from its next load. Read the tool's guide in `Get-DFToolStatus bat` first: some old folders hold installed packages to reinstall. If a variable you set points at the existing copy, remove it first |
-| DotForge to leave the tool alone | Remove it from `Tools` |
-
-Then load it with `Register-DFTool -Name bat`, or open a new shell.
+2. A tool you list isn't loaded until you set it up with `Install-DFTool`. Until then it works as it did before DotForge.
+3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
+4. A new shell never looks for data and never makes links. It uses what was decided at setup.
 
 ### Deciding with Install-DFTool
 
@@ -505,8 +489,6 @@ Set these in your profile, before or after importing DotForge:
 | `$DFConfig.Defaults['<role>'] names '<tool>', which is not a <role> tool` | misspelled tool, or a tool that can't fill that role | Pick one of the tools the warning lists. |
 | `<tools> can each fill the <role> role; using <tool>` | two tools that would conflict are installed and `Defaults` doesn't choose | Add the `Defaults` line the warning shows. |
 | `PAGER was '<value>' but $DFConfig.Defaults.pager is '<tool>'` | you set the variable and also chose a different tool | Remove one of the two settings. |
-| `N tools are waiting on your existing config: ...` | those tools have content both in their own location and in the XDG location | Run `Resolve-DFToolConflict`; see [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
-| `couldn't set <path> aside` from `Resolve-DFToolConflict -Adopt` | a file in the XDG copy is open | Close what holds it and run `-Adopt` again; nothing was changed. |
 | `turn on Developer Mode to let DotForge link <path> to <target>` | the tool's existing config is a single file, and file links need Developer Mode | Turn on Developer Mode (Settings > System > For developers); the tool works meanwhile, from its existing file. |
 | No drive lines in the banner | smartmontools isn't installed, or isn't in `Tools` | `Install-DFTool smartmontools`, and keep `+core` (or `smartmontools`) in `Tools`. |
 | `@DF:...` text from fastfetch, or no Public IP line | an older fastfetch config without the placeholders, or one run outside DotForge | Add the placeholder entries shown in [Startup banner](#startup-banner). |

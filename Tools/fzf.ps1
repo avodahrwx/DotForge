@@ -94,7 +94,7 @@ if (Test-Path -LiteralPath $_optsFile -PathType Leaf) {
     Set-DFEnv -Name 'FZF_DEFAULT_OPTS_FILE' -Value $_optsFile -Tool 'fzf'
 } else {
     if ($Env:FZF_DEFAULT_OPTS_FILE -eq $_optsFile) { Remove-Item Env:FZF_DEFAULT_OPTS_FILE }
-    Add-DFToolNote -Tool 'fzf' -Note "$_optsFile is missing, so fzf uses its default layout; restore it with: Invoke-DFToolSetup fzf"
+    Add-DFToolNote -Tool 'fzf' -Note "$_optsFile is missing, so fzf uses its default layout; restore it with: Install-DFTool fzf -Redo"
 }
 
 # Apply the session theme (Tools/fzf.json theme block: FzfTheme -> Theme -> default).

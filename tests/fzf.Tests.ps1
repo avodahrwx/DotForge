@@ -28,7 +28,7 @@ Describe 'fzf tool sidecar' {
     }
 
     It 'applies the theme colors alone to FZF_DEFAULT_OPTS' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#313244'
         $Env:FZF_DEFAULT_OPTS | Should -Match 'hl\+:#f38ba8'
         $Env:FZF_DEFAULT_OPTS | Should -Not -Match '--layout'
@@ -36,7 +36,7 @@ Describe 'fzf tool sidecar' {
     It 'points FZF_DEFAULT_OPTS_FILE at the seeded fzfrc' {
         $j = Get-Content (Join-Path $script:RealTools 'fzf.json') -Raw | ConvertFrom-Json
         $j.setup.seed.'${XDG_CONFIG_HOME}/fzf/fzfrc' | Should -Be 'fzf/fzfrc'
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS_FILE | Should -Be (ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'fzfrc'))
         $j.env.PSObject.Properties.Name | Should -Not -Contain 'FZF_DEFAULT_OPTS'
     }
@@ -44,12 +44,12 @@ Describe 'fzf tool sidecar' {
         # fzf refuses to start when FZF_DEFAULT_OPTS_FILE names a missing file.
         Remove-Item (Get-DFMachineRecordPath), (Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'fzfrc') -Force -ErrorAction Ignore
         Set-DFTestConfig @{ SkipSetup = @('fzf') }
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS_FILE | Should -BeNullOrEmpty
-        (Get-DFToolStatus fzf).Detail | Should -Match 'Invoke-DFToolSetup fzf'
+        (Get-DFToolStatus fzf).Detail | Should -Match 'Install-DFTool fzf -Redo'
     }
     It 'does not duplicate colors a parent shell already applied' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $inherited = $Env:FZF_DEFAULT_OPTS
         # A child shell: same variable, fresh session and module memory.
         Reset-DFTestSession
@@ -57,12 +57,12 @@ Describe 'fzf tool sidecar' {
         $global:DFEnvState = $null
         $Env:FZF_DEFAULT_OPTS = $inherited
         Set-DFTestConfig @{ FzfTheme = 'catppuccin-mocha' }
-        $warnings = @(Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+        $warnings = @(Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
         ([regex]::Matches($Env:FZF_DEFAULT_OPTS, '--color=')).Count | Should -Be 1
         $warnings | Where-Object { "$_" -match 'FZF_DEFAULT_OPTS' } | Should -BeNullOrEmpty
     }
     It 'never cuts a longer --color of yours that contains DotForge''s option' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $ours = $Env:FZF_DEFAULT_OPTS
         $mine = "$ours,border:#ffffff"
         $Env:FZF_DEFAULT_OPTS = "$mine`n$ours"
@@ -77,21 +77,21 @@ Describe 'fzf tool sidecar' {
         $userDir = Join-Path $Env:XDG_CONFIG_HOME 'fzf' 'themes'
         New-Item -ItemType Directory -Force -Path $userDir | Out-Null
         '{ "name": "other", "colors": { "bg+": "#000000" } }' | Set-Content (Join-Path $userDir 'other.json')
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         Invoke-DFApplyFzfTheme -Name other
         Invoke-DFApplyFzfTheme -Name catppuccin-mocha
         ([regex]::Matches($Env:FZF_DEFAULT_OPTS, '--color=')).Count | Should -Be 1
         $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#313244'
     }
     It 'keeps --ansi across a theme switch' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS = "$Env:FZF_DEFAULT_OPTS --ansi"
         Invoke-DFApplyFzfTheme -Name catppuccin-mocha
         $Env:FZF_DEFAULT_OPTS | Should -Match '--ansi'
         ([regex]::Matches($Env:FZF_DEFAULT_OPTS, '--color=')).Count | Should -Be 1
     }
     It 'replaces only its own colors in an outside FZF_DEFAULT_OPTS' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS = "--cycle`n--color=fg:#111111"
         Reset-DFTestSession
         Invoke-DFApplyFzfTheme -Name catppuccin-mocha -WarningAction SilentlyContinue
@@ -103,7 +103,7 @@ Describe 'fzf tool sidecar' {
 
     It 'follows the shared $DFConfig[Theme] key' {
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha' }
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#313244'
     }
 
@@ -115,7 +115,7 @@ Describe 'fzf tool sidecar' {
 { "name": "custom", "colors": { "bg+": "#000000", "hl": "#ffffff" } }
 '@ | Set-Content (Join-Path $userDir 'custom.json')
 
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#000000'
         $Env:FZF_DEFAULT_OPTS | Should -Not -Match 'bg\+:#313244'
     }
@@ -129,7 +129,7 @@ Describe 'fzf tool sidecar' {
 '@ | Set-Content $overridePath
 
         try {
-            Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+            Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
             $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#ABCDEF'
         } finally {
             # This file shares a name with the bundled default theme and $TestDrive
@@ -152,7 +152,7 @@ Describe 'fzf tool sidecar' {
         } | ConvertTo-Json
         Set-Content -Path (Join-Path $userDir 'malicious.json') -Value $themeJson
 
-        $warnings = Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 |
+        $warnings = Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 |
             Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
         $warnings | Where-Object { $_ -match 'invalid fzf color entry' } | Should -Not -BeNullOrEmpty
         $Env:FZF_DEFAULT_OPTS | Should -Not -Match '--bind'
@@ -160,19 +160,19 @@ Describe 'fzf tool sidecar' {
 
     It 'warns when the named theme is not found' {
         Set-DFTestConfig @{ FzfTheme = 'nonexistent-theme' }
-        $warnings = Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 |
+        $warnings = Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools 3>&1 |
             Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
         $warnings | Where-Object { $_ -match 'not found' } | Should -Not -BeNullOrEmpty
     }
 
     It 'tolerates $DFConfig being set to $null' {
         Set-DFTestConfig $null
-        { Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools } | Should -Not -Throw
         $Env:FZF_DEFAULT_OPTS | Should -Match 'bg\+:#313244'
     }
 
     It 'keeps an FZF_DEFAULT_OPTS set outside DotForge when the theme is not explicit' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS = '--mine'
         Reset-DFTestSession
         Invoke-DFApplyFzfTheme -Name catppuccin-mocha -Implicit
@@ -180,7 +180,7 @@ Describe 'fzf tool sidecar' {
     }
 
     It 'appends the theme to an outside FZF_DEFAULT_OPTS when called by hand' {
-        Register-DFTool -Name 'fzf' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'fzf' -ToolsPath $script:RealTools
         $Env:FZF_DEFAULT_OPTS = '--mine'
         Reset-DFTestSession
         Invoke-DFApplyFzfTheme -Name catppuccin-mocha -WarningAction SilentlyContinue

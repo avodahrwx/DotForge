@@ -16,20 +16,23 @@ function Start-DFSession {
           3. Resolves Tools and ExcludeTools: +groups expand, exclusions win.
           4. Reads only the requested tools' records, checks which are
              installed, and picks role winners among them.
-          5. Runs each installed tool's one-time setup (first time only), then
-             activates it: environment variables, aliases, pickers, companion,
-             role hook. One tool's failure never stops the rest.
+          5. Activates each installed tool that is set up: environment
+             variables, aliases, pickers, companion, role hook. One tool's
+             failure never stops the rest. Nothing is set up here: that is
+             Install-DFTool's work.
           6. Checks for coreutils shadowing DotForge's commands (SkipConflictCheck
              turns this off).
-          7. Warns about requested tools that aren't installed or failed, with
-             the command that installs them.
+          7. Warns about requested tools that aren't installed, aren't set up
+             or failed, with the command to run.
 
         With ShowBanner, it clears the screen (unless BannerClear is $false)
         and prints one line at once; slow banner work (fastfetch, drive health,
         the public IP) runs in the background while tools load, and the banner
         prints a line at a time when the load ends.
 
-        Tools that aren't requested are never looked at. Nothing is installed:
+        Tools that aren't requested are never looked at, except those
+        set up earlier: one you deleted from Tools loads until you run
+        Sync-DFTool, and one another tool needs loads too. Nothing is installed:
         run Install-DFTool -Missing for that. Calling Start-DFSession again
         applies the new config and activates newly requested tools; a tool no
         longer requested stays active until you open a new shell.
@@ -84,7 +87,7 @@ function Start-DFSession {
     Set-DFXdgEnvironment
 
     $request = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -ExcludeTools @(Get-DFConfig ExcludeTools) `
-        -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Manual @(Get-DFManualTool))
+        -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Manual @(Get-DFManualTool) -Recorded @(Get-DFSetUpTool))
     # ShowBanner: the first line now, the rest's slow parts in the background while tools load.
     $banner = Start-DFBanner -Tools @($request | Where-Object { -not $_.Excluded } | ForEach-Object Name)
 
@@ -116,4 +119,5 @@ function Start-DFSession {
         Write-DFConflictNotice -Tools $active
     }
     Write-DFSessionNotice
+    if (-not $ToolsPath) { Write-DFSetupVersionNotice }   # the version is the shipped tools'
 }

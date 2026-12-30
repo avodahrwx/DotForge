@@ -74,10 +74,10 @@ inshellisense has its own completion specs. PSFzf wins the `tab-completion` role
 
 With `inshellisense` in your `Tools`, DotForge also looks after its files:
 
-- **Specs.** Installing the npm package doesn't unpack inshellisense's completion specs. DotForge unpacks them to `~\.inshellisense` the first time inshellisense loads, and again after an update (about a second each time). On Windows inshellisense always uses that folder, whatever `XDG_DATA_HOME` says.
+- **Specs.** Installing the npm package doesn't unpack inshellisense's completion specs. DotForge unpacks them to `~\.inshellisense` when `Install-DFTool` sets inshellisense up, and again in the first shell after an update (about a second each time). On Windows inshellisense always uses that folder, whatever `XDG_DATA_HOME` says.
 - **Settings.** `~\.config\inshellisense\rc.toml` is created once, with every option commented out. An existing `~\.inshellisenserc` is linked there instead.
 
-If the specs are missing or out of date, DotForge leaves inshellisense out of `CARAPACE_BRIDGES`, and commands carapace doesn't know complete file names as usual. `Invoke-DFToolSetup inshellisense` unpacks them again if you deleted the folder. `Remove-DFTool inshellisense` leaves the folder; it tells you where it is.
+If the specs are missing or out of date, DotForge leaves inshellisense out of `CARAPACE_BRIDGES`, and commands carapace doesn't know complete file names as usual. `Install-DFTool inshellisense -Redo` unpacks them again if you deleted the folder. `Remove-DFTool inshellisense` leaves the folder; it tells you where it is.
 
 To opt in to direct inshellisense completion:
 
@@ -93,7 +93,7 @@ inshellisense is a Node program, so it's usually installed with npm and only on 
 
 ## Add a completer for a command Carapace doesn't know
 
-Carapace has no completer for some tools. DotForge ships specs for bw, broot, gsudo, is (inshellisense), less, lsd, mdv, moor, ov, pymanager, scoop and smartctl, and copies them to `$XDG_CONFIG_HOME\carapace\specs\`, where Carapace loads them. `gsudo` completes the command you elevate too: `gsudo git chec<Tab>` offers git's subcommands. uv, mise and vcpkg use their own completers instead, which DotForge loads the first time you press Tab after the command, so they cost nothing at startup.
+Carapace has no completer for some tools. DotForge ships specs for bw, broot, gsudo, is (inshellisense), less, lsd, mdv, moor, ov, pymanager, scoop and smartctl, and `Install-DFTool` copies them to `$XDG_CONFIG_HOME\carapace\specs\`, where Carapace loads them. `gsudo` completes the command you elevate too: `gsudo git chec<Tab>` offers git's subcommands. uv, mise and vcpkg use their own completers instead, which DotForge loads the first time you press Tab after the command, so they cost nothing at startup.
 
 To add your own, write a YAML spec there:
 

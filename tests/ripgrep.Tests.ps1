@@ -45,7 +45,7 @@ Describe 'ripgrep registration' -Skip:(-not (Get-Command rg.exe -ErrorAction Ign
     }
 
     It 'seeds ripgreprc on first registration, and rg reads it without error' {
-        Register-DFTool -Name 'ripgrep' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'ripgrep' -ToolsPath $script:RealTools
         $cfg = Join-Path $Env:XDG_CONFIG_HOME 'ripgrep' 'ripgreprc'
         Test-Path $cfg | Should -BeTrue
         $Env:RIPGREP_CONFIG_PATH | Should -Be (ConvertTo-DFPath $cfg)
@@ -59,7 +59,7 @@ Describe 'ripgrep registration' -Skip:(-not (Get-Command rg.exe -ErrorAction Ign
         New-Item -ItemType Directory -Force -Path (Split-Path $cfg) | Out-Null
         '--case-sensitive' | Set-Content $cfg
 
-        Register-DFTool -Name 'ripgrep' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'ripgrep' -ToolsPath $script:RealTools
         Get-Content $cfg -Raw | Should -Match '^--case-sensitive'
     }
 }

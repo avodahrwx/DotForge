@@ -1,12 +1,12 @@
 #Requires -Version 7.2
 
-# This session's links per tool (Test-DFToolOwnership sets them; registration reads them).
+# This session's links per tool (read from the machine record when a tool loads, or set by its setup).
 # Session state, so it lives in the core, not Shared/.
 
 function Set-DFToolLinkState {
     <#
     .SYNOPSIS
-        Records, for this session, the links a tool's ownership check made or kept (registration reads them).
+        Records, for this session, a tool's links (registration reads them).
     .PARAMETER Name
         The tool.
     .PARAMETER Links

@@ -30,36 +30,36 @@ Describe 'tldr-client role' {
         Get-TldrPickerList 'tlrc' | Should -Be 'tldr --list-all'
     }
     It 'picks tealdeer by default, and Defaults can pick tlrc' {
-        Start-DFSession -Config @{ Tools = @('tealdeer', 'tlrc') } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tealdeer', 'tlrc') } -ToolsPath $script:Tools 3>$null 6>$null
         (Get-DFRole -Name 'tldr-client').Winner | Should -Be 'tealdeer'
         Reset-DFTestSession
-        Start-DFSession -Config @{ Tools = @('tealdeer', 'tlrc'); Defaults = @{ 'tldr-client' = 'tlrc' } } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tealdeer', 'tlrc'); Defaults = @{ 'tldr-client' = 'tlrc' } } -ToolsPath $script:Tools 3>$null 6>$null
         (Get-DFRole -Name 'tldr-client').Winner | Should -Be 'tlrc'
     }
     It 'defines the ftldr picker' {
-        Start-DFSession -Config @{ Tools = @('tealdeer') } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tealdeer') } -ToolsPath $script:Tools 3>$null 6>$null
         Get-Command Select-TldrPage -CommandType Function | Should -Not -BeNullOrEmpty
         (Get-Alias -Name ftldr -Scope Global).Definition | Should -Be 'Select-TldrPage'
     }
     It 'points tealdeer at its XDG config folder and tlrc at its XDG config file' {
-        Start-DFSession -Config @{ Tools = @('tealdeer', 'tlrc') } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tealdeer', 'tlrc') } -ToolsPath $script:Tools 3>$null 6>$null
         $Env:TEALDEER_CONFIG_DIR | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'tealdeer')
         $Env:TLRC_CONFIG | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'tlrc' 'config.toml')
     }
     It 'seeds <tool>''s config with the catppuccin-mocha colors' -ForEach @(@{ tool = 'tealdeer' }, @{ tool = 'tlrc' }) {
-        Start-DFSession -Config @{ Tools = @($tool) } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @($tool) } -ToolsPath $script:Tools 3>$null 6>$null
         $config = Join-Path $Env:XDG_CONFIG_HOME $tool 'config.toml'
         Get-Content $config -Raw | Should -Be (Get-Content (Join-Path $script:Tools $tool 'catppuccin-mocha' 'config.toml') -Raw)
     }
     It 'follows Theme' {
-        Start-DFSession -Config @{ Tools = @('tlrc'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tlrc'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null 6>$null
         Get-Content (Join-Path $Env:XDG_CONFIG_HOME 'tlrc' 'config.toml') -Raw | Should -Match '#8839ef'
     }
     It 'keeps an existing config' {
         $config = Join-Path $Env:XDG_CONFIG_HOME 'tealdeer' 'config.toml'
         New-Item -ItemType Directory (Split-Path $config) -Force | Out-Null
         Set-Content $config '# mine' -NoNewline
-        Start-DFSession -Config @{ Tools = @('tealdeer') } -ToolsPath $script:Tools 3>$null 6>$null
+        Start-DFTestSession -Config @{ Tools = @('tealdeer') } -ToolsPath $script:Tools 3>$null 6>$null
         Get-Content $config -Raw | Should -Be '# mine'
     }
     It 'prefers winget and avoids scoop' -ForEach @(@{ tool = 'tealdeer' }, @{ tool = 'tlrc' }) {

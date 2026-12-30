@@ -43,13 +43,13 @@ Describe 'mdcat tool sidecar' -Skip:(-not (Get-Command mdcat.exe -ErrorAction Ig
         # Genuinely calls the real mdcat binary -- see carapace.Tests.ps1 for why
         # a function/Mock stand-in would defeat this test (no fingerprintable
         # .Source for Get-DFCachedCommandOutput to key the cache on).
-        Register-DFTool -Name 'mdcat' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdcat' -ToolsPath $script:RealTools
         $cacheFile = Join-Path $Env:XDG_CACHE_HOME 'dotforge' 'mdcat-completions.txt'
         Test-Path $cacheFile | Should -BeTrue
         $writtenAfterFirst = (Get-Item $cacheFile).LastWriteTimeUtc
 
         Start-Sleep -Milliseconds 50
-        Register-DFTool -Name 'mdcat' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'mdcat' -ToolsPath $script:RealTools
 
         (Get-Item $cacheFile).LastWriteTimeUtc | Should -Be $writtenAfterFirst
     }

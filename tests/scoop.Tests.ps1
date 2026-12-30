@@ -39,7 +39,7 @@ Describe 'scoop companion' {
 
     It 'installs the scoop-search hook as a GLOBAL function that survives Register-DFTool''s scope' {
         # Regression: scoop-search --hook emits `function scoop { ... }` with no
-        # scope modifier. Register-DFTool dot-sources this companion INSIDE its own
+        # scope modifier. Register-DFTestTool dot-sources this companion INSIDE its own
         # function scope, so an unqualified definition would be discarded on return
         # and never reach the prompt. Reproduce that scope with an inner function,
         # then assert the hook survives globally afterward.

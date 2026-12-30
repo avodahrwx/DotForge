@@ -122,7 +122,7 @@ Layer 2 — Tool Registry (Phase 2)
 Import-DFToolDb, Get-DFTool, Find-DFTool, Register-DFTool
 
 Layer 3 — Tool Operations (Phase 3)
-Start-DFSession, Get-DFToolStatus, Get-DFToolGroup, Install-DFTool, Invoke-DFToolSetup
+Start-DFSession, Get-DFToolStatus, Get-DFToolGroup, Install-DFTool, Sync-DFTool
 
 General Helpers (Phase 5+)
 DFHelpers.\*.ps1 — pager, help/discovery, navigation, filesystem, process, environment, clipboard
@@ -151,6 +151,8 @@ functions without `-ModuleName`). Load a `Tools/*.ps1` companion explicitly afte
 folder under `$HOME` (`Get-DFXdgPath`), not "disabled", so a test that registers a tool or calls a
 cache/state writer must point the relevant `XDG_*_HOME` at `$TestDrive` and restore it afterwards.
 Never unset one to test "no folder" behavior; that path writes to the developer's real folders.
+
+**A load leaves a tool that isn't set up alone, in tests too.** `Register-DFTestTool` and `Start-DFTestSession` (`tests/TestSupport.ps1`) run the real setup step first; `Set-DFTestToolReady` runs only that, and throws when a setup fails. Use plain `Start-DFSession` to test what happens without setup.
 
 **Set config with `Set-DFTestConfig`, and isolate session state with `Reset-DFTestSession`** (`tests/TestSupport.ps1`). `Set-DFTestConfig @{...}` sets the session config the module reads (`$null` clears it); never set a global `$DFConfig`. Session state (`Get-DFToolStatus`, the role winners, record caches) persists across tests in one file, and `Register-DFTool` folds it into each call, so every `Describe` that registers tools calls `Reset-DFTestSession` from its `BeforeEach`.
 
@@ -229,9 +231,9 @@ Each `Tools/*.json` must have at minimum:
 - `xdg.native`: the tool's own default locations for each relocated config, data or state path (keyed
   by the `xdg.vars` variable, seed target, or target template; roots `${HOME}`, `${APPDATA}`,
   `${LOCALAPPDATA}`, `${SCOOP}`), so a user's existing data is never hidden: with the XDG location
-  empty, DotForge links it to the existing data (junction; file symlink with Developer Mode) and leaves
-  that variable unset; with content in both, the tool is a `Conflict` until `Resolve-DFToolConflict
-  -Adopt` (keep the existing copy) or `-KeepXdg` (set it aside). Never moves data; caches are never linked; links are recorded in `tools.json` and
+  empty, setup links it to the existing data (junction; file symlink with Developer Mode) and leaves
+  that variable unset; with content in both, `Install-DFTool` asks (`Follow` keeps the
+  existing copy, `KeepXdg` sets it aside). Never moves data; caches are never linked; links are recorded in `tools.json` and
   removed with the tool, never their targets (`Shared/DFToolLink.ps1`). `[]` when the default is the
   XDG location; `{ paths, guide }` adds what to do before keeping the XDG copy. `tests/ToolNative.Coverage.Tests.ps1`
   enforces it. Design: `docs/superpowers/specs/2026-10-25-link-existing-design.md`.
@@ -354,5 +356,6 @@ fields parsed from fragments must be read StrictMode-safe (`$obj.PSObject.Proper
 - **`$DFCurrentTool` sidecar contract**: `Invoke-DFToolCompanion` (called from `Invoke-DFSessionActivation`'s per-tool loop) sets `$DFCurrentTool = $tool` immediately before dot-sourcing a companion `.ps1` and clears it after. Sidecars may read `$DFCurrentTool.settings` and other fields. Existing sidecars that do not reference `$DFCurrentTool` are unaffected. Sidecars needing their own subdirectory use `$PSScriptRoot`, which resolves to `Tools/` at dot-source time.
 - **`Install-DFTool` and `Sync-DFTool` share one body**, `Setup/Invoke-DFInstallCommand.ps1`. `-Redo` prunes the record entry of what is gone (`Setup/DFSetupRedo.ps1`) and then plans as usual. `Sync-DFTool` uninstalls only a tool whose recorded `source` still lists it, never without a person saying yes, and a config it can't trust means no removals (`Setup/DFSetupSync.ps1`).
 - **Setup works completely or not at all** (`docs/superpowers/specs/2026-12-24-tool-setup-design.md`, D16): `Setup/Invoke-DFToolSetupPlan.ps1` records how to undo each step in the tool's record entry (`undo`) *before* making the change (`New-DFSetupUndoStep` + `Start-DFSetupStep -Undo`), and a step that fails backs all of them out (`Setup/DFSetupUndo.ps1`), down to a program that run installed. A run that is cut off is backed out by the next `Install-DFTool`. A new kind of step needs its undo and a test that makes it fail. A `Tools/<name>.setup.ps1` calls `Protect-DFSetupPath -Path <path>` before it creates or changes anything, and throws when it can't do its work; it never leaves a note in place of a failure.
-- **Tool setup lifecycle**: the one-time setup step runs before the companion: `setup.seed` files (`Invoke-DFToolSeed`, copied only when absent), then an optional `Tools/<name>.setup.ps1`, parallel to the regular `.ps1`. It runs at most once ever per tool (tracked in the machine record `$XDG_STATE_HOME/dotforge/tools.json` (`Shared/DFMachineRecord.ps1`, the only code that reads or writes it), checked/updated via `Private/Get-DFToolSetupState.ps1`/`Public/Complete-DFToolSetup.ps1`) — for setup that makes a persistent, user-visible change (e.g. an `[include]` line in the user's real git config) that must never be silently reasserted after the user edits or removes it. The script owns its own success: it must call `Complete-DFToolSetup -Name <tool> [-Actions <object[]>]` itself, as its own last line, only once its work has actually succeeded — a thrown error records nothing, so the next load retries from the top. `SkipSetup` (array of tool names, in the session config) opts a tool's setup script out entirely. Full design: `docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md`.
+- **A load applies, `Install-DFTool` sets up.** A load reads the machine record (`$XDG_STATE_HOME/dotforge/tools.json`, `Shared/DFMachineRecord.ps1`, the only code that reads or writes it) and loads only tools it calls `ready` or `needs-action`, plus tools with nothing to set up (`Private/Test-DFToolNeedsSetup.ps1`); the rest are `NotSetUp` (`Get-DFHeldTool`) and leave nothing in the shell. **A load never creates a file or folder outside the caches, looks for existing data, or repairs anything.** Every check it does make is listed with its reason in the setup design's D30 and in `docs/guide/safety.md`; add one there before adding it to code. What a load doesn't look up, `Get-DFToolStatus` does (`Private/DFToolStatusNote.ps1`). `tests/Activation.Record.Tests.ps1` holds the contract.
+- **Tool setup scripts**: `Install-DFTool` copies `setup.seed` files (`Invoke-DFToolSeed`, only when absent), then runs an optional `Tools/<name>.setup.ps1`, once per machine, for a persistent, user-visible change (an `[include]` line in the user's real git config) that must never be silently reasserted after the user removes it. The script calls `Complete-DFToolSetup -Name <tool> [-Actions <object[]>]` itself, as its last line, once its work has succeeded. `SkipSetup` (tool names, in the session config) opts out. Design: `docs/superpowers/specs/2026-09-04-tool-setup-lifecycle-design.md`.
 - **PSReadLine + PSFzf ordering**: PSFzf declares `"after": ["psreadline"]` and `"requires": ["fzf"]`. `psreadline.ps1` runs first and applies `Set-PSReadLineOption` settings + theme via `$DFCurrentTool.settings`. PSFzf then overlays its key bindings via `Set-PsFzfOption`. Each tool owns only what it touches. The global `$DFPSReadLineColors` hashtable is set by `Invoke-DFApplyPSReadLineTheme` as a test-observable side channel (PSReadLine suppresses `Colors` in non-VT terminals).

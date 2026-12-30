@@ -23,6 +23,10 @@ function Resolve-DFRequestedTools {
     .PARAMETER Manual
         Tools installed by name that aren't in Tools (Get-DFManualTool), added
         last. One without a record any more is left out silently.
+    .PARAMETER Recorded
+        Tools that are set up (Get-DFSetUpTool). One that Tools doesn't name,
+        because you deleted it or because another tool needs it, loads with
+        RequestedBy 'record'.
     .PARAMETER GroupDb
         Get-DFGroupDb output.
     .PARAMETER KnownTools
@@ -37,6 +41,7 @@ function Resolve-DFRequestedTools {
         [AllowEmptyCollection()][string[]]$Tools = @(),
         [AllowEmptyCollection()][string[]]$ExcludeTools = @(),
         [AllowEmptyCollection()][string[]]$Manual = @(),
+        [AllowEmptyCollection()][string[]]$Recorded = @(),
         [Parameter(Mandatory)][System.Collections.IDictionary]$GroupDb,
         [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools,
         [string]$Source = 'Tools'
@@ -80,6 +85,11 @@ function Resolve-DFRequestedTools {
     foreach ($name in $Manual) {
         if ($name -and $canonical.ContainsKey($name) -and -not $entries.Contains($canonical[$name])) {
             $entries[$canonical[$name]] = [pscustomobject]@{ Name = $canonical[$name]; RequestedBy = 'Install-DFTool'; Excluded = $false }
+        }
+    }
+    foreach ($name in $Recorded) {
+        if ($name -and $canonical.ContainsKey($name) -and -not $entries.Contains($canonical[$name])) {
+            $entries[$canonical[$name]] = [pscustomobject]@{ Name = $canonical[$name]; RequestedBy = 'record'; Excluded = $false }
         }
     }
 

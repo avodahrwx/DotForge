@@ -8,8 +8,7 @@ function Invoke-DFToolSeed {
         setup.seed maps a destination path template (${XDG_*} expanded by
         Expand-DFXdgPath) to a file bundled under Tools/. Each file is copied
         only when its destination doesn't exist, so a user's edits are never
-        overwritten. This is part of the one-time setup step
-        (Invoke-DFToolCompanion), so a file the user deletes on purpose isn't
+        overwritten. Install-DFTool does this once, so a file the user deletes on purpose isn't
         recreated on the next load either. A source may contain {theme}: the
         tool's theme value this session (with theme.files, the theme's own file
         or folder, an absolute path).
@@ -109,27 +108,4 @@ function Clear-DFPendingSeedAction {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name)
     $script:DFPendingSeedActions.Remove($Name)
-}
-
-function Get-DFSeededPath {
-    <#
-    .SYNOPSIS
-        The files a tool's recorded setup created by seeding (not ones it found and kept).
-    .PARAMETER Name
-        The tool name.
-    .OUTPUTS
-        System.String[].
-    #>
-    [CmdletBinding()]
-    [OutputType([string[]])]
-    param([Parameter(Mandatory)][string]$Name)
-    $entry = (Get-DFToolSetupState).PSObject.Properties[$Name]?.Value
-    if (-not $entry) { return }
-    [string[]]@(foreach ($action in @($entry.actions)) {
-        if (-not $action) { continue }
-        $type = if ($action -is [System.Collections.IDictionary]) { $action['type'] } else { $action.PSObject.Properties['type']?.Value }
-        $created = if ($action -is [System.Collections.IDictionary]) { $action['created'] } else { $action.PSObject.Properties['created']?.Value }
-        $path = if ($action -is [System.Collections.IDictionary]) { $action['path'] } else { $action.PSObject.Properties['path']?.Value }
-        if ($type -eq 'seedConfig' -and $created -and $path) { [string]$path }
-    })
 }

@@ -21,7 +21,7 @@ Describe 'broot tool' {
     AfterEach { $Env:BROOT_CONFIG_DIR = $script:SavedConfigDir; Restore-DFTestXdg; Set-DFTestConfig $null }
 
     It 'points BROOT_CONFIG_DIR at its XDG folder and seeds conf.hjson and verbs.hjson' {
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
         $Env:BROOT_CONFIG_DIR | Should -Be $script:ConfigDir
         Get-Content (Join-Path $script:ConfigDir 'conf.hjson') -Raw | Should -Be (Get-Content (Join-Path $script:Tools 'broot' 'conf.hjson') -Raw)
         Test-Path (Join-Path $script:ConfigDir 'verbs.hjson') | Should -BeTrue
@@ -36,10 +36,10 @@ Describe 'broot tool' {
         $conf | Should -Not -Match '(?m)^\s*file:\s*skins/'
     }
     It 'resolves its theme to the bundled catppuccin skin, following Theme' {
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
         (Get-DFToolTheme -Tool $script:DFSessionToolDb['broot']).Value | Should -Be (ConvertTo-DFPath (Join-Path $script:Tools 'broot' 'catppuccin-mocha'))
         Reset-DFTestSession
-        Start-DFSession -Config @{ Tools = @('broot'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('broot'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
         (Get-DFToolTheme -Tool $script:DFSessionToolDb['broot']).Value | Should -Be (ConvertTo-DFPath (Join-Path $script:Tools 'broot' 'catppuccin-latte'))
     }
     It 'knows the BrootTheme setting' {
@@ -174,19 +174,18 @@ Describe 'broot setup' {
     AfterEach { $Env:BROOT_CONFIG_DIR = $script:SavedConfigDir; Remove-DFTestGlobal -Function br; Restore-DFTestXdg; Set-DFTestConfig $null }
 
     It 'tells broot its br is handled, once, with a note, and BROOT_CONFIG_DIR already set' {
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
         Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter {
             ($ArgumentList -join ' ') -eq '--set-install-state installed' -and $TimeoutSeconds -eq 30 -and $Env:BROOT_CONFIG_DIR -eq (Join-Path $Env:XDG_CONFIG_HOME 'broot')
         }
         "$((Get-DFToolSetupState).broot.notes)" | Should -Match 'DotForge provides br'
         Reset-DFTestSession
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
+        Start-DFTestSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
         Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -join ' ') -eq '--set-install-state installed' }
     }
     It 'fails when broot fails, and says how to see why' {
         $script:Exit = 1
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        { Set-DFTestToolReady broot -ToolsPath $script:Tools } | Should -Throw '*broot --set-install-state installed*'
         (Get-DFToolSetupState).PSObject.Properties['broot'] | Should -BeNullOrEmpty
-        "$warned" | Should -Match 'broot --set-install-state installed'
     }
 }

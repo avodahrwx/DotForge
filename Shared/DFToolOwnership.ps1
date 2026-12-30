@@ -2,7 +2,7 @@
 
 # Config ownership: DotForge points a requested tool at XDG locations only
 # once it owns that tool's config, so a user's existing config is never
-# silently hidden. Stateless: the startup core and Resolve-DFToolConflict
+# silently hidden. Stateless: the startup core and the setup step
 # (DotForge.Helpers) both read the ownership file through these functions.
 # See docs/superpowers/specs/2026-10-11-config-ownership-design.md.
 
@@ -135,8 +135,7 @@ function Save-DFToolOwnership {
     .SYNOPSIS
         Writes the named tools' ownership to the machine record as it is now, keeping everything else in it.
     .DESCRIPTION
-        Two shells can load at once, and Resolve-DFToolConflict can run while a
-        shell loads. Only the named tools' ownership is taken from Ownership (a
+        Two commands can run at once. Only the named tools' ownership is taken from Ownership (a
         name missing from it is removed), so another shell's records are kept.
         Throws, and writes nothing, when the record can't be read.
     .PARAMETER Ownership
@@ -234,29 +233,4 @@ function Find-DFToolConflict {
         }
     }
     [pscustomobject]@{ Conflicts = @($conflicts); Complete = $complete }
-}
-
-function Get-DFConflictAdvice {
-    <#
-    .SYNOPSIS
-        What to do about a tool whose old and XDG locations both hold content: one rule, used by the status detail and Resolve-DFToolConflict.
-    .DESCRIPTION
-        -Adopt keeps the existing data: the XDG copy is set aside and the XDG
-        location linked to the existing one. -KeepXdg keeps the XDG copy: the
-        existing one is set aside. A record's guide says what to do before
-        that. Each guide is given once, even when several paths share it.
-    .PARAMETER Name
-        The tool.
-    .PARAMETER Conflicts
-        Find-DFToolConflict's Conflicts with Action Conflict.
-    .OUTPUTS
-        pscustomobject: Action (Adopt) and Text.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object[]]$Conflicts)
-    $guides = @($Conflicts | ForEach-Object Guide | Where-Object { $_ } | Select-Object -Unique)
-    $inUse = @($Conflicts | ForEach-Object Target | Select-Object -Unique)
-    $text = "$($inUse -join ', ') has content too. Run Resolve-DFToolConflict $Name -Adopt to keep the existing copy and link to it, or -KeepXdg to keep the XDG copy (the other copy is set aside, never deleted); or remove $Name from Tools."
-    if ($guides) { $text += " Before -KeepXdg: $($guides -join ' ')" }
-    [pscustomobject]@{ Action = 'Adopt'; Text = $text }
 }

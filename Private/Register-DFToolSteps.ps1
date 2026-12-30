@@ -237,7 +237,6 @@ function Invoke-DFToolRegistration {
           RoleWinners: Get-DFRoleWinners result.
           RoleDb: role definitions (Get-DFRoleDb).
           ToolsPath: the resolved Tools folder holding companions.
-          SkipSetup: tool names whose one-time setup script must not run.
     .OUTPUTS
         None of its own.
     #>
@@ -294,7 +293,7 @@ function Invoke-DFToolRegistration {
 
     $wonRoles = @(Invoke-DFWonRoles -Tool $Tool -Context $Context)
 
-    Invoke-DFToolCompanion -Tool $Tool -ToolsPath $Context.ToolsPath -SkipSetup @($Context.SkipSetup) -WonRoles @($wonRoles)
+    Invoke-DFToolCompanion -Tool $Tool -ToolsPath $Context.ToolsPath -WonRoles @($wonRoles)
 }
 
 function Invoke-DFWonRoles {

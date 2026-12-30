@@ -6,7 +6,7 @@ $script:DFMachineRecordWarned = $false
 function Write-DFMachineRecordWarning {
     <#
     .SYNOPSIS
-        Warns, once per session, that the machine record can't be read and what doesn't happen until it can.
+        Warns, once per session, that the machine record can't be read, and what isn't loaded until it can.
     .OUTPUTS
         None.
     #>
@@ -14,7 +14,7 @@ function Write-DFMachineRecordWarning {
     param()
     if ($script:DFMachineRecordWarned) { return }
     $script:DFMachineRecordWarned = $true
-    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then no setup runs and nothing is linked or recorded. Fix the file, or delete it to set every tool up again."
+    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then only tools with nothing to set up are loaded, and nothing is set up or recorded. Fix the file, or delete it and run Install-DFTool -Pending."
 }
 
 function Read-DFToolSetupState {
@@ -55,40 +55,4 @@ function Get-DFToolSetupState {
     [OutputType([PSCustomObject])]
     param()
     (Read-DFToolSetupState) ?? [PSCustomObject]@{}
-}
-
-function Test-DFToolSetupPending {
-    <#
-    .SYNOPSIS
-        Whether a tool's one-time setup still has to run; warns once per session when the record can't be read.
-    .PARAMETER Name
-        The tool.
-    .OUTPUTS
-        System.Boolean. $false when the record can't be read: setup that may have run is never repeated.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$Name)
-    # The entry itself, not Read-DFToolSetupState's whole view: a load asks once per tool.
-    $tools = (Get-DFMachineRecordState).Tools
-    if ($null -ne $tools) { return -not ($tools.ContainsKey($Name) -and $tools[$Name]['setupAt']) }
-    Write-DFMachineRecordWarning
-    $false
-}
-
-function Clear-DFToolSetupState {
-    <#
-    .SYNOPSIS
-        Forgets that one tool's one-time setup ran, so it runs again on its next activation.
-    .PARAMETER Name
-        The tool.
-    .OUTPUTS
-        None. Throws, and writes nothing, when the machine record can't be read.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name)
-    Update-DFMachineRecord {
-        param([hashtable]$Tools)
-        if ($Tools.ContainsKey($Name)) { Set-DFEntrySetup -Entry $Tools[$Name] -Setup $null }
-    }
 }

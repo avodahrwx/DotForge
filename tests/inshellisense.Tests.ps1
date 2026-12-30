@@ -1,4 +1,6 @@
 BeforeAll {
+    # Why the setup step failed, if it did.
+    function Invoke-RecordSetup { (Invoke-DFToolSetupPlan -Tool $script:Record -Plan (Get-DFToolSetupPlan -Tool $script:Record -ToolsPath $script:Tools) -ToolsPath $script:Tools).Reason }
     . "$PSScriptRoot/TestSupport.ps1"
     foreach ($f in Get-DFTestModuleFile) { . $f }
     $script:Tools = Join-Path $PSScriptRoot '..' 'Tools'
@@ -58,7 +60,7 @@ Describe 'inshellisense resources' {
 
     Context 'setup' {
         It 'unpacks missing resources, seeds rc.toml and records what it created' {
-            Invoke-DFToolCompanion -Tool $script:Record -ToolsPath $script:Tools
+            Invoke-RecordSetup | Should -BeNullOrEmpty
             Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter { "$ArgumentList" -eq 'init pwsh' }
             Get-DFInshellisenseState | Should -Be 'Ready'
             Test-Path (Join-Path $Env:XDG_CONFIG_HOME 'inshellisense' 'rc.toml') | Should -BeTrue
@@ -71,10 +73,9 @@ Describe 'inshellisense resources' {
             Should -Invoke Invoke-DFBoundedProcess -Times 0 -Exactly
             (Get-DFToolSetupState).inshellisense.actions.type | Should -Not -Contain 'inshellisenseResources'
         }
-        It 'records nothing when unpacking fails, so the next load tries again' {
+        It 'records nothing when unpacking fails, so the next run tries again' {
             Mock Invoke-DFBoundedProcess { [pscustomobject]@{ Lines = @(); ExitCode = 1 } }
-            $warnings = Invoke-DFToolCompanion -Tool $script:Record -ToolsPath $script:Tools 3>&1
-            "$warnings" | Should -Match 'is reinit'
+            Invoke-RecordSetup | Should -Match 'is reinit'
             (Get-DFToolSetupState).PSObject.Properties['inshellisense'] | Should -BeNullOrEmpty
         }
     }

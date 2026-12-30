@@ -28,22 +28,22 @@ Describe 'psreadline tool sidecar' {
     }
 
     It 'registers Select-PSReadLineTheme as a global function' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         Test-Path 'function:global:Select-PSReadLineTheme' | Should -BeTrue
     }
 
     It 'registers fprl as an alias for Select-PSReadLineTheme' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         Get-Alias fprl -ErrorAction Ignore | Should -Not -BeNullOrEmpty
     }
 
     It 'registers Invoke-DFApplyPSReadLineTheme as a global function' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         Test-Path 'function:global:Invoke-DFApplyPSReadLineTheme' | Should -BeTrue
     }
 
     It 'applies PSReadLine settings from tool JSON' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         (Get-PSReadLineOption).BellStyle                    | Should -Be 'None'
         (Get-PSReadLineOption).HistoryNoDuplicates          | Should -BeTrue
         (Get-PSReadLineOption).HistorySearchCursorMovesToEnd | Should -BeTrue
@@ -51,34 +51,34 @@ Describe 'psreadline tool sidecar' {
     }
 
     It 'relocates HistorySavePath under $XDG_STATE_HOME/psreadline' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         (Get-PSReadLineOption).HistorySavePath | Should -Be (Join-Path $Env:XDG_STATE_HOME 'psreadline' 'history')
     }
 
     It 'creates the $XDG_STATE_HOME/psreadline directory' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         Test-Path (Join-Path $Env:XDG_STATE_HOME 'psreadline') | Should -BeTrue
     }
 
     It 'defaults EditMode to Emacs when $DFConfig[PSReadLineEditMode] is not set' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         (Get-PSReadLineOption).EditMode | Should -Be 'Emacs'
     }
 
     It 'lets $DFConfig[PSReadLineEditMode] override the default to Windows' {
         Set-DFTestConfig @{ PSReadLineEditMode = 'Windows' }
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         (Get-PSReadLineOption).EditMode | Should -Be 'Windows'
     }
 
     It 'binds Ctrl+p to HistorySearchBackward' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $handler = Get-PSReadLineKeyHandler -Bound | Where-Object { $_.Key -eq 'Ctrl+p' }
         $handler.Function | Should -Be 'HistorySearchBackward'
     }
 
     It 'binds Ctrl+n to HistorySearchForward' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $handler = Get-PSReadLineKeyHandler -Bound | Where-Object { $_.Key -eq 'Ctrl+n' }
         $handler.Function | Should -Be 'HistorySearchForward'
     }
@@ -87,7 +87,7 @@ Describe 'psreadline tool sidecar' {
         # NOTE: Get-PSReadLineOption.Colors returns $null when output is redirected
         # (PSReadLine disables color support without VT). The sidecar also stores the
         # applied colors in $global:DFPSReadLineColors for testability.
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $colors = (Get-PSReadLineOption).Colors
         $commandColor = if ($colors) { $colors.Command } else { $global:DFPSReadLineColors['Command'] }
         # catppuccin-mocha Command color is #cba6f7 -> VT contains "203;166;247"
@@ -97,7 +97,7 @@ Describe 'psreadline tool sidecar' {
     It 'applies the theme named in $DFConfig[PSReadLineTheme]' {
         # NOTE: Same VT/redirect limitation — fall back to $global:DFPSReadLineColors.
         Set-DFTestConfig @{ PSReadLineTheme = 'light' }
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $colors = (Get-PSReadLineOption).Colors
         # Light theme Command color is #0000ff — VT sequence contains "0;0;255"
         $commandColor = if ($colors) { $colors.Command } else { $global:DFPSReadLineColors['Command'] }
@@ -107,7 +107,7 @@ Describe 'psreadline tool sidecar' {
     It 'follows the shared $DFConfig[Theme] key (catppuccin-mocha -> mocha)' {
         # Same VT/redirect limitation — fall back to $global:DFPSReadLineColors.
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha' }
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $colors = (Get-PSReadLineOption).Colors
         $commandColor = if ($colors) { $colors.Command } else { $global:DFPSReadLineColors['Command'] }
         # catppuccin-mocha Command color is #cba6f7 -> VT contains "203;166;247"
@@ -116,7 +116,7 @@ Describe 'psreadline tool sidecar' {
 
     It 'lets PSReadLineTheme override the shared Theme key' {
         Set-DFTestConfig @{ Theme = 'catppuccin-mocha'; PSReadLineTheme = 'light' }
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $colors = (Get-PSReadLineOption).Colors
         $commandColor = if ($colors) { $colors.Command } else { $global:DFPSReadLineColors['Command'] }
         # light theme Command color is #0000ff -> VT contains "0;0;255"
@@ -150,7 +150,7 @@ Describe 'psreadline tool sidecar' {
 }
 '@ | Set-Content (Join-Path $userDir 'dark.json')
 
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $colors = (Get-PSReadLineOption).Colors
         # User dark overrides bundled: Command = #ff0000 → VT contains "255;0;0"
         $commandColor = if ($colors) { $colors.Command } else { $global:DFPSReadLineColors['Command'] }
@@ -171,14 +171,14 @@ Describe 'psreadline tool sidecar' {
 }
 '@ | Set-Content (Join-Path $userDir 'badcolors.json')
 
-        $warnings = Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools 3>&1 |
+        $warnings = Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools 3>&1 |
             Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
         $warnings | Where-Object { $_ -match 'invalid color' } | Should -Not -BeNullOrEmpty
     }
 
     It 'warns when named theme is not found' {
         Set-DFTestConfig @{ PSReadLineTheme = 'nonexistent-theme' }
-        $warnings = Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools 3>&1 |
+        $warnings = Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools 3>&1 |
             Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
         $warnings | Where-Object { $_ -match 'not found' } | Should -Not -BeNullOrEmpty
     }
@@ -187,12 +187,12 @@ Describe 'psreadline tool sidecar' {
         # Regression: guarding on the variable's existence rather than its value
         # threw "Cannot index into a null array" for a profile with $DFConfig = $null.
         Set-DFTestConfig $null
-        { Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools } | Should -Not -Throw
+        { Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools } | Should -Not -Throw
         Test-Path 'function:global:Invoke-DFApplyPSReadLineTheme' | Should -BeTrue
     }
 
     It 'Invoke-DFApplyPSReadLineTheme accepts an absolute path directly' {
-        Register-DFTool -Name 'psreadline' -ToolsPath $script:RealTools
+        Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         $themePath = Join-Path $script:RealTools 'psreadline' 'light.json'
         { Invoke-DFApplyPSReadLineTheme -Name $themePath } | Should -Not -Throw
         $colors = if ((Get-PSReadLineOption).Colors.Command) {

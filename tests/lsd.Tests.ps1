@@ -57,7 +57,7 @@ Describe 'lsd theme' {
     }
 
     It 'passes the theme''s config when you have no lsd config' {
-        Register-DFTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
         $expected = Join-Path (Get-DFToolTheme -Tool (Get-DFTestToolRecord 'lsd')).Value 'config.yaml'
         lsd | Should -Be "args=--config-file|$expected"
     }
@@ -65,13 +65,13 @@ Describe 'lsd theme' {
     It 'passes your own config last, so it wins over the theme''s' {
         $own = Join-Path $Env:XDG_CONFIG_HOME 'lsd' 'config.yaml'
         New-Item -ItemType File -Force $own | Out-Null
-        Register-DFTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
         (lsd) -split '\|' | Select-Object -Last 2 | Should -Be @('--config-file', (ConvertTo-DFPath $own))
     }
 
     It 'passes no theme config for a theme without an lsd folder' {
         Set-DFTestConfig @{ Theme = 'dracula' }
-        Register-DFTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
+        Register-DFTestTool -Name 'lsd' -ToolsPath $script:RealTools 3>$null 6>$null
         lsd | Should -Be 'args='
     }
 }
