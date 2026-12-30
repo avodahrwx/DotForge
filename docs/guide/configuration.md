@@ -350,7 +350,7 @@ Or set `ExistingData` in your config file, which is useful on a new PC:
 
 With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. Only `Install-DFTool` reads `ExistingData`; a new shell never asks and never changes this.
 
-`Remove-DFTool` removes the links DotForge made, never what they point to. When a link's target disappears (you uninstalled the tool another way), `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` sets the tool up again.
+`Remove-DFTool` removes the links DotForge made, never what they point to. If a link itself disappears, `Get-DFToolStatus` names it, and `Install-DFTool <tool> -Redo` makes it again. When a link's target disappears (you uninstalled the tool another way), `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` sets the tool up in the XDG folders.
 
 For everything natively in the XDG folders, without links: uninstall the tool the way it was installed, then install it with `Install-DFTool`, which sets its variables before the installer runs. Copy anything you want to keep first.
 
@@ -375,6 +375,8 @@ KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
 ```
 
 Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back unless you ask, with `-Redo`.
+
+Some packages set a tool's folder variable themselves each time they're updated, which would send desktop apps to another folder. When an update changed a value DotForge wrote, `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` puts DotForge's value back. A value you changed yourself is kept.
 
 To have `Install-DFTool` leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
 

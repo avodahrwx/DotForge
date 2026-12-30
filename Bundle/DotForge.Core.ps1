@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: a40fb14eee0211ea4ce32e370c4fd51f78b1521fedda760dcaff45c1e95753c0
+# sources-sha256: 90a3c78df5273e7f7d5159b7186efd57963de183beb5022a16e7211f26820707
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -838,16 +838,18 @@ function Test-DFDesktopPathGuard {
         One Get-DFDesktopPathExpected result.
     .PARAMETER DesktopValue
         Desktop values planned in this run, by variable name.
+    .PARAMETER Restored
+        Variables this run puts back after an update changed them: this shell may still have the update's value.
     .OUTPUTS
         $null, or pscustomobject: Name, Current, Where ('in this shell' or 'for desktop apps'), Suggested (the entry's folder under that value).
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Entry, [hashtable]$DesktopValue)
+    param([Parameter(Mandatory)][pscustomobject]$Entry, [hashtable]$DesktopValue, [AllowEmptyCollection()][string[]]$Restored = @())
     if (-not $Entry.Under) { return }
     $name = $Entry.Under
     $rest = $Entry.Path.Substring($Entry.UnderValue.Length)
     $inShell = [Environment]::GetEnvironmentVariable($name, 'Process')
-    $inShellDiffers = $inShell -and -not ([IO.Path]::IsPathFullyQualified($inShell) -and (ConvertTo-DFPath $inShell) -eq $Entry.UnderValue)
+    $inShellDiffers = $inShell -and $name -notin $Restored -and -not ([IO.Path]::IsPathFullyQualified($inShell) -and (ConvertTo-DFPath $inShell) -eq $Entry.UnderValue)
     if ($inShellDiffers) {
         return [pscustomobject]@{ Name = $name; Current = $inShell; Where = 'in this shell'; Suggested = $inShell.TrimEnd('\', '/') + $rest }
     }
@@ -6079,6 +6081,191 @@ function Clear-DFToolNote {
     $script:DFToolNotes.Remove($Tool)
 }
 
+# ---- Private/DFToolPiece.ps1
+#Requires -Version 7.2
+
+# The pieces DotForge made for a tool (links, files it copied, desktop settings) that aren't as it left them.
+# A load never calls these; Get-DFToolStatus and Install-DFTool do.
+
+function Get-DFProgramStamp {
+    <#
+    .SYNOPSIS
+        A tool's program file as one text, its date and size, which changes when the program is updated.
+    .DESCRIPTION
+        Looks at the program a shim or link starts. The size counts too: some
+        packages give every version the same date.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.String; empty when there is no such program.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if (-not $program) { return '' }
+    $file = [IO.FileInfo]::new((Resolve-DFExecutableTarget -Path $program))
+    if (-not $file.Exists) { return '' }
+    "$($file.LastWriteTimeUtc.ToString('o')) $($file.Length)"
+}
+
+function Test-DFPathGone {
+    <#
+    .SYNOPSIS
+        Whether nothing is at a path. A drive that can't be reached right now is not proof.
+    .PARAMETER Path
+        A full path.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path)
+    if (Test-Path -LiteralPath $Path) { return $false }
+    $root = [IO.Path]::GetPathRoot($Path)
+    -not $root -or (Test-Path -LiteralPath $root)
+}
+
+function Get-DFArtifactKey {
+    <#
+    .SYNOPSIS
+        What names a piece in its tool's record: a path, a variable or a Path folder.
+    .PARAMETER Artifact
+        An artifact of a machine record entry.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Artifact)
+    switch ($Artifact['type']) {
+        'desktopVariable' { $Artifact['name'] }
+        'desktopPath' { $Artifact['entry'] }
+        default { "$($Artifact['path'])" }
+    }
+}
+
+function Get-DFMissingPiece {
+    <#
+    .SYNOPSIS
+        The pieces DotForge made for a tool that aren't as it left them. Changes nothing.
+    .DESCRIPTION
+        Never lists what is yours: a default config file, a copy you edited, a
+        link that wasn't made, or a link that now leads elsewhere. Nor what you
+        told DotForge to leave alone (SkipSetup, DesktopConfig).
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Entry
+        Its machine record entry.
+    .OUTPUTS
+        pscustomobject per piece: Type (link, deployed, desktopVariable or desktopPath); Key (Get-DFArtifactKey);
+        Problem (gone; changed: a variable with another value; replaced: a link's place holds files); Current (a changed variable's value).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    $skipsSetup = $Tool.name -in @(Get-DFConfig SkipSetup)
+    $desktop = (Test-DFIsWindows) -and (Get-DFConfig DesktopConfig -Default $true)
+    foreach ($artifact in $Entry['artifacts']) {
+        if (-not $artifact) { continue }
+        $key = Get-DFArtifactKey -Artifact $artifact
+        $current = $null
+        $problem = switch ($artifact['type']) {
+            'link' {
+                if (-not $artifact['made'] -or (Get-DFToolLinkTarget $key)) { break }
+                # A tool that finds its folder gone makes an empty one.
+                if (Test-DFPathHasContent $key) { 'replaced' } elseif ((Test-Path -LiteralPath $key) -or (Test-DFPathGone $key)) { 'gone' }
+            }
+            'deployed' { if (-not $skipsSetup -and (Test-DFPathGone $key)) { 'gone' } }
+            'desktopVariable' {
+                if (-not $desktop) { break }
+                $current = Get-DFDesktopEnvValue -Name $key
+                if (-not $current) { 'gone' } elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $artifact['value'])) { 'changed' }
+            }
+            'desktopPath' { if ($desktop -and (Find-DFDesktopPathSegment -Value "$(Get-DFUserPathValue)" -Folder $key -AsWritten) -lt 0) { 'gone' } }
+        }
+        if ($problem) { [pscustomobject]@{ Type = $artifact['type']; Key = $key; Problem = $problem; Current = $current } }
+    }
+}
+
+function Get-DFUpdateDamage {
+    <#
+    .SYNOPSIS
+        The missing pieces an update of the program broke: the program changed since the record last saw them in place.
+    .DESCRIPTION
+        One that was missing already, or is missing while the program is the
+        same, was your doing. So is a variable you also set to a third value
+        in this shell, or one DotForge would now set elsewhere.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Entry
+        Its machine record entry.
+    .PARAMETER Piece
+        Get-DFMissingPiece's result, when you have it.
+    .OUTPUTS
+        Get-DFMissingPiece's objects.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
+        [AllowEmptyCollection()][object[]]$Piece = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry)
+    )
+    $seen = $Entry['seen']
+    if (-not $seen -or -not $Piece) { return }
+    $stamp = Get-DFProgramStamp -Tool $Tool
+    if (-not $stamp -or $stamp -eq $seen['program']) { return }
+    foreach ($item in $Piece) {
+        if ($item.Key -in @($seen['missing'])) { continue }
+        if ($item.Problem -eq 'changed') {
+            $ours = (Get-DFDesktopEnvExpected -Tool $Tool | Where-Object Name -eq $item.Key).Value
+            $recorded = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'desktopVariable' -and $_['name'] -eq $item.Key })[0]['value']
+            if ($ours -ne $recorded) { continue }
+            $here = [Environment]::GetEnvironmentVariable($item.Key, 'Process')
+            if ($here -and -not (Test-DFDesktopEnvMatch -Current $here -Value $ours) -and $here -ne (Expand-DFDesktopEnvValue -Value $item.Current)) { continue }
+        }
+        $item
+    }
+}
+
+function Get-DFToolPieceNote {
+    <#
+    .SYNOPSIS
+        Status lines for a tool's missing links and files, and for desktop variables an update changed, each with what fixes it.
+    .DESCRIPTION
+        Other desktop settings have lines of their own (Get-DFDesktopEnvNote).
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Entry
+        Its machine record entry.
+    .PARAMETER Piece
+        Get-DFMissingPiece's result.
+    .OUTPUTS
+        System.String per line.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Piece
+    )
+    $redo = "Install-DFTool $($Tool.name) -Redo"
+    foreach ($link in $Piece | Where-Object Type -eq 'link') {
+        $target = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' -and $_['path'] -eq $link.Key })[0]['target']
+        # Its data is gone too: that line says what to do.
+        if (Test-DFPathGone $target) { continue }
+        if ($link.Problem -eq 'gone') { "the link $($link.Key) to your $target is gone; $redo puts it back" }
+        else { "$($link.Key) holds files now, instead of the link to your $target; rename it, then $redo puts the link back" }
+    }
+    foreach ($folder in $Piece | Where-Object Type -eq 'deployed' | Group-Object { Split-Path $_.Key }) {
+        if ($folder.Count -eq 1) { "$($folder.Group[0].Key) is gone; $redo puts it back" }
+        else { "$($folder.Count) of DotForge's files in $($folder.Name) are gone; $redo puts them back" }
+    }
+    foreach ($item in Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $Piece | Where-Object Problem -eq 'changed') {
+        "an update changed $($item.Key) for desktop apps to $($item.Current); $redo puts DotForge's value back"
+    }
+}
+
 # ---- Private/DFToolSetupState.ps1
 #Requires -Version 7.2
 
@@ -6321,7 +6508,7 @@ function Select-DFLoadableRecord {
 function Update-DFToolStatusNote {
     <#
     .SYNOPSIS
-        Adds to each tool's status what a load doesn't look up: its links, folders that differ from the XDG default, desktop settings, and that you deleted it from your config.
+        Adds to each tool's status what a load doesn't look up: its links, what DotForge made that is gone, folders that differ from the XDG default, desktop settings, and that you deleted it from your config.
     .DESCRIPTION
         Runs when Get-DFToolStatus does. Lines from an earlier call are
         replaced, so they always say what is true now. Changes nothing on the PC.
@@ -6363,14 +6550,17 @@ function Get-DFToolStatusNote {
             if ($entry -and $entry['requestedBy'] -eq 'dependency') { 'installed because another tool needs it' }
             else { 'deleted from Tools in your config, and still loaded; Sync-DFTool offers to remove it' }
         }
+        $missing = @(if ($entry) { Get-DFMissingPiece -Tool $Tool -Entry $entry })
         foreach ($link in @(if ($entry) { (Get-DFEntryOwnership -Entry $entry)?.links })) {
             if (-not $link) { continue }
             $root = [IO.Path]::GetPathRoot([string]$link.target)
             if ($root -and -not (Test-Path -LiteralPath $root)) { "$($link.target) can't be reached right now" }
-            elseif (-not (Test-Path -LiteralPath $link.target)) { "$($link.target) is gone, and $($link.path) still links to it; Install-DFTool $($Tool.name) -Redo sets it up in the XDG folder" }
+            elseif (-not (Test-Path -LiteralPath $link.target)) { "$($link.target) is gone, and $($Tool.name) was set up to use it; Install-DFTool $($Tool.name) -Redo sets it up in the XDG folder" }
+            elseif ($link.path -in $missing.Key) { continue }
             elseif ($link.made) { "linked $($link.path) to your existing $($link.target)" }
             else { "uses your existing $($link.target)" }
         }
+        if ($missing) { Get-DFToolPieceNote -Tool $Tool -Entry $entry -Piece $missing }
         foreach ($key in @(if ($entry -and $entry['locations']) { $entry['locations'].Keys })) {
             $location = $entry['locations'][$key]
             $template = if ($Tool.xdg.vars) { $Tool.xdg.vars.PSObject.Properties[$key]?.Value }
@@ -6379,6 +6569,8 @@ function Get-DFToolStatusNote {
             if ($default -ne $location['path']) { "$key is $($location['path']), where it was set up; your XDG folders now give $default" }
         }
     }
+    # Get-DFToolPieceNote said that an update changed them, and the same command settles the rest.
+    if ($Status.State -eq 'Active' -and $missing -and (Get-DFUpdateDamage -Tool $Tool -Entry $entry -Piece $missing | Where-Object Problem -eq 'changed')) { return }
     Get-DFDesktopEnvNote -Tool $Tool -Skip (Get-DFDesktopEnvSkip -Tool $Tool -Linked (Get-DFToolLinkedVar -Name $Tool.name))
 }
 

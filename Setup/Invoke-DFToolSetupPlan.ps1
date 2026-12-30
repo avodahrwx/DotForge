@@ -170,7 +170,7 @@ function Start-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady, [AllowEmptyCollection()][object[]]$Undo = @())
-    $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
+    $verb = @{ Unlink = 'remove the link'; Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
     $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path' }[$Step.Action]
     $Run.Step = "$verb $(Format-DFHomePath $Step.Path)$where"
     if ($KeepReady -and -not $Undo) { return }
@@ -185,7 +185,7 @@ function Start-DFSetupStep {
 function Invoke-DFSetupPlacement {
     <#
     .SYNOPSIS
-        The Place steps: renames copies aside, records the choice, makes the links and folders, and sets the tool's variables in this session.
+        The Place steps: removes links that lead nowhere, renames copies aside, records the choice, makes the links and folders, and sets the tool's variables in this session.
     .DESCRIPTION
         Copies are renamed all or none, and the choice is recorded only then.
     .PARAMETER Tool
@@ -209,6 +209,10 @@ function Invoke-DFSetupPlacement {
         [Parameter(Mandatory)][pscustomobject]$Run,
         [switch]$KeepReady
     )
+    foreach ($step in $Plan.Steps | Where-Object Action -eq 'Unlink') {
+        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo ([ordered]@{ kind = 'unlink'; path = $step.Path; target = $step.Target })
+        Invoke-DFSetupRetry { Remove-DFToolLink -Path $step.Path }
+    }
     $aside = @($Plan.Steps | Where-Object Action -eq 'Aside')
     if ($aside) {
         Start-DFSetupStep -Step $aside[0] -Run $Run -KeepReady:$KeepReady -Undo @($aside | ForEach-Object { New-DFSetupUndoStep -Kind aside -Path $_.Path -Tool $Tool.name })

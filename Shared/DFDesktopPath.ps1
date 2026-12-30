@@ -310,16 +310,18 @@ function Test-DFDesktopPathGuard {
         One Get-DFDesktopPathExpected result.
     .PARAMETER DesktopValue
         Desktop values planned in this run, by variable name.
+    .PARAMETER Restored
+        Variables this run puts back after an update changed them: this shell may still have the update's value.
     .OUTPUTS
         $null, or pscustomobject: Name, Current, Where ('in this shell' or 'for desktop apps'), Suggested (the entry's folder under that value).
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Entry, [hashtable]$DesktopValue)
+    param([Parameter(Mandatory)][pscustomobject]$Entry, [hashtable]$DesktopValue, [AllowEmptyCollection()][string[]]$Restored = @())
     if (-not $Entry.Under) { return }
     $name = $Entry.Under
     $rest = $Entry.Path.Substring($Entry.UnderValue.Length)
     $inShell = [Environment]::GetEnvironmentVariable($name, 'Process')
-    $inShellDiffers = $inShell -and -not ([IO.Path]::IsPathFullyQualified($inShell) -and (ConvertTo-DFPath $inShell) -eq $Entry.UnderValue)
+    $inShellDiffers = $inShell -and $name -notin $Restored -and -not ([IO.Path]::IsPathFullyQualified($inShell) -and (ConvertTo-DFPath $inShell) -eq $Entry.UnderValue)
     if ($inShellDiffers) {
         return [pscustomobject]@{ Name = $name; Current = $inShell; Where = 'in this shell'; Suggested = $inShell.TrimEnd('\', '/') + $rest }
     }

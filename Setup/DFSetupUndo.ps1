@@ -290,7 +290,7 @@ function Complete-DFSetupUndo {
         # needs-action too: the checks run again after this.
         $entry['state'] = 'ready'
         Set-DFEntryReady -Entry $entry -Tool $Tool
-        foreach ($field in 'problem', 'undo') { $entry.Remove($field) }
+        foreach ($field in 'problem', 'undo', 'restore') { $entry.Remove($field) }
     }
     Remove-DFSetupBackup -Tool $Tool.name
 }
@@ -371,6 +371,7 @@ function Test-DFSetupStepMade {
     $path = $Step['path']
     switch ($Step['kind']) {
         'aside' { return Test-Path -LiteralPath $Step['to'] }
+        'unlink' { return -not (Get-DFToolLinkTarget -Path $path) }
         'link' { return (Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target']) }
         'folder' { return [bool]@($Step['folders'] | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) }
     }
@@ -378,6 +379,30 @@ function Test-DFSetupStepMade {
     if (-not $backup) { return Test-Path -LiteralPath $path }
     if (-not [IO.File]::Exists($backup) -or -not [IO.File]::Exists($path)) { return $true }
     (Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $backup).Hash
+}
+
+function Restore-DFSetupLink {
+    <#
+    .SYNOPSIS
+        Makes a link again whose data is gone. Windows links only to a folder that exists, so it exists for that moment.
+    .PARAMETER Path
+        The link.
+    .PARAMETER Target
+        Where it led.
+    .OUTPUTS
+        None. Throws when the link can't be made.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target)
+    if (Get-DFToolLinkTarget -Path $Path) { return }
+    $made = @(Get-DFMissingFolder -Path $Target)
+    try {
+        $null = [IO.Directory]::CreateDirectory($Target)
+        $null = New-DFToolLink -Path $Path -Target $Target
+    } finally {
+        foreach ($folder in $made | Sort-Object Length -Descending) { if ([IO.Directory]::Exists($folder)) { [IO.Directory]::Delete($folder) } }
+    }
 }
 
 function Undo-DFSetupStep {
@@ -403,6 +428,7 @@ function Undo-DFSetupStep {
             if (Test-Path -LiteralPath $path) { throw "$(Format-DFHomePath $path) is there again, so $(Format-DFHomePath $Step['to']) can't get its name back" }
             Rename-Item -LiteralPath $Step['to'] -NewName (Split-Path $path -Leaf) -ErrorAction Stop
         }
+        'unlink' { Restore-DFSetupLink -Path $path -Target $Step['target'] }
         'link' {
             if ((Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target'])) { Remove-DFToolLink -Path $path }
             if ($Step['wasFolder'] -and -not (Test-Path -LiteralPath $path)) { $null = [IO.Directory]::CreateDirectory($path) }
@@ -418,7 +444,10 @@ function Undo-DFSetupStep {
 function Undo-DFSetupDesktop {
     <#
     .SYNOPSIS
-        Removes the desktop variables and Path folders this run wrote: those recorded now and not before.
+        Removes the desktop variables and Path folders this run wrote: those recorded now and not before, and those -Redo put back.
+    .DESCRIPTION
+        A variable an update had changed gets the update's value again: that is
+        how the run found it.
     .PARAMETER Tool
         The tool.
     .PARAMETER Entry
@@ -432,11 +461,13 @@ function Undo-DFSetupDesktop {
     $result = [pscustomobject]@{ Undone = 0; Kept = [string[]]@(); Left = [object[]]@(); Reason = '' }
     $earlier = (Get-DFRecordDesktop -Tools @{ $Tool = $Entry['undo']['before'] })
     $state = Get-DFRecordDesktop -Tools @{ $Tool = $Entry }
-    foreach ($name in @($earlier.Vars.Keys)) { $state.Vars.Remove($name) }
-    foreach ($folder in @($earlier.Path.Keys)) { $state.Path.Remove($folder) }
+    $restore = $Entry['restore'] ?? @{}
+    foreach ($name in @($earlier.Vars.Keys)) { if (-not $restore.Contains($name)) { $state.Vars.Remove($name) } }
+    foreach ($folder in @($earlier.Path.Keys)) { if (-not $restore.Contains($folder)) { $state.Path.Remove($folder) } }
     if (-not $state.Vars.Count -and -not $state.Path.Count) { return $result }
     $variables = Remove-DFDesktopEnvVariable -Tool $Tool -State $state 6>$null
     $folders = Remove-DFDesktopEnvPathEntry -Tool $Tool -State $state 6>$null
+    foreach ($row in $variables.Results) { if ($row.Action -eq 'Removed' -and $restore[$row.Name]) { Set-DFDesktopEnvValue -Name $row.Name -Value $restore[$row.Name] } }
     if ($variables.Removed -or $folders.Removed) { Send-DFEnvironmentChange }
     $rows = @($variables.Results) + @($folders.Results) | Where-Object { $_ }
     $result.Undone = @($rows | Where-Object Action -EQ 'Removed').Count
@@ -529,7 +560,8 @@ function Invoke-DFSetupUndo {
     $count = [ordered]@{}
     $desktop = try { Undo-DFSetupDesktop -Tool $Tool -Entry $entry } catch {
         # Nothing is known to be removed, so everything this run wrote stays recorded.
-        $earlier = @($undo['before']['artifacts'] | Where-Object { $_ } | ForEach-Object { "$($_['type'])|$($_['name'])|$($_['entry'])" })
+        $restore = $entry['restore'] ?? @{}
+        $earlier = @($undo['before']['artifacts'] | Where-Object { $_ -and -not $restore.Contains((Get-DFArtifactKey -Artifact $_)) } | ForEach-Object { "$($_['type'])|$($_['name'])|$($_['entry'])" })
         $new = @($entry['artifacts'] | Where-Object { $_ -and $_['type'] -like 'desktop*' -and "$($_['type'])|$($_['name'])|$($_['entry'])" -notin $earlier })
         [pscustomobject]@{ Undone = 0; Kept = @(); Left = $new; Reason = "desktop settings ($($_.Exception.Message))" }
     }
@@ -552,7 +584,7 @@ function Invoke-DFSetupUndo {
             $texts = @(Undo-DFSetupStep -Step $item -Interrupted:$Interrupted)
             foreach ($text in $texts) { if (-not $kept.Contains($text)) { $kept.Add($text) } }
             if ($texts -or -not $made) { continue }
-            $what = @{ path = 'file'; folder = 'folder'; link = 'link'; aside = 'renamed copy' }[$item['kind']]
+            $what = @{ path = 'file'; folder = 'folder'; link = 'link'; unlink = 'link'; aside = 'renamed copy' }[$item['kind']]
             $count[$what] = 1 + $count[$what]
         }
         catch {
@@ -587,6 +619,7 @@ function Invoke-DFSetupUndo {
             }
             if ($left.Count) {
                 $restored['undo'] = [ordered]@{ run = ''; process = ''; before = $undo['before']; steps = $leftSteps.ToArray(); left = $left.ToArray() }
+                if ($entry['restore']) { $restored['restore'] = $entry['restore'] }
                 if ($desktop.Left) { $restored['artifacts'] = @(@($restored['artifacts'] | Where-Object { $_ }) + $desktop.Left) }
             }
             $Tools[$Tool] = $restored

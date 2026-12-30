@@ -26,7 +26,7 @@ Specs, plans, messages and help all use these words, and only these, for these t
   time a shell opens, and changes nothing on the PC.
 - **Fail:** a step didn't work, and DotForge couldn't correct it. A failure always leads to backing out.
 - **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
-- **Redo:** put back what is gone and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
+- **Redo:** put back what is gone, or what an update changed, and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
 - **Sync:** make the PC match your config: add what is missing and offer to remove what you deleted from it.
 - **Repair:** DotForge puts back its own pieces by itself after an update broke them. It never touches yours, and it isn't a
   command. Not built yet.
@@ -52,6 +52,8 @@ A tool is always in exactly one of these.
 - **Default config file:** a starting config DotForge copies once, only if you have none. From then on it's yours.
 - **DotForge's file:** a file DotForge copies and keeps up to date, such as delta's theme. If you edit it, DotForge
   leaves it alone.
+- **Piece:** something DotForge made for a tool and still counts as its own: a link, one of DotForge's files, a desktop
+  setting it wrote. A default config file isn't one.
 - **Desktop settings:** variables and Path folders saved in your Windows account, for programs that don't start from a
   shell.
 - **Set aside:** rename a file or folder so it's no longer used. Nothing is deleted.

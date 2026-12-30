@@ -580,7 +580,7 @@ D3 names three commands to remove, and this isn't one of them.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Compare with the record: what was in place at the last check, and the program's date** (proposed) | Works no matter who ran the update. Exact when DotForge runs it, because it then checks just before too | Two checks per update that DotForge runs, about 0.2 s each. After an update made elsewhere, a piece you had deleted since the last check comes back |
+| **A. Compare with the record: what was in place at the last check, and the program's date and size** (proposed) | Works no matter who ran the update. Exact when DotForge runs it, because it then checks just before too | Two checks per update that DotForge runs, about 0.2 s each. After an update made elsewhere, a piece you had deleted since the last check comes back |
 | D. Look only just before and just after | Exact | Can't work for another app's update: there is no "before" |
 | B. Look only after, and put back whatever is missing | One check | Brings back things you deleted on purpose |
 | C. Look only after, and ask | Nothing happens by surprise | A question after an update that you may not be able to answer |
@@ -644,6 +644,8 @@ scoop, winget and choco each treat files and variables differently during an upd
 - **`state`** is `ready`, `needs-action` with the check that failed (D29), or `skipped`. While a run is setting a tool
   up, its entry lists the steps to undo; that list is gone when the run ends. `ready` and `needs-action` tools are loaded. A tool that needs setup and has
   no entry isn't ready.
+- **`seen`** (D39) is the program's date and size at the last check, and which of DotForge's pieces were missing then. Only
+  tools with such pieces have it. While an update's damage isn't put back, it keeps the older values.
 - **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
   was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
 - **`choice`** is `Fresh`, `Follow`, `Skip` or `Relocated`. `chosenBy` is `config`, `asked` or `default`.

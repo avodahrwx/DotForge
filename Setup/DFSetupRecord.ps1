@@ -37,7 +37,7 @@ function Get-DFSetupLocation {
 function Set-DFEntryReady {
     <#
     .SYNOPSIS
-        Fills in an entry for a tool that is set up: its state and its locations.
+        Fills in an entry for a tool that is set up: its state, its locations and which of DotForge's pieces are in place.
     .PARAMETER Entry
         The entry, inside Update-DFMachineRecord.
     .PARAMETER Tool
@@ -52,6 +52,47 @@ function Set-DFEntryReady {
     if ($Entry['state'] -ne 'needs-action') { $Entry['state'] = 'ready' }
     $locations = Get-DFSetupLocation -Tool $Tool -Entry $Entry
     if ($locations.Count) { $Entry['locations'] = $locations } else { $Entry.Remove('locations') }
+    Set-DFEntrySeen -Entry $Entry -Tool $Tool
+}
+
+function Test-DFEntryPiece {
+    <#
+    .SYNOPSIS
+        Whether DotForge made anything for a tool that an update could break.
+    .PARAMETER Entry
+        Its machine record entry.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    [bool]@($Entry['artifacts'] | Where-Object { $_ -and ($_['type'] -in 'deployed', 'desktopVariable', 'desktopPath' -or ($_['type'] -eq 'link' -and $_['made'])) })
+}
+
+function Set-DFEntrySeen {
+    <#
+    .SYNOPSIS
+        Records the program as it is now, and which of DotForge's pieces are missing, so a later check can tell what an update broke.
+    .DESCRIPTION
+        What an update broke and nothing has put back yet keeps the older
+        record: this one would make it look like your doing.
+    .PARAMETER Entry
+        The entry, inside Update-DFMachineRecord.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][pscustomobject]$Tool)
+    if (-not (Test-DFEntryPiece -Entry $Entry)) { $Entry.Remove('seen'); return }
+    $program = Get-DFProgramStamp -Tool $Tool
+    if (-not $program) { return }
+    $missing = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry)
+    if (@(Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $missing)) { return }
+    $Entry['seen'] = [ordered]@{ program = $program; missing = @($missing | ForEach-Object Key) }
 }
 
 function Save-DFReadyTool {
@@ -86,7 +127,8 @@ function Save-DFReadyTool {
         $entry = Get-DFSetupEntry -Name $item.Tool
         $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
         $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })
-        if (-not $entry['state'] -or -not $entry['requestedBy'] -or $missing -or ($Mark[$item.Tool] -eq 'config' -and $entry['requestedBy'] -ne 'config')) { $item.Tool }
+        $unseen = -not $entry['seen'] -and (Test-DFEntryPiece -Entry $entry) -and (Get-DFProgramStamp -Tool $ToolDb[$item.Tool])
+        if ($unseen -or -not $entry['state'] -or -not $entry['requestedBy'] -or $missing -or ($Mark[$item.Tool] -eq 'config' -and $entry['requestedBy'] -ne 'config')) { $item.Tool }
     })
     $version = if ($Everything) { Get-DFSetupVersion }
     if (-not $open -and (-not $version -or $version -eq (Get-DFMachineRecordState).SetupVersion)) { return }

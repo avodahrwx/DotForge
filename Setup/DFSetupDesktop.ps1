@@ -10,7 +10,8 @@ function Get-DFSetupDesktop {
     .DESCRIPTION
         None off Windows or with DesktopConfig = $false. What the machine
         record says was written counts as done, even if you removed it since.
-        A variable you set to something else is kept, and Notes says so.
+        A variable you set to something else is kept, and Notes says so; one an
+        update changed is set again with -Redo (Get-DFSetupRedoEntry's restore).
         Get-DFDesktopEnvSkip names the ones that are never written.
     .PARAMETER Tool
         A normalized tool record.
@@ -33,14 +34,16 @@ function Get-DFSetupDesktop {
         if (-not $artifact) { continue }
         switch ($artifact['type']) { 'desktopVariable' { $artifact['name'] } 'desktopPath' { $artifact['entry'] } }
     })
-    $skip = @(Get-DFDesktopEnvSkip -Tool $Tool -Linked @($Links | ForEach-Object { $_.key })) + $written
+    # This shell may have started with the update's value: that doesn't make it yours.
+    $restored = @(if ($Entry['restore']) { $Entry['restore'].Keys | Where-Object { $Entry['restore'][$_] } })
+    $skip = @(Get-DFDesktopEnvSkip -Tool $Tool -Linked @($Links | ForEach-Object { $_.key }) | Where-Object { $_ -notin $restored }) + $written
     $suggested = $Tool.PSObject.Copy()
     $suggested.desktop = @($Tool.desktop | Where-Object { $_ -notin $skip })
-    $variables = @(Get-DFDesktopEnvPlan -Tool $suggested)
+    $variables = @(Get-DFDesktopEnvPlan -Tool $suggested -Restore $Entry['restore'])
     $folders = @(Get-DFDesktopPathPlan -Tool $suggested -VarPlan $variables | Where-Object { $_.Value -notin $written })
     $result.Items = @(@($variables) + @($folders) | Where-Object { $_.Action -eq 'Set' })
     $result.Steps = @(foreach ($item in $result.Items) {
-        if ($item.Kind -eq 'Variable') { New-DFSetupStep -Action DesktopVariable -Path $item.Name -Target $item.Value; continue }
+        if ($item.Kind -eq 'Variable') { New-DFSetupStep -Action DesktopVariable -Path $item.Name -Target $item.Value -Text @(if ($item.Current) { "an update changed it to $($item.Current)" }); continue }
         $first = @($item.Shadowed | ForEach-Object { "$($_.Command) in $(Format-DFHomePath $_.Path)" })
         New-DFSetupStep -Action DesktopPath -Path $item.Value -Text @(if ($first) { "desktop apps still find $($first -join ', ') first" })
     })

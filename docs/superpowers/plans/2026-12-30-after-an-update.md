@@ -30,8 +30,8 @@ An update can break only a few things:
 | Something of yours changed: your own variable, a config file | your own `BAT_CONFIG_DIR` | Tells you, and touches nothing |
 | The tool needs one more thing | fnm lost its default Node | Tells you what to run |
 
-**How it knows the update did it (D39):** the record remembers what was in place at the last check, and the date of the program's
-file. A piece that is gone while the program is newer was the update's doing. A piece that is gone while the program is
+**How it knows the update did it (D39):** the record remembers what was in place at the last check, and the date and size of the
+program's file. A piece that is gone while the program is newer was the update's doing. A piece that is gone while the program is
 the same was probably deleted by you, so it's left alone.
 
 An update that DotForge runs is exact, because it also looks just before. For an update made elsewhere there is one gap: if you delete
@@ -80,11 +80,13 @@ Each chunk is merged and tried on its own. None changes what loads, and none bre
 
 Today the status covers a link whose target is gone, and settings for desktop apps. It misses DotForge's own files and links.
 
-- [ ] First, check in a sandbox that `-Redo` puts back each kind of piece in the table above, one at a time. If it misses one, fix that here
-- [ ] Add one check that lists what is missing of the things DotForge made for a tool. Every later chunk uses it
-- [ ] Have setup record what is in place and the program's date, so a later check can compare (D39)
-- [ ] Show the result in `Get-DFToolStatus`, with the command that fixes it
-- [ ] Test that a load doesn't run the check, and that nothing of yours is ever listed as broken
+- [x] First, check in a sandbox that `-Redo` puts back each kind of piece in the table above, one at a time. If it misses one, fix that here
+      - It missed four, now fixed: a variable an update changed, a link whose place holds an empty folder, a file whose program
+        moved, and a link whose data is gone
+- [x] Add one check that lists what is missing of the things DotForge made for a tool. Every later chunk uses it
+- [x] Have setup record what is in place and the program's date and size, so a later check can compare (D39)
+- [x] Show the result in `Get-DFToolStatus`, with the command that fixes it
+- [x] Test that a load doesn't run the check, and that nothing of yours is ever listed as broken
 - [ ] Merge, and check that your 46 tools show no false warnings
 
 ## Chunk 2: how each manager updates

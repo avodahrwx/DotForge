@@ -43,14 +43,17 @@ function Get-DFDesktopEnvPlan {
         Classifies each desktop variable a tool suggests against the user environment: Set, AlreadySet or Kept (yours, with another value).
     .PARAMETER Tool
         The tool record.
+    .PARAMETER Restore
+        Variable -> the value an update gave it: Set while it still has that value.
     .OUTPUTS
         DotForge.DesktopEnvResult per variable.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][System.Collections.IDictionary]$Restore)
     foreach ($want in @(Get-DFDesktopEnvExpected -Tool $Tool)) {
         $current = Get-DFDesktopEnvValue -Name $want.Name
-        $action = if (-not $current) { 'Set' } elseif (Test-DFDesktopEnvMatch -Current $current -Value $want.Value) { 'AlreadySet' } else { 'Kept' }
+        $action = if (-not $current) { 'Set' } elseif (Test-DFDesktopEnvMatch -Current $current -Value $want.Value) { 'AlreadySet' }
+            elseif ($Restore -and $Restore[$want.Name] -ceq $current) { 'Set' } else { 'Kept' }
         New-DFDesktopEnvResult -Tool $Tool.name -Name $want.Name -Value $want.Value -Current $current -Action $action
     }
 }

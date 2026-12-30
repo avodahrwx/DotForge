@@ -52,12 +52,13 @@ function Get-DFSetupPlanLine {
     foreach ($step in $Plan.Steps | Where-Object Action -ne 'Deploy') {
         $path = Format-DFHomePath $step.Path
         switch ($step.Action) {
+            'Unlink' { & $line 'unlink' "$path, because $(Format-DFHomePath $step.Target) is gone" }
             'Aside'  { & $line 'aside' "$path is renamed, never deleted" }
             'Link'   { & $line 'link' "$path -> $(Format-DFHomePath $step.Target)" }
             'Folder' { & $line 'folder' $path }
             'Seed'   { & $line 'file' $path }
             'SetupScript' { foreach ($text in $step.Text) { & $line 'change' $text } }
-            'DesktopVariable' { & $line 'desktop' "$path = $($step.Target)" }
+            'DesktopVariable' { & $line 'desktop' "$path = $($step.Target)$(if ($step.Text) { "; $($step.Text)" })" }
             'DesktopPath' { & $line 'desktop' "adds $path to the end of your user Path$(if ($step.Text) { "; $($step.Text)" })" }
         }
     }

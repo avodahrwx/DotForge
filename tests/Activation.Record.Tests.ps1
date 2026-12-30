@@ -105,6 +105,15 @@ Describe 'A load and the machine record' {
         $Env:LOAD_A | Should -BeNullOrEmpty
     }
 
+    It 'never looks for missing pieces' {
+        Mock Get-DFMissingPiece { throw 'a load checked' }
+        Mock Get-DFProgramStamp { throw 'a load checked' }
+        Set-DFTestToolReady plain
+        Start-DFSession -Config @{ Tools = @('plain', 'loada') } 3>$null
+        Should -Invoke Get-DFMissingPiece -Times 0 -Exactly
+        Should -Invoke Get-DFProgramStamp -Times 0 -Exactly
+    }
+
     Context 'folders' {
         It 'sets a variable to the folder the tool was set up with, after XDG_CONFIG_HOME changed' {
             Set-DFTestToolReady loada

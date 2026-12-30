@@ -49,7 +49,14 @@ function Get-DFToolSetupPlan {
     $entry = if ($tools.ContainsKey($Tool.name)) { $tools[$Tool.name] } else { @{} }
     $plan.Problem = "$(Get-DFSetupUndoProblem -Entry $entry)"
     if ($plan.Problem) { return $plan }
-    if ($Redo) { $entry = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -ToolsPath $ToolsPath }
+    $forgets = $false
+    if ($Redo) {
+        $files = { param($Of) @($Of['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' }).Count }
+        $recorded = & $files $entry
+        $entry = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -ToolsPath $ToolsPath
+        # A file recorded at a place the program has left may need no step, only to be forgotten.
+        $forgets = (& $files $entry) -lt $recorded
+    }
 
     $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
     $plan.Question = [object[]]@($place.Question)
@@ -63,7 +70,7 @@ function Get-DFToolSetupPlan {
     $plan.Notes = [string[]]@(@($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
     # A failed setup with no steps left still has to be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'not-set-up'
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }
@@ -73,20 +80,20 @@ function New-DFSetupStep {
     .SYNOPSIS
         One step of a setup plan.
     .PARAMETER Action
-        Aside, Link, Folder, Deploy, Seed, SetupScript, DesktopVariable or DesktopPath.
+        Unlink, Aside, Link, Folder, Deploy, Seed, SetupScript, DesktopVariable or DesktopPath.
     .PARAMETER Path
         What the step creates, renames or runs; a desktop variable's name.
     .PARAMETER Target
-        What a link points to; a desktop variable's value.
+        What a link points to, or pointed to; a desktop variable's value.
     .PARAMETER Text
-        What a script changes, one line each; what to know about a Path folder.
+        What a script changes, one line each; what to know about a desktop setting.
     .OUTPUTS
         pscustomobject: Action, Path, Target, Text.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
+        [Parameter(Mandatory)][ValidateSet('Unlink', 'Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
         [Parameter(Mandatory)][string]$Path,
         [string]$Target,
         [AllowEmptyCollection()][string[]]$Text = @()
@@ -97,7 +104,7 @@ function New-DFSetupStep {
 function Get-DFSetupPlacement {
     <#
     .SYNOPSIS
-        The Place steps: copies to set aside, links to make and folders to create.
+        The Place steps: links to remove, copies to set aside, links to make and folders to create.
     .PARAMETER Tool
         A normalized tool record.
     .PARAMETER Entry
@@ -118,6 +125,7 @@ function Get-DFSetupPlacement {
     $steps = [System.Collections.Generic.List[object]]::new()
     if ($owned) {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
+        foreach ($link in @($Entry['unlink'] | Where-Object { $_ })) { $steps.Add((New-DFSetupStep -Action Unlink -Path $link.Path -Target $link.Target)) }
         # Recorded but never made: it waited for Developer Mode, or failed.
         foreach ($link in $place.Links) { if (-not $link.made) { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) } }
     } else {
@@ -139,7 +147,7 @@ function Get-DFSetupPlacement {
     if ($Tool.xdg -and $Tool.xdg.method -eq 'env') {
         foreach ($folder in @($Tool.xdg.dirs | Where-Object { $_ })) {
             $path = ConvertTo-DFPath (Expand-DFXdgPath $folder)
-            if ((Test-DFPathInLink -Path $path -Links $place.Links) -or (Test-Path -LiteralPath $path)) { continue }
+            if ((Test-DFPathInLink -Path $path -Links $place.Links) -or ((Test-Path -LiteralPath $path) -and $path -notin @($Entry['unlink'] | ForEach-Object { ${_}?.Path }))) { continue }
             $steps.Add((New-DFSetupStep -Action Folder -Path $path))
         }
     }

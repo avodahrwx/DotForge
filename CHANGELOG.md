@@ -14,7 +14,9 @@ All notable changes to DotForge are documented here.
   - The record says which tools DotForge installed, and from which source.
   - `Install-DFTool <tool> -Redo` sets a tool up again where something is missing: links, folders, config
     files and desktop settings you deleted come back, and its setup script runs once more. What is there is
-    never overwritten.
+    never overwritten, except a desktop variable that DotForge wrote and an update of the tool changed.
+  - `Get-DFToolStatus` names links and files DotForge made that are gone, and desktop variables an update
+    changed, with the command that puts them back.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
     or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
     The copy that isn't used is renamed, never deleted.
