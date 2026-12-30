@@ -12,7 +12,7 @@ function Write-DFToolSetupPlan {
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan)
     # Nothing to change on disk, so they don't get a line each.
-    $recordOnly = @($Plan | Where-Object { $_.Unrecorded -and -not $_.Steps.Count -and -not $_.Question.Count -and -not $_.Problem })
+    $recordOnly = @($Plan | Where-Object { $_.Unrecorded -and -not $_.Steps.Count -and -not $_.Question.Count -and -not $_.Problem -and -not $_.OwnFolder })
     $shown = @($Plan | Where-Object { -not $_.Done -and $_ -notin $recordOnly })
     $width = (@($shown | ForEach-Object { $_.Tool.Length }) | Measure-Object -Maximum).Maximum
     foreach ($item in $shown) {

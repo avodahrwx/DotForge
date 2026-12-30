@@ -29,7 +29,8 @@ function Get-DFToolSetupPlan {
     .OUTPUTS
         DotForge.SetupPlan: Tool; Steps (New-DFSetupStep); Question
         (Find-DFToolConflict's items, undecided); Links (the links in effect
-        once it has run); Unrecorded (the machine record needs an entry even if
+        once it has run); OwnFolder (the folder the program always uses, when it
+        ignores the one it is given); Unrecorded (the machine record needs an entry even if
         nothing else changes); Notes (what of yours is kept); Problem (why it
         can't be set up); Done; Redo; Repair.
     #>
@@ -44,7 +45,7 @@ function Get-DFToolSetupPlan {
     )
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
-        Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@()
+        Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
         Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
@@ -64,13 +65,14 @@ function Get-DFToolSetupPlan {
     $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
     $plan.Question = [object[]]@($place.Question)
     $plan.Links = [object[]]@($place.Links)
+    $plan.OwnFolder = $place.OwnFolder
     $plan.Problem = $place.Problem
     if ($plan.Problem -or $plan.Question.Count) { return $plan }
 
     $deploy = Get-DFSetupDeploy -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
-    $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links
-    $plan.Notes = [string[]]@(@($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
+    $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links -Unset @(if ($plan.OwnFolder) { $Tool.xdg.folderCheck.variable })
+    $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
@@ -142,7 +144,7 @@ function Get-DFSetupPlacement {
     .PARAMETER Choice
         Get-DFToolSetupPlan's Choice.
     .OUTPUTS
-        pscustomobject: Steps, Question, Links, Unrecorded, Problem.
+        pscustomobject: Steps, Question, Links, OwnFolder, Notes, Unrecorded, Problem.
     #>
     [CmdletBinding()]
     param(
@@ -150,8 +152,20 @@ function Get-DFSetupPlacement {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
         [string]$Choice
     )
-    $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); Unrecorded = $false; Problem = '' }
+    $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); OwnFolder = ''; Notes = @(); Unrecorded = $false; Problem = '' }
     $owned = Get-DFEntryOwnership -Entry $Entry
+    if ($Tool.xdg?.folderCheck) {
+        if ($owned) { $place.OwnFolder = "$(Get-DFOwnFolder -Entry $Entry)" }
+        else {
+            $program = Get-DFProgramFolder -Tool $Tool
+            # A copy that can't be used counts as not installed: this plan is for the one to come.
+            if ($program.Status -eq 'Unknown') { $place.Problem = Get-DFProgramFolderProblem -Tool $Tool -Found $program; return $place }
+            $place.OwnFolder = $program.Folder
+            if ($place.OwnFolder) { $place.Notes = @("the folder this copy of $($Tool.name) always uses: $(Format-DFHomePath $place.OwnFolder)") }
+        }
+        # Nothing to place: the program keeps its files where it does.
+        if ($place.OwnFolder) { $place.Unrecorded = -not $owned; return $place }
+    }
     $steps = [System.Collections.Generic.List[object]]::new()
     if ($owned) {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }

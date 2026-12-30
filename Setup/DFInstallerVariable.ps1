@@ -29,6 +29,7 @@ function Update-DFSetupForInstaller {
     .SYNOPSIS
         A tool's plan after its install: the same, or one that follows a location its installer set.
     .DESCRIPTION
+        A program that ignores the folder it is given gets a plan without one.
         When the install changed one of the tool's location variables, this
         shell gets the new value and the plan is made again with Follow. If the
         XDG location holds data too, the plan comes back with the question
@@ -52,6 +53,15 @@ function Update-DFSetupForInstaller {
         [Parameter(Mandatory)][hashtable]$Before,
         [string]$ToolsPath
     )
+    if ($Tool.xdg?.folderCheck -and -not $Setup.Plan.OwnFolder) {
+        # Only now can the program be asked, and it may not use the folder that was planned.
+        $program = Get-DFProgramFolder -Tool $Tool
+        if ($program.Status -in 'Own', 'Unusable', 'Unknown') {
+            $plan = Get-DFToolSetupPlan -Tool $Tool -Redo:$Setup.Plan.Redo -ToolsPath $ToolsPath
+            $plan.Problem = "$(Get-DFProgramFolderProblem -Tool $Tool -Found $program)"
+            return [pscustomobject]@{ Plan = $plan; ChosenBy = 'default' }
+        }
+    }
     $after = Get-DFInstallerVariable -Tool $Tool
     $targets = @{}
     foreach ($item in @(Get-DFToolRelocation -Tool $Tool)) { $targets[$item.Key] = $item.Target }

@@ -535,6 +535,26 @@ function Get-DFNativeSchemaError ([PSCustomObject]$Tool) {
     }
 }
 
+function Get-DFFolderCheckSchemaError ([PSCustomObject]$Tool) {
+    <#
+    .SYNOPSIS
+        Schema errors in xdg.folderCheck: how to ask the program which folder it uses.
+    #>
+    $xdg = Get-DFSchemaProperty $Tool 'xdg'
+    $check = Get-DFSchemaProperty $xdg 'folderCheck'
+    if ($null -eq $check) { return }
+    if ($check -isnot [pscustomobject]) { return 'xdg.folderCheck must be an object' }
+    $variable = Get-DFSchemaProperty $check 'variable'
+    if ((Get-DFSchemaProperty $xdg 'method') -ne 'env' -or $variable -isnot [string] -or $variable -cnotin @((Get-DFSchemaProperty $xdg 'vars')?.PSObject.Properties.Name)) {
+        'xdg.folderCheck.variable must name an xdg.vars variable'
+    }
+    $arguments = $check.PSObject.Properties['args']?.Value
+    if ($arguments -isnot [array] -or @($arguments | Where-Object { $_ -isnot [string] })) { 'xdg.folderCheck.args must be a list of strings' }
+    $match = Get-DFSchemaProperty $check 'match'
+    $groups = try { [regex]::new("$match").GetGroupNames() } catch { @() }
+    if ('folder' -cnotin $groups) { 'xdg.folderCheck.match must be a regular expression with a group named folder' }
+}
+
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -551,7 +571,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
                  'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
-        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
+        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
         setup  = 'seed', 'deploy', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
@@ -639,6 +659,7 @@ function Test-DFToolSchema {
         Get-DFOrderingSchemaError $Tool
         Get-DFSetupSchemaError $Tool
         Get-DFNativeSchemaError $Tool
+        Get-DFFolderCheckSchemaError $Tool
         Get-DFBannerSchemaError $Tool
         Get-DFInstallsSchemaError $Tool
         Get-DFActivationSchemaError $Tool

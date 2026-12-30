@@ -271,6 +271,13 @@ Two categories, and the difference matters:
 | **Why** | What an update made by another app broke is repaired after the prompt appears, without delaying it or interrupting typing. |
 | **If it changes** | Without the event nothing is repaired by itself: `Get-DFToolStatus` still names it. If it came while there is text on the line, the text is drawn again under the message. |
 
+### 28. GnuPG: the `Home:` line, portable builds and Git's copy
+
+- **What:** `xdg.folderCheck` in `Tools/gnupg.json` reads the `Home:` line of `gpg --version`. A `gpgconf.ctl` file beside the program (scoop's `main/gpg`) makes it
+  portable: it ignores `GNUPGHOME`. Git's own `gpg` reads `C:\…` as a path inside the current folder. `gpg --version` creates nothing.
+- **Seen:** 2026-12-30, GnuPG 2.4.8 to 2.5.24 from winget, scoop and Chocolatey, and Git's 2.4.9.
+- **If it breaks:** without that line there is no clear answer, so `Install-DFTool gnupg` stops, says so and changes nothing. A tool that is set up keeps loading.
+
 ## Documented but load-bearing
 
 These are public API. They are listed because DotForge visibly misbehaves if they change.

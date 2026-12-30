@@ -212,6 +212,14 @@
       },
       "linkedVia": "curated"
     },
+    "gnupg": {
+      "packages": {
+        "winget": "GnuPG.Gpg4win",
+        "scoop": "gpg4win",
+        "choco": "gpg4win"
+      },
+      "linkedVia": "curated"
+    },
     "gsudo": {
       "packages": {
         "scoop": "gsudo",

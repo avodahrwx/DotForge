@@ -235,6 +235,7 @@ function Invoke-DFSetupPlacement {
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
             $entry['chosenBy'] = $ChosenBy
             Set-DFEntryOwnership -Entry $entry -Ownership $ownership
+            if ($Plan.OwnFolder) { $entry['locations'] = [ordered]@{ $Tool.xdg.folderCheck.variable = [ordered]@{ path = $Plan.OwnFolder; how = 'program' } } }
         }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Link') {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "ad845298355f4348",
+  "setupVersion": "abfc4652a0c3a8a8",
   "tools": {
     "bat": {
       "sha256": "2ef08bb1a9fa0b1aeeb9928bd212d83399b864f73cb83b8a06b9fb34fcd61540",
@@ -38,7 +38,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -124,7 +125,8 @@
               "guide": "that folder holds your vault data: to keep the XDG copy instead, log in again with bw login once DotForge points bw there.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -183,7 +185,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -317,7 +320,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -401,7 +405,8 @@
           "dirs": [],
           "instructions": "btop4win keeps btop.conf and its themes folder beside btop.exe (scoop persists them) and has no config flag, so it can't be relocated. Setup copies the catppuccin themes into that themes folder; choosing one (color_theme in btop.conf, or btop's options menu) is yours.",
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -520,7 +525,8 @@
               "guide": "it's only bun's download cache; delete it to free the space.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -628,7 +634,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -799,7 +806,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -866,7 +874,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -991,7 +1000,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [
@@ -1119,7 +1129,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1184,7 +1195,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1271,7 +1283,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1345,7 +1358,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1423,7 +1437,8 @@
           "dirs": [],
           "instructions": "dua reads %APPDATA%\\dua-cli\\config.toml whatever XDG_CONFIG_HOME says, and has no config flag (verified dua 2.46.0), so it can't be relocated.",
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1486,7 +1501,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1589,7 +1605,8 @@
           "dirs": [],
           "instructions": "dust reads $XDG_CONFIG_HOME/dust/config.toml itself (verified dust 1.2.6), and also ~/.dust.toml.",
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1654,7 +1671,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1775,7 +1793,8 @@
               "guide": null,
               "setting": "configPath"
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1868,7 +1887,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -1969,7 +1989,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [
@@ -2081,7 +2102,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2161,7 +2183,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": {
           "FZF_DEFAULT_COMMAND": "fd --type f --strip-cwd-prefix --hidden --follow --exclude .git",
@@ -2306,7 +2329,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2382,7 +2406,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2449,7 +2474,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2534,7 +2560,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2632,7 +2659,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2713,6 +2741,102 @@
         "source": null
       }
     },
+    "gnupg": {
+      "sha256": "9b499e2b84c56b594c0679262d18f4c8cf3068943cd5a1bfefba40170becc752",
+      "record": {
+        "name": "gnupg",
+        "executable": "gpg.exe",
+        "type": "exe",
+        "description": "Sign and encrypt with OpenPGP keys (gpg)",
+        "tags": [
+          "signing",
+          "encryption",
+          "security"
+        ],
+        "packages": {
+          "winget": "GnuPG.Gpg4win",
+          "scoop": {
+            "id": "gpg4win",
+            "feed": {
+              "name": "extras",
+              "url": "https://github.com/ScoopInstaller/Extras"
+            }
+          },
+          "choco": "gpg4win"
+        },
+        "xdg": {
+          "method": "env",
+          "vars": {
+            "GNUPGHOME": "${XDG_CONFIG_HOME}/gnupg"
+          },
+          "dirs": [
+            "${XDG_CONFIG_HOME}/gnupg"
+          ],
+          "instructions": null,
+          "compliance": "partial",
+          "native": {
+            "GNUPGHOME": {
+              "paths": [
+                "${APPDATA}/gnupg"
+              ],
+              "guide": null,
+              "setting": null
+            }
+          },
+          "folderCheck": {
+            "variable": "GNUPGHOME",
+            "args": [
+              "--version"
+            ],
+            "match": "^Home: (?<folder>.+)$"
+          }
+        },
+        "env": null,
+        "desktop": [
+          "GNUPGHOME"
+        ],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": null,
+          "deploy": null,
+          "notes": [
+            {
+              "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",
+              "ifFile": "~/.gnupg/public-keys.d/pubring.db"
+            },
+            {
+              "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",
+              "ifFile": "~/.gnupg/pubring.kbx",
+              "unlessFile": "~/.gnupg/public-keys.d/pubring.db"
+            }
+          ],
+          "changes": null
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [
+            "winget"
+          ],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "GoogleFonts": {
       "sha256": "7702fecfe698b13aacf833fd6ae3bea9535fb20ec4b5547053a4a13778d814fc",
       "record": {
@@ -2735,7 +2859,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2810,7 +2935,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2874,7 +3000,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -2955,7 +3082,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3045,7 +3173,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3130,7 +3259,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [
@@ -3201,7 +3331,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3290,7 +3421,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3392,7 +3524,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3522,7 +3655,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3619,7 +3753,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3725,7 +3860,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3799,7 +3935,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3908,7 +4045,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -3995,7 +4133,8 @@
           "dirs": [],
           "instructions": "nano 2.9 and later read $XDG_CONFIG_HOME/nano/nanorc on their own. NANORC is not a variable nano reads.",
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4045,7 +4184,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4210,7 +4350,8 @@
               "guide": "it's only npm's download cache; delete it to free the space.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [
@@ -4319,7 +4460,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4396,7 +4538,8 @@
               "guide": "That folder holds the themes oh-my-posh installed, and your prompt config may name it: copy the themes you use to $XDG_DATA_HOME/oh-my-posh/themes and point your config there.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4479,7 +4622,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4581,7 +4725,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4681,7 +4826,8 @@
               "guide": "it's only pip's download cache; delete it to free the space.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4791,7 +4937,8 @@
               "guide": "pipx's old home holds the environments of the apps it installed: run pipx list with PIPX_HOME pointing there, reinstall them, then delete it.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4897,7 +5044,8 @@
               "guide": "pnpm's old home holds its global commands and store: reinstall your global packages with pnpm add -g, then delete it. pnpm reads XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_STATE_HOME itself for the rest.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -4995,7 +5143,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5055,7 +5204,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5170,7 +5320,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5234,7 +5385,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5350,7 +5502,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5517,7 +5670,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5671,7 +5825,8 @@
               "guide": "that's your Python REPL history; to keep it, copy it to $XDG_STATE_HOME\\python\\history, then delete it.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5756,7 +5911,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5848,7 +6004,8 @@
               "guide": "rustup keeps absolute paths inside ~/.rustup and ~/.cargo; follow https://rust-lang.github.io/rustup/installation/index.html to move them.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -5924,7 +6081,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6024,7 +6182,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "full",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6103,7 +6262,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": {
           "SKIM_DEFAULT_COMMAND": "fd --type f --strip-cwd-prefix --hidden --follow --exclude .git",
@@ -6292,7 +6452,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6400,7 +6561,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6531,7 +6693,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6646,7 +6809,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6716,7 +6880,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6841,7 +7006,8 @@
               "guide": "uv's old Python folder holds the Pythons it installed: install the versions you use again with uv python install, then delete it.",
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -6974,7 +7140,8 @@
           ],
           "instructions": null,
           "compliance": "partial",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -7033,7 +7200,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -7117,7 +7285,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -7184,7 +7353,8 @@
           "dirs": [],
           "instructions": null,
           "compliance": "none",
-          "native": null
+          "native": null,
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],
@@ -7303,7 +7473,8 @@
               "guide": null,
               "setting": null
             }
-          }
+          },
+          "folderCheck": null
         },
         "env": null,
         "desktop": [],

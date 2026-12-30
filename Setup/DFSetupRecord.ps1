@@ -15,7 +15,8 @@ function Get-DFSetupLocation {
         Its machine record entry, with its links.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary: variable -> { path; how }. how is variable (DotForge sets it),
-        link (your existing data, reached through a link: the variable stays unset) or yours (a value you set).
+        link (your existing data, reached through a link: the variable stays unset), yours (a value you set)
+        or program (the program's own folder, which it can't change: the variable stays unset too).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)

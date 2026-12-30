@@ -39,6 +39,10 @@ All notable changes to DotForge are documented here.
   program, or change a variable it set for desktop apps. DotForge puts its own pieces back and says so in one
   line. After an update made by another app, such as UniGetUI, your next shell does it, just after the prompt
   appears; `RepairAtStart = $false` turns that off. What you deleted yourself stays gone, and a change to something of yours is only reported.
+- **GPG (`gnupg`).** `Install-DFTool gnupg` installs Gpg4win and keeps your keys in `$XDG_CONFIG_HOME\gnupg`, for desktop apps
+  too. It works with a GPG you already have, from any source: setup asks the program which folder it uses, and
+  leaves a portable copy's folder alone. Git's own GPG can't use a Windows folder, so it doesn't count. DotForge
+  doesn't set git's `gpg.program` yet; see the guide.
 - **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
   to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
   installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and

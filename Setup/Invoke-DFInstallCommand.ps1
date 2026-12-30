@@ -60,7 +60,7 @@ function Invoke-DFInstallCommand {
         param($r)
         if (-not $r) { return $false }
         if (-not $dfInstallChecked.ContainsKey($r.name)) {
-            $dfInstallChecked[$r.name] = [bool](Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force)
+            $dfInstallChecked[$r.name] = [bool](Test-DFToolInstalled -Tool $r)
         }
         $dfInstallChecked[$r.name]
     }
@@ -105,7 +105,7 @@ function Invoke-DFInstallCommand {
     $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$everything
 
     # Installing changes what's available: the runner gets uncached checks.
-    $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }
+    $fresh = { param($r) $r -and (Test-DFToolInstalled -Tool $r) }
     $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
     Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
     Set-DFSetupCheckResult -Result $results -ToolDb $db

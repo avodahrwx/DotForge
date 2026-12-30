@@ -1,6 +1,6 @@
 # Tools to add
 
-Tools DotForge doesn't have yet, in the order they'll be added. What it already has is in `Tools/` (80 records on 2026-12-30),
+Tools DotForge doesn't have yet, in the order they'll be added. What it already has is in `Tools/` (81 records on 2026-12-30),
 `data/roles.json` (32 roles) and the [reference](docs/reference.md), so finished tools aren't listed here. T-35 in `TODO.md` points
 to this file. A few items here have an ID of their own: name it in the commit that finishes them, as for `TODO.md`.
 
@@ -12,11 +12,32 @@ Order agreed 2026-12-30: first what you have installed and still set up by hand.
   one-time setup notes.
 - **Simple:** install, update and remove, plus completions if there are any. XDG folders only if the tool keeps files.
 
+## Before writing a record: try every source
+
+People install the same tool in different ways, and the copies don't always behave the same. Before its record is written:
+
+1. List every source: winget, scoop, Chocolatey, the vendor's own download, and copies that come with other programs, as git's GPG does.
+2. Try each in Windows Sandbox. Does it use the folder DotForge sets? Does it keep, copy or change your files, or set variables itself?
+3. Where they differ, have setup find out by itself: `xdg.folderCheck` asks the program which folder it uses. Ask the user only when nothing else works.
+4. Put a source DotForge can't work with in `install.avoid`, with the reason.
+
+The table of results goes in the tool's plan, as in [gnupg's](docs/superpowers/plans/2026-12-30-gnupg.md), G7.
+
 ## Next, in batches
 
 ### 1. gnupg (full)
 
 Plan: [gnupg](docs/superpowers/plans/2026-12-30-gnupg.md).
+
+Then, from the same subject (agreed 2026-12-30):
+
+- **age and rage** (simple), with a new **file-encryption** role that also has gnupg. A list, like `grep`: there is no shared setting for a winner to
+  control. age and rage read each other's files.
+- A **commit-signing** role. Git's `gpg.format` picks the kind of signature, and each kind has its own program setting, so gnupg's `gpg.program` doesn't
+  have to change. **DotForge never picks the winner by itself:** it decides which key signs your commits, so only `Defaults` does. A spec first.
+  - OpenSSH (`ssh`): comes with Windows and git. GitHub can verify it.
+  - gitsign (`x509`): no keys to look after, but GitHub shows its commits as unverified.
+  - Later: Sequoia Chameleon, which replaces `gpg` itself. Not complete yet, and on Windows signing still needs GnuPG.
 
 ### 2. yazi (full), with vifm: a file-manager role
 

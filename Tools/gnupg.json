@@ -1,0 +1,50 @@
+{
+  "name": "gnupg",
+  "description": "Sign and encrypt with OpenPGP keys (gpg)",
+  "tags": [
+    "signing",
+    "encryption",
+    "security"
+  ],
+  "executable": "gpg.exe",
+  "packages": {
+    "winget": "GnuPG.Gpg4win",
+    "scoop": { "id": "gpg4win", "feed": { "name": "extras", "url": "https://github.com/ScoopInstaller/Extras" } },
+    "choco": "gpg4win"
+  },
+  "install": { "prefer": ["winget"] },
+  "xdg": {
+    "compliance": "partial",
+    "method": "env",
+    "vars": {
+      "GNUPGHOME": "${XDG_CONFIG_HOME}/gnupg"
+    },
+    "native": {
+      "GNUPGHOME": ["${APPDATA}/gnupg"]
+    },
+    "dirs": [
+      "${XDG_CONFIG_HOME}/gnupg"
+    ],
+    "folderCheck": {
+      "variable": "GNUPGHOME",
+      "args": ["--version"],
+      "match": "^Home: (?<folder>.+)$"
+    }
+  },
+  "desktop": ["GNUPGHOME"],
+  "setup": {
+    "notes": [
+      {
+        "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",
+        "ifFile": "~/.gnupg/public-keys.d/pubring.db"
+      },
+      {
+        "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",
+        "ifFile": "~/.gnupg/pubring.kbx",
+        "unlessFile": "~/.gnupg/public-keys.d/pubring.db"
+      }
+    ]
+  },
+  "aliases": {},
+  "picker": null
+}

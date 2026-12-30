@@ -149,6 +149,12 @@
     "function": ["markdown-renderer"], "worksWith": ["markdown", "text"], "interface": "tui",
     "ids": { "scoop": "glow", "choco": "glow" }, "popularity": 1
   },
+  "gnupg": {
+    "function": ["secrets"], "worksWith": ["credentials", "filesystem"], "interface": "cli",
+    "aliases": ["gpg", "gpg4win"],
+    "ids": { "winget": "GnuPG.Gpg4win", "scoop": "gpg4win", "choco": "gpg4win" },
+    "popularity": 2
+  },
   "gsudo": {
     "function": ["shell-enhancement"], "worksWith": ["processes", "environment-vars"], "interface": "cli",
     "alternativeTo": ["sudo"],

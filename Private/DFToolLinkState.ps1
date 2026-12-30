@@ -23,7 +23,7 @@ function Set-DFToolLinkState {
 function Get-DFToolLinkedVar {
     <#
     .SYNOPSIS
-        The variables of a tool that point at linked existing data, which registration must not set.
+        The variables of a tool that registration must not set: they point at linked existing data, or its program ignores them.
     .PARAMETER Name
         The tool.
     .OUTPUTS
@@ -32,8 +32,12 @@ function Get-DFToolLinkedVar {
     [CmdletBinding()]
     [OutputType([string[]])]
     param([Parameter(Mandatory)][string]$Name)
-    if ($script:DFToolLinks -isnot [hashtable] -or -not $script:DFToolLinks.ContainsKey($Name)) { return [string[]]@() }
-    [string[]]@($script:DFToolLinks[$Name] | ForEach-Object key | Where-Object { $_ -cnotmatch '^\$\{' })
+    $links = if ($script:DFToolLinks -is [hashtable]) { $script:DFToolLinks[$Name] }
+    $locations = (Get-DFMachineRecordState).Tools?[$Name]?['locations']
+    [string[]]@(
+        $links | ForEach-Object key | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
+        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -eq 'program' } }
+    )
 }
 
 function Test-DFInLinkedPath {

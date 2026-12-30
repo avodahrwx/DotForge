@@ -237,6 +237,7 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
+        folderCheck  = Get-DFToolRecordProperty $RawXdg 'folderCheck' $null
     }
 }
 

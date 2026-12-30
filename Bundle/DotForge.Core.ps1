@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: ca322beb4d8303f9028b89ea421331b63eb3b6f52c68de87794e71ff003fd7a2
+# sources-sha256: 4a2ccba5c21ae475b657f4ce548148dd47f3c59df2b55ba49e4b08be062ea7ef
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2742,6 +2742,7 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
+        folderCheck  = Get-DFToolRecordProperty $RawXdg 'folderCheck' $null
     }
 }
 
@@ -4026,6 +4027,26 @@ function Get-DFNativeSchemaError ([PSCustomObject]$Tool) {
     }
 }
 
+function Get-DFFolderCheckSchemaError ([PSCustomObject]$Tool) {
+    <#
+    .SYNOPSIS
+        Schema errors in xdg.folderCheck: how to ask the program which folder it uses.
+    #>
+    $xdg = Get-DFSchemaProperty $Tool 'xdg'
+    $check = Get-DFSchemaProperty $xdg 'folderCheck'
+    if ($null -eq $check) { return }
+    if ($check -isnot [pscustomobject]) { return 'xdg.folderCheck must be an object' }
+    $variable = Get-DFSchemaProperty $check 'variable'
+    if ((Get-DFSchemaProperty $xdg 'method') -ne 'env' -or $variable -isnot [string] -or $variable -cnotin @((Get-DFSchemaProperty $xdg 'vars')?.PSObject.Properties.Name)) {
+        'xdg.folderCheck.variable must name an xdg.vars variable'
+    }
+    $arguments = $check.PSObject.Properties['args']?.Value
+    if ($arguments -isnot [array] -or @($arguments | Where-Object { $_ -isnot [string] })) { 'xdg.folderCheck.args must be a list of strings' }
+    $match = Get-DFSchemaProperty $check 'match'
+    $groups = try { [regex]::new("$match").GetGroupNames() } catch { @() }
+    if ('folder' -cnotin $groups) { 'xdg.folderCheck.match must be a regular expression with a group named folder' }
+}
+
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -4042,7 +4063,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
                  'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
-        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native'
+        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
         setup  = 'seed', 'deploy', 'notes', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
@@ -4130,6 +4151,7 @@ function Test-DFToolSchema {
         Get-DFOrderingSchemaError $Tool
         Get-DFSetupSchemaError $Tool
         Get-DFNativeSchemaError $Tool
+        Get-DFFolderCheckSchemaError $Tool
         Get-DFBannerSchemaError $Tool
         Get-DFInstallsSchemaError $Tool
         Get-DFActivationSchemaError $Tool
@@ -6150,7 +6172,7 @@ function Set-DFToolLinkState {
 function Get-DFToolLinkedVar {
     <#
     .SYNOPSIS
-        The variables of a tool that point at linked existing data, which registration must not set.
+        The variables of a tool that registration must not set: they point at linked existing data, or its program ignores them.
     .PARAMETER Name
         The tool.
     .OUTPUTS
@@ -6159,8 +6181,12 @@ function Get-DFToolLinkedVar {
     [CmdletBinding()]
     [OutputType([string[]])]
     param([Parameter(Mandatory)][string]$Name)
-    if ($script:DFToolLinks -isnot [hashtable] -or -not $script:DFToolLinks.ContainsKey($Name)) { return [string[]]@() }
-    [string[]]@($script:DFToolLinks[$Name] | ForEach-Object key | Where-Object { $_ -cnotmatch '^\$\{' })
+    $links = if ($script:DFToolLinks -is [hashtable]) { $script:DFToolLinks[$Name] }
+    $locations = (Get-DFMachineRecordState).Tools?[$Name]?['locations']
+    [string[]]@(
+        $links | ForEach-Object key | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
+        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -eq 'program' } }
+    )
 }
 
 function Test-DFInLinkedPath {
@@ -12932,7 +12958,7 @@ function Set-DFToolXdgConfig {
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }
-                if ($location -and $location['how'] -eq 'link') { continue }
+                if ($location -and $location['how'] -in 'link', 'program') { continue }
                 Set-DFEnv -Name $var.Name -Value $(if ($location) { $location['path'] } else { Expand-DFXdgPath $var.Value }) -Tool $Tool.name
             }
         }

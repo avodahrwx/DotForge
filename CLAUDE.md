@@ -240,6 +240,10 @@ Each `Tools/*.json` must have at minimum:
   removed with the tool, never their targets (`Shared/DFToolLink.ps1`). `[]` when the default is the
   XDG location; `{ paths, guide }` adds what to do before keeping the XDG copy. `tests/ToolNative.Coverage.Tests.ps1`
   enforces it. Design: `docs/superpowers/specs/2026-10-25-link-existing-design.md`.
+- `xdg.folderCheck` (optional): `{ variable, args, match }`, for a tool whose builds differ in whether they take the folder
+  DotForge sets (`Setup/DFSetupProgramFolder.ps1`): setup asks the program, with a folder that doesn't exist. A build that
+  always uses its own folder gets a location with `how: program` and no variable; one that can't use a Windows folder
+  doesn't count as installed. Never asked at load. Try every source before writing a record (`TODO-Tools.md`).
 - `desktop` (optional): variables from `xdg.vars`/`env` that programs started outside pwsh need
   (komorebi at sign-in). Written to `HKCU\Environment` by `Install-DFTool` (`Setup/DFSetupDesktop.ps1`; off with
   `DesktopConfig = $false`), never at load,

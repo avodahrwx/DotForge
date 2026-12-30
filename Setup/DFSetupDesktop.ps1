@@ -19,6 +19,8 @@ function Get-DFSetupDesktop {
         Its machine record entry; empty when it has none.
     .PARAMETER Links
         The tool's links.
+    .PARAMETER Unset
+        Variables the tool's program ignores, so they are never written.
     .OUTPUTS
         pscustomobject: Steps; Items (DotForge.DesktopEnvResult for each step, to write); Notes.
     #>
@@ -26,7 +28,8 @@ function Get-DFSetupDesktop {
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
-        [AllowEmptyCollection()][object[]]$Links = @()
+        [AllowEmptyCollection()][object[]]$Links = @(),
+        [AllowEmptyCollection()][string[]]$Unset = @()
     )
     $result = [pscustomobject]@{ Steps = [object[]]@(); Items = [object[]]@(); Notes = [string[]]@() }
     if ((-not @($Tool.desktop).Count -and -not @($Tool.desktopPath).Count) -or -not (Test-DFIsWindows) -or -not (Get-DFConfig DesktopConfig -Default $true)) { return $result }
@@ -36,7 +39,7 @@ function Get-DFSetupDesktop {
     })
     # This shell may have started with the update's value: that doesn't make it yours.
     $restored = @(if ($Entry['restore']) { $Entry['restore'].Keys | Where-Object { $Entry['restore'][$_] } })
-    $skip = @(Get-DFDesktopEnvSkip -Tool $Tool -Linked @($Links | ForEach-Object { $_.key }) | Where-Object { $_ -notin $restored }) + $written
+    $skip = @(Get-DFDesktopEnvSkip -Tool $Tool -Linked @(@($Links | ForEach-Object { $_.key }) + $Unset | Where-Object { $_ }) | Where-Object { $_ -notin $restored }) + $written
     $suggested = $Tool.PSObject.Copy()
     $suggested.desktop = @($Tool.desktop | Where-Object { $_ -notin $skip })
     $variables = @(Get-DFDesktopEnvPlan -Tool $suggested -Restore $Entry['restore'])

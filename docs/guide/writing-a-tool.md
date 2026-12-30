@@ -111,6 +111,24 @@ The object form `{ "paths": [...], "guide": "..." }` adds a guide: what to do be
 4. When a `settings` field can point the tool somewhere else (fastfetch's `configPath`), add `"setting": "configPath"` to the object form: that value, when set, is the target.
 5. Caches need no entry. `tests/ToolNative.Coverage.Tests.ps1` fails when a relocated config, data or state path has none.
 
+### `xdg.folderCheck`
+
+The same program can come from several sources, and some builds ignore the variable DotForge sets: a portable build always uses its own folder, and one of Git's Unix programs can't read a Windows path. `folderCheck` lets setup ask the program itself:
+
+```json
+"xdg": {
+  "method": "env",
+  "vars": { "GNUPGHOME": "${XDG_CONFIG_HOME}/gnupg" },
+  "folderCheck": { "variable": "GNUPGHOME", "args": ["--version"], "match": "^Home: (?<folder>.+)$" }
+}
+```
+
+- `variable` is the `xdg.vars` variable to test. The program gets it with a folder that doesn't exist, so your own folders are never named.
+- `args` must only print something: pick a command that never creates or changes a file.
+- `match` is a regular expression whose group `folder` holds the folder the program reports.
+
+If the program reports the folder it was given, the tool is set up as usual. If it reports another Windows folder, DotForge leaves the files there and sets nothing. A copy that reports no Windows folder doesn't count as installed. With no answer at all, setup stops and says why. Only `Install-DFTool` asks; a load never does.
+
 ### `banner`
 
 Adds lines to the [startup banner](configuration.md#startup-banner): `"banner": { "script": "<tool>.banner.ps1", "body": true, "fills": ["publicip"] }`.

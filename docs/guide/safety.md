@@ -31,6 +31,7 @@ DotForge never moves or deletes your files, and removing a link never touches wh
 | gdu | `--config-file` (wrapper, once the file exists) | `$XDG_CONFIG_HOME\gdu\gdu.yaml` |
 | glances | `-C` (wrapper, once the file exists) | `$XDG_CONFIG_HOME\glances\glances.conf` |
 | fnm | `FNM_DIR` | `$XDG_DATA_HOME\fnm` (installed Node versions) |
+| gnupg | `GNUPGHOME` | `$XDG_CONFIG_HOME\gnupg` (your keys; DotForge never opens them) |
 | lazygit | `LG_CONFIG_FILE` | `$XDG_CONFIG_HOME\lazygit\config.yml` |
 | less | `LESSHISTFILE`, `LESSKEY` | `$XDG_STATE_HOME\less\history`, `$XDG_CONFIG_HOME\less\lesskey` |
 | mdv | `MDV_CONFIG_PATH` | `$XDG_CONFIG_HOME\mdv` |

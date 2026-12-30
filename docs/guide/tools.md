@@ -63,6 +63,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Editor | micro, nano |
 | Fuzzy finding and navigation | fzf, skim, television, peco, gum, zoxide |
 | Pager | moor, ov, less (one sets `PAGER`; see below) |
+| Signing and encryption | gnupg |
 | Package managers | choco, npm, scoop, winget |
 | Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, lazygit, rustup, uv, vcpkg |
 | PowerShell modules | posh-git, PSFzf, psreadline, Terminal-Icons |
@@ -245,6 +246,14 @@ Both show [tldr pages](https://tldr.sh): short help for a command, made of examp
 `Install-DFTool` creates that file with catppuccin colors (`TealdeerTheme`/`TlrcTheme`, or `Theme`), titles on, and pages downloaded on first use and refreshed weekly. After that the file is yours. The page cache stays in each tool's own folder under `%LOCALAPPDATA%`, since neither tool reads its cache location from a variable it supports.
 
 Install them with winget, DotForge's first choice for both. Scoop's packages set `TEALDEER_CONFIG_DIR` or `TLRC_CONFIG` in your Windows user environment to scoop's own folder, which competes with the one DotForge sets. Keep only one of the two installed: both are `tldr.exe`, so the one first on `PATH` runs whichever client wins the role.
+
+### gnupg
+
+`Install-DFTool gnupg` installs [Gpg4win](https://www.gpg4win.org), which has GPG and a window for managing keys, and keeps your keys in `$XDG_CONFIG_HOME\gnupg` (`GNUPGHOME`), for desktop apps too. If you already have GPG, from any source, that copy is used.
+
+- DotForge never opens your keys. If they are in GPG's usual folder, `%APPDATA%\gnupg`, DotForge links to them where they are.
+- Scoop's `gpg` package always uses its own folder. DotForge leaves it that way and doesn't set `GNUPGHOME`.
+- Git comes with its own, older GPG, which can't use a Windows folder. It doesn't count as installed. Git uses it until you set `gpg.program`, and can't find the keys in `GNUPGHOME` then: `git config --global gpg.program "C:/Program Files/GnuPG/bin/gpg.exe"`.
 
 ### fnm and zoxide
 

@@ -48,6 +48,7 @@ A tool is always in exactly one of these.
 
 - **XDG folders:** the standard folders DotForge puts config, data, state and caches in, such as `~\.config`.
 - **Native location:** where a tool keeps its files when nobody tells it otherwise.
+- **Own folder:** where a program keeps its files whatever it is told, as portable builds do. DotForge leaves them there.
 - **Existing data:** files a tool already had at its native location before DotForge set it up.
 - **Default config file:** a starting config DotForge copies once, only if you have none. From then on it's yours.
 - **DotForge's file:** a file DotForge copies and keeps up to date, such as delta's theme. If you edit it, DotForge
