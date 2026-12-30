@@ -202,6 +202,51 @@ Describe 'Install-DFTool sets tools up' {
         }
     }
 
+    Context 'what it records for later loads' {
+        It 'the source, only when DotForge installed the tool, and the folders' {
+            $script:Installed = @('scoop.exe', 'plain.exe')
+            $null = Install-Test @{ Name = 'runa', 'plain' }
+            (Get-TestEntry)['source'] | Should -Be 'scoop'
+            (Get-TestEntry)['locations']['RUN_A']['path'] | Should -Be $script:Xdg
+            (Get-TestEntry plain)['source'] | Should -BeNullOrEmpty
+            (Get-TestEntry plain)['state'] | Should -Be 'ready'
+        }
+        It '-Pending adds every tool that is set up already, changes nothing else, and -WhatIf only says so' {
+            # As 0.7.0 left it: runa set up, with no state; plain without an entry.
+            $script:Installed += 'plain.exe'
+            New-TestFile "$script:Xdg/a.conf" 'mine'
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['runa'] = [ordered]@{ choice = 'Fresh'; chosenBy = 'default'; setupAt = 'x'; artifacts = @(@{ type = 'seed'; path = "$script:Xdg\a.conf" }) } }
+            Set-DFTestConfig @{ Tools = @('runa', 'plain') }
+            $text = Install-DFTool -Pending -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String
+            $text | Should -Match "2 of them would be added to DotForge's record"
+            Get-TestEntry plain | Should -BeNullOrEmpty
+            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match "2 of them are now in DotForge's record"
+            foreach ($name in 'runa', 'plain') { "$((Get-TestEntry $name)['state']) $((Get-TestEntry $name)['requestedBy'])" | Should -Be 'ready config' }
+            (Get-TestEntry)['locations']['RUN_A']['how'] | Should -Be 'variable'
+            (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'mine'
+            $before = (Get-Item (Get-DFMachineRecordPath)).LastWriteTimeUtc
+            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Not -Match 'record'
+            (Get-Item (Get-DFMachineRecordPath)).LastWriteTimeUtc | Should -Be $before
+        }
+        It 'imports what an older version recorded in its own files' {
+            $state = Join-Path $Env:XDG_STATE_HOME 'dotforge'
+            New-TestFile (Join-Path $state 'ownership.json') '{ "runa": { "since": "2026-10-20", "how": "clean" } }'
+            New-TestFile (Join-Path $state 'setup-state.json') '{ "runa": { "ranAt": "2026-10-20", "actions": [] } }'
+            New-TestFile "$script:Xdg/a.conf" 'mine'
+            Set-DFTestConfig @{ Tools = @('runa') }
+            $null = Install-DFTool -Pending -ToolsPath $script:Tools 6>&1
+            "$((Get-TestEntry)['state']) $((Get-TestEntry)['choice'])" | Should -Be 'ready Fresh'
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'mine'
+        }
+        It 'forgets the source and folders of a removed tool' {
+            $script:Installed = @('scoop.exe')
+            $null = Install-Test @{ Name = 'runa' }
+            Clear-DFToolRequest -Name runa
+            foreach ($field in 'source', 'locations', 'state') { (Get-TestEntry)[$field] | Should -BeNullOrEmpty }
+        }
+    }
+
     Context 'a program this run installed' {
         BeforeEach {
             Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}') } }
@@ -235,6 +280,7 @@ Describe 'Install-DFTool sets tools up' {
             $text | Should -Match 'Kept +runa itself is still installed'
             (Get-TestEntry)['state'] | Should -Be 'not-set-up'
             (Get-TestEntry)['undo'] | Should -BeNullOrEmpty
+            (Get-TestEntry)['source'] | Should -Be 'scoop'
         }
         It 'leaves no undo list behind when the install itself fails' {
             Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'no such package' } }

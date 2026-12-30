@@ -22,9 +22,7 @@
 # the canonical name and falls back to 'terminal' for a name mdv doesn't know.
 $_name = (Get-DFToolTheme -Tool $DFCurrentTool).Value
 
-$_cfgDir  = if ($Env:MDV_CONFIG_PATH) { $Env:MDV_CONFIG_PATH }
-            else { Expand-DFXdgPath '${XDG_CONFIG_HOME}/mdv' }
-$_cfgFile = Join-Path $_cfgDir 'config.yaml'
+$_cfgFile = Join-Path (Get-DFToolLocation -Name mdv -Key MDV_CONFIG_PATH) 'config.yaml'
 if (-not (Test-Path $_cfgFile -PathType Leaf)) {
     Protect-DFSetupPath -Path $_cfgFile
     Set-Content -Path $_cfgFile -Value "theme: `"$_name`"" -Encoding UTF8 -ErrorAction Stop

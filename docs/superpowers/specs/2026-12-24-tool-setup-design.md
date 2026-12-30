@@ -67,8 +67,8 @@ numbers stay the same.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
-| [D31](#d31-repeating-a-finished-step) | Repeating a finished step | **Recommended** | `Install-DFTool <tool> -Redo` |
-| [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | **Recommended** | Only what DotForge installed |
+| [D31](#d31-repeating-a-finished-step) | Repeating a finished step | Settled (2026-12-30) | `Install-DFTool <tool> -Redo` |
+| [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | Settled (2026-12-30) | Only what DotForge installed |
 | [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Settled (2026-12-29) | Back out completely, and explain |
 | [D30](#d30-what-a-load-may-check) | What a load may check | Settled (2026-12-29) | Nothing, except what is listed |
 | [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled (2026-12-29) | Not at load |
@@ -103,7 +103,7 @@ numbers stay the same.
 | [D34](#d34-remove-dfdesktopenv) | `Remove-DFDesktopEnv` | Proposed | Keep it |
 | [D36](#d36-where-a-load-gets-a-tools-folders) | Where a load gets a tool's folders | Proposed | From the record |
 
-### Your answer needed
+### Settled
 
 #### D31. Repeating a finished step
 
@@ -112,7 +112,7 @@ a way to ask for it again. `Invoke-DFToolSetup` and `Set-DFDesktopEnv` do that t
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. `Install-DFTool fastfetch -Redo`** (recommended) | One command. It shows the same plan and asks once | One more option to learn |
+| **A. `Install-DFTool fastfetch -Redo`** (selected) | One command. It shows the same plan and asks once | One more option to learn |
 | B. Wait for `Repair-DFTool` | No new option | No way to do it until then. Repair fixes only DotForge's pieces, not your config files |
 | C. Keep `Invoke-DFToolSetup` | Nothing breaks | Two ways to set a tool up, which D3 removes |
 
@@ -125,12 +125,10 @@ Some tools were on your PC before DotForge, or came from your dotfiles' package 
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. It offers to uninstall only what DotForge installed. For any other tool it offers to stop loading it** (recommended) | Never removes something you installed yourself | Tools installed before the record held a source stay installed until you run `Remove-DFTool` |
+| **A. It offers to uninstall only what DotForge installed. For any other tool it offers to stop loading it** (selected) | Never removes something you installed yourself | Tools installed before the record held a source stay installed until you run `Remove-DFTool` |
 | B. Every tool marked `config` | The PC matches the config completely | Can uninstall something DotForge never installed |
 
 **Why A:** what was there first is yours. The recorded source says what DotForge installed.
-
-### Settled
 
 #### D16. When a setup step fails
 

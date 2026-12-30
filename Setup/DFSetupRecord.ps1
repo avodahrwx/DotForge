@@ -1,0 +1,105 @@
+#Requires -Version 7.2
+
+# What a load needs to know about a tool, written once by Install-DFTool so that no load works it out.
+
+function Get-DFSetupLocation {
+    <#
+    .SYNOPSIS
+        Where a tool keeps its files on this PC, for its machine record entry: one item per xdg.vars variable.
+    .DESCRIPTION
+        A location that is recorded already stands: the tool keeps the folders
+        it was set up with, even when an XDG variable changes later.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Entry
+        Its machine record entry, with its links.
+    .OUTPUTS
+        System.Collections.Specialized.OrderedDictionary: variable -> { path; how }. how is variable (DotForge sets it),
+        link (your existing data, reached through a link: the variable stays unset) or yours (a value you set).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    $locations = [ordered]@{}
+    if ($Tool.xdg?.method -ne 'env' -or -not $Tool.xdg.vars) { return $locations }
+    $links = @((Get-DFEntryOwnership -Entry $Entry)?.links)
+    foreach ($variable in $Tool.xdg.vars.PSObject.Properties) {
+        $recorded = if ($Entry['locations']) { $Entry['locations'][$variable.Name] }
+        if ($recorded) { $locations[$variable.Name] = $recorded; continue }
+        $path = ConvertTo-DFPath (Expand-DFXdgPath $variable.Value)
+        $link = $links | Where-Object { $_ -and $_.key -eq $variable.Name } | Select-Object -First 1
+        $locations[$variable.Name] = if ($link) { [ordered]@{ path = $link.target; how = 'link' } }
+            elseif (Test-DFEnvSetOutside -Name $variable.Name -Value $path) { [ordered]@{ path = ConvertTo-DFPath ([Environment]::GetEnvironmentVariable($variable.Name, 'Process')); how = 'yours' } }
+            else { [ordered]@{ path = $path; how = 'variable' } }
+    }
+    $locations
+}
+
+function Set-DFEntryReady {
+    <#
+    .SYNOPSIS
+        Fills in an entry for a tool that is set up: its state and its locations.
+    .PARAMETER Entry
+        The entry, inside Update-DFMachineRecord.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][pscustomobject]$Tool)
+    # A failing check (needs-action) is Set-DFSetupCheckResult's to clear.
+    if ($Entry['state'] -ne 'needs-action') { $Entry['state'] = 'ready' }
+    $locations = Get-DFSetupLocation -Tool $Tool -Entry $Entry
+    if ($locations.Count) { $Entry['locations'] = $locations } else { $Entry.Remove('locations') }
+}
+
+function Save-DFReadyTool {
+    <#
+    .SYNOPSIS
+        Adds what is missing in the machine record for the tools of a run that are set up already, in one write.
+    .DESCRIPTION
+        Older versions set tools up without recording it, and a tool with
+        nothing to set up has no entry until now. Changes only the record.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Mark
+        Get-DFInstallRequest's Mark: why each tool is here.
+    .PARAMETER Everything
+        The run covered every tool (-Pending): also records that this DotForge's setup steps were gone through.
+    .OUTPUTS
+        System.String[]: the tools that were added or completed, or that would be with -WhatIf. Warns when the machine record can't be changed.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Run,
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [hashtable]$Mark = @{},
+        [switch]$Everything
+    )
+    $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
+    $open = @(foreach ($item in $Run.Decision.Values) {
+        if ($item.Action -ne 'Ready' -or $item.Tool -in $installing) { continue }
+        $entry = Get-DFSetupEntry -Name $item.Tool
+        $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
+        $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })
+        if (-not $entry['state'] -or -not $entry['requestedBy'] -or $missing) { $item.Tool }
+    })
+    $version = if ($Everything) { Get-DFSetupVersion }
+    if (-not $open -and (-not $version -or $version -eq (Get-DFMachineRecordState).SetupVersion)) { return }
+    if ($WhatIfPreference) { return $open | Sort-Object }
+    try {
+        Update-DFMachineRecord -SetupVersion $version {
+            param([hashtable]$Tools)
+            foreach ($name in $open) {
+                $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $name
+                Set-DFEntryReady -Entry $entry -Tool $ToolDb[$name]
+                if (-not $entry['requestedBy']) { $entry['requestedBy'] = $Mark[$name] ?? 'dependency' }
+            }
+        }
+        $open | Sort-Object
+    } catch { Write-Warning "DotForge: couldn't record the tools that are set up already ($($_.Exception.Message))." }
+}

@@ -6,7 +6,7 @@
 **Goal:** all the slow work happens once, when a tool is set up. Opening a shell only loads. A setup that fails leaves
 the tool as it was and tells you why.
 
-**Status:** agreed 2026-12-29, chunk 1 built. D31 and D32 need an answer before chunk 3.
+**Status:** agreed 2026-12-29, chunks 1 and 2 built. D31 and D32 were answered on 2026-12-30.
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
@@ -59,11 +59,11 @@ the files were the same as before the run. A run killed during television's down
 
 **You'll notice:** nothing in your shells. You run `Install-DFTool -Pending` once.
 
-- [ ] Record each tool's folders and source as it is set up
-- [ ] Have `Install-DFTool -Pending` add an entry for every tool that is already set up, or has nothing to set up (D27, D35)
-- [ ] Record which version of DotForge's setup steps this PC has, so a load can tell with one comparison (D8)
-- [ ] Add `Get-DFToolLocation`, and use it in every tool script that reads a folder variable (D20)
-- [ ] Test it with a PC set up by 0.7.0, a fresh PC, and a damaged record
+- [x] Record each tool's folders and source as it is set up
+- [x] Have `Install-DFTool -Pending` add an entry for every tool that is already set up, or has nothing to set up (D27, D35)
+- [x] Record which version of DotForge's setup steps this PC has, so a load can tell with one comparison (D8)
+- [x] Add `Get-DFToolLocation`, and use it in every tool script that reads a folder variable (D20)
+- [x] Test it with a PC set up by 0.7.0, a fresh PC, and a damaged record
 - [ ] Merge, install it on your PC, run `-Pending`, and check that all 46 loaded tools are in the record
 
 ## Chunk 3: `Sync-DFTool` and `-Redo`

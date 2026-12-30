@@ -5,8 +5,7 @@
 # (launcher\installed-v5), which DotForge has set by now. The seeds (conf.hjson,
 # verbs.hjson) are declared in Tools/broot.json and run before this. A failure
 # fails the setup, because broot would then offer to edit your profiles. To skip: SkipSetup = @('broot').
-$_configDir = if ($Env:BROOT_CONFIG_DIR) { $Env:BROOT_CONFIG_DIR } else { Expand-DFXdgPath '${XDG_CONFIG_HOME}/broot' }
-Protect-DFSetupPath -Path (Join-Path $_configDir 'launcher')
+Protect-DFSetupPath -Path (Join-Path (Get-DFToolLocation -Name broot -Key BROOT_CONFIG_DIR) 'launcher')
 $_ok = $false
 $_why = ''
 try {

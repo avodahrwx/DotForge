@@ -30,7 +30,7 @@ function Resolve-DFOhMyPoshThemeFile {
     param([string]$Native, [Parameter(Mandatory)][string]$Bundled)
     if (-not $Native) { return }
     $bundledDir = if (Test-DFIconsOn) { $Bundled } else { Join-Path $Bundled 'plain' }
-    foreach ($dir in @($Env:POSH_THEMES_PATH, $bundledDir)) {
+    foreach ($dir in @((Get-DFToolLocation -Name oh-my-posh -Key POSH_THEMES_PATH), $bundledDir)) {
         if (-not $dir) { continue }
         $file = Join-Path $dir "$Native.omp.json"
         if (Test-Path -LiteralPath $file -PathType Leaf) { return $file }
@@ -65,7 +65,7 @@ function Initialize-DFRolePrompt {
         .SYNOPSIS
             Fuzzy-picks an oh-my-posh theme with a live prompt preview and applies it to this session.
         .DESCRIPTION
-            Lists the *.omp.json themes in $Env:POSH_THEMES_PATH in fzf, previewing
+            Lists the *.omp.json themes in POSH_THEMES_PATH in fzf, previewing
             each one's rendered prompt. DotForge sets POSH_THEMES_PATH to
             $XDG_DATA_HOME\oh-my-posh\themes, so copy the themes you want to browse
             there.
@@ -91,9 +91,9 @@ function Initialize-DFRolePrompt {
         [CmdletBinding()]
         param()
 
-        $themesPath = $Env:POSH_THEMES_PATH
+        $themesPath = Get-DFToolLocation -Name oh-my-posh -Key POSH_THEMES_PATH
         if (-not $themesPath -or -not (Test-Path $themesPath)) {
-            Write-Warning 'DotForge: POSH_THEMES_PATH not set or directory not found'
+            Write-Warning 'DotForge: the folder in POSH_THEMES_PATH was not found'
             return
         }
 

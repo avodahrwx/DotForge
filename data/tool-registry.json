@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "setupVersion": "ad845298355f4348",
   "tools": {
     "bat": {
       "sha256": "2ef08bb1a9fa0b1aeeb9928bd212d83399b864f73cb83b8a06b9fb34fcd61540",

@@ -7,8 +7,7 @@
 # tried again. To update them yourself: tv update-channels.
 # To skip: SkipSetup = @('television').
 Write-Host 'DotForge: downloading television channels (once)…'
-$_configDir = if ($Env:TELEVISION_CONFIG) { $Env:TELEVISION_CONFIG } else { Expand-DFXdgPath '${XDG_CONFIG_HOME}/television' }
-Protect-DFSetupPath -Path (Join-Path $_configDir 'cable')
+Protect-DFSetupPath -Path (Join-Path (Get-DFToolLocation -Name television -Key TELEVISION_CONFIG) 'cable')
 $_ok = $false
 $_why = ''
 $_tv = (Get-Command tv -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source

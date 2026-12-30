@@ -9,7 +9,9 @@ All notable changes to DotForge are documented here.
 - **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every
   link, folder, config file and one-time change in the same plan as the packages, and asks once. Each
   package is set up before the next stage installs, so fnm's folder is in place before Node goes into it.
-  - `-Pending` finishes every installed tool that isn't fully set up.
+  - `-Pending` finishes every installed tool that isn't fully set up. It also adds the tools that are set up
+    already to DotForge's record, with their folders. Run it once after updating.
+  - The record says which tools DotForge installed, and from which source.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
     or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
     The copy that isn't used is renamed, never deleted.

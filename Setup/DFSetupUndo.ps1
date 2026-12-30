@@ -104,8 +104,10 @@ function Confirm-DFSetupInstall {
     try {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
-            $installed = (Get-DFMachineRecordEntry -Tools $Tools -Name $Name)['undo']?['installed']
-            if ($installed) { $installed['done'] = $true }
+            $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+            $installed = $entry['undo']?['installed']
+            # A recorded source means DotForge installed it: only such a program is ever offered for removal.
+            if ($installed) { $installed['done'] = $true; $entry['source'] = $installed['source'] }
         }
     } catch { Write-Warning "DotForge: couldn't record that $Name was installed ($($_.Exception.Message))." }
 }
@@ -275,20 +277,22 @@ function Complete-DFSetupUndo {
     <#
     .SYNOPSIS
         Ends a run that worked: the tool is ready, and its undo list and kept copies go.
-    .PARAMETER Name
-        The tool.
+    .PARAMETER Tool
+        The tool record.
     .OUTPUTS
         None. Throws when the machine record can't be changed.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name)
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
     Update-DFMachineRecord {
         param([hashtable]$Tools)
-        $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+        $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
+        # needs-action too: the checks run again after this.
         $entry['state'] = 'ready'
+        Set-DFEntryReady -Entry $entry -Tool $Tool
         foreach ($field in 'problem', 'undo') { $entry.Remove($field) }
     }
-    Remove-DFSetupBackup -Tool $Name
+    Remove-DFSetupBackup -Tool $Tool.name
 }
 
 function Remove-DFSetupBackup {
@@ -575,6 +579,8 @@ function Invoke-DFSetupUndo {
             param([hashtable]$Tools)
             $restored = [ordered]@{}
             foreach ($field in $undo['before'].Keys) { $restored[$field] = $undo['before'][$field] }
+            # It couldn't be uninstalled, so DotForge still is who installed it.
+            if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { $restored['source'] = $undo['installed']['source'] }
             if (-not $report.Ready) {
                 $restored['state'] = 'not-set-up'
                 $restored['problem'] = [ordered]@{ step = $Step; reason = $Reason }

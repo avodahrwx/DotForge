@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 
 $script:DFToolRegistry = $null
+$script:DFRegistrySetupVersion = ''
 
 function Get-DFToolRecordHash {
     <#
@@ -49,6 +50,26 @@ function Get-DFToolRegistry {
         Write-Verbose "DotForge: couldn't read the tool registry ($file): $($_.Exception.Message)"
         $reg = @{}
     }
-    if (-not $Path) { $script:DFToolRegistry = $reg }
+    if (-not $Path) {
+        $script:DFToolRegistry = $reg
+        $script:DFRegistrySetupVersion = if ($reg.Count) { "$($doc.PSObject.Properties['setupVersion']?.Value)" } else { '' }
+    }
     $reg
+}
+
+function Get-DFSetupVersion {
+    <#
+    .SYNOPSIS
+        One value for this DotForge's setup steps. It changes only when an update changes what setting a tool up does.
+    .DESCRIPTION
+        Made when the tool registry is built. A PC whose machine record holds
+        another value has steps to go through: Install-DFTool -Pending.
+    .OUTPUTS
+        System.String; empty when the registry can't be read.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $null = Get-DFToolRegistry
+    $script:DFRegistrySetupVersion
 }

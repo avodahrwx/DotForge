@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 9fb253f42891b75e4c97bf5023e5de59d2b3df5dd6b232d60e6ef1223390afd5
+# sources-sha256: 3ac8e985316d9cf45fc9ee3517027e59a5b16e0ec048e987da28a1a113373a2d
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1381,12 +1381,14 @@ function New-DFMachineRecordState {
         Why it can't be used.
     .PARAMETER Foreign
         The record was written on another machine.
+    .PARAMETER SetupVersion
+        The setup steps this PC went through last (Get-DFSetupVersion).
     .OUTPUTS
-        pscustomobject: Tools, File, Reason, Foreign.
+        pscustomobject: Tools, File, Reason, Foreign, SetupVersion.
     #>
     [CmdletBinding()]
-    param([AllowNull()][hashtable]$Tools, [string]$File, [string]$Reason, [switch]$Foreign)
-    [pscustomobject]@{ Tools = $Tools; File = $File; Reason = $Reason; Foreign = [bool]$Foreign }
+    param([AllowNull()][hashtable]$Tools, [string]$File, [string]$Reason, [switch]$Foreign, [string]$SetupVersion)
+    [pscustomobject]@{ Tools = $Tools; File = $File; Reason = $Reason; Foreign = [bool]$Foreign; SetupVersion = $SetupVersion }
 }
 
 function Read-DFMachineRecordFile {
@@ -1413,7 +1415,7 @@ function Read-DFMachineRecordFile {
         return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
     }
     $machine = Get-DFMachineId
-    New-DFMachineRecordState -Tools $tools -Foreign:($machine -and $data['machine'] -and $data['machine'] -ne $machine)
+    New-DFMachineRecordState -Tools $tools -Foreign:($machine -and $data['machine'] -and $data['machine'] -ne $machine) -SetupVersion "$($data['setupVersion'])"
 }
 
 function Invoke-DFMachineRecordLock {
@@ -1523,17 +1525,21 @@ function Write-DFMachineRecord {
         Writes tools.json atomically, leaving out entries that say nothing. Call it inside Invoke-DFMachineRecordLock.
     .PARAMETER Tools
         Tool name -> entry.
+    .PARAMETER SetupVersion
+        See New-DFMachineRecordState.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools, [string]$SetupVersion)
     $sorted = [ordered]@{}
     foreach ($name in @($Tools.Keys | Sort-Object)) {
         $entry = $Tools[$name]
         if (@($entry.Keys | Where-Object { $_ -notin 'artifacts', 'notes' -or @($entry[$_]).Count })) { $sorted[$name] = $entry }
     }
-    $document = [ordered]@{ schema = 1; machine = Get-DFMachineId; tools = $sorted }
+    $document = [ordered]@{ schema = 1; machine = Get-DFMachineId }
+    if ($SetupVersion) { $document['setupVersion'] = $SetupVersion }
+    $document['tools'] = $sorted
     Write-DFFileAtomic -Path (Get-DFMachineRecordPath) -Value ($document | ConvertTo-Json -Depth 12) -ErrorAction Stop
     $script:DFMachineRecordStamp = ''
 }
@@ -1544,16 +1550,18 @@ function Update-DFMachineRecord {
         Changes the machine record: reads it as it is now, runs Change on its tools and writes the result, with no other shell in between.
     .PARAMETER Change
         A scriptblock called with one argument, the hashtable of tool name -> entry, which it edits in place.
+    .PARAMETER SetupVersion
+        A new setup version; the recorded one stays when empty.
     .OUTPUTS
         None. Throws, and writes nothing, when the record can't be read.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][scriptblock]$Change)
+    param([Parameter(Mandatory, Position = 0)][scriptblock]$Change, [string]$SetupVersion)
     Invoke-DFMachineRecordLock {
         $current = Initialize-DFMachineRecord
         if ($null -eq $current.Tools) { throw "$($current.File) can't be read ($($current.Reason))" }
         $null = & $Change $current.Tools
-        Write-DFMachineRecord -Tools $current.Tools
+        Write-DFMachineRecord -Tools $current.Tools -SetupVersion $(if ($SetupVersion) { $SetupVersion } else { $current.SetupVersion })
     }
 }
 
@@ -2454,6 +2462,7 @@ function Get-DFPackageRef {
 #Requires -Version 7.2
 
 $script:DFToolRegistry = $null
+$script:DFRegistrySetupVersion = ''
 
 function Get-DFToolRecordHash {
     <#
@@ -2502,8 +2511,28 @@ function Get-DFToolRegistry {
         Write-Verbose "DotForge: couldn't read the tool registry ($file): $($_.Exception.Message)"
         $reg = @{}
     }
-    if (-not $Path) { $script:DFToolRegistry = $reg }
+    if (-not $Path) {
+        $script:DFToolRegistry = $reg
+        $script:DFRegistrySetupVersion = if ($reg.Count) { "$($doc.PSObject.Properties['setupVersion']?.Value)" } else { '' }
+    }
     $reg
+}
+
+function Get-DFSetupVersion {
+    <#
+    .SYNOPSIS
+        One value for this DotForge's setup steps. It changes only when an update changes what setting a tool up does.
+    .DESCRIPTION
+        Made when the tool registry is built. A PC whose machine record holds
+        another value has steps to go through: Install-DFTool -Pending.
+    .OUTPUTS
+        System.String; empty when the registry can't be read.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $null = Get-DFToolRegistry
+    $script:DFRegistrySetupVersion
 }
 
 # ---- Shared/Import-DFToolDb.ps1
@@ -6165,7 +6194,7 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-            foreach ($field in 'requestedBy', 'state', 'problem') { $entry.Remove($field) }
+            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'locations') { $entry.Remove($field) }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
@@ -7888,6 +7917,40 @@ function Get-DFToolDependent {
     }
     & $visit $Name @($Name)
     [string[]]$ordered.ToArray()
+}
+
+# ---- Private/Get-DFToolLocation.ps1
+#Requires -Version 7.2
+
+function Get-DFToolLocation {
+    <#
+    .SYNOPSIS
+        Where a tool keeps something, by the variable that names it (CARGO_HOME): the one way a companion or setup script finds it.
+    .DESCRIPTION
+        The variable, when it's set (by you or by DotForge); else the folder
+        the machine record says the tool was set up with; else the XDG default
+        in the tool's record. A ready tool can lack its variable: when DotForge
+        links to your existing data, it leaves the variable unset.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Key
+        One of its xdg.vars.
+    .OUTPUTS
+        System.String; nothing when the tool has no such variable.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Key)
+    $value = [Environment]::GetEnvironmentVariable($Key, 'Process')
+    if ($value) { return ConvertTo-DFPath $value }
+    $entry = (Get-DFMachineRecordState).Tools?[$Name]
+    $recorded = if ($entry -and $entry['locations']) { $entry['locations'][$Key] }
+    if ($recorded) { return $recorded['path'] }
+    # The record of the tool that runs now, else of one this session loaded.
+    $current = Get-Variable -Name DFCurrentTool -ValueOnly -ErrorAction Ignore
+    $tool = if ($current -and $current.name -eq $Name) { $current } else { $script:DFSessionToolDb[$Name] }
+    $template = if ($tool -and $tool.xdg -and $tool.xdg.vars) { $tool.xdg.vars.PSObject.Properties[$Key]?.Value }
+    if ($template) { ConvertTo-DFPath (Expand-DFXdgPath $template) }
 }
 
 # ---- Private/Get-DFToolSetupState.ps1
@@ -14219,7 +14282,8 @@ function Install-DFTool {
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
     $question = Get-DFInstallRunQuestion -Run $run
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
-        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })."
+        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending)
+        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })$(if ($recorded) { ". $($recorded.Count) of them $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
         return
     }
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
@@ -14231,6 +14295,8 @@ function Install-DFTool {
         if ($PassThru) { $untouched }
         return
     }
+
+    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending
 
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }

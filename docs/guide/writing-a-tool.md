@@ -85,6 +85,8 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 
 Non-path values (flags, theme names) belong in `env`, not `xdg.vars`.
 
+In a companion or setup script, get such a folder with `Get-DFToolLocation -Name <tool> -Key <VARIABLE>`, never from `$Env:<VARIABLE>`: DotForge leaves the variable unset when it links to a user's existing data.
+
 ### `xdg.native`
 
 Where the tool keeps its config, data or state when DotForge doesn't relocate it, so DotForge finds a user's existing data and links the XDG location to it instead of hiding it ([When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config)). One entry per relocated path, keyed by its `xdg.vars` variable, its `setup.seed` target, or (for a path a wrapper or companion sets) the target template itself:

@@ -54,12 +54,14 @@ function New-DFMachineRecordState {
         Why it can't be used.
     .PARAMETER Foreign
         The record was written on another machine.
+    .PARAMETER SetupVersion
+        The setup steps this PC went through last (Get-DFSetupVersion).
     .OUTPUTS
-        pscustomobject: Tools, File, Reason, Foreign.
+        pscustomobject: Tools, File, Reason, Foreign, SetupVersion.
     #>
     [CmdletBinding()]
-    param([AllowNull()][hashtable]$Tools, [string]$File, [string]$Reason, [switch]$Foreign)
-    [pscustomobject]@{ Tools = $Tools; File = $File; Reason = $Reason; Foreign = [bool]$Foreign }
+    param([AllowNull()][hashtable]$Tools, [string]$File, [string]$Reason, [switch]$Foreign, [string]$SetupVersion)
+    [pscustomobject]@{ Tools = $Tools; File = $File; Reason = $Reason; Foreign = [bool]$Foreign; SetupVersion = $SetupVersion }
 }
 
 function Read-DFMachineRecordFile {
@@ -86,7 +88,7 @@ function Read-DFMachineRecordFile {
         return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
     }
     $machine = Get-DFMachineId
-    New-DFMachineRecordState -Tools $tools -Foreign:($machine -and $data['machine'] -and $data['machine'] -ne $machine)
+    New-DFMachineRecordState -Tools $tools -Foreign:($machine -and $data['machine'] -and $data['machine'] -ne $machine) -SetupVersion "$($data['setupVersion'])"
 }
 
 function Invoke-DFMachineRecordLock {
@@ -196,17 +198,21 @@ function Write-DFMachineRecord {
         Writes tools.json atomically, leaving out entries that say nothing. Call it inside Invoke-DFMachineRecordLock.
     .PARAMETER Tools
         Tool name -> entry.
+    .PARAMETER SetupVersion
+        See New-DFMachineRecordState.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$Tools, [string]$SetupVersion)
     $sorted = [ordered]@{}
     foreach ($name in @($Tools.Keys | Sort-Object)) {
         $entry = $Tools[$name]
         if (@($entry.Keys | Where-Object { $_ -notin 'artifacts', 'notes' -or @($entry[$_]).Count })) { $sorted[$name] = $entry }
     }
-    $document = [ordered]@{ schema = 1; machine = Get-DFMachineId; tools = $sorted }
+    $document = [ordered]@{ schema = 1; machine = Get-DFMachineId }
+    if ($SetupVersion) { $document['setupVersion'] = $SetupVersion }
+    $document['tools'] = $sorted
     Write-DFFileAtomic -Path (Get-DFMachineRecordPath) -Value ($document | ConvertTo-Json -Depth 12) -ErrorAction Stop
     $script:DFMachineRecordStamp = ''
 }
@@ -217,16 +223,18 @@ function Update-DFMachineRecord {
         Changes the machine record: reads it as it is now, runs Change on its tools and writes the result, with no other shell in between.
     .PARAMETER Change
         A scriptblock called with one argument, the hashtable of tool name -> entry, which it edits in place.
+    .PARAMETER SetupVersion
+        A new setup version; the recorded one stays when empty.
     .OUTPUTS
         None. Throws, and writes nothing, when the record can't be read.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][scriptblock]$Change)
+    param([Parameter(Mandatory, Position = 0)][scriptblock]$Change, [string]$SetupVersion)
     Invoke-DFMachineRecordLock {
         $current = Initialize-DFMachineRecord
         if ($null -eq $current.Tools) { throw "$($current.File) can't be read ($($current.Reason))" }
         $null = & $Change $current.Tools
-        Write-DFMachineRecord -Tools $current.Tools
+        Write-DFMachineRecord -Tools $current.Tools -SetupVersion $(if ($SetupVersion) { $SetupVersion } else { $current.SetupVersion })
     }
 }
 

@@ -14,8 +14,8 @@ function Get-DFBrootArgument {
     $argv.Add('--outcmd'); $argv.Add('{file}')
     $themeFolder = Get-DFSessionThemeValue -Name 'broot'
     $skin = if ($themeFolder) { Join-Path $themeFolder 'skin.hjson' }
-    $conf = if ($Env:BROOT_CONFIG_DIR) { Join-Path $Env:BROOT_CONFIG_DIR 'conf.hjson' }
-    if ($skin -and (Test-Path -LiteralPath $skin) -and $conf -and (Test-Path -LiteralPath $conf)) {
+    $conf = Join-Path (Get-DFToolLocation -Name broot -Key BROOT_CONFIG_DIR) 'conf.hjson'
+    if ($skin -and (Test-Path -LiteralPath $skin) -and (Test-Path -LiteralPath $conf)) {
         $argv.Add('--conf'); $argv.Add("$conf;$skin")
     }
     foreach ($argument in $Extra) { $argv.Add($argument) }
@@ -27,8 +27,7 @@ function Confirm-DFBrootInstallState {
     # profiles. Setup sets it once, but the file goes with the config folder (a reset, a moved
     # BROOT_CONFIG_DIR), so it's checked here too: one Test-Path, only when br or Alt+C runs.
     param([Parameter(Mandatory)][string]$Executable)
-    $configDir = if ($Env:BROOT_CONFIG_DIR) { $Env:BROOT_CONFIG_DIR } else { Join-Path $Env:APPDATA 'dystroy' 'broot' 'config' }
-    $launcher = Join-Path $configDir 'launcher'
+    $launcher = Join-Path (Get-DFToolLocation -Name broot -Key BROOT_CONFIG_DIR) 'launcher'
     if (Get-ChildItem -LiteralPath $launcher -Filter 'installed-v*' -File -ErrorAction Ignore) { return $true }
     $ok = $false
     try { $ok = (Invoke-DFBoundedProcess -FilePath $Executable -ArgumentList '--set-install-state', 'installed' -TimeoutSeconds 30).ExitCode -eq 0 } catch { Write-Verbose "DotForge: broot: $($_.Exception.Message)" }

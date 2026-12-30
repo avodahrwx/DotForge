@@ -153,7 +153,8 @@ function Install-DFTool {
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
     $question = Get-DFInstallRunQuestion -Run $run
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
-        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })."
+        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending)
+        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })$(if ($recorded) { ". $($recorded.Count) of them $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
         return
     }
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
@@ -165,6 +166,8 @@ function Install-DFTool {
         if ($PassThru) { $untouched }
         return
     }
+
+    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending
 
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }

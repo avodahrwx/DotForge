@@ -51,7 +51,7 @@ function Invoke-DFToolSetupPlan {
         Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
-        Complete-DFSetupUndo -Name $Tool.name
+        Complete-DFSetupUndo -Tool $Tool
         $run.State = 'ready'
         $run.Step = ''
     } catch {
