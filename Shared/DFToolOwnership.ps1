@@ -95,15 +95,22 @@ function Test-DFPathHasContent {
         True for a file, or a folder with at least one file anywhere below it.
     .PARAMETER Path
         The path to check.
+    .PARAMETER Ignore
+        Names (wildcards allowed) of files directly in the folder that don't count.
     .OUTPUTS
         System.Boolean.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$Path, [AllowEmptyCollection()][string[]]$Ignore = @())
     if (Test-Path -LiteralPath $Path -PathType Leaf) { return $true }
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return $false }
-    [bool](Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction Ignore | Select-Object -First 1)
+    if (-not $Ignore) { return [bool](Get-ChildItem -LiteralPath $Path -File -Recurse -Force -ErrorAction Ignore | Select-Object -First 1) }
+    foreach ($item in Get-ChildItem -LiteralPath $Path -Force -ErrorAction Ignore) {
+        if ($item.PSIsContainer) { if (Test-DFPathHasContent -Path $item.FullName) { return $true } }
+        elseif (-not @($Ignore | Where-Object { $item.Name -like $_ })) { return $true }
+    }
+    $false
 }
 
 
@@ -169,7 +176,10 @@ function Find-DFToolConflict {
         and differs from the XDG path, else the first xdg.native path with
         content. With the XDG location empty, the action is Link: DotForge links
         it to the existing data and leaves the variable unset. With content in
-        both, the action is Conflict. A variable DotForge itself set earlier
+        both, the action is Conflict. When you already point the variable at the
+        XDG location and it holds data, there is nothing to find: the tool uses
+        that, whatever else is there. Files a record names in xdg.native's
+        ignore (made by an installer) don't count as data. A variable DotForge itself set earlier
         makes the check incomplete (Complete false): the tool can't be recorded
         as owned on that check.
     .PARAMETER Tool
@@ -198,8 +208,10 @@ function Find-DFToolConflict {
     $roots = @(foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP') { $r = Get-DFNativeRoot -Name $root; if ($r) { ConvertTo-DFPath $r } })
     $conflicts = foreach ($reloc in @(Get-DFToolRelocation -Tool $Tool)) {
         $found = @()
+        $ignore = @(${reloc}?.Native?.ignore | Where-Object { $_ })
         if ($reloc.Key -cnotmatch '^\$\{') {
             $value = [Environment]::GetEnvironmentVariable($reloc.Key, 'Process')
+            if ($value -and (ConvertTo-DFPath $value) -eq $reloc.Target -and -not $written.ContainsKey($reloc.Key) -and (Test-DFPathHasContent -Path $reloc.Target -Ignore $ignore)) { continue }
             # DotForge's own value, inherited (a desktop variable reaches every new shell): no outside choice.
             if ($value -and (ConvertTo-DFPath $value) -eq $reloc.Target) { $value = $null }
             if ($value -and $written.ContainsKey($reloc.Key) -and $written[$reloc.Key] -ceq $value) { $complete = $false; continue }
@@ -218,14 +230,14 @@ function Find-DFToolConflict {
             $found = @(foreach ($template in $reloc.Native.paths) {
                 $old = Expand-DFNativePath $template
                 if (-not $old -or $old -in $roots -or (& $inside $old $reloc.Target) -or (& $inside $reloc.Target $old)) { continue }
-                if (Test-DFPathHasContent -Path $old) { $old }
+                if (Test-DFPathHasContent -Path $old -Ignore $ignore) { $old }
             })
         }
         if (-not $found) { continue }
         # A link already at the XDG location: to the existing data, DotForge's own (link again,
         # idempotently); anywhere else, the user's, which DotForge never replaces.
         $current = Get-DFToolLinkTarget -Path $reloc.Target
-        $hasContent = if ($current) { $current -ne $found[0] } else { Test-DFPathHasContent -Path $reloc.Target }
+        $hasContent = if ($current) { $current -ne $found[0] } else { Test-DFPathHasContent -Path $reloc.Target -Ignore $ignore }
         [pscustomobject]@{
             Tool = $Tool.name; Key = $reloc.Key; OldPaths = [string[]]$found; Existing = $found[0]; Target = $reloc.Target
             TargetHasContent = $hasContent; Guide = $reloc.Native?.guide

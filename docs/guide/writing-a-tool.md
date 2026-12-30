@@ -109,7 +109,8 @@ The object form `{ "paths": [...], "guide": "..." }` adds a guide: what to do be
 2. Use `[]` when the tool's own default already is the XDG location.
 3. Order matters: the first path with content is the one DotForge links to.
 4. When a `settings` field can point the tool somewhere else (fastfetch's `configPath`), add `"setting": "configPath"` to the object form: that value, when set, is the target.
-5. Caches need no entry. `tests/ToolNative.Coverage.Tests.ps1` fails when a relocated config, data or state path has none.
+5. When an installer leaves files in a default location, name them: `"ignore": ["common.conf", "*.lock"]` in the object form. A folder with only those files counts as empty. File names only, and never a file that can hold something the user would miss.
+6. Caches need no entry. `tests/ToolNative.Coverage.Tests.ps1` fails when a relocated config, data or state path has none.
 
 ### `xdg.folderCheck`
 

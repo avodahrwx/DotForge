@@ -20,7 +20,7 @@
       "GNUPGHOME": "${XDG_CONFIG_HOME}/gnupg"
     },
     "native": {
-      "GNUPGHOME": ["${APPDATA}/gnupg"]
+      "GNUPGHOME": { "paths": ["${APPDATA}/gnupg"], "ignore": ["common.conf", "*.lock"] }
     },
     "dirs": [
       "${XDG_CONFIG_HOME}/gnupg"

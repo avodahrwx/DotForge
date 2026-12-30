@@ -61,6 +61,42 @@ Describe 'Config ownership detection' {
         New-Item -ItemType File -Force (Join-Path $Env:XDG_CONFIG_HOME 't' 'config') | Out-Null
         @((Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts).Count | Should -Be 1
     }
+    Context 'when you already point the variable at the XDG folder' {
+        BeforeEach {
+            New-Item -ItemType File -Force (Join-Path $script:FakeApp 't' 'config') | Out-Null
+            $script:Target = Join-Path $Env:XDG_CONFIG_HOME 't'
+            [Environment]::SetEnvironmentVariable('T_CONF', $script:Target, 'Process')
+        }
+        It 'uses the data there, and leaves the other folder alone without a question' {
+            New-Item -ItemType File -Force (Join-Path $script:Target 'config') | Out-Null
+            $result = Find-DFToolConflict -Tool $script:Tool -Ownership @{}
+            $result.Conflicts | Should -BeNullOrEmpty
+            $result.Complete | Should -BeTrue
+        }
+        It 'still finds the other data when the XDG folder has none' {
+            @((Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts).Action | Should -Be 'Link'
+        }
+        It 'still asks when it was DotForge that set the variable' {
+            New-Item -ItemType File -Force (Join-Path $script:Target 'config') | Out-Null
+            @((Find-DFToolConflict -Tool $script:Tool -Ownership @{} -Written @{ T_CONF = $script:Target }).Conflicts).Action | Should -Be 'Conflict'
+        }
+    }
+    Context 'files an installer made' {
+        BeforeEach {
+            $script:Tool.xdg.native.T_CONF.ignore = [string[]]@('common.conf', '*.lock')
+            $script:App = Join-Path $script:FakeApp 't'
+            foreach ($name in 'common.conf', 'a.lock') { New-Item -ItemType File -Force (Join-Path $script:App $name) | Out-Null }
+        }
+        It 'counts a folder with only those as empty' { (Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts | Should -BeNullOrEmpty }
+        It 'finds any other file, and one of those names deeper down' -ForEach @('key', 'sub/common.conf') {
+            New-Item -ItemType File -Force (Join-Path $script:App $_) | Out-Null
+            @((Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts).Count | Should -Be 1
+        }
+        It 'links when the XDG folder holds only those' {
+            foreach ($path in "$script:App/key", "$Env:XDG_CONFIG_HOME/t/common.conf") { New-Item -ItemType File -Force $path | Out-Null }
+            @((Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts).Action | Should -Be 'Link'
+        }
+    }
     It 'skips an old path that is the target or inside it' {
         $tool = ConvertTo-DFToolRecord ([pscustomobject]@{ name = 't'; executable = 't.exe'; xdg = [pscustomobject]@{
             method = 'env'; vars = [pscustomobject]@{ T_CONF = '${XDG_CONFIG_HOME}/t' }

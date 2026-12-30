@@ -310,6 +310,8 @@ Disk WD10EZEX      HDD · no bad sectors · 29°C · 84,115 h
 
 ## When DotForge finds your existing config
 
+If you already set a tool's variable to its XDG folder and there is data in it, nothing below applies: the tool keeps using that folder, and DotForge leaves any other one alone.
+
 Why: you already use a tool, and its config or data is in the tool's own default place (or wherever a variable you or a package manager set points). DotForge points tools at XDG folders (bat's config at `$XDG_CONFIG_HOME\bat\bat.conf`, zoxide's database under `$XDG_DATA_HOME`), so taking over would hide what you have.
 
 DotForge never moves or hides it:

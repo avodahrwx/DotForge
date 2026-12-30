@@ -261,7 +261,7 @@ function ConvertTo-DFBannerField {
 function ConvertTo-DFNativeMap {
     <#
     .SYNOPSIS
-        Normalizes xdg.native: each key's old locations as { paths, guide, setting }.
+        Normalizes xdg.native: each key's old locations as { paths, guide, setting, ignore }.
     .PARAMETER RawNative
         See the synopsis.
     #>
@@ -275,8 +275,9 @@ function ConvertTo-DFNativeMap {
                 paths = [string[]]@(Get-DFToolRecordProperty $p.Value 'paths' @())
                 guide = Get-DFToolRecordProperty $p.Value 'guide' $null
                 setting = Get-DFToolRecordProperty $p.Value 'setting' $null
+                ignore = [string[]]@(Get-DFToolRecordProperty $p.Value 'ignore' @())
             }
-        } else { [pscustomobject]@{ paths = [string[]]@($p.Value); guide = $null; setting = $null } }
+        } else { [pscustomobject]@{ paths = [string[]]@($p.Value); guide = $null; setting = $null; ignore = [string[]]@() } }
     }
     [pscustomobject]$map
 }

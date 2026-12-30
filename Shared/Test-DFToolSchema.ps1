@@ -529,6 +529,7 @@ function Get-DFNativeSchemaError ([PSCustomObject]$Tool) {
                 if ($entry.PSObject.Properties[$retired]) { "xdg.native.$($p.Name).$retired was retired: DotForge links existing data instead of moving it" }
             }
             if (@(Get-DFSchemaProperty $entry 'paths' | Where-Object { $_ -isnot [string] })) { "xdg.native.$($p.Name).paths must be strings" }
+            if (@(Get-DFSchemaProperty $entry 'ignore' | Where-Object { $null -ne $_ -and ($_ -isnot [string] -or $_ -match '[\\/]') })) { "xdg.native.$($p.Name).ignore must be file names, without a folder" }
             $setting = Get-DFSchemaProperty $entry 'setting'
             if ($null -ne $setting -and $setting -isnot [string]) { "xdg.native.$($p.Name).setting must name a settings field" }
         } elseif (@($entry | Where-Object { $_ -isnot [string] })) { "xdg.native.$($p.Name) must be a list of paths or an object" }

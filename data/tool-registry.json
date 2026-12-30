@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "abfc4652a0c3a8a8",
+  "setupVersion": "2b1b7ce5318afaa2",
   "tools": {
     "bat": {
       "sha256": "2ef08bb1a9fa0b1aeeb9928bd212d83399b864f73cb83b8a06b9fb34fcd61540",
@@ -36,7 +36,8 @@
                 "${HOME}/Library/Application Support/bat/config"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -123,7 +124,8 @@
                 "${APPDATA}/Bitwarden CLI"
               ],
               "guide": "that folder holds your vault data: to keep the XDG copy instead, log in again with bw login once DotForge points bw there.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -183,7 +185,8 @@
                 "${APPDATA}/bottom/bottom.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -308,17 +311,20 @@
                 "${APPDATA}/dystroy/broot/config"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/broot/conf.hjson": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/broot/verbs.hjson": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -516,14 +522,16 @@
                 "${HOME}/.bun"
               ],
               "guide": "bun's old home holds its global packages (install\\global) and their commands (bin): reinstall them with bun add -g, then delete ~/.bun. If bun itself was installed there, keep it on PATH or reinstall bun with scoop or winget.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "BUN_INSTALL_CACHE_DIR": {
               "paths": [
                 "${HOME}/.bun/install/cache"
               ],
               "guide": "it's only bun's download cache; delete it to free the space.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -991,14 +999,16 @@
                 "${HOME}/.claude"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/claude/.claude.json": {
               "paths": [
                 "${HOME}/.claude.json"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -1127,7 +1137,8 @@
             "CURL_HOME": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -1356,7 +1367,8 @@
                 "${HOME}/.docker"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -1791,7 +1803,8 @@
                 "${HOME}/Library/Preferences/fastfetch/config.jsonc"
               ],
               "guide": null,
-              "setting": "configPath"
+              "setting": "configPath",
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -1987,7 +2000,8 @@
                 "${HOME}/Library/Application Support/fnm"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -2181,7 +2195,8 @@
             "${XDG_CONFIG_HOME}/fzf/fzfrc": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -2327,7 +2342,8 @@
                 "${HOME}/.gdu.yaml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -2558,7 +2574,8 @@
                 "${APPDATA}/glances/glances.conf"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -2648,7 +2665,8 @@
             "GLOW_CONFIG_HOME": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/glow/glow.yml": {
               "paths": [
@@ -2657,7 +2675,8 @@
                 "${HOME}/Library/Preferences/glow/glow.yml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -2742,7 +2761,7 @@
       }
     },
     "gnupg": {
-      "sha256": "9b499e2b84c56b594c0679262d18f4c8cf3068943cd5a1bfefba40170becc752",
+      "sha256": "efd4147c3115430f3a4c2c49b19982f9e6baa151006499c5370f2de7b2d1de68",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -2780,7 +2799,11 @@
                 "${APPDATA}/gnupg"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": [
+                "common.conf",
+                "*.lock"
+              ]
             }
           },
           "folderCheck": {
@@ -3080,7 +3103,8 @@
                 "${HOME}/.inshellisenserc"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3236,28 +3260,32 @@
             "KOMOREBI_CONFIG_HOME": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/komorebi/komorebi.json": {
               "paths": [
                 "${HOME}/komorebi.json"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/komorebi/applications.json": {
               "paths": [
                 "${HOME}/applications.json"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/komorebi/komorebi.bar.json": {
               "paths": [
                 "${HOME}/komorebi.bar.json"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3329,7 +3357,8 @@
                 "${HOME}/Library/Application Support/lazygit/config.yml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3404,7 +3433,8 @@
                 "${HOME}/_lesshst"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "LESSKEYIN": {
               "paths": [
@@ -3414,12 +3444,14 @@
                 "${HOME}/_lesskey"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/less/lesskey": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3522,7 +3554,8 @@
                 "${HOME}/.config/lsd/config.yaml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3751,7 +3784,8 @@
             "MDV_CONFIG_PATH": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3858,7 +3892,8 @@
                 "${HOME}/Library/Application Support/micro"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -3933,7 +3968,8 @@
             "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -4334,21 +4370,24 @@
                 "${HOME}/.npmrc"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "NODE_REPL_HISTORY": {
               "paths": [
                 "${HOME}/.node_repl_history"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "NPM_CONFIG_CACHE": {
               "paths": [
                 "${LOCALAPPDATA}/npm-cache"
               ],
               "guide": "it's only npm's download cache; delete it to free the space.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -4536,7 +4575,8 @@
                 "${LOCALAPPDATA}/Programs/oh-my-posh/themes"
               ],
               "guide": "That folder holds the themes oh-my-posh installed, and your prompt config may name it: copy the themes you use to $XDG_DATA_HOME/oh-my-posh/themes and point your config there.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -4723,7 +4763,8 @@
                 "${HOME}/.peco/config.json"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -4817,14 +4858,16 @@
                 "${HOME}/pip/pip.ini"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "PIP_CACHE_DIR": {
               "paths": [
                 "${LOCALAPPDATA}/pip/cache"
               ],
               "guide": "it's only pip's download cache; delete it to free the space.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -4935,7 +4978,8 @@
                 "${HOME}/pipx"
               ],
               "guide": "pipx's old home holds the environments of the apps it installed: run pipx list with PIPX_HOME pointing there, reinstall them, then delete it.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5042,7 +5086,8 @@
                 "${LOCALAPPDATA}/pnpm"
               ],
               "guide": "pnpm's old home holds its global commands and store: reinstall your global packages with pnpm add -g, then delete it. pnpm reads XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_STATE_HOME itself for the rest.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5202,7 +5247,8 @@
                 "${APPDATA}/procs/config.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5500,7 +5546,8 @@
                 "${XDG_DATA_HOME}/powershell/PSReadLine/ConsoleHost_history.txt"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5823,7 +5870,8 @@
                 "${HOME}/.python_history"
               ],
               "guide": "that's your Python REPL history; to keep it, copy it to $XDG_STATE_HOME\\python\\history, then delete it.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5904,12 +5952,14 @@
             "RIPGREP_CONFIG_PATH": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/ripgrep/ripgreprc": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -5995,14 +6045,16 @@
                 "${HOME}/.rustup"
               ],
               "guide": "rustup keeps absolute paths inside ~/.rustup and ~/.cargo; follow https://rust-lang.github.io/rustup/installation/index.html to move them.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "CARGO_HOME": {
               "paths": [
                 "${HOME}/.cargo"
               ],
               "guide": "rustup keeps absolute paths inside ~/.rustup and ~/.cargo; follow https://rust-lang.github.io/rustup/installation/index.html to move them.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -6450,7 +6502,8 @@
                 "${HOME}/.config/starship.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -6551,7 +6604,8 @@
             "TEALDEER_CONFIG_DIR": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/tealdeer/config.toml": {
               "paths": [
@@ -6559,7 +6613,8 @@
                 "${HOME}/Library/Application Support/tealdeer/config.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -6664,34 +6719,40 @@
             "TELEVISION_CONFIG": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/television/config.toml": {
               "paths": [
                 "${LOCALAPPDATA}/television/config/config.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-mocha.toml": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-macchiato.toml": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-frappe.toml": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-latte.toml": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -6870,7 +6931,8 @@
             "TLRC_CONFIG": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/tlrc/config.toml": {
               "paths": [
@@ -6878,7 +6940,8 @@
                 "${HOME}/Library/Application Support/tlrc/config.toml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -6997,14 +7060,16 @@
                 "${APPDATA}/uv/tools"
               ],
               "guide": "uv's old tools folder holds the environments of the tools it installed, which don't work once moved: run uv tool list with UV_TOOL_DIR pointing there, install each again with uv tool install, then delete it.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "UV_PYTHON_INSTALL_DIR": {
               "paths": [
                 "${APPDATA}/uv/python"
               ],
               "guide": "uv's old Python folder holds the Pythons it installed: install the versions you use again with uv python install, then delete it.",
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -7198,7 +7263,8 @@
                 "${APPDATA}/vivid/filetypes.yml"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -7278,12 +7344,14 @@
                 "${HOME}/.wgetrc"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             },
             "${XDG_CONFIG_HOME}/wget/wgetrc": {
               "paths": [],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null
@@ -7471,7 +7539,8 @@
                 "${HOME}/Library/Application Support/zoxide"
               ],
               "guide": null,
-              "setting": null
+              "setting": null,
+              "ignore": []
             }
           },
           "folderCheck": null

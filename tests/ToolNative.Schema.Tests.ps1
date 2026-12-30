@@ -30,6 +30,13 @@ Describe 'xdg.native' {
         $raw = [pscustomobject]@{ T_CONF = [pscustomobject]@{ paths = @('${HOME}/.t'); setting = 3 } }
         (Test-DFToolSchema (New-NativeRecord $raw)).Errors | Should -Match 'setting'
     }
+    It 'keeps the files to ignore, and rejects one with a folder in it' {
+        $raw = [pscustomobject]@{ T_CONF = [pscustomobject]@{ paths = @('${HOME}/.t'); ignore = @('a.conf', '*.lock') } }
+        (ConvertTo-DFToolRecord (New-NativeRecord $raw)).xdg.native.T_CONF.ignore | Should -Be 'a.conf', '*.lock'
+        (Test-DFToolSchema (New-NativeRecord $raw)).Errors | Should -BeNullOrEmpty
+        $raw.T_CONF.ignore = @('sub/a.conf')
+        (Test-DFToolSchema (New-NativeRecord $raw)).Errors | Should -Match 'ignore must be file names'
+    }
     It 'is null when absent' {
         (ConvertTo-DFToolRecord (New-NativeRecord $null)).xdg.native | Should -BeNullOrEmpty
     }
