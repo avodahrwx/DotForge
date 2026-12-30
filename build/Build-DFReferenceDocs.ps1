@@ -42,6 +42,7 @@ $sectionByFile = [ordered]@{
     'Start-DFSession'            = 'Core'
     'Get-DFToolStatus'           = 'Core'
     'Install-DFTool'             = 'Core'
+    'Sync-DFTool'                = 'Core'
     'Update-DFTool'              = 'Core'
     'Update-DFModule'            = 'Core'
     'Remove-DFTool'              = 'Core'

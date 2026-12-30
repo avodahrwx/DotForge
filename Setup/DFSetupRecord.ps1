@@ -68,7 +68,7 @@ function Save-DFReadyTool {
     .PARAMETER Mark
         Get-DFInstallRequest's Mark: why each tool is here.
     .PARAMETER Everything
-        The run covered every tool (-Pending): also records that this DotForge's setup steps were gone through.
+        The run covered every tool (-Pending, Sync-DFTool): also records that this DotForge's setup steps were gone through.
     .OUTPUTS
         System.String[]: the tools that were added or completed, or that would be with -WhatIf. Warns when the machine record can't be changed.
     #>
@@ -86,7 +86,7 @@ function Save-DFReadyTool {
         $entry = Get-DFSetupEntry -Name $item.Tool
         $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
         $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })
-        if (-not $entry['state'] -or -not $entry['requestedBy'] -or $missing) { $item.Tool }
+        if (-not $entry['state'] -or -not $entry['requestedBy'] -or $missing -or ($Mark[$item.Tool] -eq 'config' -and $entry['requestedBy'] -ne 'config')) { $item.Tool }
     })
     $version = if ($Everything) { Get-DFSetupVersion }
     if (-not $open -and (-not $version -or $version -eq (Get-DFMachineRecordState).SetupVersion)) { return }
@@ -97,7 +97,7 @@ function Save-DFReadyTool {
             foreach ($name in $open) {
                 $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $name
                 Set-DFEntryReady -Entry $entry -Tool $ToolDb[$name]
-                if (-not $entry['requestedBy']) { $entry['requestedBy'] = $Mark[$name] ?? 'dependency' }
+                if (-not $entry['requestedBy'] -or $Mark[$name] -eq 'config') { $entry['requestedBy'] = $Mark[$name] ?? 'dependency' }
             }
         }
         $open | Sort-Object

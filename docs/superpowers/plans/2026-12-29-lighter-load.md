@@ -6,7 +6,7 @@
 **Goal:** all the slow work happens once, when a tool is set up. Opening a shell only loads. A setup that fails leaves
 the tool as it was and tells you why.
 
-**Status:** agreed 2026-12-29, chunks 1 and 2 built. D31 and D32 were answered on 2026-12-30.
+**Status:** agreed 2026-12-29, chunks 1 to 3 built. D31 and D32 were answered on 2026-12-30.
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
@@ -64,16 +64,16 @@ the files were the same as before the run. A run killed during television's down
 - [x] Record which version of DotForge's setup steps this PC has, so a load can tell with one comparison (D8)
 - [x] Add `Get-DFToolLocation`, and use it in every tool script that reads a folder variable (D20)
 - [x] Test it with a PC set up by 0.7.0, a fresh PC, and a damaged record
-- [ ] Merge, install it on your PC, run `-Pending`, and check that all 46 loaded tools are in the record
+- [x] Merge, install it on your PC, run `-Pending`, and check that all 46 loaded tools are in the record
 
 ## Chunk 3: `Sync-DFTool` and `-Redo`
 
 **You'll notice:** one command makes the PC match your config, and one option repeats a setup step.
 
-- [ ] Add `Sync-DFTool`: one plan, one question. With no one to ask, it only adds (D28, D32)
-- [ ] Add `Install-DFTool <tool> -Redo` (D31)
-- [ ] Test that nothing DotForge didn't install is ever uninstalled
-- [ ] Try `Sync-DFTool -WhatIf` on your PC, then merge
+- [x] Add `Sync-DFTool`: one plan, one question. With no one to ask, it only adds (D28, D32)
+- [x] Add `Install-DFTool <tool> -Redo` (D31)
+- [x] Test that nothing DotForge didn't install is ever uninstalled
+- [x] Try `Sync-DFTool -WhatIf` on your PC, then merge
 
 ## Chunk 4: the lighter load
 

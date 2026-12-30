@@ -20,6 +20,8 @@ function Get-DFToolSetupPlan {
         The answer for existing data: Follow (use it where it is) or KeepXdg
         (keep the XDG copy, where both places hold data). Ignored when there is
         no undecided existing data.
+    .PARAMETER Redo
+        Plan finished steps again where what they made is gone, and the setup script.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
@@ -27,25 +29,27 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); Unrecorded (the machine record needs an entry even if
         nothing else changes); Notes (what of yours is kept); Problem (why it
-        can't be set up); Done.
+        can't be set up); Done; Redo.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [ValidateSet('', 'Follow', 'KeepXdg')][string]$Choice = '',
+        [switch]$Redo,
         [string]$ToolsPath
     )
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@()
-        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false
+        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false; Redo = [bool]$Redo
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
     $entry = if ($tools.ContainsKey($Tool.name)) { $tools[$Tool.name] } else { @{} }
     $plan.Problem = "$(Get-DFSetupUndoProblem -Entry $entry)"
     if ($plan.Problem) { return $plan }
+    if ($Redo) { $entry = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -ToolsPath $ToolsPath }
 
     $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
     $plan.Question = [object[]]@($place.Question)

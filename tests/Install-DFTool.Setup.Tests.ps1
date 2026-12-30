@@ -202,6 +202,56 @@ Describe 'Install-DFTool sets tools up' {
         }
     }
 
+    Context '-Redo' {
+        BeforeEach { $null = Install-Test @{ Name = 'runa' } }
+        It 'brings back a default config file you deleted, which a plain run leaves gone' {
+            Remove-Item "$script:Xdg/a.conf"
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Ready'
+            Test-Path "$script:Xdg/a.conf" | Should -BeFalse
+            (Install-Test @{ Name = 'runa'; Redo = $true }).Result | Should -Be 'SetUp'
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'seeded'
+            @((Get-TestEntry)['artifacts'] | Where-Object { $_['type'] -eq 'seed' }).Count | Should -Be 1
+        }
+        It 'never overwrites a file that is there, and has nothing to do then' {
+            Set-Content "$script:Xdg/a.conf" 'mine'
+            (Install-Test @{ Name = 'runa'; Redo = $true }).Result | Should -Be 'Ready'
+            Get-Content "$script:Xdg/a.conf" | Should -Be 'mine'
+        }
+        It 'runs the setup script again' {
+            $script:Marker = Join-Path $TestDrive 'ran.txt'
+            Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Add-Content '$script:Marker' 'x'; Complete-DFToolSetup -Name runa"
+            $null = Install-Test @{ Name = 'runa'; Redo = $true }
+            $null = Install-Test @{ Name = 'runa' }
+            @(Get-Content $script:Marker).Count | Should -Be 1
+            $null = Install-Test @{ Name = 'runa'; Redo = $true }
+            @(Get-Content $script:Marker).Count | Should -Be 2
+            (Get-TestEntry)['setupAt'] | Should -Not -BeNullOrEmpty
+        }
+        It 'a script that fails the second time leaves the tool ready, as it was' {
+            Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "throw 'no luck'"
+            Remove-Item "$script:Xdg/a.conf"
+            $before = Get-TestEntry | ConvertTo-Json -Depth 9
+            (Install-Test @{ Name = 'runa'; Redo = $true }).Result | Should -Be 'NotSetUp'
+            Get-TestEntry | ConvertTo-Json -Depth 9 | Should -Be $before
+            Test-Path "$script:Xdg/a.conf" | Should -BeFalse
+        }
+        It 'makes a link that is gone again' {
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools.Remove('runa') }
+            Remove-Item $script:Xdg -Recurse
+            New-TestFile "$script:Old/cfg"
+            $null = Install-Test @{ Name = 'runa'; Existing = 'Follow' }
+            Remove-DFToolLink $script:Xdg
+            (Install-Test @{ Name = 'runa'; Redo = $true }).Result | Should -Be 'SetUp'
+            Get-DFToolLinkTarget $script:Xdg | Should -Be $script:Old
+            Get-Content "$script:Old/cfg" | Should -Be 'data'
+        }
+        It '-WhatIf shows it and changes nothing' {
+            Remove-Item "$script:Xdg/a.conf"
+            Install-DFTool runa -Redo -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'a\.conf'
+            Test-Path "$script:Xdg/a.conf" | Should -BeFalse
+        }
+    }
+
     Context 'what it records for later loads' {
         It 'the source, only when DotForge installed the tool, and the folders' {
             $script:Installed = @('scoop.exe', 'plain.exe')

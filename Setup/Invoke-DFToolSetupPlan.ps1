@@ -47,6 +47,7 @@ function Invoke-DFToolSetupPlan {
     $wasReady = Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $Tool.name)
     try {
         Start-DFSetupUndo -Tool $Tool
+        if ($Plan.Redo) { Reset-DFSetupEntry -Tool $Tool -ToolsPath $ToolsPath }
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
         Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath

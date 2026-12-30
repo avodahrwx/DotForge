@@ -37,6 +37,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Set-DFDesktopEnv](#set-dfdesktopenv) |  | Writes the desktop variables your tools suggest to the Windows user environment, so programs started outside pwsh see them. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
+| [Sync-DFTool](#sync-dftool) |  | Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it. |
 | [Update-DFModule](#update-dfmodule) |  | Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files. |
 | [Update-DFTool](#update-dftool) |  | Shows which of your tools have updates, and updates them through the manager each came from. |
 
@@ -618,7 +619,7 @@ Install-DFTool -Missing [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatI
 
 Install-DFTool -Pending [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 
-Install-DFTool [-Name] <string[]> [-Via <string>] [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Install-DFTool [-Name] <string[]> [-Via <string>] [-Existing <string>] [-Redo] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, its one-time setup runs, and the variables and Path folder desktop apps need are written to the Windows user environment (unless DesktopConfig is $false in your config). A tool that is installed already is only set up, and one that is set up is left as it is.
@@ -654,6 +655,7 @@ Afterwards, the tools are activated in this session. A tool you named that isn't
 | `-Name` | string[] |  | yes |  | Tools (and +groups) to install and set up. |
 | `-Via` | string |  |  |  | Install the named tools from this source, for this call only. |
 | `-Existing` | string |  |  |  | What to do with the named tools' existing data: Follow, KeepXdg or Skip. It wins over ExistingData, and is recorded. Allowed: Follow, KeepXdg, Skip. |
+| `-Redo` | switch |  |  |  | Set the named tools up again where something is missing: links, folders, config files and desktop settings that are gone are made again, and the setup script runs once more. A file or variable that is there is never overwritten: to get a default config file back, rename yours first. |
 | `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice. |
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
@@ -1332,6 +1334,57 @@ Start-DFSession -Config $DFConfig
 ```
 
 Keeps the configuration in a variable of your own. DotForge doesn't read the variable itself, only what you pass.
+
+**See also:** [getting-started](guide/getting-started.md)
+
+### Sync-DFTool
+
+Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it.
+
+```text
+Sync-DFTool [[-ToolsPath] <string>] [-UseDefaults] [-PassThru] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+Shows one plan and asks once. The plan has:
+
+```text
+  - Every tool in Tools, and what it requires, that isn't installed or
+    isn't fully set up, as Install-DFTool would do it.
+  - Every tool that was in Tools and that you deleted from it. DotForge
+    offers to uninstall one only if DotForge installed it. Any other
+    stays installed, and new shells stop loading it. A tool that one
+    you keep needs is kept.
+```
+
+A tool you installed by name (Install-DFTool &lt;name&gt;) is never offered for removal, and neither is one in ExcludeTools that is still in Tools.
+
+With no one to ask, and with -UseDefaults, it only adds. When your config file can't be read, it does nothing. When Tools is empty or names something DotForge doesn't know, it removes nothing.
+
+If your session's settings came from the config file, the file is read again first, so an edit counts without opening a new shell.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice, and remove nothing. |
+| `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
+| `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
+
+**Outputs:** None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed, NotLoaded and Refused.
+
+**Example 1**
+
+```powershell
+Sync-DFTool -WhatIf
+```
+
+Shows what differs between your config and this PC. Changes nothing.
+
+**Example 2**
+
+```powershell
+Sync-DFTool
+```
+
+After you edited Tools: shows the plan, asks once, then installs, sets up and removes.
 
 **See also:** [getting-started](guide/getting-started.md)
 

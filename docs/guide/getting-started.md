@@ -187,6 +187,16 @@ Install-DFTool -Pending -WhatIf
 Install-DFTool -Pending
 ```
 
+A finished step isn't repeated, even if you deleted what it made. To get it back, ask for it:
+
+<!-- system -->
+
+```powershell
+Install-DFTool -Name fastfetch -Redo
+```
+
+It makes missing links, folders, config files and desktop settings again, and runs the tool's setup script once more. It never overwrites a file or variable that is there: to get a default config file back, rename yours first.
+
 A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and a program this run had just installed is uninstalled again. You're told what failed, why, and how to fix it, with the details in `$XDG_STATE_HOME\dotforge\logs`. A file you changed in the meantime is kept, and the message says so. If a run is cut off, by a closed window or a power cut, the next `Install-DFTool` undoes it before it starts.
 
 A tool whose setup failed isn't loaded. Fix the cause and run `Install-DFTool <tool>` again.
@@ -230,6 +240,17 @@ To remove a package, run the following command:
 ```powershell
 Remove-DFTool -Name glow
 ```
+
+To change several tools at once, edit `Tools` in your config, then make this PC match it:
+
+<!-- system -->
+
+```powershell
+Sync-DFTool -WhatIf
+Sync-DFTool
+```
+
+`Sync-DFTool` installs and sets up what `Tools` asks for, and offers to remove the tools you deleted from it. It shows one plan and asks once. Only a tool DotForge installed is uninstalled; any other stays installed, and new shells stop loading it. A tool you installed by name is left alone. With no one to ask it only adds.
 
 `Remove-DFTool` removes only the package. If another active tool depends on it, DotForge refuses and names the dependents, unless you name them too (`Remove-DFTool fzf, PSFzf`): then they are removed first. Use `-Force` to remove the requested tool anyway. Use `-IncludeDependents` to remove dependents first; DotForge shows the order and asks once for the whole removal.
 

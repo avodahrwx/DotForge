@@ -10,9 +10,11 @@ function Get-DFInstallRequest {
         -Pending takes the installed tools in Tools, those they require, those
         you installed by name and those whose setup failed or that need action. It leaves alone
         excluded tools and skipped ones, unless Skip came from your config and
-        your config now says something else.
+        your config now says something else. -Sync adds the tools in Tools, and
+        what they require, that aren't installed, and leaves out the ones
+        deleted from it.
     .PARAMETER Mode
-        Missing, Name or Pending.
+        Missing, Name, Pending or Sync.
     .PARAMETER Name
         The names given.
     .PARAMETER ToolDb
@@ -24,11 +26,11 @@ function Get-DFInstallRequest {
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
-        pscustomobject: Names; Mark (name -> config, manual or dependency).
+        pscustomobject: Names; Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it).
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Missing', 'Name', 'Pending')][string]$Mode,
+        [Parameter(Mandatory)][ValidateSet('Missing', 'Name', 'Pending', 'Sync')][string]$Mode,
         [AllowEmptyCollection()][string[]]$Name = @(),
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
@@ -38,15 +40,17 @@ function Get-DFInstallRequest {
     $groups = Get-DFGroupDb
     $known = @($ToolDb.Keys)
     $config = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb $groups -KnownTools $known 3>$null | ForEach-Object { $_.Name })
+    $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Config $config -ToolDb $ToolDb })
     $names = switch ($Mode) {
         'Missing' { @(Get-DFToolStatus -Missing 3>$null | ForEach-Object { $_.Name }) }
         'Name' { @(Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' | ForEach-Object { $_.Name }) }
         'Pending' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath) }
+        'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }
     }
     $names = @($names | Where-Object { $ToolDb.ContainsKey($_) } | Select-Object -Unique)
     $mark = @{}
     foreach ($tool in $names) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($Mode -eq 'Name') { 'manual' } else { 'dependency' } }
-    [pscustomobject]@{ Names = [string[]]$names; Mark = $mark }
+    [pscustomobject]@{ Names = [string[]]$names; Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped }
 }
 
 function Get-DFPendingCandidate {
@@ -63,6 +67,10 @@ function Get-DFPendingCandidate {
         See Get-DFInstallRequest.
     .PARAMETER ToolsPath
         See Get-DFInstallRequest.
+    .PARAMETER Without
+        Recorded tools to leave out.
+    .PARAMETER IncludeMissing
+        Also the tools in Tools, and what the others require, that aren't installed.
     .OUTPUTS
         System.String[].
     #>
@@ -73,7 +81,9 @@ function Get-DFPendingCandidate {
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
         [hashtable]$Setting = @{},
-        [string]$ToolsPath
+        [string]$ToolsPath,
+        [AllowEmptyCollection()][string[]]$Without = @(),
+        [switch]$IncludeMissing
     )
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
@@ -81,7 +91,9 @@ function Get-DFPendingCandidate {
     $records = [System.Collections.Generic.List[object]]::new()
     $wanted = @{}
     foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
-        if ($tool -in $excluded -or -not $ToolDb.ContainsKey($tool)) { continue }
+        if ($tool -in $excluded -or $tool -in $Without -or -not $ToolDb.ContainsKey($tool)) { continue }
+        # Your config doesn't ask for it, and you uninstalled it: it isn't brought back.
+        if ($IncludeMissing -and $tool -notin $Config -and -not (& $IsAvailable $ToolDb[$tool])) { continue }
         $records.Add($ToolDb[$tool])
         $wanted[$tool] = $ToolDb[$tool]
     }
@@ -94,7 +106,7 @@ function Get-DFPendingCandidate {
             $intent = $Setting[$record.name] ?? $Setting['*'] ?? 'Ask'
             if ($entry['chosenBy'] -ne 'config' -or $intent -eq 'Skip') { continue }
         }
-        if (& $IsAvailable $record) { $record.name }
+        if ($IncludeMissing -or (& $IsAvailable $record)) { $record.name }
     }
 }
 
@@ -106,14 +118,16 @@ function Get-DFSetupDecision {
         The tool record.
     .PARAMETER Answer
         Resolve-DFSetupChoice's Existing, Setting, Interactive and UseDefaults.
+    .PARAMETER Redo
+        See Get-DFToolSetupPlan.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
         pscustomobject: Tool; Plan; ChosenBy; Action (Go, Ready, Skip, Undecided or Problem); Reason.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [hashtable]$Answer = @{}, [string]$ToolsPath)
-    $decision = [pscustomobject]@{ Tool = $Tool.name; Plan = Get-DFToolSetupPlan -Tool $Tool -ToolsPath $ToolsPath; ChosenBy = 'default'; Action = 'Go'; Reason = '' }
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [hashtable]$Answer = @{}, [switch]$Redo, [string]$ToolsPath)
+    $decision = [pscustomobject]@{ Tool = $Tool.name; Plan = Get-DFToolSetupPlan -Tool $Tool -Redo:$Redo -ToolsPath $ToolsPath; ChosenBy = 'default'; Action = 'Go'; Reason = '' }
     if ($decision.Plan.Question.Count) {
         $choice = Resolve-DFSetupChoice -Plan $decision.Plan @Answer
         $decision.ChosenBy = $choice.ChosenBy
@@ -124,7 +138,7 @@ function Get-DFSetupDecision {
             $decision.Reason = if ($choice.ChosenBy -eq 'config') { 'your config says to leave it alone (ExistingData); -Existing overrides that' } else { 'left alone, as you chose' }
             return $decision
         }
-        $decision.Plan = Get-DFToolSetupPlan -Tool $Tool -Choice $choice.Choice -ToolsPath $ToolsPath
+        $decision.Plan = Get-DFToolSetupPlan -Tool $Tool -Choice $choice.Choice -Redo:$Redo -ToolsPath $ToolsPath
     } elseif ($Answer['Existing']) {
         Write-Warning "DotForge: $($Tool.name) has no existing data left to decide about, so -Existing isn't used for it."
     }
@@ -155,6 +169,8 @@ function New-DFInstallRun {
         How to pick a manager for a source that has none: Default, Ask, or None to report it.
     .PARAMETER AskFinish
         Get-DFSetupCheck's Ask.
+    .PARAMETER Redo
+        For the tools in -Names: see Get-DFToolSetupPlan.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
@@ -169,13 +185,14 @@ function New-DFInstallRun {
         [hashtable]$Answer = @{},
         [ValidateSet('Default', 'Ask', 'None')][string]$AskManager = 'None',
         [ValidateSet('Default', 'Ask', 'Later', 'None')][string]$AskFinish = 'None',
+        [switch]$Redo,
         [string]$ToolsPath
     )
     $decision = [ordered]@{}
     $waiting = [ordered]@{}
     $install = [System.Collections.Generic.List[string]]::new()
     foreach ($name in $Names) {
-        if (& $IsAvailable $ToolDb[$name]) { $decision[$name] = Get-DFSetupDecision -Tool $ToolDb[$name] -Answer $Answer -ToolsPath $ToolsPath }
+        if (& $IsAvailable $ToolDb[$name]) { $decision[$name] = Get-DFSetupDecision -Tool $ToolDb[$name] -Answer $Answer -Redo:$Redo -ToolsPath $ToolsPath }
         else { $install.Add($name) }
     }
     $choice = @{}
@@ -184,7 +201,7 @@ function New-DFInstallRun {
     while ($true) {
         $plan = Resolve-DFInstallGap -Names $install.ToArray() -ToolDb $ToolDb -IsAvailable $IsAvailable -Via $Via -Choice $choice -AskManager $AskManager
         foreach ($item in $plan.Items) {
-            if (-not $decision.Contains($item.Tool)) { $decision[$item.Tool] = Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -ToolsPath $ToolsPath }
+            if (-not $decision.Contains($item.Tool)) { $decision[$item.Tool] = Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -Redo:($Redo -and $item.Tool -in $Names) -ToolsPath $ToolsPath }
         }
         $held = @($plan.Items | Where-Object { $decision[$_.Tool].Action -notin 'Go', 'Ready' } | ForEach-Object { $_.Tool })
         if (-not $held) {
@@ -279,18 +296,28 @@ function Get-DFInstallRunQuestion {
         The confirmation for a run, or nothing when there is nothing to confirm.
     .PARAMETER Run
         New-DFInstallRun's result.
+    .PARAMETER Removal
+        Get-DFSyncRemoval's rows.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Run)
+    param([Parameter(Mandatory)][pscustomobject]$Run, [AllowEmptyCollection()][object[]]$Removal = @())
     $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
     $only = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and $_.Tool -notin $installing }).Count
     $count = { param($Number) "$Number tool$(if ($Number -ne 1) { 's' })" }
-    if ($installing -and $only) { "Install $(& $count $installing.Count) and set up $only more, as planned above?" }
-    elseif ($installing) { "Install $(& $count $installing.Count) as planned above?" }
-    elseif ($only) { "Set up $(& $count $only) as planned above?" }
+    $uninstall = @($Removal | Where-Object Action -eq 'Uninstall').Count
+    $stop = @($Removal | Where-Object Action -eq 'Stop').Count
+    $parts = @(
+        if ($installing) { "install $(& $count $installing.Count)" }
+        if ($only) { if ($installing) { "set up $only more" } else { "set up $(& $count $only)" } }
+        if ($uninstall) { "uninstall $(& $count $uninstall)" }
+        if ($stop) { "stop loading $(& $count $stop)" }
+    )
+    if (-not $parts) { return }
+    $text = if ($parts.Count -eq 1) { $parts[0] } else { "$($parts[0..($parts.Count - 2)] -join ', ') and $($parts[-1])," }
+    "$($text.Substring(0, 1).ToUpperInvariant())$($text.Substring(1)) as planned above?"
 }
 
 function Get-DFInstallHeldResult {

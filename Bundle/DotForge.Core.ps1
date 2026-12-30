@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 3ac8e985316d9cf45fc9ee3517027e59a5b16e0ec048e987da28a1a113373a2d
+# sources-sha256: efeacc8ffa2efde50905b7165346783d7cf9252edfccf03bacd5a8f8f6f39e12
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -5573,11 +5573,13 @@ function Set-DFSessionConfig {
         shallow: later changes to the caller's hashtable don't affect it.
     .PARAMETER Config
         The configuration passed to Start-DFSession -Config.
+    .PARAMETER FromFile
+        It came from the config file, so Sync-DFTool reads that file again.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config)
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [switch]$FromFile)
     $known = [string[]]$script:DFConfigKeys.Keys
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
@@ -5591,6 +5593,7 @@ function Set-DFSessionConfig {
     }
     $script:DFSessionConfig = Copy-DFConfigValue $Config
     $script:DFSessionConfigured = $true
+    $script:DFConfigFromFile = [bool]$FromFile
 }
 
 function Get-DFConfigFilePath {
@@ -5661,6 +5664,27 @@ function Copy-DFConfigValue {
 }
 
 $script:DFSessionConfigured = $false
+$script:DFConfigFromFile = $false
+
+function Update-DFSessionConfig {
+    <#
+    .SYNOPSIS
+        Reads the config file again, so that a command works from what it says now. Throws when it's missing or unreadable.
+    .DESCRIPTION
+        Leaves a configuration passed to Start-DFSession -Config as it is.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param()
+    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { return }
+    $path = Get-DFConfigFilePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "there is no config file at $path" }
+    try { $config = Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop }
+    catch { throw "can't read ${path}: $($_.Exception.Message)" }
+    Set-DFSessionConfig -Config $config -FromFile
+}
 $script:DFLegacyConfigWarned = $false
 
 function Assert-DFSessionConfigured {
@@ -14194,6 +14218,11 @@ function Install-DFTool {
     .PARAMETER Existing
         What to do with the named tools' existing data: Follow, KeepXdg or
         Skip. It wins over ExistingData, and is recorded.
+    .PARAMETER Redo
+        Set the named tools up again where something is missing: links, folders,
+        config files and desktop settings that are gone are made again, and the
+        setup script runs once more. A file or variable that is there is never
+        overwritten: to get a default config file back, rename yours first.
     .PARAMETER UseDefaults
         Don't ask: take the default for every open choice.
     .PARAMETER PassThru
@@ -14237,77 +14266,16 @@ function Install-DFTool {
         [Parameter(Mandatory, ParameterSetName = 'Name', Position = 0)][string[]]$Name,
         [Parameter(ParameterSetName = 'Name')][string]$Via,
         [Parameter(ParameterSetName = 'Name')][ValidateSet('Follow', 'KeepXdg', 'Skip')][string]$Existing,
+        [Parameter(ParameterSetName = 'Name')][switch]$Redo,
         [switch]$UseDefaults,
         [switch]$PassThru,
         [string]$ToolsPath
     )
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    Start-DFSetupRun
-    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    if ($null -eq (Get-DFMachineRecordState).Tools) {
-        Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was installed or set up, because it couldn't be recorded. Fix or delete that file, then try again."
-        return
-    }
-    $db = Import-DFToolDb @pathArgs
-    Restore-DFInterruptedSetup -ToolDb $db @pathArgs
-    $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
-
-    # Fresh checks (a previous partial run may have installed some of these),
-    # each made once per call: planning asks again after every answer.
-    # (Found through the caller's scope when New-DFInstallPlan invokes it; a
-    # GetNewClosure() copy would lose the module's private functions.)
-    $dfInstallChecked = @{}
-    $isAvailable = {
-        param($r)
-        if (-not $r) { return $false }
-        if (-not $dfInstallChecked.ContainsKey($r.name)) {
-            $dfInstallChecked[$r.name] = [bool](Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force)
-        }
-        $dfInstallChecked[$r.name]
-    }
-    $request = Get-DFInstallRequest -Mode $PSCmdlet.ParameterSetName -Name @($Name | Where-Object { $_ }) -ToolDb $db -IsAvailable $isAvailable -Setting $setting @pathArgs
-
-    $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
-    $viaMap = @{}
-    if ($Via) { foreach ($tool in $request.Names) { $viaMap[$tool] = $Via } }
-    # Planning warnings (an InstallVia that doesn't apply) repeat every round: show each once.
-    $script:DFInstallWarned = [System.Collections.Generic.HashSet[string]]::new()
-    $run = New-DFInstallRun -Names $request.Names -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
-        -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
-        -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
-        -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
-    Write-DFInstallRun -Run $run
-
-    $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
-    $question = Get-DFInstallRunQuestion -Run $run
-    if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
-        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending)
-        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })$(if ($recorded) { ". $($recorded.Count) of them $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
-        return
-    }
-    # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
-    # to ask: no prompt (without -UseDefaults, only decision-free tools are planned).
-    $skipConfirm = $PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm']
-    if ($WhatIfPreference -or ($question -and $interactive -and -not $skipConfirm -and
-            (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y')) {
-        Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
-        if ($PassThru) { $untouched }
-        return
-    }
-
-    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending
-
-    # Installing changes what's available: the runner gets uncached checks.
-    $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }
-    $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
-    Complete-DFInstallRun -Result @($results | Where-Object { -not $Pending -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
-    Set-DFSetupCheckResult -Result $results -ToolDb $db
-    if ($Pending) { $results = @($results | Where-Object Result -ne 'Ready') }
-    $all = $results + $untouched
-    Write-DFInstallSummary -Result $all
-    Write-DFSetupFailure
-    if ($PassThru) { $all }
+    $options = @{ Mode = $PSCmdlet.ParameterSetName; UseDefaults = $UseDefaults; PassThru = $PassThru; ToolsPath = $ToolsPath }
+    if ($Name) { $options += @{ Name = @($Name | Where-Object { $_ }); Via = $Via; Existing = $Existing; Redo = $Redo } }
+    Invoke-DFInstallCommand @options -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
 }
 
 # ---- Public/Invoke-DFPicker.ps1
@@ -15088,7 +15056,7 @@ function Start-DFSession {
     Write-DFDevBuildNotice
     # -Config replaces the config file entirely; the two are never merged.
     if (-not $PSBoundParameters.ContainsKey('Config')) { $Config = Read-DFConfigFile }
-    Set-DFSessionConfig -Config $Config
+    Set-DFSessionConfig -Config $Config -FromFile:(-not $PSBoundParameters.ContainsKey('Config'))
     Set-DFXdgEnvironment
 
     $request = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -ExcludeTools @(Get-DFConfig ExcludeTools) `
@@ -15124,6 +15092,62 @@ function Start-DFSession {
         Write-DFConflictNotice -Tools $active
     }
     Write-DFSessionNotice
+}
+
+# ---- Public/Sync-DFTool.ps1
+#Requires -Version 7.2
+
+function Sync-DFTool {
+    <#
+    .SYNOPSIS
+        Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it.
+    .DESCRIPTION
+        Shows one plan and asks once. The plan has:
+
+          - Every tool in Tools, and what it requires, that isn't installed or
+            isn't fully set up, as Install-DFTool would do it.
+          - Every tool that was in Tools and that you deleted from it. DotForge
+            offers to uninstall one only if DotForge installed it. Any other
+            stays installed, and new shells stop loading it. A tool that one
+            you keep needs is kept.
+
+        A tool you installed by name (Install-DFTool <name>) is never offered
+        for removal, and neither is one in ExcludeTools that is still in Tools.
+
+        With no one to ask, and with -UseDefaults, it only adds. When your
+        config file can't be read, it does nothing. When Tools is empty or
+        names something DotForge doesn't know, it removes nothing.
+
+        If your session's settings came from the config file, the file is read
+        again first, so an edit counts without opening a new shell.
+    .PARAMETER UseDefaults
+        Don't ask: take the default for every open choice, and remove nothing.
+    .PARAMETER PassThru
+        Also return one result object per tool (otherwise only the summary
+        is printed).
+    .PARAMETER ToolsPath
+        Tools folder. Default: the module's Tools/.
+    .EXAMPLE
+        Sync-DFTool -WhatIf
+
+        Shows what differs between your config and this PC. Changes nothing.
+    .EXAMPLE
+        Sync-DFTool
+
+        After you edited Tools: shows the plan, asks once, then installs, sets up and removes.
+    .OUTPUTS
+        None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed, NotLoaded and Refused.
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([pscustomobject])]
+    param([switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
+    # Into this function's scope: no shell pays for this code until the command runs.
+    foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+    try { Update-DFSessionConfig }
+    catch { Write-Error "DotForge: $($_.Exception.Message.TrimEnd('.')). Nothing was changed."; return }
+    Invoke-DFInstallCommand -Mode Sync -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
 }
 
 # ---- Public/Update-DFModule.ps1

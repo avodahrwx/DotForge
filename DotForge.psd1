@@ -27,6 +27,7 @@
         'Set-DFToolTheme',
         # Layer 3 — Tool Operations
         'Install-DFTool',
+        'Sync-DFTool',
         'Update-DFTool',
         'Update-DFModule',
         'Remove-DFTool',

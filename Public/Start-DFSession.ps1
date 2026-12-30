@@ -80,7 +80,7 @@ function Start-DFSession {
     Write-DFDevBuildNotice
     # -Config replaces the config file entirely; the two are never merged.
     if (-not $PSBoundParameters.ContainsKey('Config')) { $Config = Read-DFConfigFile }
-    Set-DFSessionConfig -Config $Config
+    Set-DFSessionConfig -Config $Config -FromFile:(-not $PSBoundParameters.ContainsKey('Config'))
     Set-DFXdgEnvironment
 
     $request = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -ExcludeTools @(Get-DFConfig ExcludeTools) `

@@ -65,6 +65,11 @@ function Install-DFTool {
     .PARAMETER Existing
         What to do with the named tools' existing data: Follow, KeepXdg or
         Skip. It wins over ExistingData, and is recorded.
+    .PARAMETER Redo
+        Set the named tools up again where something is missing: links, folders,
+        config files and desktop settings that are gone are made again, and the
+        setup script runs once more. A file or variable that is there is never
+        overwritten: to get a default config file back, rename yours first.
     .PARAMETER UseDefaults
         Don't ask: take the default for every open choice.
     .PARAMETER PassThru
@@ -108,75 +113,14 @@ function Install-DFTool {
         [Parameter(Mandatory, ParameterSetName = 'Name', Position = 0)][string[]]$Name,
         [Parameter(ParameterSetName = 'Name')][string]$Via,
         [Parameter(ParameterSetName = 'Name')][ValidateSet('Follow', 'KeepXdg', 'Skip')][string]$Existing,
+        [Parameter(ParameterSetName = 'Name')][switch]$Redo,
         [switch]$UseDefaults,
         [switch]$PassThru,
         [string]$ToolsPath
     )
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    Start-DFSetupRun
-    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    if ($null -eq (Get-DFMachineRecordState).Tools) {
-        Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was installed or set up, because it couldn't be recorded. Fix or delete that file, then try again."
-        return
-    }
-    $db = Import-DFToolDb @pathArgs
-    Restore-DFInterruptedSetup -ToolDb $db @pathArgs
-    $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
-
-    # Fresh checks (a previous partial run may have installed some of these),
-    # each made once per call: planning asks again after every answer.
-    # (Found through the caller's scope when New-DFInstallPlan invokes it; a
-    # GetNewClosure() copy would lose the module's private functions.)
-    $dfInstallChecked = @{}
-    $isAvailable = {
-        param($r)
-        if (-not $r) { return $false }
-        if (-not $dfInstallChecked.ContainsKey($r.name)) {
-            $dfInstallChecked[$r.name] = [bool](Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force)
-        }
-        $dfInstallChecked[$r.name]
-    }
-    $request = Get-DFInstallRequest -Mode $PSCmdlet.ParameterSetName -Name @($Name | Where-Object { $_ }) -ToolDb $db -IsAvailable $isAvailable -Setting $setting @pathArgs
-
-    $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
-    $viaMap = @{}
-    if ($Via) { foreach ($tool in $request.Names) { $viaMap[$tool] = $Via } }
-    # Planning warnings (an InstallVia that doesn't apply) repeat every round: show each once.
-    $script:DFInstallWarned = [System.Collections.Generic.HashSet[string]]::new()
-    $run = New-DFInstallRun -Names $request.Names -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
-        -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
-        -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
-        -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
-    Write-DFInstallRun -Run $run
-
-    $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
-    $question = Get-DFInstallRunQuestion -Run $run
-    if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
-        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending)
-        Write-Host "DotForge: $(if ($Pending) { 'every installed tool is set up' } else { 'nothing to install' })$(if ($recorded) { ". $($recorded.Count) of them $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
-        return
-    }
-    # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
-    # to ask: no prompt (without -UseDefaults, only decision-free tools are planned).
-    $skipConfirm = $PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm']
-    if ($WhatIfPreference -or ($question -and $interactive -and -not $skipConfirm -and
-            (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y')) {
-        Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
-        if ($PassThru) { $untouched }
-        return
-    }
-
-    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$Pending
-
-    # Installing changes what's available: the runner gets uncached checks.
-    $fresh = { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type -Force) }
-    $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
-    Complete-DFInstallRun -Result @($results | Where-Object { -not $Pending -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
-    Set-DFSetupCheckResult -Result $results -ToolDb $db
-    if ($Pending) { $results = @($results | Where-Object Result -ne 'Ready') }
-    $all = $results + $untouched
-    Write-DFInstallSummary -Result $all
-    Write-DFSetupFailure
-    if ($PassThru) { $all }
+    $options = @{ Mode = $PSCmdlet.ParameterSetName; UseDefaults = $UseDefaults; PassThru = $PassThru; ToolsPath = $ToolsPath }
+    if ($Name) { $options += @{ Name = @($Name | Where-Object { $_ }); Via = $Via; Existing = $Existing; Redo = $Redo } }
+    Invoke-DFInstallCommand @options -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
 }

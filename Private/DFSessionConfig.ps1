@@ -80,11 +80,13 @@ function Set-DFSessionConfig {
         shallow: later changes to the caller's hashtable don't affect it.
     .PARAMETER Config
         The configuration passed to Start-DFSession -Config.
+    .PARAMETER FromFile
+        It came from the config file, so Sync-DFTool reads that file again.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config)
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [switch]$FromFile)
     $known = [string[]]$script:DFConfigKeys.Keys
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
@@ -98,6 +100,7 @@ function Set-DFSessionConfig {
     }
     $script:DFSessionConfig = Copy-DFConfigValue $Config
     $script:DFSessionConfigured = $true
+    $script:DFConfigFromFile = [bool]$FromFile
 }
 
 function Get-DFConfigFilePath {
@@ -168,6 +171,27 @@ function Copy-DFConfigValue {
 }
 
 $script:DFSessionConfigured = $false
+$script:DFConfigFromFile = $false
+
+function Update-DFSessionConfig {
+    <#
+    .SYNOPSIS
+        Reads the config file again, so that a command works from what it says now. Throws when it's missing or unreadable.
+    .DESCRIPTION
+        Leaves a configuration passed to Start-DFSession -Config as it is.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param()
+    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { return }
+    $path = Get-DFConfigFilePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "there is no config file at $path" }
+    try { $config = Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop }
+    catch { throw "can't read ${path}: $($_.Exception.Message)" }
+    Set-DFSessionConfig -Config $config -FromFile
+}
 $script:DFLegacyConfigWarned = $false
 
 function Assert-DFSessionConfigured {

@@ -12,6 +12,13 @@ All notable changes to DotForge are documented here.
   - `-Pending` finishes every installed tool that isn't fully set up. It also adds the tools that are set up
     already to DotForge's record, with their folders. Run it once after updating.
   - The record says which tools DotForge installed, and from which source.
+  - `Install-DFTool <tool> -Redo` sets a tool up again where something is missing: links, folders, config
+    files and desktop settings you deleted come back, and its setup script runs once more. What is there is
+    never overwritten.
+- **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
+  to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
+  installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and
+  a config file it can't read stops it before it changes anything.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
     or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
     The copy that isn't used is renamed, never deleted.

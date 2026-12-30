@@ -670,7 +670,8 @@ Intent lives in the config, so it travels with your dotfiles:
 | `Install-DFTool -Missing` | as today, plus setup |
 | `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready (`needs-action` included), and new steps for ready ones (D24) |
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
-| `Sync-DFTool` | makes this PC match the config (D28) |
+| `Install-DFTool <name> -Redo` | makes what is gone again, and runs the setup script again (D31) |
+| `Sync-DFTool` | makes this PC match the config (D28). Refuses when the config file can't be read, and removes nothing when `Tools` is empty or names something unknown |
 | `Repair-DFTool [<name>]` | re-verifies now, and puts back DotForge's own pieces |
 | `Remove-DFTool` | undoes the artifacts, then removes the entry. If the tool is still in `Tools`, says that `Sync-DFTool` would bring it back |
 | `Get-DFToolStatus` | also shows where the config and the record differ |
