@@ -1345,6 +1345,8 @@ With no -Name or -All, shows a table for the session's active tools (Tool, Manag
 
 -All updates every active tool that has an update, plus the unknowns (the manager does nothing for one that is current). -Name does the same for the named tools. Tools are updated in one call per manager where the manager allows it. A manager that needs administrator rights gets them the way Install-DFTool does. A failed update shows the manager's last lines; -Verbose shows all of its output.
 
+An update can break a tool's setup: some packages delete the files beside the program, or change a variable. DotForge looks right before and right after, puts its own files, links and desktop settings back, and says so. What it changed of yours is only reported.
+
 Runtimes that a version manager owns (node through fnm or mise, Python through uv or pymanager) aren't updated here: the table names the manager to use.
 
 | Parameter | Type | Default | Required | Pipeline | Description |

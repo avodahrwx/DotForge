@@ -812,6 +812,9 @@ recommendation for D41: a load only looks at the programs' dates, and a changed 
 A repair that fails is backed out (D16) and explained. The tool stays ready and loaded, and `Get-DFToolStatus` keeps naming what is
 missing and the command that fixes it, `Install-DFTool <tool> -Redo`.
 
+When the record can't be read, `Update-DFTool` still updates and says once that nothing was checked. A repair puts back only what the
+update broke: setup steps that are new in this version of DotForge wait for `Install-DFTool` (`Setup/DFSetupRepair.ps1`).
+
 Cached startup scripts need no repair: a load already makes a new one when the program is newer (D30).
 
 ### Relocate

@@ -22,6 +22,11 @@ function Update-DFTool {
         them the way Install-DFTool does. A failed update shows the manager's
         last lines; -Verbose shows all of its output.
 
+        An update can break a tool's setup: some packages delete the files
+        beside the program, or change a variable. DotForge looks right before
+        and right after, puts its own files, links and desktop settings back,
+        and says so. What it changed of yours is only reported.
+
         Runtimes that a version manager owns (node through fnm or mise, Python
         through uv or pymanager) aren't updated here: the table names the
         manager to use.
@@ -73,10 +78,16 @@ function Update-DFTool {
         return $results.ToArray()
     }
 
-    foreach ($group in $toUpdate | Group-Object { "$($_.Found.Manager.name)|$($_.Found.Source)" }) {
+    $groups = @($toUpdate | Group-Object { "$($_.Found.Manager.name)|$($_.Found.Source)" } |
+            Where-Object { $PSCmdlet.ShouldProcess("$(@($_.Group.Tool) -join ', ') through $($_.Group[0].Found.Manager.name)", 'Update') })
+    if (-not $groups) { return $results.ToArray() }
+    # Into this function's scope, like Install-DFTool: only an update pays for this code.
+    foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+    $updating = @($groups.Group.Tool | ForEach-Object { $db[$_] })
+    $check = Start-DFUpdateCheck -Tool $updating
+    foreach ($group in $groups) {
         $found = $group.Group[0].Found
         $tools = @($group.Group.Tool)
-        if (-not $PSCmdlet.ShouldProcess("$($tools -join ', ') through $($found.Manager.name)", 'Update')) { continue }
         $outcomes = @(Invoke-DFManagerOperation -Operation update -Found $found -Tool @($tools | ForEach-Object { $db[$_] }) -Ids ([string[]]@($group.Group.Found.Id)) -ToolDb $db)
         $outcomes = @(Resolve-DFPartialUpdate -Found $found -Rows @($group.Group) -Outcomes $outcomes)
         for ($n = 0; $n -lt $tools.Count; $n++) {
@@ -84,5 +95,6 @@ function Update-DFTool {
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
     }
+    if ($check) { Complete-DFUpdateCheck -Check $check -Tool $updating -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object Tool) @pathArgs }
     $results.ToArray()
 }

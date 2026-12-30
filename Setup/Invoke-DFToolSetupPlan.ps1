@@ -47,10 +47,10 @@ function Invoke-DFToolSetupPlan {
     $wasReady = Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $Tool.name)
     try {
         Start-DFSetupUndo -Tool $Tool
-        if ($Plan.Redo) { Reset-DFSetupEntry -Tool $Tool -ToolsPath $ToolsPath }
+        if ($Plan.Redo) { Reset-DFSetupEntry -Tool $Tool -Repair $Plan.Repair -ToolsPath $ToolsPath }
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
         Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
-        Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
+        if ($null -eq $Plan.Repair) { Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath }
         Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
         Complete-DFSetupUndo -Tool $Tool
         $run.State = 'ready'
@@ -60,7 +60,7 @@ function Invoke-DFToolSetupPlan {
         $run.Reason = $_.Exception.Message
         $run.Aside = [string[]]@()
         $run.Report = Invoke-DFSetupUndo -Tool $Tool.name -Step $run.Step -Reason $run.Reason -ToolDb $ToolDb -ToolsPath $ToolsPath
-        Add-DFSetupFailure -Report $run.Report -ErrorRecord $_
+        Add-DFSetupFailure -Report $run.Report -ErrorRecord $_ -Repair:($null -ne $Plan.Repair)
     }
     $run
 }

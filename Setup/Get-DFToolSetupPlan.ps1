@@ -22,6 +22,8 @@ function Get-DFToolSetupPlan {
         no undecided existing data.
     .PARAMETER Redo
         Plan finished steps again where what they made is gone, and the setup script.
+    .PARAMETER Repair
+        Plan only what puts these pieces back (Get-DFUpdateDamage), and nothing else the tool may still need.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
@@ -29,7 +31,7 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); Unrecorded (the machine record needs an entry even if
         nothing else changes); Notes (what of yours is kept); Problem (why it
-        can't be set up); Done; Redo.
+        can't be set up); Done; Redo; Repair.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -37,12 +39,13 @@ function Get-DFToolSetupPlan {
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [ValidateSet('', 'Follow', 'KeepXdg')][string]$Choice = '',
         [switch]$Redo,
+        [AllowNull()][object[]]$Repair,
         [string]$ToolsPath
     )
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@()
-        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false; Redo = [bool]$Redo
+        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -50,10 +53,10 @@ function Get-DFToolSetupPlan {
     $plan.Problem = "$(Get-DFSetupUndoProblem -Entry $entry)"
     if ($plan.Problem) { return $plan }
     $forgets = $false
-    if ($Redo) {
+    if ($plan.Redo) {
         $files = { param($Of) @($Of['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' }).Count }
         $recorded = & $files $entry
-        $entry = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -ToolsPath $ToolsPath
+        $entry = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -Repair $Repair -ToolsPath $ToolsPath
         # A file recorded at a place the program has left may need no step, only to be forgotten.
         $forgets = (& $files $entry) -lt $recorded
     }
@@ -69,10 +72,37 @@ function Get-DFToolSetupPlan {
     $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links
     $plan.Notes = [string[]]@(@($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
+    if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
     $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
+}
+
+function Select-DFRepairStep {
+    <#
+    .SYNOPSIS
+        The steps that put the given pieces back.
+    .DESCRIPTION
+        A file that belongs beside a program that moved gets another path. It
+        is matched by its name then, so one you had deleted stays gone.
+    .PARAMETER Step
+        The plan's steps.
+    .PARAMETER Repair
+        The pieces to put back.
+    .PARAMETER Entry
+        The tool's entry, without those pieces.
+    .OUTPUTS
+        New-DFSetupStep's objects.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Step, [Parameter(Mandatory)][object[]]$Repair, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    $kept = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' } | ForEach-Object { $_['path'] })
+    $names = @($Repair | Where-Object Type -eq 'deployed' | ForEach-Object { Split-Path $_.Key -Leaf })
+    foreach ($item in $Step) {
+        if ($item.Action -in 'Link', 'DesktopVariable', 'DesktopPath') { if ($item.Path -in $Repair.Key) { $item } }
+        elseif ($item.Action -eq 'Deploy' -and $item.Path -notin $kept -and (Split-Path $item.Path -Leaf) -in $names) { $item }
+    }
 }
 
 function New-DFSetupStep {

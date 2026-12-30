@@ -10,11 +10,14 @@ function Add-DFSetupFailure {
         Invoke-DFSetupUndo's result.
     .PARAMETER ErrorRecord
         The error that stopped the setup.
+    .PARAMETER Repair
+        It was a repair after an update.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Report, [Parameter(Mandatory)][System.Management.Automation.ErrorRecord]$ErrorRecord)
+    param([Parameter(Mandatory)][pscustomobject]$Report, [Parameter(Mandatory)][System.Management.Automation.ErrorRecord]$ErrorRecord, [switch]$Repair)
+    $Report | Add-Member -NotePropertyMembers @{ Repair = [bool]$Repair }
     $Report | Add-Member -NotePropertyMembers @{ Fix = Get-DFSetupFix -Report $Report -Exception $ErrorRecord.Exception; Log = '' }
     try {
         $path = Join-Path (Get-DFXdgPath State) 'dotforge' 'logs' "install-$([DateTime]::Now.ToString('yyyy-MM-dd')).log"
@@ -47,7 +50,7 @@ function Get-DFSetupFix {
     elseif ($code -in 39, 112) { 'Free some disk space' }
     elseif ($Exception -is [UnauthorizedAccessException]) { 'Check that you may change that file or folder, and that no program is using it' }
     else { 'Fix the cause above' }
-    "$first, then run: Install-DFTool $($Report.Tool)"
+    "$first, then run: Install-DFTool $($Report.Tool)$(if ($Report.Repair) { ' -Redo' })"
 }
 
 function Format-DFSetupFailure {
@@ -62,8 +65,9 @@ function Format-DFSetupFailure {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Report)
-    $head = if ($Report.Ready) { "A new setup step for $($Report.Tool) failed. The tool still works as before" } else { "$($Report.Tool) wasn't set up" }
-    $end = if ($Report.Left) { 'Not everything could be put back; the next Install-DFTool tries again' }
+    $head = if ($Report.Repair) { "DotForge couldn't put back what the update of $($Report.Tool) broke" } elseif ($Report.Ready) { "A new setup step for $($Report.Tool) failed. The tool still works as before" } else { "$($Report.Tool) wasn't set up" }
+    $end = if ($Report.Repair -and -not $Report.Left -and -not $Report.Kept) { 'Nothing else changed, and the tool still loads' }
+    elseif ($Report.Left) { 'Not everything could be put back; the next Install-DFTool tries again' }
     elseif ($Report.Kept) { 'Everything was put back, except what is kept below' }
     elseif ($Report.Undone) { 'Everything was put back as it was' } else { 'Nothing was changed' }
     $facts = [ordered]@{

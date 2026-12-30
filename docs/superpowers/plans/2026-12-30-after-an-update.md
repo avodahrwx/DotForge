@@ -128,13 +128,14 @@ btop was updated. The update removed 4 files DotForge made; they're back.
 fnm was updated. The update changed FNM_DIR for desktop apps; it's ~\.local\share\fnm again.
 ```
 
-- [ ] Look at the tools being updated before and after the update, also when the update itself fails
-- [ ] Put back what the update broke, using the same steps as setup, so a failure is backed out and explained
-- [ ] Report what changed of yours, with the old and new value, and touch nothing
-- [ ] Report a tool that needs action after the update, with the command to run
-- [ ] When the record can't be read, still update, and say in one line that nothing was checked
-- [ ] Test each row of "What can break" with a fake manager that breaks exactly that, the way chunk 2 found. Test that something you deleted earlier stays gone
-- [ ] Try it in a sandbox, then merge
+- [x] Look at the tools being updated before and after the update, also when the update itself fails
+- [x] Put back what the update broke, using the same steps as setup, so a failure is backed out and explained
+- [x] Report what changed of yours, with the old and new value, and touch nothing
+- [x] Report a tool that needs action after the update, with the command to run
+- [x] When the record can't be read, still update, and say in one line that nothing was checked
+- [x] Test each row of "What can break" with a fake manager that breaks exactly that, the way chunk 2 found. Test that something you deleted earlier stays gone
+- [x] Try it in a sandbox, then merge. fnm through scoop got its variable back, and btop through winget its three themes; the one deleted
+  before the update stayed gone. A real failed btop update left everything as it was
 
 ## Chunk 4: the update pickers
 

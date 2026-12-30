@@ -236,6 +236,15 @@ Update-DFTool -Name fzf, bat -WhatIf
 
 DotForge asks only the managers in the tool's own `packages` sources. It asks them in install precedence order. If a tool is installed through two managers, the table shows the first manager that reports it.
 
+An update can break a tool's setup: some packages delete the files beside the program, or set a variable to their own folder. `Update-DFTool` looks right before and right after each update, and puts DotForge's own files, links and desktop settings back:
+
+```
+btop was updated. The update removed 4 files DotForge made; they're back.
+fnm was updated. The update changed FNM_DIR for desktop apps; it's ~\.local\share\fnm again.
+```
+
+Something you had deleted yourself stays gone. If an update changed something of yours, such as a config file, DotForge tells you and leaves it. If putting something back fails, that repair is undone, the tool still loads, and you're told what to run. An update made without DotForge isn't checked: `Get-DFToolStatus` shows what is missing, and `Install-DFTool <tool> -Redo` puts it back.
+
 To remove a package, run the following command:
 
 <!-- system -->

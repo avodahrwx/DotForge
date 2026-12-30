@@ -85,7 +85,7 @@ A few things still happen on every load, each for a reason:
 | `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | `Install-DFTool` | once, only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | `Install-DFTool` | once, only if missing |
-| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Install-DFTool`, `Sync-DFTool` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
+| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool` and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
@@ -95,6 +95,8 @@ A few things still happen on every load, each for a reason:
 | your PowerShell module folders | `Update-DFModule` | only with `-All` or `-Name`; it removes old versions only with `-Prune` |
 | PowerShell's help files | `Update-DFModule -UpdateHelp` | only when you run it |
 | a `dotforge-preview-<pid>` folder in your temp folder | `ftrifle <query>` | removed when the picker closes |
+
+`Update-DFTool` also puts back the files, links and desktop settings in this list that an update removed or changed, if DotForge made them and they were there right before the update. It says so each time.
 
 Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's rebuilt as needed.
 

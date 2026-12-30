@@ -118,7 +118,9 @@ function Invoke-DFSetupDeploy {
     )
     $now = Get-DFSetupDeploy -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) -Links $Plan.Links -ToolsPath $ToolsPath
     if ($now.Unrecorded) { Add-DFSetupDeployed -Name $Tool.name -File $now.Current }
-    foreach ($item in $now.Items) {
+    # A repair copies only what it planned: the rest may be gone because you deleted it.
+    $items = @($now.Items | Where-Object { $null -eq $Plan.Repair -or $_.Path -in $Plan.Steps.Path })
+    foreach ($item in $items) {
         if (-not [IO.Path]::IsPathFullyQualified($item.Path)) {
             $Run.Step = "copy the files that go beside $($Tool.executable)"
             throw "$($Tool.executable) wasn't found; a new shell may find it"

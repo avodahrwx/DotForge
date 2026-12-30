@@ -13,22 +13,28 @@ function Get-DFSetupRedoEntry {
         fields say more: restore (each desktop setting to put back -> the value
         it has now) and unlink ({ Path, Target } of links whose data is gone).
         Changes nothing: the result is a copy.
+
+        With -Repair only the given pieces count as gone. Everything else, such
+        as a file you deleted, stays recorded, and so does the setup script's run.
     .PARAMETER Tool
         The tool record.
     .PARAMETER Entry
         Its entry.
+    .PARAMETER Repair
+        The pieces an update broke (Get-DFUpdateDamage).
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [string]$ToolsPath)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowNull()][object[]]$Repair, [string]$ToolsPath)
+    $repairing = $null -ne $Repair
     $redo = [ordered]@{}
     foreach ($field in $Entry.Keys) { $redo[$field] = $Entry[$field] }
     $missing = @{}
-    foreach ($piece in Get-DFMissingPiece -Tool $Tool -Entry $Entry) { $missing["$($piece.Type)|$($piece.Key)"] = $piece }
-    $changed = @(Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece @($missing.Values) | Where-Object Problem -eq 'changed' | ForEach-Object Key)
+    foreach ($piece in $(if ($repairing) { $Repair } else { Get-DFMissingPiece -Tool $Tool -Entry $Entry })) { $missing["$($piece.Type)|$($piece.Key)"] = $piece }
+    $changed = @($(if ($repairing) { $Repair } else { Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece @($missing.Values) }) | Where-Object Problem -eq 'changed' | ForEach-Object Key)
     $restore = [ordered]@{}
     $dataGone = $false
     $unlink = [System.Collections.Generic.List[object]]::new()
@@ -36,8 +42,8 @@ function Get-DFSetupRedoEntry {
         $redo['artifacts'] = @(foreach ($artifact in $Entry['artifacts']) {
             if (-not $artifact) { continue }
             $key = Get-DFArtifactKey -Artifact $artifact
-            if ($artifact['type'] -eq 'seed') { if (Test-Path -LiteralPath $key) { $artifact }; continue }
-            if ($artifact['type'] -eq 'link' -and (Test-DFPathGone $artifact['target'])) {
+            if ($artifact['type'] -eq 'seed') { if ($repairing -or (Test-Path -LiteralPath $key)) { $artifact }; continue }
+            if (-not $repairing -and $artifact['type'] -eq 'link' -and (Test-DFPathGone $artifact['target'])) {
                 # The data it led to is gone, so the tool starts again in the XDG folder.
                 if ($artifact['made'] -and (Get-DFToolLinkTarget $key) -eq $artifact['target']) { $unlink.Add([pscustomobject]@{ Path = $key; Target = $artifact['target'] }) }
                 $dataGone = $true
@@ -60,7 +66,7 @@ function Get-DFSetupRedoEntry {
     if ($dataGone -and -not @($redo['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' })) { $redo['choice'] = 'Fresh' }
     if ($restore.Count) { $redo['restore'] = $restore }
     if ($unlink.Count) { $redo['unlink'] = $unlink.ToArray() }
-    if ((Get-DFSetupScriptPath -Tool $Tool -ToolsPath $ToolsPath) -and $Tool.name -notin @(Get-DFConfig SkipSetup)) { $redo.Remove('setupAt') }
+    if (-not $repairing -and (Get-DFSetupScriptPath -Tool $Tool -ToolsPath $ToolsPath) -and $Tool.name -notin @(Get-DFConfig SkipSetup)) { $redo.Remove('setupAt') }
     $redo
 }
 
@@ -92,6 +98,8 @@ function Reset-DFSetupEntry {
         variable has the update's value, which would pass for yours.
     .PARAMETER Tool
         The tool record.
+    .PARAMETER Repair
+        See Get-DFSetupRedoEntry.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
@@ -99,11 +107,11 @@ function Reset-DFSetupEntry {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][object[]]$Repair, [string]$ToolsPath)
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
-        $redo = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -ToolsPath $ToolsPath
+        $redo = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -Repair $Repair -ToolsPath $ToolsPath
         foreach ($field in 'artifacts', 'choice', 'locations', 'restore') { if ($redo.Contains($field)) { $entry[$field] = $redo[$field] } }
         if (-not $redo.Contains('setupAt')) { $entry.Remove('setupAt') }
     }

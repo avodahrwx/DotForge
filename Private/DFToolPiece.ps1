@@ -117,6 +117,8 @@ function Get-DFUpdateDamage {
         Its machine record entry.
     .PARAMETER Piece
         Get-DFMissingPiece's result, when you have it.
+    .PARAMETER Updated
+        DotForge just ran the update, and the record saw the pieces right before it: the program needn't have changed.
     .OUTPUTS
         Get-DFMissingPiece's objects.
     #>
@@ -124,12 +126,13 @@ function Get-DFUpdateDamage {
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
-        [AllowEmptyCollection()][object[]]$Piece = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry)
+        [AllowEmptyCollection()][object[]]$Piece = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry),
+        [switch]$Updated
     )
     $seen = $Entry['seen']
     if (-not $seen -or -not $Piece) { return }
     $stamp = Get-DFProgramStamp -Tool $Tool
-    if (-not $stamp -or $stamp -eq $seen['program']) { return }
+    if (-not $stamp -or ($stamp -eq $seen['program'] -and -not $Updated)) { return }
     foreach ($item in $Piece) {
         if ($item.Key -in @($seen['missing'])) { continue }
         if ($item.Problem -eq 'changed') {
