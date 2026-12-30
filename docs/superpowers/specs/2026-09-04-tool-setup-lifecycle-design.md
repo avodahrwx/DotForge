@@ -1,5 +1,7 @@
 # Tool One-Time Setup Lifecycle — Design
 
+> **Partly replaced** by the [tool setup design](2026-12-24-tool-setup-design.md): the commands and state files named here may be gone.
+
 **Status:** Approved design, not yet implemented.
 
 ## Purpose

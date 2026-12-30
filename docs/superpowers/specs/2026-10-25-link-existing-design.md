@@ -1,5 +1,7 @@
 # Existing tools keep their data; DotForge links to it
 
+> **Partly replaced** by the [tool setup design](2026-12-24-tool-setup-design.md): the commands and state files named here may be gone.
+
 **Status:** design, for review. 2026-10-25. Piece 6 of the restore notes (the link fallback);
 resolves T-83.
 **Context:** `docs/superpowers/specs/2026-10-24-restore-install-locations-notes.md` (Decided: the

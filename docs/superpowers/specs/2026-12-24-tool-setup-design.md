@@ -1,11 +1,43 @@
+---
+status: built
+verified: 2026-12-30T19:50:53Z
+code:
+  - Setup/
+  - Shared/DFMachineRecord.ps1
+  - Private/DFToolPiece.ps1
+  - Private/DFOutsideUpdate.ps1
+  - Private/Invoke-DFSessionActivation.ps1
+  - Public/Install-DFTool.ps1
+  - Public/Sync-DFTool.ps1
+  - Public/Update-DFTool.ps1
+plans:
+  - ../plans/2026-12-26-machine-record.md
+  - ../plans/2026-12-26-tool-setup-step.md
+  - ../plans/2026-12-29-lighter-load.md
+  - ../plans/2026-12-30-after-an-update.md
+---
+
 # One setup step for every starting point (T-91)
 
-**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slices 1 to 3 built. Revised on 2026-12-29 with
-two rules from you: a failed setup backs out (D16), and a load doesn't check or repair (D8, D30). You answered
-D31 and D32 on 2026-12-30. D41, for
-slice 4, needs your answer. The words are in the
-[glossary](../../glossary.md). Builds on the analysis (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
-[Decisions](#decisions).
+The words are in the [glossary](../../glossary.md). Builds on the
+[analysis](2026-11-06-install-session-separation-analysis.md). Every choice is in [Decisions](#decisions).
+
+## Outcome
+
+Slices 1 to 4 are built. Slice 5, Relocate, is T-104 and gets its own design after 1.0 (D4).
+
+**Different from the design:**
+
+- There is no `Repair-DFTool` (D37).
+- Updates made by other apps are noticed after all (D41, which reopened D8).
+- A default config file is recorded without a hash.
+- The planned check that runs the version managers' real install commands wasn't built (T-105).
+
+**Tested:** the full suite and GitHub's check; real updates in Windows Sandbox through scoop (fnm) and winget (btop), run by
+`Update-DFTool`, by the pickers and without DotForge. On a real PC, a load of 46 tools went from 2.09 s to 1.88 s with slice 3.
+
+**Not tried yet:** a picker update and a repair after another app's update on a real PC; a real update through `cup`; Claude
+Code's own updater.
 
 ## Why
 
@@ -60,7 +92,6 @@ Every choice that shapes this design, with the options considered. The status sa
 
 - **Settled:** you chose it, on 2026-11-06 unless the entry gives another date. The
   reasoning is mine, from the analysis; your own reasons weren't recorded, except for D6.
-- **Recommended:** needs your answer.
 - **Proposed:** I chose it while writing this draft. It stands unless you object.
 
 D1 (can a tool that isn't set up win a role?) was removed on 2026-12-26: D6 answers it. The other
@@ -108,9 +139,10 @@ numbers stay the same.
 | [D36](#d36-where-a-load-gets-a-tools-folders) | Where a load gets a tool's folders | Proposed | From the record |
 | [D39](#d39-telling-an-updates-damage-from-your-own-change) | Telling an update's damage from your own change | Proposed | Compare with what the record last saw |
 | [D40](#d40-how-the-pickers-check) | How the pickers check | Proposed | Check every tool once |
+| [D43](#d43-keepxdg-without-an-xdg-copy) | `KeepXdg` without an XDG copy | Proposed | Treat it as `Follow` |
 | [D42](#d42-how-the-managers-differ) | How the managers differ | Settled (2026-12-30) | Write the facts down; compare before and after |
 
-### Needs your answer
+### Settled
 
 #### D41. Noticing an update another app made
 
@@ -128,8 +160,6 @@ You selected A on 2026-12-30, and asked for an option to turn it off: `RepairAtS
 
 **Why A (my reasoning):** it's the only one that both covers every app and fixes the problem. The slow part happens only after a real
 update, and never holds up the prompt.
-
-### Settled
 
 #### D37. A repair command
 
@@ -292,7 +322,7 @@ nothing waiting, set `ExistingData` in the config.
 #### D3. The three old commands
 
 `Resolve-DFToolConflict`, `Invoke-DFToolSetup` and `Set-DFDesktopEnv` are replaced by
-`Install-DFTool` and `Repair-DFTool` (D13). They went on 2026-12-30; only `Invoke-DFToolSetup` had been released.
+`Install-DFTool` (D13). They went on 2026-12-30; only `Invoke-DFToolSetup` had been released.
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -599,6 +629,17 @@ D3 names three commands to remove, and this isn't one of them.
 
 **Why A:** it's the smaller change, and it covers more.
 
+#### D43. `KeepXdg` without an XDG copy
+
+`KeepXdg` says which copy wins when both places hold data. A config can also give it for a tool that has data in only one place.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Treat it as `Follow`** (proposed) | `'*' = 'KeepXdg'` works for a whole restore | The answer does something its name doesn't say |
+| B. Leave the question open | Does only what you said | A restore stops at each such tool |
+
+**Why A:** nothing is moved or hidden either way, and a restore can finish unattended.
+
 #### D42. How the managers differ
 
 scoop, winget and choco each treat files and variables differently during an update. The plan for slice 4 has the comparison.
@@ -649,13 +690,14 @@ that manager's own files, never in the core.
 - **`state`** is `ready`, `needs-action` with the check that failed (D29), or `skipped`. While a run is setting a tool
   up, its entry lists the steps to undo; that list is gone when the run ends. `ready` and `needs-action` tools are loaded. A tool that needs setup and has
   no entry isn't ready.
-- **`seen`** (D39) is the program's date and size at the last check, and which of DotForge's pieces were missing then. Only
+- **`seen`** (D39) is the program's path (`file`), date and size (`program`) at the last check, and which of DotForge's pieces
+  were missing then (`missing`). `checked` is there only after a check that couldn't settle something, so it's reported once. Only
   tools with such pieces have it. While an update's damage isn't put back, it keeps the older values.
 - **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
   was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
-- **`choice`** is `Fresh`, `Follow`, `Skip` or `Relocated`. `chosenBy` is `config`, `asked` or `default`.
-- **`artifacts`** are typed: `seed` (path, hash), `deployed` (path, hash), `link`, `desktopVariable`,
-  `desktopPath`, `gitInclude`, `jsonMerge`, `setupAction`. Each type has one function that applies it,
+- **`choice`** is `Fresh`, `Follow` or `Skip`; T-104 would add `Relocated`. `chosenBy` is `config`, `asked` or `default`.
+- **`artifacts`** are typed: `seed` (path, and whether DotForge created it), `deployed` (path, hash), `link`, `desktopVariable`,
+  `desktopPath`, `gitInclude`, `setupAction`. Each type has one function that applies it,
   one that checks it and one that undoes it. That gives teardown (T-38) and purge (T-56) their data.
 - **An unreadable file** is never overwritten. The load warns once, loads only the tools
   with nothing to set up, and repairs nothing. `Install-DFTool` refuses, naming the file.
@@ -887,7 +929,7 @@ merge if it's slower.
   before and after.
 - **Unreadable, empty and other-machine records:** never overwritten.
 - **Real argument strings.** The fnm `lts` bug passed because the manager was mocked. A build-time
-  check (`build/`, never in the suite) runs the version managers' install commands in an isolated folder.
+  check (`build/`, never in the suite) should run the version managers' install commands in an isolated folder. Not built: T-105.
 
 ## Order of work
 
@@ -899,7 +941,7 @@ Each slice is releasable alone.
 | 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` with `needs-action`, and desktop config; `requestedBy`, with `manual` tools loading in every shell. Delivered in two parts | no |
 | 3 | Backing out (D16); the lighter load, driven by the record (D26, D30); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go. In five chunks | **yes** |
 | 4 | Updates: `Update-DFTool` and the update pickers put back what an update broke; the status names it (D37 to D42). It also covers updates made by other apps. In five chunks | no |
-| 5 | Relocate | no |
+| 5 | Relocate. Not built: T-104 | no |
 
 Slice 3 must follow slice 2: until setup is explicit and covers existing data, a lighter load would
 leave tools unloaded with no way to finish.

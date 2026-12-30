@@ -1,5 +1,7 @@
 # Config ownership: never orphan a user's existing config — Design
 
+> **Partly replaced** by the [tool setup design](2026-12-24-tool-setup-design.md): the commands and state files named here may be gone.
+
 **Date:** 2026-10-11
 **Status:** Approved design; ready for implementation planning.
 **Backlog:** T-61 (part of the 1.0 track, T-1).

@@ -1,5 +1,7 @@
 # Desktop variables (T-78)
 
+> **Partly replaced** by the [tool setup design](2026-12-24-tool-setup-design.md): the commands and state files named here may be gone.
+
 Piece 7 of the restore work (`2026-10-24-restore-install-locations-notes.md`, Phase 2, Decision 2).
 
 ## Why

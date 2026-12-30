@@ -1,5 +1,7 @@
 # Desktop Path entries (T-90)
 
+> **Partly replaced** by the [tool setup design](2026-12-24-tool-setup-design.md): the commands and state files named here may be gone.
+
 Extends the desktop-variables design (`2026-10-26-desktop-variables-design.md`, T-78). Read that
 first: this design reuses its commands, its state file and its seams, and changes one of its rules.
 

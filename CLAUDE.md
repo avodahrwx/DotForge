@@ -167,6 +167,9 @@ fail. Add a default mock, or prefer an assertion that needs no mock.
 documentation first. A fake that returned nothing for an empty module folder hid a false warning, because the real
 command reports an error there.
 
+**A stand-in never calls the command it replaces**, not even indirectly: it can call itself until PowerShell stops it,
+and may do so only on another machine. Use .NET instead (`[IO.File]::Copy`).
+
 **Remove test-defined globals with `Remove-DFTestGlobal`** (`tests/TestSupport.ps1`). `Remove-Item
 function:global:<name>` (or `alias:global:`) silently does nothing, so a stub such as `function global:git {}`
 leaks into every later test file in the run; an unqualified `Remove-Item function:<name>` removes the nearest
