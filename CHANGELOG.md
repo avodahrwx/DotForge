@@ -35,7 +35,7 @@ All notable changes to DotForge are documented here.
     part of the setup, each listed in the plan first. A value you set yourself is kept, and one you removed
     isn't brought back. `DesktopConfig = $false` in your config turns this off. Loading a shell still never
     writes them. For what is missing, `Get-DFToolStatus` now names `Install-DFTool`.
-- **`Update-DFTool` repairs what an update breaks.** Some updates delete the files DotForge put beside a
+- **`Update-DFTool` and the update pickers (`wup`, `sup`, `cup`) repair what an update breaks.** Some updates delete the files DotForge put beside a
   program, or change a variable it set for desktop apps. DotForge puts its own pieces back and says so in one
   line. What you deleted yourself stays gone, and a change to something of yours is only reported.
 - **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers

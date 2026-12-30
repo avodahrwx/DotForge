@@ -141,11 +141,13 @@ fnm was updated. The update changed FNM_DIR for desktop apps; it's ~\.local\shar
 
 **You'll notice:** the same lines after you update something in the winget, scoop or choco picker.
 
-A picker's "update all" doesn't say which tools it touched. So it checks every tool DotForge set up (D40).
+A picker's "update all" doesn't say which tools it touched. So it checks every tool DotForge set up (D40). Tools with nothing an update could break are
+left out. On your PC that leaves 16 of 47, about 0.25 s before the update and 0.25 s after.
 
-- [ ] Run the same check around the update pickers, once per picker, not once per package
-- [ ] Do nothing when the picker is closed without updating
-- [ ] Test it with fake pickers, for one package, several, and "update all"
+- [x] Run the same check around the update pickers, once per picker, not once per package
+- [x] Do nothing when the picker is closed without updating
+- [x] Test it with fake pickers, for one package, several, and "update all"
+- [x] Try real updates in a sandbox: "update all" through scoop (fnm), and one package through winget (btop)
 - [ ] Merge, and try it on your PC the next time you have updates
 
 ## Chunk 5: updates made by another app

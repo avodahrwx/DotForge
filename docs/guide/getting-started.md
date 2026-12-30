@@ -243,7 +243,7 @@ btop was updated. The update removed 4 files DotForge made; they're back.
 fnm was updated. The update changed FNM_DIR for desktop apps; it's ~\.local\share\fnm again.
 ```
 
-Something you had deleted yourself stays gone. If an update changed something of yours, such as a config file, DotForge tells you and leaves it. If putting something back fails, that repair is undone, the tool still loads, and you're told what to run. An update made without DotForge isn't checked: `Get-DFToolStatus` shows what is missing, and `Install-DFTool <tool> -Redo` puts it back.
+Something you had deleted yourself stays gone. If an update changed something of yours, such as a config file, DotForge tells you and leaves it. The update pickers for winget, scoop and choco (`wup`, `sup`, `cup`) do the same, for every tool DotForge set up. If putting something back fails, that repair is undone, the tool still loads, and you're told what to run. An update made without DotForge isn't checked: `Get-DFToolStatus` shows what is missing, and `Install-DFTool <tool> -Redo` puts it back.
 
 To remove a package, run the following command:
 

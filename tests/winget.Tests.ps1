@@ -29,10 +29,11 @@ BeforeAll {
 }
 
 Describe 'winget companion' {
-    BeforeEach { Reset-DFTestSession;
+    BeforeEach { Set-DFTestXdg; Reset-DFTestSession;
         . $script:CompanionPath
     }
     AfterEach {
+        Restore-DFTestXdg
         Remove-DFTestGlobal -Function 'Select-WingetPackage', 'Remove-WingetPackage', 'Invoke-WingetUpdate', 'Assert-DFWingetModule'
         Remove-DFTestGlobal -Alias 'wins', 'wrm', 'wup'
         Remove-PSReadLineKeyHandler -Chord 'Ctrl+g,w' -ErrorAction Ignore

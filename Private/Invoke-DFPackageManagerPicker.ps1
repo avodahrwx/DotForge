@@ -96,6 +96,10 @@ function Invoke-DFPackageManagerAction {
             UpdateWord        'upgrade' or 'update' (header text)
             UpdatingWord      'Upgrading' or 'Updating' (progress text)
             AllMessage        progress text for update-all
+
+        An update can break what DotForge set up, so the tools are looked at
+        right before and right after, once per picker, and repaired
+        (Setup/DFSetupRepair.ps1).
     .PARAMETER Manager
         The spec name, e.g. 'winget'.
     .PARAMETER Action
@@ -160,17 +164,23 @@ function Invoke-DFPackageManagerAction {
             $sel = Invoke-DFPackageManagerPicker -ListItems { $items }.GetNewClosure() -PreviewCommand $spec.Preview `
                 -Header "$name $word  [Tab=mark | Enter=$word marked | Alt-A=$word all]" -ExpectKey 'alt-a' -Multi
             if (-not $sel) { return }
-            if ($sel.Key -eq 'alt-a') {
-                Write-Host "⚙  $($spec.AllMessage)" -ForegroundColor Green
-                & $spec.UpdateAll
-                return
-            }
-            foreach ($id in $sel.Selected) {
-                if ($id) {
+            $all = $sel.Key -eq 'alt-a'
+            $ids = @($sel.Selected | Where-Object { $_ })
+            if (-not $all -and -not $ids) { return }
+            # Into this function's scope, like Update-DFTool: only an update pays for this code.
+            foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+            $check = Start-DFPickerCheck
+            try {
+                if ($all) {
+                    Write-Host "⚙  $($spec.AllMessage)" -ForegroundColor Green
+                    & $spec.UpdateAll
+                    return
+                }
+                foreach ($id in $ids) {
                     Write-Host "⚙  $($spec.UpdatingWord) $id…" -ForegroundColor Green
                     & $spec.Update $id
                 }
-            }
+            } finally { if ($check) { Complete-DFUpdateCheck -Check $check } }
         }
     }
 }

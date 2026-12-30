@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 
-# After an update that DotForge ran: puts back what the update broke of DotForge's, and reports what it
+# After an update that DotForge ran (Update-DFTool, the update pickers): puts back what the update broke of DotForge's, and reports what it
 # changed of yours. See docs/superpowers/specs/2026-12-24-tool-setup-design.md ("After an update").
 
 function Start-DFUpdateCheck {
@@ -12,21 +12,47 @@ function Start-DFUpdateCheck {
         doing and stay gone.
     .PARAMETER Tool
         The records of the tools about to be updated.
+    .PARAMETER Unsure
+        Some of them may not be updated at all (a picker's "update all" doesn't say).
     .OUTPUTS
-        pscustomobject: Variables (your user environment) and Files (Get-DFOwnFileState per tool), for
-        Complete-DFUpdateCheck. Nothing, with a warning, when the machine record can't be used.
+        pscustomobject: Tool, Unsure, Programs (Get-DFProgramStamp per tool, with -Unsure), NeedsAction (names),
+        Variables (your user environment) and Files (Get-DFOwnFileState per tool), for Complete-DFUpdateCheck. Nothing, with a warning, when the machine record can't be used.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Update-DFTool stops before this with -WhatIf.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject[]]$Tool)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][pscustomobject[]]$Tool, [switch]$Unsure)
     $ConfirmPreference = 'None'   # Update-DFTool -Confirm asked already
     $why = if ($null -eq (Get-DFMachineRecordState).Tools) { Get-DFMachineRecordError } else {
-        try { Update-DFSeenProgram -Tool $Tool } catch { $_.Exception.Message }
+        try { if ($Tool) { Update-DFSeenProgram -Tool $Tool } } catch { $_.Exception.Message }
     }
     if ($why) { Write-Warning "DotForge: $why. The tools are updated, but what the update did to their setup wasn't checked."; return }
-    $files = @{}
-    foreach ($item in $Tool) { $files[$item.name] = Get-DFOwnFileState -Entry (Get-DFSetupEntry -Name $item.name) }
-    [pscustomobject]@{ Variables = Get-DFUserVariable; Files = $files }
+    $files = @{}; $programs = @{}
+    foreach ($item in $Tool) {
+        $files[$item.name] = Get-DFOwnFileState -Entry (Get-DFSetupEntry -Name $item.name)
+        if ($Unsure) { $programs[$item.name] = Get-DFProgramStamp -Tool $item }
+    }
+    $needsAction = @($Tool | Where-Object { (Get-DFSetupEntry -Name $_.name)['state'] -eq 'needs-action' } | ForEach-Object { $_.name })
+    [pscustomobject]@{ Tool = $Tool; Unsure = [bool]$Unsure; Programs = $programs; NeedsAction = $needsAction; Variables = Get-DFUserVariable; Files = $files }
+}
+
+function Start-DFPickerCheck {
+    <#
+    .SYNOPSIS
+        Start-DFUpdateCheck for every tool DotForge set up: a picker updates packages, and doesn't say which tools they are.
+    .OUTPUTS
+        Start-DFUpdateCheck's result. Nothing when DotForge has set nothing up.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Runs after you chose an update in a picker.')]
+    [CmdletBinding()]
+    param()
+    $entries = (Get-DFMachineRecordState).Tools
+    if ($null -eq $entries) { Start-DFUpdateCheck -Tool @(); return }   # says that nothing is checked
+    $names = @($entries.Keys | Where-Object { Test-DFSetupFinished -Entry $entries[$_] } | Sort-Object)
+    if (-not $names) { return }
+    $db = Import-DFToolDb -Name $names 3>$null   # a tool whose record is gone can't be checked
+    # Only those with something an update could break: finding each program takes time.
+    $tools = @($names | Where-Object { $db[$_] -and ($entries[$_]['artifacts'] -or $db[$_].verify.Count) } | ForEach-Object { $db[$_] })
+    if ($tools) { Start-DFUpdateCheck -Tool $tools -Unsure }
 }
 
 function Complete-DFUpdateCheck {
@@ -35,8 +61,6 @@ function Complete-DFUpdateCheck {
         Compares with Start-DFUpdateCheck: repairs what is DotForge's, reports what is yours, and says which tools need action.
     .PARAMETER Check
         Start-DFUpdateCheck's result.
-    .PARAMETER Tool
-        The records of the tools that were updated.
     .PARAMETER Failed
         The names of those whose update failed.
     .PARAMETER ToolsPath
@@ -44,29 +68,33 @@ function Complete-DFUpdateCheck {
     .OUTPUTS
         None. One line per tool, only when there is something to say.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool and the update pickers.')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$Check,
-        [Parameter(Mandatory)][pscustomobject[]]$Tool,
         [AllowEmptyCollection()][string[]]$Failed = @(),
         [string]$ToolsPath
     )
     $ConfirmPreference = 'None'
+    $tools = @($Check.Tool)
+    $updated = @($tools | Where-Object { -not $Check.Unsure -or (Get-DFProgramStamp -Tool $_) -ne $Check.Programs[$_.name] } | ForEach-Object { $_.name })
     # Before any repair: what the update itself did to your files.
     $after = @{}
-    foreach ($item in $Tool) { foreach ($path in $Check.Files[$item.name].Keys) { $after[$path] = if (-not (Test-DFPathGone $path)) { (Get-FileHash -LiteralPath $path -ErrorAction Ignore)?.Hash ?? $Check.Files[$item.name][$path].Hash } } }
+    foreach ($item in $tools) { foreach ($path in $Check.Files[$item.name].Keys) { $after[$path] = if (-not (Test-DFPathGone $path)) { (Get-FileHash -LiteralPath $path -ErrorAction Ignore)?.Hash ?? $Check.Files[$item.name][$path].Hash } } }
     Start-DFSetupRun
     try {
-        $whole = @(foreach ($item in $Tool | Where-Object { Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $_.name) }) {
+        $whole = @(foreach ($item in $tools | Where-Object { Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $_.name) }) {
             $damage = @(Get-DFUpdateDamage -Tool $item -Entry (Get-DFSetupEntry -Name $item.name) -Updated)
-            if ($damage) { Repair-DFUpdatedTool -Tool $item -Damage $damage -UpdateFailed:($item.name -in $Failed) -ToolsPath $ToolsPath } else { $item }
+            $start = if ($item.name -in $Failed) { "$($item.name)'s update failed, but it" }
+            elseif ($item.name -in $updated) { "$($item.name) was updated. The update" }
+            else { "$($item.name): an update" }
+            if ($damage) { Repair-DFUpdatedTool -Tool $item -Damage $damage -Start $start -ToolsPath $ToolsPath } else { $item }
         })
         try { if ($whole) { Update-DFSeenProgram -Tool $whole } } catch { Write-Warning "DotForge: couldn't record the updated programs ($($_.Exception.Message))." }
-        Write-DFUpdateNeed -Tool $Tool
+        Write-DFUpdateNeed -Tool $tools -Known @($Check.NeedsAction | Where-Object { $_ -notin $updated })
         Write-DFSetupFailure
     } finally { Stop-DFSetupRun }
-    $ownFiles = @(foreach ($item in $Tool) { Get-DFOwnFileNote -Name $item.name -Before $Check.Files[$item.name] -After $after })
+    $ownFiles = @(foreach ($item in $tools | Where-Object name -in $updated) { Get-DFOwnFileNote -Name $item.name -Before $Check.Files[$item.name] -After $after })
     foreach ($line in $ownFiles + @(Get-DFOwnVariableNote -Before $Check.Variables)) { if ($line) { Write-Host $line } }
 }
 
@@ -98,16 +126,16 @@ function Repair-DFUpdatedTool {
         The tool record.
     .PARAMETER Damage
         Get-DFUpdateDamage's result.
-    .PARAMETER UpdateFailed
-        The update itself failed.
+    .PARAMETER Start
+        How the line begins, up to what the update did: "fnm was updated. The update".
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
         None.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool and the update pickers.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][object[]]$Damage, [switch]$UpdateFailed, [string]$ToolsPath)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][object[]]$Damage, [Parameter(Mandatory)][string]$Start, [string]$ToolsPath)
     $entry = Get-DFSetupEntry -Name $Tool.name
     $targets = @{}
     foreach ($artifact in $entry['artifacts']) { if ($artifact -and $artifact['type'] -eq 'link') { $targets[$artifact['path']] = $artifact['target'] } }
@@ -120,7 +148,7 @@ function Repair-DFUpdatedTool {
         $still = @(Get-DFMissingPiece -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) | ForEach-Object Key)
         $fixable | Where-Object Key -notin $still
     })
-    if ($fixed) { Write-Host (Format-DFUpdateRepair -Tool $Tool -Piece $fixed -Target $targets -UpdateFailed:$UpdateFailed) }
+    if ($fixed) { Write-Host (Format-DFUpdateRepair -Tool $Tool -Piece $fixed -Target $targets -Start $Start) }
     $left = @($Damage | Where-Object Key -notin @($fixed | ForEach-Object Key))
     if ($left) { foreach ($note in Get-DFToolPieceNote -Tool $Tool -Entry $entry -Piece $left) { Write-Host "$($Tool.name): $note" -ForegroundColor Yellow } }
 }
@@ -135,14 +163,14 @@ function Format-DFUpdateRepair {
         The pieces that were put back.
     .PARAMETER Target
         Link -> what it leads to.
-    .PARAMETER UpdateFailed
-        The update itself failed.
+    .PARAMETER Start
+        See Repair-DFUpdatedTool.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][object[]]$Piece, [hashtable]$Target = @{}, [switch]$UpdateFailed)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][object[]]$Piece, [hashtable]$Target = @{}, [Parameter(Mandatory)][string]$Start)
     $values = @{}
     foreach ($want in Get-DFDesktopEnvExpected -Tool $Tool) { $values[$want.Name] = Format-DFHomePath $want.Value }
     $files = @($Piece | Where-Object Type -eq 'deployed')
@@ -157,8 +185,7 @@ function Format-DFUpdateRepair {
             }
         }
     )
-    $start = if ($UpdateFailed) { "$($Tool.name)'s update failed, but it" } else { "$($Tool.name) was updated. The update" }
-    "$start $($parts -join ' It also ')"
+    "$Start $($parts -join ' It also ')"
 }
 
 function Write-DFUpdateNeed {
@@ -167,17 +194,19 @@ function Write-DFUpdateNeed {
         Tests the checks of the updated tools, records the result, and names each tool that needs action.
     .PARAMETER Tool
         The tool records.
+    .PARAMETER Known
+        Names to leave out: they needed it before, and weren't updated.
     .OUTPUTS
         None.
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Update-DFTool and the update pickers.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject[]]$Tool)
+    param([Parameter(Mandatory)][pscustomobject[]]$Tool, [AllowEmptyCollection()][string[]]$Known = @())
     $db = @{}
     foreach ($item in $Tool) { $db[$item.name] = $item }
     $rows = @(foreach ($item in $Tool) { if (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $item.name)) { [pscustomobject]@{ Tool = $item.name; Result = 'Ready'; Detail = '' } } })
     Set-DFSetupCheckResult -Result $rows -ToolDb $db
-    foreach ($row in $rows | Where-Object Result -eq 'NeedsAction') { Write-Host "$($row.Tool) needs action: $($row.Detail)." -ForegroundColor Yellow }
+    foreach ($row in $rows | Where-Object { $_.Result -eq 'NeedsAction' -and $_.Tool -notin $Known }) { Write-Host "$($row.Tool) needs action: $($row.Detail)." -ForegroundColor Yellow }
 }
 
 function Get-DFOwnFileState {

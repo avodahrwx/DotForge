@@ -22,6 +22,14 @@ BeforeAll {
         $plan = Get-DFToolSetupPlan -Tool $script:Tool -Choice $(if ($Linked) { 'Follow' } else { '' })
         (Invoke-DFToolSetupPlan -Tool $script:Tool -Plan $plan).State | Should -Be 'ready'
     }
+    # Updates in a picker. -Key 'alt-a' is "update all"; -Chosen are the marked packages, $null for a closed picker.
+    function Invoke-TestPicker([scriptblock]$Break = {}, [string[]]$Chosen = @('piece'), [string]$Key = '', [switch]$SameProgram) {
+        $script:Break = $Break; $script:After = if ($SameProgram) { $script:Stamp } else { 'new' }; $script:Chosen = $Chosen; $script:Key = $Key
+        $script:Said = [System.Collections.Generic.List[string]]::new()
+        Invoke-DFPackageManagerAction -Manager fake -Action Update -WarningVariable warned 3>$null
+        $script:Warned = @($warned | ForEach-Object { "$_" } | Select-Object -Unique)
+        $script:Said = @($script:Said | Where-Object { $_ -notmatch '^⚙' })
+    }
     # Runs Update-DFTool with a manager that does -Break, and keeps what it said.
     function Invoke-TestUpdate([scriptblock]$Break = {}, [int]$ExitCode = 0, [switch]$SameProgram) {
         $script:Break = $Break; $script:ExitCode = $ExitCode; $script:After = if ($SameProgram) { $script:Stamp } else { 'new' }
@@ -119,6 +127,28 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
         }
     }
 
+    Context 'when another app updated the tool earlier' {
+        It 'puts back what that update broke too, not only what this one does' {
+            Initialize-TestTool
+            Remove-Item "$script:Themes/one.theme"; $script:Stamp = 'made by another app'
+            Invoke-TestUpdate { Remove-Item "$script:Themes/two.theme" }
+            "$script:Themes/one.theme" | Should -Exist
+            "$script:Themes/two.theme" | Should -Exist
+            Get-DFMissingPiece -Tool $script:Tool -Entry (Get-TestEntry) | Should -BeNullOrEmpty
+        }
+        It 'tries again what the last repair couldn''t put back' {
+            Initialize-TestTool
+            $script:Locked = $true
+            Mock Copy-Item { if ($script:Locked) { throw 'access denied' }; [IO.File]::Copy($LiteralPath, $Destination, $true) }
+            Mock Start-Sleep {}
+            Invoke-TestUpdate { Remove-Item $script:Themes -Recurse }
+            "$script:Themes/one.theme" | Should -Not -Exist
+            $script:Locked = $false
+            Invoke-TestUpdate
+            "$script:Themes/one.theme" | Should -Exist
+        }
+    }
+
     Context 'what is yours is left alone' {
         It 'something of DotForge''s that you deleted earlier stays gone' {
             Initialize-TestTool
@@ -174,7 +204,7 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
     Context 'when something goes wrong' {
         It 'backs a failed repair out, keeps the tool ready, and says what to run' {
             Initialize-TestTool
-            Mock Copy-Item { Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination -Force }
+            Mock Copy-Item { [IO.File]::Copy($LiteralPath, $Destination, $true) }
             Mock Copy-Item { throw 'access denied' } -ParameterFilter { $Destination -like '*two.theme' }
             Mock Start-Sleep {}
             Invoke-TestUpdate { Remove-Item $script:Themes -Recurse }
@@ -207,6 +237,87 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             $null = Update-DFTool -Name piece -WhatIf
             Should -Invoke Invoke-DFManagerBatch -Times 0
             Get-TestEntry | ConvertTo-Json -Depth 9 | Should -Be $before
+        }
+    }
+
+    Context 'an update in a picker' {
+        BeforeEach {
+            $script:Ran = [System.Collections.Generic.List[string]]::new()
+            $script:DFPackageManagerSpecs['fake'] = @{
+                Name = 'fake'; Require = { $true }; Preview = 'p'; Outdated = { "piece`tpiece" }; UpdateWord = 'update'; UpdatingWord = 'Updating'; AllMessage = 'Updating all…'
+                Update = { param($Id) $script:Ran.Add($Id); if ($Id -eq 'piece') { . $script:Break; $script:Stamp = $script:After } }
+                UpdateAll = { $script:Ran.Add('all'); . $script:Break; $script:Stamp = $script:After }
+            }
+            Mock Invoke-DFPackageManagerPicker { if ($null -ne $script:Chosen) { [pscustomobject]@{ Key = $script:Key; Selected = $script:Chosen } } }
+        }
+        AfterEach { $script:DFPackageManagerSpecs.Remove('fake') }
+
+        It 'puts back what one package''s update broke' {
+            Initialize-TestTool
+            Invoke-TestPicker { Remove-Item $script:Themes -Recurse }
+            "$script:Themes/one.theme" | Should -Exist
+            $script:Said | Should -Be "piece was updated. The update removed 2 files DotForge made; they're back."
+            (Get-TestEntry)['seen']['program'] | Should -Be 'new'
+        }
+        It 'checks once, after the last of several packages' {
+            Initialize-TestTool
+            Mock Get-DFUserVariable { @{} }
+            Invoke-TestPicker { Remove-Item $script:Themes -Recurse } -Chosen 'other', 'piece', 'third'
+            $script:Ran | Should -Be 'other', 'piece', 'third'
+            $script:Said | Should -HaveCount 1
+            Should -Invoke Get-DFUserVariable -Times 2 -Exactly   # once before, once after
+        }
+        It '"update all", which names no packages' {
+            Initialize-TestTool
+            Invoke-TestPicker { Set-DFDesktopEnvValue -Name PIECE_DIR -Value $script:Theirs } -Key 'alt-a' -Chosen @()
+            $script:Ran | Should -Be 'all'
+            $script:Said | Should -Be "piece was updated. The update changed PIECE_DIR for desktop apps; it's $(Format-DFHomePath "$script:Data") again."
+        }
+        It 'doesn''t say a tool was updated when its program is the same' {
+            Initialize-TestTool
+            Invoke-TestPicker { Remove-Item $script:Themes -Recurse; Set-Content $script:Conf 'mine, edited meanwhile' } -SameProgram
+            $script:Said | Should -Be "piece: an update removed 2 files DotForge made; they're back."
+        }
+        It 'leaves gone what you had deleted, and says nothing when nothing broke' {
+            Initialize-TestTool
+            Remove-Item "$script:Themes/one.theme"
+            Invoke-TestPicker
+            "$script:Themes/one.theme" | Should -Not -Exist
+            $script:Said | Should -BeNullOrEmpty
+        }
+        It 'does nothing when the picker is closed without updating' {
+            Initialize-TestTool
+            Remove-Item "$script:Themes/one.theme"
+            $before = Get-TestEntry | ConvertTo-Json -Depth 9
+            Mock Get-DFMissingPiece { throw 'checked' }; Mock Get-DFSetupFile { throw 'loaded' }
+            Invoke-TestPicker -Chosen $null
+            Invoke-TestPicker -Chosen @()
+            Invoke-TestPicker -Chosen @('')
+            $script:Ran | Should -BeNullOrEmpty
+            Get-TestEntry | ConvertTo-Json -Depth 9 | Should -Be $before
+        }
+        It 'still updates when the record can''t be read, or there is none' {
+            Set-Content (New-Item -Force (Join-Path $Env:XDG_STATE_HOME 'dotforge/tools.json')) '{ broken'
+            Invoke-TestPicker
+            $script:Ran | Should -Be 'piece'
+            @($script:Warned -match "wasn't checked") | Should -HaveCount 1
+            Remove-Item (Join-Path $Env:XDG_STATE_HOME 'dotforge/tools.json'); Reset-DFTestSession
+            Invoke-TestPicker
+            $script:Ran | Should -Be 'piece', 'piece'
+            $script:Warned | Should -BeNullOrEmpty
+        }
+        It 'repairs also when the update throws, and still shows the error' {
+            Initialize-TestTool
+            { Invoke-TestPicker { Remove-Item $script:Themes -Recurse; throw 'manager broke' } } | Should -Throw 'manager broke'
+            "$script:Themes/one.theme" | Should -Exist
+        }
+        It 'names a tool that needs action, but not one that already did' {
+            $needed = Join-Path $TestDrive 'needed.txt'; New-TestFile $needed
+            Initialize-TestTool -Extra @{ verify = @(@{ path = $needed; message = 'it has no default Node'; finish = @{ tool = 'node'; source = 'fnm' } }) }
+            Invoke-TestPicker { Remove-Item (Join-Path $TestDrive 'needed.txt') } -SameProgram
+            $script:Said | Should -Match '^piece needs action: '
+            Invoke-TestPicker -SameProgram
+            $script:Said | Should -BeNullOrEmpty
         }
     }
 }

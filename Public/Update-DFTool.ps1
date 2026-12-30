@@ -95,6 +95,6 @@ function Update-DFTool {
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
     }
-    if ($check) { Complete-DFUpdateCheck -Check $check -Tool $updating -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object Tool) @pathArgs }
+    if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object Tool) @pathArgs }
     $results.ToArray()
 }

@@ -591,7 +591,7 @@ D3 names three commands to remove, and this isn't one of them.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Check every tool DotForge set up, once per picker** (proposed) | Works for "update all", which doesn't say what it touched. The pickers' own commands stay as they are | Checks tools that weren't updated, about 0.2 s |
+| **A. Check every tool DotForge set up, once per picker** (proposed) | Works for "update all", which doesn't say what it touched. The pickers' own commands stay as they are | Checks tools that weren't updated, about 0.25 s before and after (measured, 47 tools) |
 | B. Send every picker command through DotForge's own update step | One place runs every update | Much more to change, and "update all" still names no tools |
 
 **Why A:** it's the smaller change, and it covers more.
@@ -814,6 +814,8 @@ missing and the command that fixes it, `Install-DFTool <tool> -Redo`.
 
 When the record can't be read, `Update-DFTool` still updates and says once that nothing was checked. A repair puts back only what the
 update broke: setup steps that are new in this version of DotForge wait for `Install-DFTool` (`Setup/DFSetupRepair.ps1`).
+
+A picker doesn't say what it updated, so a tool counts as updated only when its program changed. A repair of any other says "an update".
 
 Cached startup scripts need no repair: a load already makes a new one when the program is newer (D30).
 

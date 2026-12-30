@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 4d196cd1492a7d3096b15b5db41682eef7dcbaa876be970572623b069f20f764
+# sources-sha256: 122560ad042d6aa26fa4d896d4b53bf9f971082557240f6b73b430ddf0349a75
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -9778,6 +9778,10 @@ function Invoke-DFPackageManagerAction {
             UpdateWord        'upgrade' or 'update' (header text)
             UpdatingWord      'Upgrading' or 'Updating' (progress text)
             AllMessage        progress text for update-all
+
+        An update can break what DotForge set up, so the tools are looked at
+        right before and right after, once per picker, and repaired
+        (Setup/DFSetupRepair.ps1).
     .PARAMETER Manager
         The spec name, e.g. 'winget'.
     .PARAMETER Action
@@ -9842,17 +9846,23 @@ function Invoke-DFPackageManagerAction {
             $sel = Invoke-DFPackageManagerPicker -ListItems { $items }.GetNewClosure() -PreviewCommand $spec.Preview `
                 -Header "$name $word  [Tab=mark | Enter=$word marked | Alt-A=$word all]" -ExpectKey 'alt-a' -Multi
             if (-not $sel) { return }
-            if ($sel.Key -eq 'alt-a') {
-                Write-Host "⚙  $($spec.AllMessage)" -ForegroundColor Green
-                & $spec.UpdateAll
-                return
-            }
-            foreach ($id in $sel.Selected) {
-                if ($id) {
+            $all = $sel.Key -eq 'alt-a'
+            $ids = @($sel.Selected | Where-Object { $_ })
+            if (-not $all -and -not $ids) { return }
+            # Into this function's scope, like Update-DFTool: only an update pays for this code.
+            foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+            $check = Start-DFPickerCheck
+            try {
+                if ($all) {
+                    Write-Host "⚙  $($spec.AllMessage)" -ForegroundColor Green
+                    & $spec.UpdateAll
+                    return
+                }
+                foreach ($id in $ids) {
                     Write-Host "⚙  $($spec.UpdatingWord) $id…" -ForegroundColor Green
                     & $spec.Update $id
                 }
-            }
+            } finally { if ($check) { Complete-DFUpdateCheck -Check $check } }
         }
     }
 }
@@ -15352,6 +15362,6 @@ function Update-DFTool {
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
     }
-    if ($check) { Complete-DFUpdateCheck -Check $check -Tool $updating -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object Tool) @pathArgs }
+    if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object Tool) @pathArgs }
     $results.ToArray()
 }

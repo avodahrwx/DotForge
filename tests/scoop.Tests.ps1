@@ -100,7 +100,7 @@ Describe 'scoop pickers' {
         }
     }
 
-    BeforeEach { Reset-DFTestSession;
+    BeforeEach { Set-DFTestXdg; Reset-DFTestSession;
         # scoop-search stand-in: emits hook text for --hook (consumed when the
         # companion loads), canned search results otherwise.
         function global:scoop-search {
@@ -113,6 +113,7 @@ Describe 'scoop pickers' {
         . $script:CompanionPath
     }
     AfterEach {
+        Restore-DFTestXdg
         Remove-DFTestGlobal -Function 'Select-ScoopPackage', 'Remove-ScoopPackage', 'Invoke-ScoopUpdate', 'Assert-DFScoopModule', 'scoop-search', 'git', 'scoop'
         Remove-DFTestGlobal -Alias 'sins', 'srm', 'sup'
         Remove-PSReadLineKeyHandler -Chord 'Ctrl+g,s' -ErrorAction Ignore

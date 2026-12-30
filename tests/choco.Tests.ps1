@@ -14,7 +14,7 @@ AfterAll {
 }
 
 Describe 'choco pickers' {
-    BeforeEach { Reset-DFTestSession;
+    BeforeEach { Set-DFTestXdg; Reset-DFTestSession;
         . $script:CompanionPath
         # choco stand-in: machine-readable (-r) rows keyed off the sub-command.
         Mock choco {
@@ -24,6 +24,7 @@ Describe 'choco pickers' {
         }
     }
     AfterEach {
+        Restore-DFTestXdg
         Remove-DFTestGlobal -Function 'Select-ChocoPackage', 'Remove-ChocoPackage', 'Invoke-ChocoUpdate', 'Assert-DFChoco', 'Invoke-DFChocoElevated'
         Remove-DFTestGlobal -Alias 'cins', 'crm', 'cup'
         Remove-Alias sudo -Scope Global -Force -ErrorAction Ignore
