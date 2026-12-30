@@ -8,6 +8,11 @@
     "function": ["shell-enhancement"], "worksWith": ["filesystem"], "interface": "cli",
     "ids": { "psgallery": "Terminal-Icons" }, "popularity": 1
   },
+  "age": {
+    "function": ["secrets"], "worksWith": ["filesystem"], "interface": "cli",
+    "ids": { "winget": "FiloSottile.age", "scoop": "age" },
+    "relatedTo": ["rage", "gnupg"], "popularity": 2
+  },
   "bat": {
     "function": ["file-viewing"], "worksWith": ["text", "code"], "interface": "cli",
     "alternativeTo": ["cat"],
@@ -262,6 +267,11 @@
   },
   "psreadline": {
     "function": ["shell-enhancement"], "worksWith": ["text"], "interface": "cli", "popularity": 2
+  },
+  "rage": {
+    "function": ["secrets"], "worksWith": ["filesystem"], "interface": "cli",
+    "ids": { "winget": "str4d.rage", "scoop": "rage", "crates": "rage" },
+    "relatedTo": ["age", "gnupg"], "popularity": 1
   },
   "ripgrep": {
     "function": ["search"], "worksWith": ["text", "filesystem"], "interface": "cli",

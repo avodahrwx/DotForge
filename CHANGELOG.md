@@ -45,6 +45,8 @@ All notable changes to DotForge are documented here.
   leaves a portable copy's folder alone. Git's own GPG can't use a Windows folder, so it doesn't count. Git
   signs with the GPG that was set up: `gpg.program` is set once, only if git has no value, and corrected when an
   update moves GPG. `gpg` in a shell starts that copy too, even when git's comes first on `PATH`.
+- **age and rage encrypt files.** They do the same job and read each other's files, so you need only one. A new
+  category, `file-encryption`, lists them with gnupg. DotForge never makes or looks for your keys.
 - **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
   to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
   installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and

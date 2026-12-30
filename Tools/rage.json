@@ -1,0 +1,26 @@
+{
+  "name": "rage",
+  "description": "Encrypt files with small keys or a passphrase (age's format, written in Rust)",
+  "tags": ["encryption", "security", "files"],
+  "executable": "rage.exe",
+  "roles": { "file-encryption": {} },
+  "packages": {
+    "winget": "str4d.rage",
+    "scoop": "rage",
+    "crates": "rage"
+  },
+  "install": {
+    "avoid": { "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it rage doesn't start." }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "rage keeps no files of its own and reads no config (verified 0.13.0). You name the key file on each call."
+  },
+  "verify": [{
+    "path": "C:/Windows/System32/vcruntime140.dll",
+    "message": "rage doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'"
+  }],
+  "aliases": {},
+  "picker": null
+}

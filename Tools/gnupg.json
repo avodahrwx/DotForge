@@ -7,6 +7,7 @@
     "security"
   ],
   "executable": "gpg.exe",
+  "roles": { "file-encryption": {} },
   "packages": {
     "winget": "GnuPG.Gpg4win",
     "scoop": { "id": "gpg4win", "feed": { "name": "extras", "url": "https://github.com/ScoopInstaller/Extras" } },

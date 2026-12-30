@@ -1,7 +1,7 @@
 # Tools to add
 
-Tools DotForge doesn't have yet, in the order they'll be added. What it already has is in `Tools/` (81 records on 2026-12-30),
-`data/roles.json` (32 roles) and the [reference](docs/reference.md), so finished tools aren't listed here. T-35 in `TODO.md` points
+Tools DotForge doesn't have yet, in the order they'll be added. What it already has is in `Tools/` (83 records on 2026-12-30),
+`data/roles.json` (33 roles) and the [reference](docs/reference.md), so finished tools aren't listed here. T-35 in `TODO.md` points
 to this file. A few items here have an ID of their own: name it in the commit that finishes them, as for `TODO.md`.
 
 Order agreed 2026-12-30: first what you have installed and still set up by hand.
@@ -21,6 +21,8 @@ People install the same tool in different ways, and the copies don't always beha
 3. Where they differ, have setup find out by itself: `xdg.folderCheck` asks the program which folder it uses. Ask the user only when nothing else works.
 4. Put a source DotForge can't work with in `install.avoid`, with the reason.
 
+A tool written in Rust also lists cargo (`crates`), unless the name on crates.io isn't that tool (T-106 has the older records).
+
 The table of results goes in the tool's plan, as in [gnupg's](docs/superpowers/plans/2026-12-30-gnupg.md), G7.
 
 ## Next, in batches
@@ -31,8 +33,6 @@ Plan: [gnupg](docs/superpowers/plans/2026-12-30-gnupg.md).
 
 Then, from the same subject (agreed 2026-12-30):
 
-- **age and rage** (simple), with a new **file-encryption** role that also has gnupg. A list, like `grep`: there is no shared setting for a winner to
-  control. age and rage read each other's files.
 - A **commit-signing** role. Git's `gpg.format` picks the kind of signature, and each kind has its own program setting, so gnupg's `gpg.program` doesn't
   have to change. **DotForge never picks the winner by itself:** it decides which key signs your commits, so only `Defaults` does. A spec first.
   - OpenSSH (`ssh`): comes with Windows and git. GitHub can verify it.

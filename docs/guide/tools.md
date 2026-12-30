@@ -63,7 +63,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Editor | micro, nano |
 | Fuzzy finding and navigation | fzf, skim, television, peco, gum, zoxide |
 | Pager | moor, ov, less (one sets `PAGER`; see below) |
-| Signing and encryption | gnupg |
+| Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category) |
 | Package managers | choco, npm, scoop, winget |
 | Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, lazygit, rustup, uv, vcpkg |
 | PowerShell modules | posh-git, PSFzf, psreadline, Terminal-Icons |
@@ -256,6 +256,26 @@ Install them with winget, DotForge's first choice for both. Scoop's packages set
 - Git comes with its own, older GPG, which can't use a Windows folder. It doesn't count as installed. When it comes first on `PATH`, DotForge puts the other copy's folder before it, in your shells.
 - If git has no `gpg.program`, setup sets it to the GPG it set up, in your global git config. Otherwise git would use its own, which can't find the keys. A value of yours is never changed. When an update moves GPG, DotForge corrects the value it wrote. It never turns signing on or picks the kind of signature.
 - Not checked: a `gpg.program` in a file that git includes only for some repositories (`includeIf`). DotForge's value can win over that one. `SkipSetup = @('gnupg')` keeps DotForge out of your git config.
+
+### age and rage
+
+Both encrypt files, with a small key or a passphrase. They do the same job and read each other's files, so you need only one; having both does no harm. GPG can't read their files, nor they GPG's.
+
+- **You make and keep your keys.** DotForge never makes, moves or looks for them, and neither tool has a usual place for them. **If you lose the key, the files are lost too,** so keep a copy of it somewhere safe.
+- rage needs Microsoft's C++ runtime. winget installs it along with rage; scoop doesn't, so DotForge uses scoop for rage only when you ask for it. If the runtime is missing, `Get-DFToolStatus` says so.
+- With carapace set up, Tab completes the options of both.
+
+Make a key, encrypt a file, and get it back. With rage, the commands are `rage-keygen` and `rage`:
+
+<!-- requires: age -->
+```powershell
+Set-Content notes.txt 'something private'
+age-keygen -o key.txt
+age --encrypt -i key.txt -o notes.txt.age notes.txt
+age --decrypt -i key.txt -o notes-again.txt notes.txt.age
+```
+
+`age-keygen` warns that the key file is "world-readable". In your own user folder that isn't so: only you, Windows itself and administrators can read it. To let someone else encrypt files for you, give them your public key, never the key file: `age-keygen -y key.txt` prints it.
 
 ### fnm and zoxide
 

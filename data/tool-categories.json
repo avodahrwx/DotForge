@@ -72,6 +72,24 @@
     ]
   },
   "tools": {
+    "age": {
+      "function": [
+        "secrets"
+      ],
+      "worksWith": [
+        "filesystem"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "FiloSottile.age",
+        "scoop": "age"
+      },
+      "relatedTo": [
+        "rage",
+        "gnupg"
+      ],
+      "popularity": 2
+    },
     "atuin": {
       "function": [
         "shell-enhancement"
@@ -1414,6 +1432,25 @@
         "pymanager"
       ],
       "popularity": 3
+    },
+    "rage": {
+      "function": [
+        "secrets"
+      ],
+      "worksWith": [
+        "filesystem"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "str4d.rage",
+        "scoop": "rage",
+        "crates": "rage"
+      },
+      "relatedTo": [
+        "age",
+        "gnupg"
+      ],
+      "popularity": 1
     },
     "rclone": {
       "function": [

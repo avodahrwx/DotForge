@@ -175,6 +175,7 @@
   "font-installer":  { "kind": "category", "description": "Installs fonts (Install-DFNerdFont installs a first Nerd Font without one)." },
   "system-info":     { "kind": "category", "description": "Shows system information." },
   "url-fetch":       { "kind": "category", "description": "Downloads files and calls HTTP APIs." },
+  "file-encryption": { "kind": "category", "description": "Encrypts files." },
   "version-manager": { "kind": "category", "description": "Installs and switches language runtime versions." },
   "js-runtime":      { "kind": "category", "description": "Provides a JavaScript runtime on PATH (node, bun). Tools that need one declare requires: [\"role:js-runtime\"]." },
   "elevator":                   { "kind": "category", "description": "Runs a command with administrator rights. Install-DFTool runs a manager that needs admin (choco) through it." },

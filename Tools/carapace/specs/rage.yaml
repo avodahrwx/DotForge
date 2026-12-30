@@ -1,0 +1,29 @@
+# Carapace spec for rage (file encryption in the age format).
+#
+# carapace completes age but not rage, and rage's Windows download has no
+# completions of its own. DotForge deploys this to
+# $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from `rage --help` (rage 0.13.0), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: rage
+description: Encrypt files with small keys or a passphrase
+flags:
+  -h, --help: Show help
+  -V, --version: Show version
+  -e, --encrypt: Encrypt the input (the default)
+  -d, --decrypt: Decrypt the input
+  -p, --passphrase: Encrypt with a passphrase instead of recipients
+  --max-work-factor=: Maximum work factor to allow for passphrase decryption
+  -a, --armor: Encrypt to a PEM encoded format
+  -r, --recipient=*: Encrypt to this recipient
+  -R, --recipients-file=*: Encrypt to the recipients listed in this file
+  -i, --identity=*: Use this identity file
+  -j=: Use this plugin in its default mode as an identity
+  -o, --output=: Write the result to this file
+completion:
+  flag:
+    recipients-file: ["$files"]
+    identity: ["$files"]
+    output: ["$files"]
+  positionalany: ["$files"]

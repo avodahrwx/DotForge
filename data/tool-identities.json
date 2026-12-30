@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "updated": "2026-10-27",
   "tools": {
+    "age": {
+      "packages": {
+        "winget": "FiloSottile.age",
+        "scoop": "age"
+      },
+      "linkedVia": "curated"
+    },
     "bat": {
       "packages": {
         "scoop": "bat",
@@ -430,6 +437,14 @@
         "mise": "python@3",
         "scoop": "python",
         "winget": "Python.Python.3.13"
+      },
+      "linkedVia": "curated"
+    },
+    "rage": {
+      "packages": {
+        "winget": "str4d.rage",
+        "scoop": "rage",
+        "crates": "rage"
       },
       "linkedVia": "curated"
     },

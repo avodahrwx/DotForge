@@ -1,7 +1,78 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "2b1b7ce5318afaa2",
+  "setupVersion": "e84b232cba712634",
   "tools": {
+    "age": {
+      "sha256": "4b1d114cba3688994608805a92b350924aaab70c198049a30e4a814130677c23",
+      "record": {
+        "name": "age",
+        "executable": "age.exe",
+        "type": "exe",
+        "description": "Encrypt files with small keys or a passphrase",
+        "tags": [
+          "encryption",
+          "security",
+          "files"
+        ],
+        "packages": {
+          "winget": "FiloSottile.age",
+          "scoop": {
+            "id": "age",
+            "feed": {
+              "name": "extras",
+              "url": "https://github.com/ScoopInstaller/Extras"
+            }
+          }
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "age keeps no files of its own and reads no config (verified 1.4.0). You name the key file on each call.",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "file-encryption": {
+            "priority": 0,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "bat": {
       "sha256": "2ef08bb1a9fa0b1aeeb9928bd212d83399b864f73cb83b8a06b9fb34fcd61540",
       "record": {
@@ -2769,7 +2840,7 @@
       }
     },
     "gnupg": {
-      "sha256": "cc635b09e4200195c5c2dc0dead893cab484baf0c8bfef9bc36a2c64c98b0b33",
+      "sha256": "d52a53ee0c0b9be4a94264e1a652181bcd3356dfb2dac2a0215020980c0ebe20",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -2832,7 +2903,20 @@
         "picker": null,
         "after": [],
         "requires": [],
-        "roles": {},
+        "roles": {
+          "file-encryption": {
+            "priority": 0,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "legacy": false
+          }
+        },
         "themeMap": null,
         "theme": null,
         "wrapper": null,
@@ -5939,6 +6023,80 @@
             "pymanager"
           ],
           "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "rage": {
+      "sha256": "14c8b8536af2fa5e7d5662a45a7676e6791757396c41ddf0e39142ae4b5d978f",
+      "record": {
+        "name": "rage",
+        "executable": "rage.exe",
+        "type": "exe",
+        "description": "Encrypt files with small keys or a passphrase (age's format, written in Rust)",
+        "tags": [
+          "encryption",
+          "security",
+          "files"
+        ],
+        "packages": {
+          "winget": "str4d.rage",
+          "scoop": "rage",
+          "crates": "rage"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "rage keeps no files of its own and reads no config (verified 0.13.0). You name the key file on each call.",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "rage doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "file-encryption": {
+            "priority": 0,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {
+            "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it rage doesn't start."
+          }
         },
         "folder": null,
         "source": null
