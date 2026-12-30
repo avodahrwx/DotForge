@@ -1,20 +1,104 @@
-# Tools
+# Tools to add
 
-Tools that DotForge manages. For every tool DotForge provides the following:
+Tools DotForge doesn't have yet, in the order they'll be added. What it already has is in `Tools/` (80 records on 2026-12-30),
+`data/roles.json` (32 roles) and the [reference](docs/reference.md), so finished tools aren't listed here. T-35 in `TODO.md` points
+to this file. A few items here have an ID of their own: name it in the commit that finishes them, as for `TODO.md`.
 
-- Install/Uninstall/Update
-- Configure to use XDG directory structure
-- Set any base or recommended setting defaults
-- Theme to match all other themeable tools
-- Provide any common or useful aliases
-- Provide pickers where it makes sense to improve ability to navigate, search, preview large lists, etc.
-- Provide Command line completions
-- Manage Tool Roles where there are multiple tools that provide the same function, allow the user to select the one that is the default provider of that function.
-- Tell the user about any manual setup step once, at first setup (`setup.notes`)
+Order agreed 2026-12-30: first what you have installed and still set up by hand.
 
-Synced with the repo on 2026-10-17 (main `e9e7e15`): 62 tools in `Tools/`, 27 roles in
-`data/roles.json`. The backlog IDs (`T-35`, …) are in `TODO.md`. T-35 is the umbrella item for
-onboarding tools into roles, one small spec per batch.
+## Two kinds of tool
+
+- **Full:** install, update and remove; XDG folders; good defaults; theme; aliases, pickers and completions where they help; its role;
+  one-time setup notes.
+- **Simple:** install, update and remove, plus completions if there are any. XDG folders only if the tool keeps files.
+
+## Next, in batches
+
+### 1. gnupg (full)
+
+Plan: [gnupg](docs/superpowers/plans/2026-12-30-gnupg.md).
+
+### 2. yazi (full), with vifm: a file-manager role
+
+- They join `directory-jump` through `Invoke-DFCdFileCommand`, as broot does. broot may join `file-manager` too.
+- yazi's `YAZI_FILE_ONE` (the `file.exe` it uses for MIME detection on Windows, shipped with Git under `usr\bin`) must also go in
+  `desktop`, so yazi started outside pwsh works. Its value is found at load (scoop Git or Program Files Git), and `desktop` today takes only
+  static `xdg.vars`/`env` values (`Get-DFDesktopEnvExpected`, `Shared/DFDesktopEnv.ps1`). So the spec needs a declarative way for a record to
+  give a found value.
+- Later members: superfile, lf.
+
+### 3. Editors (full)
+
+- neovim, Zed, VS Code, edit, vim. nano has a record but isn't in the `editor` role; micro is its only member.
+- The role sets `EDITOR` and `VISUAL`. Some editors need an argument to wait (`zed --wait`, `code --wait`).
+
+### 4. Data tools: a json role
+
+- yq, fx, jid, jc, dasel, xidel; jq has a record and joins them.
+
+### 5. Small ones (mostly simple)
+
+- **diff role:** difftastic. Later: livediff, winmerge, meld, kdiff3.
+- **No role yet:** sd, hexyl, hyperfine, ouch.
+- **Terminal multiplexers:** zellij, psmux (it also installs `tmux`).
+
+### 6. AI tools
+
+- **Antigravity CLI** (`agy`): install with Google's own installer, `irm https://antigravity.google/cli/install.ps1 | iex` (the user's
+  choice, 2026-12-28), into `%LOCALAPPDATA%\agy\bin`; `agy install` sets up the PATH. Also winget `Google.AntigravityCLI`. Its data is in
+  `~\.gemini\antigravity-cli`. Once the record is released, delete its line in the dotfiles' `packages.yaml`.
+- Codex, OpenCode, Pi. Later: Oh-my-pi, Hermes, Herdr.
+
+### 7. Linters and formatters (simple)
+
+- **biome** (JavaScript/TypeScript, JSON, CSS): `irm https://biomejs.dev/install.ps1 | iex` installs to `%LOCALAPPDATA%\Biome\bin` and adds
+  it to the user PATH; also in winget (`BiomeJS.Biome`) and scoop (`biome`).
+- **rumdl** (Markdown): winget `rvben.rumdl`.
+- **ruff** (Python): uv. **shellcheck, shfmt** (shell scripts): scoop.
+- **qmllint, qmlformat** (QML): `uv tool install pyside6-essentials`, which names them `pyside6-qmllint` and `pyside6-qmlformat`. aqtinstall
+  is the alternative, but it only downloads Qt, so it needs a second step.
+- **csharpier, roslynator** (C#): `dotnet tool install -g csharpier` and `-g roslynator.dotnet.cli`, whose rules are a separate NuGet package
+  (`Roslynator.Analyzers`). They need `dotnet` as a new source.
+- **clang-format, clang-tidy** (C/C++): part of scoop `llvm`.
+- **tsc** (TypeScript type checks): `bun add -g typescript`.
+
+## Gaps in tools that are already here
+
+- [ ] **T-41 Catppuccin for lazygit, micro and procs** — no integration yet; each needs its own look at how to point it at a theme.
+- [ ] **T-47 More tool configs** — XDG, completions and pickers for `ssh`, `choco`, `winget` (search picker), `dotnet`; document or automate
+  `scoop config use_sqlite_cache true`.
+- **No role:** bat (as a pager, or a cat role?), lazygit (git-tui, with gitui), chezmoi (dotfiles), bitwarden (secrets), gh, docker.
+- **carapace:** its colors don't follow `Theme` (`carapace --style`).
+- **psresource:** no picker for installed modules.
+- **markdown-viewer:** make it a single role once something uses the winner.
+
+## Later
+
+- [ ] **T-67 atuin and mcfly in `history-search`** — history navigators that fill only Ctrl+R; join the `history-search` role from the
+  fuzzy-finders batch (`docs/superpowers/specs/2026-10-17-fuzzy-finders-design.md`) with their own init (`atuin init powershell`,
+  `mcfly init powershell`), binding only Ctrl+R.
+- **url-fetch:** httpie, aria2, xh, curlie
+- **Network:** dig (scoop `bind`), doggo, nmap, rustscan, bandwhich, iperf3, psnet, ssh
+- **Search and text:** grep, findutils, coreutils (Microsoft), sed, diffutils
+- **Files and media:** 7zip, exiftool, pandoc, mpv, yt-dlp, ffmpeg, imagemagick
+- **Help:** cheat.sh (`cht`), navi
+- **Development:** git, cmake, ctags, duckdb, gitleaks, watchexec, tokei, scc
+- **Windows:** sysinternals, nircmd, sfsu, Windows' own sudo
+- **Library managers:** luarocks, gem, conan, cpanm
+- **Terminals:** Windows Terminal (T-74), Intelligent Terminal, WezTerm, Alacritty
+
+## Not planned
+
+Not on the user's PC, or covered by another tool. Any of them can come back when someone asks.
+
+- **No native Windows version:** iptables, ip, yay, lsix, locate, mlocate, free, uptime, pkill, lsof, tcpdump, ncdu (gdu is its port), htop
+  (pstop installs an htop link), top, nix, devenv.sh
+- **Another tool does it:** z (zoxide), gojq and jaq (jq), jless (fx), nvm, volta and asdf (fnm, mise), winfetch and neofetch (fastfetch),
+  ranger and midnight commander (yazi), the original tldr client (tealdeer, tlrc), xxd and hexdump (hexyl)
+- **Not asked for so far:** yadm, stow, pass, 1Password CLI, frogmouth, nap, qmd, Warp, Tabby, PowerShellGet, make, thefuck, jdupes, detox,
+  rip, mkcd, dc3dd, dcfldd, foremost, nc, ngrep, netstat, scp, rsync, idna, pseverything, tar, zip, unzip, carton, zbar, cowsay, fortune, lolcat
+- **Another project's job:** yasb
+- **Fonts:** winget's `DEVCOM.*NerdFont` and choco's packages install for the whole machine with admin rights. `+fonts` covers fonts.
 
 ## Tool Collections (Don't change unless explicitly agreed upon)
 
@@ -48,139 +132,3 @@ Collections of tools that can be installed, managed, uninstalled together as a g
 | package-managers | scoop, winget                                                                                   |
 
 Not yet a group: Required, Recommended, File Tools, Network Tools.
-
-## Tool Roles
-
-**Single** roles have one winner (`Defaults`, else the highest priority), which gets the role's
-aliases, variables and hook. **Category** roles only group tools that do the same job.
-
-### Done (in `data/roles.json`)
-
-**Ref** says `done <date>` when every member has the whole tool contract and the role is filled;
-otherwise **Still to add** lists the missing tools and the gaps in the current members.
-
-| Role                       | Kind     | Members today                              | Still to add                                                                                                         | Ref                                                                                                   |
-| -------------------------- | -------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| pager                      | single   | less, moor, ov (fallback `more`)           | bat as pager?                                                                                                        | done 2026-10-16                                                                                       |
-| picker                     | single   | fzf, skim                                  |                                                                                                                      | done 2026-10-17                                                                                       |
-| fuzzy-finder               | category | fzf, skim, television, peco, gum           |                                                                                                                      | done 2026-10-17                                                                                       |
-| history-search (Ctrl+R)    | single   | PSFzf, television, fzf, skim               | atuin, mcfly                                                                                                         | T-67                                                                                                  |
-| path-insert (Ctrl+T)       | single   | PSFzf, television, fzf, skim               |                                                                                                                      | done 2026-10-17                                                                                       |
-| process-viewer             | category | procs, btop, bottom, glances, ntop, pstop  | instant replay (T-72)                                                                                                | done 2026-10-17                                                                                       |
-| disk-usage                 | category | dust, dua, gdu, duf                        |                                                                                                                      | done 2026-10-17                                                                                       |
-| font-installer             | category | NerdFonts, GoogleFonts, fontget, gfcli     |                                                                                                                      | done 2026-10-23 (`Install-DFNerdFont` installs a first Nerd Font; no font = icons off, `NerdFont`)    |
-| directory-jump (Alt+C)     | single   | fzf, skim, broot                           | yazi, superfile, lf (file-manager batch)                                                                             | done 2026-10-17                                                                                       |
-| listing                    | single   | eza, lsd                                   |                                                                                                                      | done 2026-10-16 (T-34, role behaviors)                                                                |
-| package-manager            | single   | scoop, winget, choco                       | gaps: winget search picker, choco XDG/pickers (T-47); update/remove polish (T-58)                                    | T-47                                                                                                  |
-| project-env                | single   | direnv, mise, ps-dotenv                    | more env tools                                                                                                       | T-36                                                                                                  |
-| navigation                 | single   | zoxide                                     | z?                                                                                                                   |                                                                                                       |
-| grep                       | category | ripgrep                                    | grep                                                                                                                 |                                                                                                       |
-| file-search                | category | fd                                         | find / findutils                                                                                                     |                                                                                                       |
-| prompt                     | single   | oh-my-posh, starship                       | gap: `oh-my-posh init` runs every start (T-66)                                                                       | done 2026-10-17 (both follow `Theme`, live)                                                           |
-| completion                 | category | psreadline, carapace, inshellisense, PSFzf | gaps: carapace's colors don't follow `Theme` (`carapace --style`); carapace could load after the first prompt (T-46) |                                                                                                       |
-| tab-completion             | single   | carapace, inshellisense, PSFzf             | gaps: same as completion (carapace colors, T-46)                                                                     |                                                                                                       |
-| elevator                   | category | gsudo                                      |                                                                                                                      | done 2026-10-17 (Windows `sudo` is used by DotForge's elevation, not a separate tool)                 |
-| url-fetch                  | category | curl, wget                                 | httpie, xh, curlie, aria2                                                                                            | T-35                                                                                                  |
-| diff                       | single   | delta                                      | difftastic, livediff, winmerge, meld, kdiff3                                                                         |                                                                                                       |
-| system-info                | category | fastfetch                                  | winfetch, neofetch                                                                                                   |                                                                                                       |
-| editor                     | single   | micro                                      | nano (tool exists, not in role), vim, neovim, edit, VS Code; set `EDITOR`/`VISUAL`                                   | T-35                                                                                                  |
-| markdown-viewer            | category | glow, mdcat, mdv                           | frogmouth; promote to single once something uses a winner                                                            | T-35                                                                                                  |
-| js-runtime                 | category | node, bun                                  |                                                                                                                      | done 2026-10-17 (bun under XDG; node's REPL history moves with npms record)                           |
-| js-package-manager         | category | npm, pnpm, bun                             |                                                                                                                      | done 2026-10-17 (pnpm and bun under XDG; `Select-NpmScript` runs scripts with each project's manager) |
-| python-runtime             | category | python                                     |                                                                                                                      | done 2026-10-17 (REPL history under XDG)                                                              |
-| python-package-manager     | category | pip, pipx, uv                              |                                                                                                                      | done 2026-10-17 (pip and pipx under XDG)                                                              |
-| rust-package-manager       | category | cargo                                      |                                                                                                                      | done 2026-10-11 (cargo installs; `CARGO_HOME` relocated with rustup; carapace completes it)           |
-| powershell-package-manager | category | psresource                                 | PowerShellGet; gaps: no installed-module picker                                                                      |                                                                                                       |
-| version-manager            | category | fnm, mise, uv, rustup, pymanager           | volta, asdf, nvm                                                                                                     |                                                                                                       |
-
-### Planned (no role yet)
-
-| Role                 | Candidates                                                   | Ref  |
-| -------------------- | ------------------------------------------------------------ | ---- |
-| file-manager         | yazi, superfile, lf, broot, midnight commander, vifm, ranger | T-35 |
-| git-tui              | lazygit (tool exists), gitui                                 | T-35 |
-| json                 | jq (tool exists), jaq, gojq, fx, jless, jid; yq, dasel       | T-35 |
-| dotfiles             | chezmoi (tool exists), yadm, stow                            | T-35 |
-| quick-help           | tldr, tealdeer (two clients for the tldr pages), cheat.sh (cht) | T-35 |
-| secrets              | bitwarden (tool exists), 1Password, pass                     | T-35 |
-| replace              | sd                                                           | T-35 |
-| watch                | watchexec                                                    | T-35 |
-| code-stats           | tokei, scc                                                   | T-35 |
-| linter / formatter   | biome, rumdl, qmllint + qmlformat (PySide6-Essentials), csharpier, roslynator, clang-format + clang-tidy, tsc | T-35 |
-| cat alternative      | bat (tool exists, no role)                                   |      |
-| terminal multiplexer | zellij, psmux, tmux                                          |      |
-| terminal emulator    | Windows Terminal, Intelligent Terminal, Warp, Alacritty, Tabby, WezTerm |      |
-| AI harness           | Claude, Codex, Antigravity CLI, Pi, Oh-my-pi, OpenCode, Hermes |      |
-| AI orchestrator      | Herdr                                                        |      |
-| library managers     | Ruby: gem; C/C++: vcpkg (tool exists), conan; Perl: cpanm, carton |      |
-
-NOTE: configure CLAUDE_CODE_GIT_BASH_PATH when setting up Claude Code.
-
-## Tools
-
-### Done (`Tools/*.json`)
-
-bat, bitwarden, broot, bun, carapace, cargo, chezmoi, choco, curl, delta, direnv, docker, eza,
-fastfetch, fd, fnm, fzf, gh, glow, gsudo, gum, inshellisense, jq, lazygit, less, lsd, mdcat, mdv,
-micro, mise, moor, nano, node, npm, oh-my-posh, ov, peco, pip, pipx, pnpm, posh-git, procs,
-ps-dotenv, PSFzf, psreadline, psresource, pymanager, python, ripgrep, rustup, scoop, skim,
-smartmontools, starship, television, Terminal-Icons, uv, vcpkg, vivid, wget, winget, zoxide
-
-Gaps among these:
-
-- **broot** is done (directory-jump, 2026-10-17); it may also join `file-manager` when that role exists.
-- **nano** has a record but isn't in the editor role.
-- **lazygit**, **procs**, **jq**, **chezmoi** and **bitwarden** have records, but their planned roles don't exist yet.
-- **bat** has no role.
-- Only 3 tools have conformance probes (T-25), and setup notes still need a review for every tool (T-69).
-- More configs are wanted for ssh, choco, winget and dotnet (T-47).
-
-### Remaining, by planned role
-
-- **history-search:** atuin, mcfly (T-67)
-- **file-manager / directory-jump:** yazi, superfile, lf, mc (midnight commander), ranger, vifm
-- **url-fetch:** aria2, httpie, xh, curlie
-- **git-tui:** gitui
-- **process-viewer:** done (htop is pstop's link on Windows; top has no Windows build)
-- **disk-usage:** done (ncdu has no Windows build; gdu is its port)
-- **json:** jaq, gojq, fx, jless, jid, jc, yq, dasel, xidel
-- **dotfiles:** yadm, stow
-- **quick-help:** tldr, tealdeer (two clients for the same tldr pages), cheat.sh (cht)
-- **secrets:** pass, 1Password CLI
-- **editor:** vim, nvim
-- **system-info:** winfetch, neofetch
-- **markdown-viewer:** frogmouth, nap?, qmd?
-- **version-manager:** asdf, nvm, volta
-- **multiplexer:** tmux / psmux, zellij
-- **diff:** difftastic, diffutils
-- **replace / watch / code-stats:** sd, watchexec, tokei, scc
-- **linter / formatter:** (installed by hand 2026-12-28)
-  - biome (JavaScript/TypeScript, JSON, CSS): `irm https://biomejs.dev/install.ps1 | iex` installs to `%LOCALAPPDATA%\Biome\bin` and adds it to the user PATH; also in winget (`BiomeJS.Biome`) and scoop (`biome`)
-  - rumdl (Markdown): winget `rvben.rumdl`
-  - qmllint, qmlformat (QML): `uv tool install pyside6-essentials`, which names them `pyside6-qmllint` and `pyside6-qmlformat`. aqtinstall is the alternative, but it only downloads Qt, so it needs a second step
-  - csharpier (C#): `dotnet tool install -g csharpier`; roslynator (C#): `dotnet tool install -g roslynator.dotnet.cli`, whose rules are a separate NuGet package (`Roslynator.Analyzers`)
-  - clang-format, clang-tidy (C/C++): part of scoop `llvm`
-  - tsc (TypeScript type checks): `bun add -g typescript`
-- **AI harness:**
-  - Antigravity CLI (`agy`): install with Google's own installer, `irm https://antigravity.google/cli/install.ps1 | iex` (the user's choice, 2026-12-28), into `%LOCALAPPDATA%\agy\bin`; `agy install` sets up the PATH. Also winget `Google.AntigravityCLI`. Its data is in `~\.gemini\antigravity-cli`. Once the record is released, delete its line in the dotfiles' `packages.yaml`
-- **grep / file-search:** grep, findutils (rust rewrite), locate / mlocate, pseverything
-
-### Remaining, no role (single tools)
-
-- **Archives:** 7zip, ouch, tar, zip/unzip
-- **Network:** dig, nc, nmap, ngrep, bandwhich, netstat, psnet, tcpdump, ip, iptables, ssh, scp, rsync, bind (network utils), idna
-- **Files and binary:** coreutils (Microsoft: cat, head, tail, sort, tr, uniq, xargs, sed, df, du, tac, paste, …), hexyl, hexdump, xxd, jdupes, detox, exiftool, rip, mkcd
-- **Forensics / disk:** dc3dd, dcfldd, foremost
-- **Build:** cmake, make, ctags
-- **Dev environments:** devenv.sh, nix
-- **Shell extras:** thefuck, yasb, nircmd, sfsu, sudo (Windows)
-- **gpg (next, 2026-12-23):** a `gnupg` record. Install from winget `GnuPG.Gpg4win`, machine scope (it puts gpg in `C:\Program Files\GnuPG\bin`). Avoid scoop: the `gpg4win` manifest runs the full installer into scoop's folder, which writes HKLM uninstall entries that winget then upgrades in place, and scoop's uninstall deletes the shared `Software\GnuPG` keys. XDG: `GNUPGHOME` = `${XDG_CONFIG_HOME}/gnupg` (needed in the desktop environment too, for git and chezmoi started outside pwsh). Setup could set git's `gpg.program` to the installed `gpg.exe`, since Git for Windows ships its own gpg that can come first on PATH. Agent cache TTLs live in `gpg-agent.conf`.
-- **Fonts:** done 2026-10-23 (`font-installer`, `+fonts`, `Install-DFNerdFont`; the scoop `nerd-fonts` bucket is documented in `docs/guide/fonts.md`, not a tool). Not onboarded: winget's `DEVCOM.*NerdFont` and choco's packages install machine-wide with admin rights.
-- **Media / docs:** mpv, yt-dlp, pandoc, zbar
-- **Fun:** cowsay, fortune, lolcat
-- **Other:** git, sysinternals, lsof, pkill, free, uptime, lsix, yay
-
-### Unclear (check before adding)
-
-- **Linux-only, or no native Windows build:** iptables, ip, yay, lsix, locate/mlocate, free, uptime, pkill, lsof, tcpdump, ncdu, htop (pstop installs an htop link).
-- **Covered elsewhere:** `z` and zoxide (zoxide is done), `rg` and ripgrep, `tmux` and psmux.
