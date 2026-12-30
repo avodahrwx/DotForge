@@ -310,6 +310,8 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **Removing a winget package works on a new PC.** Where winget's terms had never been accepted,
+  `winget uninstall` asked about them, got no answer and failed.
 - **Node installs through fnm.** DotForge ran `fnm install lts`, which fnm rejects, so a new PC got no
   Node or npm. It now runs `fnm install --lts`, which also makes that version the default.
 - **A damaged `setup-state.json` no longer repeats every tool's one-time setup** or loses the other

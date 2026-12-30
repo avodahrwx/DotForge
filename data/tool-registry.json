@@ -7167,7 +7167,7 @@
       }
     },
     "winget": {
-      "sha256": "b822821549e7ffd502c6fb6f270acfc1794383dface20ec49b85c1008ea30014",
+      "sha256": "01dca806dc451d10dc5a9a7c20d006a7901ab8142c4517c03020d4434d99df66",
       "record": {
         "name": "winget",
         "executable": "winget.exe",
@@ -7246,7 +7246,8 @@
               "--id",
               "{id}",
               "--exact",
-              "--silent"
+              "--silent",
+              "--accept-source-agreements"
             ],
             "list": "Get-DFWingetInstalled",
             "outdated": "Get-DFWingetOutdated",

@@ -52,6 +52,10 @@ Describe 'winget companion' {
             Should -Not -BeNullOrEmpty
     }
 
+    It 'accepts the source agreements when it <_>s, or winget asks and fails where no one can answer' -ForEach 'install', 'update', 'remove' {
+        @((Get-DFInstallBlock -Manager $script:DFCurrentTool -Source 'winget').$_) | Should -Contain '--accept-source-agreements'
+    }
+
     It 'installs the pickers as GLOBAL functions that survive Register-DFTool''s scope' {
         # Register-DFTool dot-sources the companion INSIDE its own function scope;
         # `function global:` must make the pickers survive that scope's return.
