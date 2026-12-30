@@ -44,6 +44,8 @@ function Get-DFToolSetupPlan {
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
     $entry = if ($tools.ContainsKey($Tool.name)) { $tools[$Tool.name] } else { @{} }
+    $plan.Problem = "$(Get-DFSetupUndoProblem -Entry $entry)"
+    if ($plan.Problem) { return $plan }
 
     $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
     $plan.Question = [object[]]@($place.Question)
@@ -56,8 +58,8 @@ function Get-DFToolSetupPlan {
     $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links
     $plan.Notes = [string[]]@(@($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
-    # Partial with no steps left: it stopped after the last one, before it could be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'partial'
+    # A failed setup with no steps left still has to be recorded as ready.
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $entry['state'] -eq 'not-set-up'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }

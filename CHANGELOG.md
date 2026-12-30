@@ -13,8 +13,11 @@ All notable changes to DotForge are documented here.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
     or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
     The copy that isn't used is renamed, never deleted.
-  - If a step fails, what worked is kept and the next run continues from there. Until then the tool isn't
-    loaded, and each new shell names the step. `Get-DFToolStatus` shows it as `Partial`.
+  - A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and
+    a program the run had just installed is uninstalled again. You're told what failed, why and how to fix it,
+    with details in a log. A run that is cut off is undone by the next one. The tool isn't loaded until its
+    setup works, and `Get-DFToolStatus` shows it as `NotSetUp`. For broot, btop and television, whose setup
+    could fail and still count as done, a failure now counts as one.
   - A tool you skip isn't loaded either, and shows as `Skipped`.
   - When a tool needs one more thing before it works, you're asked whether to install that too: Node through
     fnm, for an fnm with no default Node version. If it stays missing, the tool still loads, and new shells and

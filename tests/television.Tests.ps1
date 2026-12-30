@@ -87,17 +87,18 @@ Describe 'television setup' {
         Get-Content $script:Config -Raw | Should -Be 'mine'
         "$((Get-DFToolSetupState).television.notes)" | Should -Match 'ui\.theme'
     }
-    It 'still completes when the download fails, with a note to run it by hand' {
-        $global:DFTestTvExit = 1
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
-        (Get-DFToolSetupState).PSObject.Properties['television'] | Should -Not -BeNullOrEmpty
-        "$((Get-DFToolSetupState).television.notes)" | Should -Match 'tv update-channels'
+    It 'fails when the download fails twice, and says how to see why' {
+        Mock Invoke-DFBoundedProcess { [pscustomobject]@{ ExitCode = 1 } }
+        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        Should -Invoke Invoke-DFBoundedProcess -Times 2 -Exactly
+        (Get-DFToolSetupState).PSObject.Properties['television'] | Should -BeNullOrEmpty
+        "$warned" | Should -Match 'tv update-channels'
     }
-    It 'gives up on a download that hangs, still completes, and leaves the note' {
+    It 'gives up on a download that hangs, without a second try' {
         Mock Invoke-DFBoundedProcess { throw "DotForge: 'tv update-channels' did not finish within 60 s and was stopped." }
-        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools 3>$null
-        Should -Invoke Invoke-DFBoundedProcess -Times 1 -ParameterFilter { $TimeoutSeconds -le 120 -and $ArgumentList -contains 'update-channels' }
-        (Get-DFToolSetupState).PSObject.Properties['television'] | Should -Not -BeNullOrEmpty
-        "$((Get-DFToolSetupState).television.notes)" | Should -Match 'tv update-channels'
+        Start-DFSession -Config @{ Tools = @('television') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter { $TimeoutSeconds -le 120 -and $ArgumentList -contains 'update-channels' }
+        (Get-DFToolSetupState).PSObject.Properties['television'] | Should -BeNullOrEmpty
+        "$warned" | Should -Match 'did not finish within 60 s'
     }
 }

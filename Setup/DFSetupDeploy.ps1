@@ -100,7 +100,7 @@ function Invoke-DFSetupDeploy {
     .PARAMETER Plan
         Its plan.
     .PARAMETER Run
-        Invoke-DFToolSetupPlan's result; gets Step and Notes.
+        Invoke-DFToolSetupPlan's result; gets Step.
     .PARAMETER KeepReady
         See Start-DFSetupStep.
     .PARAMETER ToolsPath
@@ -120,12 +120,13 @@ function Invoke-DFSetupDeploy {
     if ($now.Unrecorded) { Add-DFSetupDeployed -Name $Tool.name -File $now.Current }
     foreach ($item in $now.Items) {
         if (-not [IO.Path]::IsPathFullyQualified($item.Path)) {
-            $Run.Notes += "couldn't find $($Tool.executable), so the files that go beside it weren't copied; run Install-DFTool $($Tool.name) again in a new shell"
-            return
+            $Run.Step = "copy the files that go beside $($Tool.executable)"
+            throw "$($Tool.executable) wasn't found; a new shell may find it"
         }
-        Start-DFSetupStep -Step (New-DFSetupStep -Action Deploy -Path $item.Path) -Run $Run -KeepReady:$KeepReady
+        Start-DFSetupStep -Step (New-DFSetupStep -Action Deploy -Path $item.Path) -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind path -Path $item.Path -Tool $Tool.name)
         New-DFDirectory (Split-Path $item.Path) -ErrorAction Stop | Out-Null
-        Copy-Item -LiteralPath $item.Source -Destination $item.Path -Force -ErrorAction Stop
+        Invoke-DFSetupRetry { Copy-Item -LiteralPath $item.Source -Destination $item.Path -Force -ErrorAction Stop }
+        Set-DFSetupUndoHash -Name $Tool.name
         Add-DFSetupDeployed -Name $Tool.name -File ([pscustomobject]@{ path = $item.Path; hash = $item.Hash })
     }
 }

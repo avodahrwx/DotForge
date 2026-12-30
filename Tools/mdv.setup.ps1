@@ -26,7 +26,8 @@ $_cfgDir  = if ($Env:MDV_CONFIG_PATH) { $Env:MDV_CONFIG_PATH }
             else { Expand-DFXdgPath '${XDG_CONFIG_HOME}/mdv' }
 $_cfgFile = Join-Path $_cfgDir 'config.yaml'
 if (-not (Test-Path $_cfgFile -PathType Leaf)) {
-    Set-Content -Path $_cfgFile -Value "theme: `"$_name`"" -Encoding UTF8
+    Protect-DFSetupPath -Path $_cfgFile
+    Set-Content -Path $_cfgFile -Value "theme: `"$_name`"" -Encoding UTF8 -ErrorAction Stop
     Write-Verbose "DotForge: seeded mdv config at $_cfgFile (theme: $_name)"
 }
 

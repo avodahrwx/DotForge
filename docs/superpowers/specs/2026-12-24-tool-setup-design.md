@@ -598,7 +598,10 @@ When the last step succeeds, the tool is loaded in the current shell too.
 - **Changed since:** a file you edited after DotForge copied it is kept, and the report says so.
 - **An undo fails:** the report names exactly what is left. It stays in the record, so the next run tries again.
 - **The run is cut off** (a power cut, a closed window): each step is recorded before it starts. The next
-  `Install-DFTool` backs out the leftovers first. Until then the tool isn't loaded.
+  `Install-DFTool` backs out the leftovers first. Until then the tool isn't loaded. A program is uninstalled only when
+  the record says that the install worked: otherwise you may have installed it yourself since. A new file that nobody
+  can vouch for is renamed, not deleted.
+- **Another shell is still working on the tool:** it's left alone, and you're told to try again later.
 - **Several tools in one run:** each succeeds or fails by itself. A tool that needs a failed one isn't installed.
 - **A tool that was ready** and fails at a new step (D24) loses only that step, and stays ready.
 - **Setup scripts** follow the same rule: a script that can't do its work fails, instead of leaving a note, and

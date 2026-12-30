@@ -11,15 +11,16 @@ function Get-DFToolStatus {
                          but a tool it requires isn't active), Failed (setup or
                          activation threw), Excluded (by ExcludeTools),
                          Conflict (its old config location holds your config;
-                         see Resolve-DFToolConflict), Partial (a setup step
-                         failed; Install-DFTool -Pending continues from it), or
+                         see Resolve-DFToolConflict), NotSetUp (its setup
+                         failed and was undone; Install-DFTool -Pending tries
+                         again), or
                          Skipped (you told Install-DFTool to leave it alone)
             RequestedBy  Tools, the +group that requested it, Install-DFTool
                          (installed by name, not in Tools), or Register-DFTool
             Roles        roles it won this session, e.g. prompt
             NeedsAction  for a loaded tool that isn't usable yet, what is missing
                          and how to fix it (also in Detail); otherwise empty
-            Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
+            Detail       why it is Missing, Failed, NotSetUp or in Conflict, or the tool standing in for it
         It reports what already happened, and tests only the paths that tell
         whether a tool is usable, so it is instant. Pipe -Missing
         into Install-DFTool to install those tools.

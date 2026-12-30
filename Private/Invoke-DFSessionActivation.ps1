@@ -306,8 +306,8 @@ function New-DFToolStatus {
     .PARAMETER State
         Active, Missing (not installed), Blocked (installed, but a tool it
         requires isn't active), Failed, Excluded, Conflict (its old config
-        location holds the user's config; see Resolve-DFToolConflict), Partial
-        (Install-DFTool couldn't finish it) or Skipped (left alone, as chosen).
+        location holds the user's config; see Resolve-DFToolConflict), NotSetUp
+        (its setup failed, and was undone) or Skipped (left alone, as chosen).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -318,7 +318,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'Partial', 'Skipped')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'NotSetUp', 'Skipped')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -435,10 +435,10 @@ function Write-DFSessionNotice {
         $what = if ($failed.Count -eq 1) { '1 tool failed to load' } else { "$($failed.Count) tools failed to load" }
         Write-Warning "DotForge: $what`: $($failed.Name -join ', '). See Get-DFToolStatus -Failed."
     }
-    $partial = @($all | Where-Object State -eq 'Partial')
-    if ($partial) {
-        $what = if ($partial.Count -eq 1) { "1 tool isn't fully set up, so it wasn't loaded" } else { "$($partial.Count) tools aren't fully set up, so they weren't loaded" }
-        Write-Warning "DotForge: $what`: $(($partial | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to finish."
+    $notSetUp = @($all | Where-Object State -eq 'NotSetUp')
+    if ($notSetUp) {
+        $what = if ($notSetUp.Count -eq 1) { "1 tool isn't set up, so it wasn't loaded" } else { "$($notSetUp.Count) tools aren't set up, so they weren't loaded" }
+        Write-Warning "DotForge: $what`: $(($notSetUp | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to try again."
     }
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {

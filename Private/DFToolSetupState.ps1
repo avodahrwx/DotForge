@@ -86,7 +86,7 @@ function Set-DFToolRequestedBy {
 function Clear-DFToolRequest {
     <#
     .SYNOPSIS
-        Forgets that a removed tool was wanted and how far its setup got. What its setup made stays recorded.
+        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded.
     .PARAMETER Name
         The removed tool.
     .OUTPUTS
@@ -110,9 +110,9 @@ function Clear-DFToolRequest {
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
-        The tools a load leaves alone: partly set up, skipped, or being set up right now.
+        The tools a load leaves alone: not set up because their setup failed, skipped, or being set up right now.
     .OUTPUTS
-        System.Collections.Hashtable: name -> { State (Partial, Skipped, or empty for one being set up), Detail }.
+        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, or empty for one being set up), Detail }.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -121,10 +121,10 @@ function Get-DFHeldTool {
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
-        if ($entry['state'] -eq 'partial') {
+        if ($entry['state'] -eq 'not-set-up') {
             $problem = $entry['problem']
-            $what = if ($problem) { "couldn't $($problem['step']): $($problem['reason'])" } else { 'its setup stopped' }
-            $held[$name] = [pscustomobject]@{ State = 'Partial'; Detail = "$what. Install-DFTool $name continues from there" }
+            $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again" }
         } elseif ($entry['state'] -eq 'skipped') {
             $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again" }
         }
@@ -138,7 +138,7 @@ function Select-DFLoadableRecord {
     .SYNOPSIS
         Drops the tools a load leaves alone, recording their status, before roles are given out.
     .DESCRIPTION
-        A partly set up tool that isn't installed any more stays in: it is
+        One whose setup failed and that isn't installed stays in: it is
         reported as Missing, so Install-DFTool -Missing finds it.
     .PARAMETER Records
         The requested records.
@@ -159,7 +159,7 @@ function Select-DFLoadableRecord {
     foreach ($record in $Records) {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
-        if ($hold.State -eq 'Partial' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
+        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
         if ($hold.State) { $script:DFSessionStatus[$record.name] = New-DFToolStatus -Name $record.name -State $hold.State -RequestedBy $RequestedBy[$record.name] -Detail $hold.Detail }
     }
     , $kept

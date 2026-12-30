@@ -57,8 +57,7 @@ function Invoke-DFSetupDesktop {
         Runs a plan's Desktop steps, recording what is written.
     .DESCRIPTION
         Looks again first: an installer may have set a variable since the plan
-        was made. It writes only what was planned and is still missing. When
-        one write fails the others still happen, and only that one is left.
+        was made. It writes only what was planned and is still missing.
     .PARAMETER Tool
         The tool record.
     .PARAMETER Plan

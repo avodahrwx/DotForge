@@ -73,7 +73,7 @@ function Update-DFSetupForInstaller {
 function Invoke-DFInstalledToolSetup {
     <#
     .SYNOPSIS
-        Sets up a tool that was just installed, and says why when it can't.
+        Sets one tool up, and says why when it can't.
     .PARAMETER Tool
         The tool record.
     .PARAMETER Setup
@@ -82,24 +82,28 @@ function Invoke-DFInstalledToolSetup {
         Get-DFInstallerVariable's result from before the install.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
+    .PARAMETER ToolDb
+        Every tool record, to uninstall the program when this run installed it and setup fails.
     .OUTPUTS
-        System.String: why it isn't set up; nothing when it is.
+        pscustomobject when it isn't set up: Reason, and Uninstalled (the program is gone again). Nothing when it is.
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [Parameter(Mandatory)][pscustomobject]$Setup,
         [Parameter(Mandatory)][hashtable]$Before,
-        [string]$ToolsPath
+        [string]$ToolsPath,
+        [hashtable]$ToolDb
     )
     $current = Update-DFSetupForInstaller -Tool $Tool -Setup $Setup -Before $Before -ToolsPath $ToolsPath
-    $run = Invoke-DFToolSetupPlan -Tool $Tool -Plan $current.Plan -ChosenBy $current.ChosenBy -ToolsPath $ToolsPath
+    $run = Invoke-DFToolSetupPlan -Tool $Tool -Plan $current.Plan -ChosenBy $current.ChosenBy -ToolsPath $ToolsPath -ToolDb $ToolDb
     foreach ($note in $run.Notes) { Write-Warning "DotForge: $($Tool.name): $note" }
     if ($run.State -eq 'ready' -and -not $run.Reason) {
         # From here a reload between two install stages may load it.
         if ($script:DFSetupHold) { $null = $script:DFSetupHold.Remove($Tool.name) }
         return
     }
-    if ($run.Step) { "couldn't $($run.Step): $($run.Reason)" } else { $run.Reason }
+    # A question the install raised isn't a failure: the program stays, and the next run can ask it.
+    if (-not $run.Report) { Clear-DFSetupUndo -Name $Tool.name }
+    [pscustomobject]@{ Reason = $(if ($run.Step) { "couldn't $($run.Step): $($run.Reason)" } else { $run.Reason }); Uninstalled = [bool]$run.Report?.Uninstalled }
 }

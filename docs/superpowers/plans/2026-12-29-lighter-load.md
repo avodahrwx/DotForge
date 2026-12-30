@@ -6,7 +6,7 @@
 **Goal:** all the slow work happens once, when a tool is set up. Opening a shell only loads. A setup that fails leaves
 the tool as it was and tells you why.
 
-**Status:** agreed 2026-12-29, chunk 1 in progress. D31 and D32 need an answer before chunk 3.
+**Status:** agreed 2026-12-29, chunk 1 built. D31 and D32 need an answer before chunk 3.
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
@@ -42,14 +42,18 @@ bat wasn't set up. Everything was put back as it was.
   Details     ~\.local\state\dotforge\logs\install-2026-12-29.log
 ```
 
-- [ ] Give every kind of step its undo, and undo a failed run's steps in reverse order
-- [ ] Keep anything that changed after DotForge made it, and say so
-- [ ] Uninstall the program if this run installed it. Never uninstall one that was there before
-- [ ] After an interrupted run, have the next `Install-DFTool` back out the leftovers first
-- [ ] Make the setup scripts undoable, and make broot, btop and television fail instead of only leaving a note
-- [ ] Write the failure report and the log. If something can't be undone, name exactly what is left
-- [ ] Test every kind of step failing, an undo failing, and a run cut off after each step
-- [ ] Try it in a sandbox with a step made to fail, then merge
+- [x] Give every kind of step its undo, and undo a failed run's steps in reverse order
+- [x] Keep anything that changed after DotForge made it, and say so
+- [x] Uninstall the program if this run installed it. Never uninstall one that was there before
+- [x] After an interrupted run, have the next `Install-DFTool` back out the leftovers first
+- [x] Make the setup scripts undoable, and make broot, btop and television fail instead of only leaving a note
+- [x] Write the failure report and the log. If something can't be undone, name exactly what is left
+- [x] Test every kind of step failing, an undo failing, and a run cut off after each step
+- [x] Try it in a sandbox with a step made to fail, then merge
+
+**What we learned:** the sandbox trial used the real delta and television. After a locked git config and a failed download,
+the files were the same as before the run. A run killed during television's download left 9 paths behind, and the next
+`Install-DFTool` put them back.
 
 ## Chunk 2: fill in the record
 

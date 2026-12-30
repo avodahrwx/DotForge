@@ -134,17 +134,19 @@ Describe 'The Desktop steps of a setup' -Skip:(-not $IsWindows) {
         Get-DFDesktopEnvValue -Name DESK_DIR | Should -Be 'C:\installer'
         Get-DFUserPathValue | Should -BeNullOrEmpty
     }
-    It 'when one write fails, the other stands, the tool is partial, and a second run does the rest' {
+    It 'when one write fails, the other is undone too, and a second run does both' {
         $tool = New-TestTool
         Mock Set-DFUserPathValue { throw 'access denied' }
         $run = Invoke-TestRun $tool
-        $run.State | Should -Be 'partial'
+        $run.State | Should -Be 'not-set-up'
         $run.Step | Should -Be "add $(Format-DFHomePath $script:Bin) to the user Path"
         $run.Reason | Should -Match 'access denied'
-        Get-TestArtifact | Should -Be 'desktopVariable'
+        $run.Report.Undone | Should -Contain '1 desktop setting'
+        Get-DFDesktopEnvValue -Name DESK_DIR | Should -BeNullOrEmpty
+        (Get-DFMachineRecordState).Tools[$tool.name]['artifacts'] | Should -BeNullOrEmpty
         Mock Set-DFUserPathValue { Set-DFDesktopEnvValue -Name Path -Value $Value }
         $plan = Get-DFToolSetupPlan -Tool $tool
-        $plan.Steps.Action | Should -Be 'DesktopPath'
+        $plan.Steps.Action | Should -Be 'DesktopVariable', 'DesktopPath'
         (Invoke-DFToolSetupPlan -Tool $tool -Plan $plan).State | Should -Be 'ready'
         Get-DFUserPathValue | Should -Be $script:Bin
     }

@@ -17,13 +17,24 @@ function Rename-DFOldCopy {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Path)
-    $parent = Split-Path $Path
-    $name = (Split-Path $Path -Leaf) + '.dotforge-moved'
-    $n = 1
-    while (Test-Path -LiteralPath (Join-Path $parent $name)) {
-        $n++
-        $name = (Split-Path $Path -Leaf) + ".dotforge-moved-$n"
-    }
-    Rename-Item -LiteralPath $Path -NewName $name -ErrorAction Stop
-    Join-Path $parent $name
+    $copy = Get-DFOldCopyPath -Path $Path
+    Rename-Item -LiteralPath $Path -NewName (Split-Path $copy -Leaf) -ErrorAction Stop
+    $copy
+}
+
+function Get-DFOldCopyPath {
+    <#
+    .SYNOPSIS
+        The first free name Rename-DFOldCopy would give a path.
+    .PARAMETER Path
+        The old location.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    $copy = "$Path.dotforge-moved"
+    for ($n = 2; Test-Path -LiteralPath $copy; $n++) { $copy = "$Path.dotforge-moved-$n" }
+    $copy
 }

@@ -179,13 +179,13 @@ Describe 'Install-DFTool sets tools up' {
 
     Context 'a step that fails' {
         BeforeEach { Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "throw 'no network'" }
-        It 'keeps the tool, and what requires it, out of new shells; -Pending finishes it' {
+        It 'keeps the tool, and what requires it, out of new shells; -Pending tries again' {
             $script:Installed += 'needs.exe'
             (Install-Test @{ Name = 'runa' }).Result | Should -Be 'NotSetUp'
             Start-TestShell 'runa', 'needs'
-            (Get-DFToolStatus runa).State | Should -Be 'Partial'
+            (Get-DFToolStatus runa).State | Should -Be 'NotSetUp'
             (Get-DFToolStatus needs).State | Should -Be 'Blocked'
-            "$script:Warned" | Should -Match "1 tool isn't fully set up, so it wasn't loaded: runa \(couldn't run .*: no network\)\. Run Install-DFTool -Pending"
+            "$script:Warned" | Should -Match "1 tool isn't set up, so it wasn't loaded: runa \(couldn't run .*: no network\)\. Run Install-DFTool -Pending"
             $Env:RUN_A | Should -BeNullOrEmpty
             Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Complete-DFToolSetup -Name 'runa'"
             $rows = Install-Test @{ Pending = $true }
@@ -194,11 +194,72 @@ Describe 'Install-DFTool sets tools up' {
             Start-TestShell 'runa', 'needs'
             (Get-DFToolStatus needs).State | Should -Be 'Active'
         }
-        It 'is Missing, not Partial, once uninstalled, so -Missing brings it back' {
+        It 'is Missing, not NotSetUp, once uninstalled, so -Missing brings it back' {
             $null = Install-Test @{ Name = 'runa' }
             $script:Installed = @('scoop.exe')
             Start-TestShell runa
             (Get-DFToolStatus runa).State | Should -Be 'Missing'
+        }
+    }
+
+    Context 'a program this run installed' {
+        BeforeEach {
+            Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}') } }
+            Mock Invoke-DFManagerCommand {
+                $script:Calls.Add($Argv -join ' ')
+                if ($Operation -eq 'remove') { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }) } else { $script:Installed += "$($Argv[2]).exe" }
+                [pscustomobject]@{ ExitCode = 0; Output = '' }
+            }
+            $script:Installed = @('scoop.exe')
+            Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Protect-DFSetupPath '$TestDrive/x'; throw 'no network'"
+        }
+        It 'is uninstalled when its setup fails, and the report and the log say what happened' {
+            $text = Install-DFTool runa -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 400
+            $script:Calls | Should -Be 'scoop install runa', 'scoop uninstall runa'
+            $text | Should -Match "runa wasn't set up\. Everything was put back as it was\."
+            $text | Should -Match 'Failed at +run .*runa\.setup\.ps1'
+            $text | Should -Match 'Reason +no network'
+            $text | Should -Match 'Undone .*runa itself \(installed by this run\)'
+            $text | Should -Match 'To fix +.*run: Install-DFTool runa'
+            Test-Path $script:Xdg | Should -BeFalse
+            (Get-TestEntry)['requestedBy'] | Should -BeNullOrEmpty
+            (Get-DFToolStatus runa 3>$null).State | Should -Not -Be 'Active'
+            Get-Content (Join-Path $Env:XDG_STATE_HOME 'dotforge/logs/*.log') -Raw | Should -Match 'no network'
+        }
+        It 'stays, not set up, when it cannot be uninstalled, and the report says so' {
+            Mock Invoke-DFManagerCommand {
+                if ($Operation -eq 'remove') { return [pscustomobject]@{ ExitCode = 5; Output = 'declined' } }
+                $script:Installed += 'runa.exe'; [pscustomobject]@{ ExitCode = 0; Output = '' }
+            }
+            $text = Install-DFTool runa -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 400
+            $text | Should -Match 'Kept +runa itself is still installed'
+            (Get-TestEntry)['state'] | Should -Be 'not-set-up'
+            (Get-TestEntry)['undo'] | Should -BeNullOrEmpty
+        }
+        It 'leaves no undo list behind when the install itself fails' {
+            Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'no such package' } }
+            (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Failed'
+            Get-TestEntry | Should -BeNullOrEmpty
+        }
+        It 'is never uninstalled when the run was cut off before the install was known to work' {
+            Mock Invoke-DFManagerBatch { throw 'killed' }
+            { Install-Test @{ Name = 'runa' } } | Should -Throw 'killed'
+            $script:Installed += 'runa.exe'   # you installed it yourself since
+            $text = Install-DFTool -Pending -WhatIf:$false -ToolsPath $script:Tools 3>$null 6>&1 | Out-String
+            $text | Should -Match "Kept runa itself, because it isn't certain"
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'is backed out by the next call when the run was cut off, whatever that call is for' {
+            Mock Invoke-DFToolSetupPlan { throw 'killed' }
+            { Install-Test @{ Name = 'runa' } } | Should -Throw 'killed'
+            (Get-TestEntry)['undo']['installed']['manager'] | Should -Be 'scoop'
+            (Get-TestEntry)['undo']['process'] | Should -Be ''
+            Install-DFTool runa -WhatIf -ToolsPath $script:Tools 3>$null 6>$null
+            $script:Calls | Should -Be 'scoop install runa'
+            $text = Install-DFTool -Pending -ToolsPath $script:Tools 3>$null 6>&1 | Out-String
+            $text | Should -Match 'runa: an earlier setup was cut off. It is put back now.'
+            $script:Calls | Should -Be 'scoop install runa', 'scoop uninstall runa'
+            (Get-TestEntry)['undo'] | Should -BeNullOrEmpty
         }
     }
 
@@ -214,6 +275,11 @@ Describe 'Install-DFTool sets tools up' {
     }
 
     Context 'a tool that is not in Tools' {
+        It 'gets no promise that shells load it when its setup failed' {
+            Set-Content (Join-Path $script:Tools 'plain.setup.ps1') "throw 'no'"
+            (Install-Test @{ Name = 'plain' }).Result | Should -Be 'NotSetUp'
+            "$script:Warned" | Should -Not -Match 'Every shell on this PC loads it'
+        }
         It 'loads in the next shell, until Remove-DFTool ends it' {
             $null = Install-Test @{ Name = 'plain' }
             "$script:Warned" | Should -Match "plain isn't in Tools. Every shell on this PC loads it"

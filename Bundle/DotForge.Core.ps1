@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: ca530b6baad7974a23aeedd5c10ae3aa4d8164f86c3d5328c2c1aef38b59d907
+# sources-sha256: 9fb253f42891b75e4c97bf5023e5de59d2b3df5dd6b232d60e6ef1223390afd5
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3390,15 +3390,26 @@ function Rename-DFOldCopy {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Path)
-    $parent = Split-Path $Path
-    $name = (Split-Path $Path -Leaf) + '.dotforge-moved'
-    $n = 1
-    while (Test-Path -LiteralPath (Join-Path $parent $name)) {
-        $n++
-        $name = (Split-Path $Path -Leaf) + ".dotforge-moved-$n"
-    }
-    Rename-Item -LiteralPath $Path -NewName $name -ErrorAction Stop
-    Join-Path $parent $name
+    $copy = Get-DFOldCopyPath -Path $Path
+    Rename-Item -LiteralPath $Path -NewName (Split-Path $copy -Leaf) -ErrorAction Stop
+    $copy
+}
+
+function Get-DFOldCopyPath {
+    <#
+    .SYNOPSIS
+        The first free name Rename-DFOldCopy would give a path.
+    .PARAMETER Path
+        The old location.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    $copy = "$Path.dotforge-moved"
+    for ($n = 2; Test-Path -LiteralPath $copy; $n++) { $copy = "$Path.dotforge-moved-$n" }
+    $copy
 }
 
 # ---- Shared/Test-DFOutputPiped.ps1
@@ -5758,6 +5769,21 @@ function Publish-DFSetupNote {
     Clear-DFPendingSetupNote -Name $Name
 }
 
+function Remove-DFNewSetupNote {
+    <#
+    .SYNOPSIS
+        Drops a tool's notes from this session's list: its setup was backed out.
+    .PARAMETER Name
+        The tool name.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    foreach ($note in @($script:DFNewSetupNotes | Where-Object Tool -eq $Name)) { $null = $script:DFNewSetupNotes.Remove($note) }
+}
+
 function Write-DFSetupNoteNotice {
     <#
     .SYNOPSIS
@@ -6124,7 +6150,7 @@ function Set-DFToolRequestedBy {
 function Clear-DFToolRequest {
     <#
     .SYNOPSIS
-        Forgets that a removed tool was wanted and how far its setup got. What its setup made stays recorded.
+        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded.
     .PARAMETER Name
         The removed tool.
     .OUTPUTS
@@ -6148,9 +6174,9 @@ function Clear-DFToolRequest {
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
-        The tools a load leaves alone: partly set up, skipped, or being set up right now.
+        The tools a load leaves alone: not set up because their setup failed, skipped, or being set up right now.
     .OUTPUTS
-        System.Collections.Hashtable: name -> { State (Partial, Skipped, or empty for one being set up), Detail }.
+        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, or empty for one being set up), Detail }.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -6159,10 +6185,10 @@ function Get-DFHeldTool {
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
-        if ($entry['state'] -eq 'partial') {
+        if ($entry['state'] -eq 'not-set-up') {
             $problem = $entry['problem']
-            $what = if ($problem) { "couldn't $($problem['step']): $($problem['reason'])" } else { 'its setup stopped' }
-            $held[$name] = [pscustomobject]@{ State = 'Partial'; Detail = "$what. Install-DFTool $name continues from there" }
+            $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again" }
         } elseif ($entry['state'] -eq 'skipped') {
             $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again" }
         }
@@ -6176,7 +6202,7 @@ function Select-DFLoadableRecord {
     .SYNOPSIS
         Drops the tools a load leaves alone, recording their status, before roles are given out.
     .DESCRIPTION
-        A partly set up tool that isn't installed any more stays in: it is
+        One whose setup failed and that isn't installed stays in: it is
         reported as Missing, so Install-DFTool -Missing finds it.
     .PARAMETER Records
         The requested records.
@@ -6197,7 +6223,7 @@ function Select-DFLoadableRecord {
     foreach ($record in $Records) {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
-        if ($hold.State -eq 'Partial' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
+        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
         if ($hold.State) { $script:DFSessionStatus[$record.name] = New-DFToolStatus -Name $record.name -State $hold.State -RequestedBy $RequestedBy[$record.name] -Detail $hold.Detail }
     }
     , $kept
@@ -8253,6 +8279,7 @@ function Invoke-DFInstallPlan {
           - each tool is re-checked with no cached answer;
           - each installed tool in -Setup is set up, so the next stage's
             commands find it in its place.
+        A tool in -Setup that can't be set up is uninstalled again (Failed).
         A tool whose dependency failed, was skipped or couldn't be set up is skipped, naming it.
     .PARAMETER Plan
         From New-DFInstallPlan.
@@ -8331,6 +8358,10 @@ function Invoke-DFInstallPlan {
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
+            # Recorded first, so a run that is cut off here can be backed out.
+            foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
+                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id })
+            }
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
@@ -8338,6 +8369,7 @@ function Invoke-DFInstallPlan {
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
                 $ok = $r.ExitCode -eq 0 -or ($batched -and (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force))
+                if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
                 if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
             }
@@ -8358,9 +8390,10 @@ function Invoke-DFInstallPlan {
             }
         }
         foreach ($name in $toSetUp) {
-            if ($result[$name].Result -ne 'Installed') { continue }
-            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] @pathArgs
-            if ($why) { & $set $name 'NotSetUp' "installed, but not set up: $why" }
+            if ($result[$name].Result -ne 'Installed') { Clear-DFSetupUndo -Name $name; continue }
+            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] -ToolDb $ToolDb @pathArgs
+            if ($why.Uninstalled) { & $set $name 'Failed' "uninstalled again, because its setup failed: $($why.Reason)" }
+            elseif ($why) { & $set $name 'NotSetUp' "installed, but not set up: $($why.Reason)" }
         }
     }
     @($result.Values)
@@ -9824,8 +9857,8 @@ function New-DFToolStatus {
     .PARAMETER State
         Active, Missing (not installed), Blocked (installed, but a tool it
         requires isn't active), Failed, Excluded, Conflict (its old config
-        location holds the user's config; see Resolve-DFToolConflict), Partial
-        (Install-DFTool couldn't finish it) or Skipped (left alone, as chosen).
+        location holds the user's config; see Resolve-DFToolConflict), NotSetUp
+        (its setup failed, and was undone) or Skipped (left alone, as chosen).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -9836,7 +9869,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'Partial', 'Skipped')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'Conflict', 'NotSetUp', 'Skipped')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -9953,10 +9986,10 @@ function Write-DFSessionNotice {
         $what = if ($failed.Count -eq 1) { '1 tool failed to load' } else { "$($failed.Count) tools failed to load" }
         Write-Warning "DotForge: $what`: $($failed.Name -join ', '). See Get-DFToolStatus -Failed."
     }
-    $partial = @($all | Where-Object State -eq 'Partial')
-    if ($partial) {
-        $what = if ($partial.Count -eq 1) { "1 tool isn't fully set up, so it wasn't loaded" } else { "$($partial.Count) tools aren't fully set up, so they weren't loaded" }
-        Write-Warning "DotForge: $what`: $(($partial | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to finish."
+    $notSetUp = @($all | Where-Object State -eq 'NotSetUp')
+    if ($notSetUp) {
+        $what = if ($notSetUp.Count -eq 1) { "1 tool isn't set up, so it wasn't loaded" } else { "$($notSetUp.Count) tools aren't set up, so they weren't loaded" }
+        Write-Warning "DotForge: $what`: $(($notSetUp | ForEach-Object { "$($_.Name) ($($_.Detail -replace '\. Install-DFTool .*$'))" }) -join ', '). Run Install-DFTool -Pending to try again."
     }
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {
@@ -11098,6 +11131,44 @@ function New-DFToolWrapper {
     & $_dfExe @declared @args
 '@
     Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create($body).GetNewClosure())
+}
+
+# ---- Private/Protect-DFSetupPath.ps1
+#Requires -Version 7.2
+
+# The tool whose setup script Install-DFTool is running, so what the script changes can be undone.
+$script:DFSetupScriptTool = ''
+
+function Set-DFSetupScriptTool {
+    <#
+    .SYNOPSIS
+        Says whose setup script Install-DFTool runs now, for Protect-DFSetupPath.
+    .PARAMETER Name
+        The tool; empty when the script is done.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Name)
+    $script:DFSetupScriptTool = $Name
+}
+
+function Protect-DFSetupPath {
+    <#
+    .SYNOPSIS
+        For a setup script: call it before creating or changing a file or folder, so a setup that fails can put it back.
+    .DESCRIPTION
+        Keeps a copy of what is there. Does nothing outside Install-DFTool.
+    .PARAMETER Path
+        The files or folders the script is about to create or change.
+    .OUTPUTS
+        None. Throws when the copy can't be made: the script must not go on then.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Path)
+    if (-not $script:DFSetupScriptTool) { return }
+    Add-DFSetupUndoStep -Name $script:DFSetupScriptTool -Step @($Path | ForEach-Object { New-DFSetupUndoStep -Kind path -Path $_ -Tool $script:DFSetupScriptTool })
 }
 
 # ---- Private/Register-DFFuzzyKeyHandler.ps1
@@ -12988,7 +13059,7 @@ function Set-DFInstallActivationResult {
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result)
     foreach ($row in $Result | Where-Object Result -in 'Installed', 'SetUp', 'Ready') {
         $status = if ($script:DFSessionStatus) { $script:DFSessionStatus[$row.Tool] }
-        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed', 'Partial') { continue }
+        if (-not $status -or $status.State -notin 'Conflict', 'Blocked', 'Failed', 'NotSetUp') { continue }
         $row.Detail = "$(if ($row.Result -eq 'Installed') { 'installed ' })$($row.Detail), but $($status.State): $($status.Detail)"
         $row.Result = 'NotActive'
     }
@@ -13927,15 +13998,16 @@ function Get-DFToolStatus {
                          but a tool it requires isn't active), Failed (setup or
                          activation threw), Excluded (by ExcludeTools),
                          Conflict (its old config location holds your config;
-                         see Resolve-DFToolConflict), Partial (a setup step
-                         failed; Install-DFTool -Pending continues from it), or
+                         see Resolve-DFToolConflict), NotSetUp (its setup
+                         failed and was undone; Install-DFTool -Pending tries
+                         again), or
                          Skipped (you told Install-DFTool to leave it alone)
             RequestedBy  Tools, the +group that requested it, Install-DFTool
                          (installed by name, not in Tools), or Register-DFTool
             Roles        roles it won this session, e.g. prompt
             NeedsAction  for a loaded tool that isn't usable yet, what is missing
                          and how to fix it (also in Detail); otherwise empty
-            Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
+            Detail       why it is Missing, Failed, NotSetUp or in Conflict, or the tool standing in for it
         It reports what already happened, and tests only the paths that tell
         whether a tool is usable, so it is instant. Pipe -Missing
         into Install-DFTool to install those tools.
@@ -14018,8 +14090,10 @@ function Install-DFTool {
         Node version. You're asked whether to install that too. If it stays
         missing, the tool is loaded and marked as needing action.
 
-        If a step fails, what worked is kept and the tool isn't loaded until
-        you run the command again, which continues from that step.
+        A tool is set up completely or not at all. If a step fails, everything
+        done for that tool is undone, and a program this run installed is
+        uninstalled again. You're told what failed, why, and how to fix it. A
+        run that is cut off is undone by the next one, before it starts.
 
         It builds one plan for all targets: a source and manager per tool
         (InstallVia, the tool's install.prefer, InstallOrder, DotForge's
@@ -14086,9 +14160,9 @@ function Install-DFTool {
         Uses the bat config you already have, linked into the XDG folder.
     .OUTPUTS
         None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
-        SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed. Undecided: its existing data needs a choice.
-        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why.
-        A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+        SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice.
+        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why.
+        Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
@@ -14106,12 +14180,14 @@ function Install-DFTool {
     )
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+    Start-DFSetupRun
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     if ($null -eq (Get-DFMachineRecordState).Tools) {
         Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was installed or set up, because it couldn't be recorded. Fix or delete that file, then try again."
         return
     }
     $db = Import-DFToolDb @pathArgs
+    Restore-DFInterruptedSetup -ToolDb $db @pathArgs
     $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
 
     # Fresh checks (a previous partial run may have installed some of these),
@@ -14164,6 +14240,7 @@ function Install-DFTool {
     if ($Pending) { $results = @($results | Where-Object Result -ne 'Ready') }
     $all = $results + $untouched
     Write-DFInstallSummary -Result $all
+    Write-DFSetupFailure
     if ($PassThru) { $all }
 }
 

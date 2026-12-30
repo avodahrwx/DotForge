@@ -24,8 +24,10 @@ function Install-DFTool {
         Node version. You're asked whether to install that too. If it stays
         missing, the tool is loaded and marked as needing action.
 
-        If a step fails, what worked is kept and the tool isn't loaded until
-        you run the command again, which continues from that step.
+        A tool is set up completely or not at all. If a step fails, everything
+        done for that tool is undone, and a program this run installed is
+        uninstalled again. You're told what failed, why, and how to fix it. A
+        run that is cut off is undone by the next one, before it starts.
 
         It builds one plan for all targets: a source and manager per tool
         (InstallVia, the tool's install.prefer, InstallOrder, DotForge's
@@ -92,9 +94,9 @@ function Install-DFTool {
         Uses the bat config you already have, linked into the XDG folder.
     .OUTPUTS
         None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
-        SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed. Undecided: its existing data needs a choice.
-        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why.
-        A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+        SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice.
+        NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why.
+        Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
@@ -112,12 +114,14 @@ function Install-DFTool {
     )
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
+    Start-DFSetupRun
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     if ($null -eq (Get-DFMachineRecordState).Tools) {
         Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was installed or set up, because it couldn't be recorded. Fix or delete that file, then try again."
         return
     }
     $db = Import-DFToolDb @pathArgs
+    Restore-DFInterruptedSetup -ToolDb $db @pathArgs
     $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
 
     # Fresh checks (a previous partial run may have installed some of these),
@@ -170,5 +174,6 @@ function Install-DFTool {
     if ($Pending) { $results = @($results | Where-Object Result -ne 'Ready') }
     $all = $results + $untouched
     Write-DFInstallSummary -Result $all
+    Write-DFSetupFailure
     if ($PassThru) { $all }
 }

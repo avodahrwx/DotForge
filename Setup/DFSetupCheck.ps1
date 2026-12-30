@@ -72,7 +72,7 @@ function Set-DFSetupCheckResult {
         if (-not $tool.verify.Count) { continue }
         $failed = @(Get-DFFailedToolCheck -Tool $tool)
         $before = (Get-DFSetupEntry -Name $tool.name)['state']
-        if ($before -eq 'partial' -or (-not $failed -and $before -ne 'needs-action')) { continue }
+        if ($before -eq 'not-set-up' -or (-not $failed -and $before -ne 'needs-action')) { continue }
         try {
             if ($failed) { Set-DFSetupProgress -Name $tool.name -State needs-action -Step verify -Reason (@($failed.Message) -join '. ') }
             else { Set-DFSetupProgress -Name $tool.name -State ready }

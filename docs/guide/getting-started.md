@@ -187,7 +187,9 @@ Install-DFTool -Pending -WhatIf
 Install-DFTool -Pending
 ```
 
-If a step fails, what worked is kept, and the tool isn't loaded until you run `Install-DFTool -Pending` again, which continues from that step.
+A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and a program this run had just installed is uninstalled again. You're told what failed, why, and how to fix it, with the details in `$XDG_STATE_HOME\dotforge\logs`. A file you changed in the meantime is kept, and the message says so. If a run is cut off, by a closed window or a power cut, the next `Install-DFTool` undoes it before it starts.
+
+A tool whose setup failed isn't loaded. Fix the cause and run `Install-DFTool <tool>` again.
 
 Some tools need one more thing before they work. fnm, for example, needs a default Node version. `Install-DFTool` asks whether to install that too, as part of the same plan (`-UseDefaults` includes it). If you say no, or the install fails, the tool still loads, and each new shell tells you what is missing until it's there. `Get-DFToolStatus -NeedsAction` lists those tools, and `Install-DFTool -Pending` offers the fix again.
 

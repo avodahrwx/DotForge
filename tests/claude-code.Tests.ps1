@@ -288,13 +288,11 @@ Describe 'claude-code setup' {
         & $script:RunSetup
         (Get-Content $script:Settings -Raw | ConvertFrom-Json).env.PSObject.Properties.Name | Should -Not -Contain 'CLAUDE_CODE_GIT_BASH_PATH'
     }
-    It 'leaves a settings.json that isn''t valid JSON alone, says so, and tries again next load' {
+    It 'leaves a settings.json that isn''t valid JSON alone, and fails' {
         New-Item -ItemType Directory -Force $Env:CLAUDE_CONFIG_DIR | Out-Null
         '{ "defaultShell": "bash", // mine' | Set-Content $script:Settings
-        Mock Add-DFToolSetupNote { }
-        & $script:RunSetup
+        { & $script:RunSetup } | Should -Throw "*settings.json isn't valid JSON*"
         Get-Content $script:Settings -Raw | Should -Match '// mine'
-        Should -Invoke Add-DFToolSetupNote -Times 1 -Exactly -ParameterFilter { $Name -eq 'claude-code' -and $Text -match 'settings.json' }
         Should -Invoke Complete-DFToolSetup -Times 0 -Exactly
     }
     It 'records nothing when it fails' {

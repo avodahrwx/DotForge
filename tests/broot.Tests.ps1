@@ -183,10 +183,10 @@ Describe 'broot setup' {
         Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
         Should -Invoke Invoke-DFBoundedProcess -Times 1 -Exactly -ParameterFilter { ($ArgumentList -join ' ') -eq '--set-install-state installed' }
     }
-    It 'still completes when broot fails, with a note to run it yourself' {
+    It 'fails when broot fails, and says how to see why' {
         $script:Exit = 1
-        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools 3>$null
-        (Get-DFToolSetupState).PSObject.Properties['broot'] | Should -Not -BeNullOrEmpty
-        "$((Get-DFToolSetupState).broot.notes)" | Should -Match 'broot --set-install-state installed'
+        Start-DFSession -Config @{ Tools = @('broot') } -ToolsPath $script:Tools -WarningVariable warned 3>$null
+        (Get-DFToolSetupState).PSObject.Properties['broot'] | Should -BeNullOrEmpty
+        "$warned" | Should -Match 'broot --set-install-state installed'
     }
 }

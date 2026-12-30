@@ -72,10 +72,10 @@ Describe 'Files DotForge deploys' {
         Set-DFTestConfig @{ SkipSetup = @('dep') }
         (Get-DFToolSetupPlan -Tool (New-TestTool)).Steps.Count | Should -Be 0
     }
-    It 'a copy that fails leaves the tool partial, naming the file' {
+    It 'a copy that fails leaves the tool not set up, naming the file' {
         $null = New-Item -ItemType File -Force $script:Dest
         $run = Invoke-TestRun (New-TestTool)
-        $run.State | Should -Be 'partial'
+        $run.State | Should -Be 'not-set-up'
         $run.Step | Should -Be "copy $(Format-DFHomePath "$script:Dest\a.yaml")"
     }
     Context 'beside the program' -Skip:(-not $IsWindows) {
@@ -89,10 +89,10 @@ Describe 'Files DotForge deploys' {
             (Invoke-DFToolSetupPlan -Tool $tool -Plan $plan).State | Should -Be 'ready'
             Get-Content "$script:Bin/themes/a" | Should -Be 'a1'
         }
-        It 'says so when the program cannot be found' {
+        It 'fails when the program cannot be found' {
             $run = Invoke-TestRun (New-TestTool @{ '${EXECUTABLE_DIR}/themes/a' = 'specs/a.yaml' })
-            $run.State | Should -Be 'ready'
-            $run.Notes | Should -Match "couldn't find dep.exe"
+            $run.State | Should -Be 'not-set-up'
+            $run.Reason | Should -Match "dep.exe wasn't found"
         }
     }
     It 'every shipped source exists' {

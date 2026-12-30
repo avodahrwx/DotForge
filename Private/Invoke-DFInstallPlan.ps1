@@ -24,6 +24,7 @@ function Invoke-DFInstallPlan {
           - each tool is re-checked with no cached answer;
           - each installed tool in -Setup is set up, so the next stage's
             commands find it in its place.
+        A tool in -Setup that can't be set up is uninstalled again (Failed).
         A tool whose dependency failed, was skipped or couldn't be set up is skipped, naming it.
     .PARAMETER Plan
         From New-DFInstallPlan.
@@ -102,6 +103,10 @@ function Invoke-DFInstallPlan {
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
+            # Recorded first, so a run that is cut off here can be backed out.
+            foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
+                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id })
+            }
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
@@ -109,6 +114,7 @@ function Invoke-DFInstallPlan {
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
                 $ok = $r.ExitCode -eq 0 -or ($batched -and (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force))
+                if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
                 if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
             }
@@ -129,9 +135,10 @@ function Invoke-DFInstallPlan {
             }
         }
         foreach ($name in $toSetUp) {
-            if ($result[$name].Result -ne 'Installed') { continue }
-            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] @pathArgs
-            if ($why) { & $set $name 'NotSetUp' "installed, but not set up: $why" }
+            if ($result[$name].Result -ne 'Installed') { Clear-DFSetupUndo -Name $name; continue }
+            $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] -ToolDb $ToolDb @pathArgs
+            if ($why.Uninstalled) { & $set $name 'Failed' "uninstalled again, because its setup failed: $($why.Reason)" }
+            elseif ($why) { & $set $name 'NotSetUp' "installed, but not set up: $($why.Reason)" }
         }
     }
     @($result.Values)

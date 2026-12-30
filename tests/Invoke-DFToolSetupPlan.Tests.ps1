@@ -10,6 +10,11 @@ BeforeAll {
     }
     function New-TestFile([string]$Path, [string]$Text = 'data') { $null = New-Item -ItemType File -Force $Path; Set-Content -LiteralPath $Path $Text }
     function Invoke-TestRun($Tool, [string]$Choice = '') { Invoke-DFToolSetupPlan -Tool $Tool -Plan (Get-DFToolSetupPlan -Tool $Tool -Choice $Choice) -ChosenBy asked }
+    # Every file, folder and link outside DotForge's own state, with what it holds.
+    function Get-TestTree {
+        Get-ChildItem $TestDrive -Recurse -Force | Where-Object { $_.FullName -notlike "$(Join-Path $Env:XDG_STATE_HOME 'dotforge')*" } | Sort-Object FullName |
+            ForEach-Object { "$($_.FullName)|$($_.LinkTarget)|$(if (-not $_.PSIsContainer) { Get-Content -LiteralPath $_.FullName -Raw })" }
+    }
     function Get-TestEntry { (Get-DFMachineRecordState).Tools['runa'] }
     function Set-TestScript([string]$Body = "Complete-DFToolSetup -Name 'runa' -Actions @(@{ type = 'did' })") { Set-Content (Join-Path $script:Folder 'runa.setup.ps1') $Body }
     # A tool with everything: a location, a folder, a default config file and a script.
@@ -104,28 +109,35 @@ Describe 'Invoke-DFToolSetupPlan' {
         }
     }
 
-    Context 'a step that fails once' {
-        It 'keeps what worked, records the step, and a second run finishes: <Step>' -ForEach @(
+    Context 'a step that fails' {
+        It 'puts everything back, says why, and the next run starts over: <Step>' -ForEach @(
             @{ Step = 'Aside'; Says = 'rename'; Data = $true; Break = { Mock Rename-DFOldCopy { throw 'in use' } }; Repair = { Mock Rename-DFOldCopy { Rename-Item -LiteralPath $Path -NewName 'aside'; Join-Path (Split-Path $Path) 'aside' } } }
             @{ Step = 'Link'; Says = 'link'; Data = $true; Break = { Mock New-DFToolLink { throw 'in use' } }
                 Repair = { Mock New-DFToolLink { $null = New-Item -ItemType Junction -Path $Path -Target $Target; [pscustomobject]@{ Made = $true; Note = $null } } } }
             @{ Step = 'Folder'; Says = 'create'; Break = { New-TestFile $script:Xdg; $script:Tool.xdg.dirs = @('${XDG_CONFIG_HOME}/runa/sub') }; Repair = { Remove-Item $script:Xdg } }
             @{ Step = 'Seed'; Says = 'copy'; Break = { Remove-Item (Join-Path $script:Folder 'seed.conf') }; Repair = { New-TestFile (Join-Path $script:Folder 'seed.conf') } }
             @{ Step = 'SetupScript'; Says = 'run'; Break = { Set-TestScript "throw 'no network'" }; Repair = { Set-TestScript } }
+            @{ Step = 'SetupScript, after a link'; Says = 'run'; Data = $true; Break = { Set-TestScript "throw 'no network'" }; Repair = { Set-TestScript } }
             @{ Step = 'a script that never records'; Says = 'run'; Break = { Set-TestScript '$null = 1' }; Repair = { Set-TestScript } }
         ) {
             $script:Tool = New-FullTool
             $choice = ''
             if ($Data) { $choice = 'Follow'; New-TestFile "$script:Old/cfg" 'old'; New-TestFile "$script:Xdg/cfg" 'xdg' }
             . $Break
+            $null = New-Item -ItemType Directory -Force $Env:XDG_STATE_HOME
+            $before = Get-TestTree
             $first = Invoke-TestRun $script:Tool $choice 3>$null
-            $first.State | Should -Be 'partial'
+            $first.State | Should -Be 'not-set-up'
             $first.Step | Should -Match "^$Says "
             $first.Reason | Should -Not -BeNullOrEmpty
+            $first.Report.Left | Should -BeNullOrEmpty
+            Get-TestTree | Should -Be $before
+            $Env:RUN_A | Should -BeNullOrEmpty
             $entry = Get-TestEntry
-            $entry['state'] | Should -Be 'partial'
+            $entry['state'] | Should -Be 'not-set-up'
             $entry['problem']['step'] | Should -Be $first.Step
             $entry['problem']['reason'] | Should -Be $first.Reason
+            @($entry.Keys | Sort-Object) | Should -Be 'problem', 'state'
 
             . $Repair
             $second = Invoke-TestRun $script:Tool $choice
@@ -135,29 +147,9 @@ Describe 'Invoke-DFToolSetupPlan' {
             (Get-DFToolSetupPlan -Tool $script:Tool).Done | Should -BeTrue
             if ($Data) { Get-Content "$script:Xdg/cfg" | Should -Be 'old'; Get-Content "$(Split-Path $script:Xdg)/*moved*/cfg", "$(Split-Path $script:Xdg)/aside/cfg" -ErrorAction Ignore | Should -Be 'xdg' }
         }
-        It "doesn't ask again once the copy was renamed, even if the run was killed there" {
-            New-TestFile "$script:Old/cfg"; New-TestFile "$script:Xdg/cfg"
-            $tool = New-TestTool $script:Located
-            Mock New-DFToolLink { throw 'killed' }
-            $null = Invoke-TestRun $tool Follow
-            $plan = Get-DFToolSetupPlan -Tool $tool
-            $plan.Question.Count | Should -Be 0
-            $plan.Steps[0].Action | Should -Be 'Link'
-        }
-        It "doesn't bring back a file you deleted between the two runs, and keeps it recorded" {
-            $tool = New-FullTool
-            Set-TestScript "throw 'no'"
-            $null = Invoke-TestRun $tool
-            Remove-Item "$script:Xdg/a.conf"
-            Set-TestScript
-            (Invoke-TestRun $tool).State | Should -Be 'ready'
-            Test-Path "$script:Xdg/a.conf" | Should -BeFalse
-            @((Get-TestEntry)['artifacts'] | ForEach-Object { $_['type'] }) | Should -Be 'seed', 'setupAction'
-        }
-        It 'finishes a run that stopped after its last step' {
+        It 'records a run that worked after one that failed, even with no steps left' {
             $tool = New-TestTool
-            Set-DFSetupProgress -Name runa -State partial -Step 'run x'
-            (Get-TestEntry)['problem']['reason'] | Should -Be 'it was interrupted'
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['runa'] = [ordered]@{ state = 'not-set-up' } }
             (Get-DFToolSetupPlan -Tool $tool).Done | Should -BeFalse
             (Invoke-TestRun $tool).State | Should -Be 'ready'
         }
@@ -216,7 +208,7 @@ Describe 'Invoke-DFToolSetupPlan' {
         $plan = Get-DFToolSetupPlan -Tool $tool
         New-TestFile (Get-DFMachineRecordPath) '{ broken'
         $run = Invoke-DFToolSetupPlan -Tool $tool -Plan $plan
-        $run.State | Should -Be 'partial'
+        $run.State | Should -Be 'not-set-up'
         $run.Reason | Should -Match "can't be read"
         Get-Content (Get-DFMachineRecordPath) | Should -Be '{ broken'
         Test-Path "$script:Xdg/a.conf" | Should -BeFalse
@@ -299,6 +291,7 @@ Describe 'Setting tools up between install stages' {
         $script:Setup['fnm'].Plan.Steps = @(New-DFSetupStep -Action Folder -Path (Join-Path $script:Data 'x'))
         $rows = Invoke-DFInstallPlan -Plan $script:Plan -ToolDb $script:Db -IsAvailable { $true } -Setup $script:Setup
         $rows.Result | Should -Be 'NotSetUp', 'Skipped'
+        # This scoop record can't uninstall, so the program stays.
         $rows[0].Detail | Should -Match "^installed, but not set up: couldn't create "
         $rows[1].Detail | Should -Be "skipped: fnm isn't set up"
         $script:Seen.Contains('fnm install --lts') | Should -BeFalse

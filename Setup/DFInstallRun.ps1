@@ -8,7 +8,7 @@ function Get-DFInstallRequest {
         The tools a call is about, and why each is wanted.
     .DESCRIPTION
         -Pending takes the installed tools in Tools, those they require, those
-        you installed by name and those that are partly set up or need action. It leaves alone
+        you installed by name and those whose setup failed or that need action. It leaves alone
         excluded tools and skipped ones, unless Skip came from your config and
         your config now says something else.
     .PARAMETER Mode
@@ -77,7 +77,7 @@ function Get-DFPendingCandidate {
     )
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
-    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'partial', 'needs-action') { $tool } })
+    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'not-set-up', 'needs-action') { $tool } })
     $records = [System.Collections.Generic.List[object]]::new()
     $wanted = @{}
     foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
@@ -351,14 +351,14 @@ function Invoke-DFInstallRun {
                 if (-not $tool) { continue }
                 $item = $Run.Decision[$tool.name]
                 if ($item.Action -eq 'Ready') { [pscustomobject]@{ Tool = $tool.name; Result = 'Ready'; Detail = 'installed and set up' }; continue }
-                $why = Invoke-DFInstalledToolSetup -Tool $tool -Setup $item -Before (Get-DFInstallerVariable -Tool $tool) @pathArgs
-                [pscustomobject]@{ Tool = $tool.name; Result = $(if ($why) { 'NotSetUp' } else { 'SetUp' }); Detail = $(if ($why) { $why } else { 'set up' }) }
+                $why = Invoke-DFInstalledToolSetup -Tool $tool -Setup $item -Before (Get-DFInstallerVariable -Tool $tool) -ToolDb $ToolDb @pathArgs
+                [pscustomobject]@{ Tool = $tool.name; Result = $(if ($why) { 'NotSetUp' } else { 'SetUp' }); Detail = $(if ($why) { $why.Reason } else { 'set up' }) }
             }
         )
         $rows
         $broken = @($rows | Where-Object Result -eq 'NotSetUp' | ForEach-Object { $_.Tool })
         if ($installing) { Invoke-DFInstallPlan -Plan $Run.Install -ToolDb $ToolDb -IsAvailable $IsAvailable -Setup $setup -NotSetUp $broken @pathArgs }
-    } finally { Set-DFSetupHold }
+    } finally { Set-DFSetupHold; Stop-DFSetupRun }
 }
 
 function Complete-DFInstallRun {
@@ -399,6 +399,7 @@ function Complete-DFInstallRun {
     }
     $excluded = @(Get-DFExcludedToolNames)
     foreach ($name in $manual) {
+        if (-not (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $name))) { continue }   # no shell loads it until its setup works
         if ($name -in $excluded) { Write-Warning "DotForge: $name is in ExcludeTools, so new shells won't load it." }
         else { Write-Warning "DotForge: $name isn't in Tools. Every shell on this PC loads it from now on; add it to Tools to have it on your other PCs." }
     }

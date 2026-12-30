@@ -108,6 +108,21 @@ function Publish-DFSetupNote {
     Clear-DFPendingSetupNote -Name $Name
 }
 
+function Remove-DFNewSetupNote {
+    <#
+    .SYNOPSIS
+        Drops a tool's notes from this session's list: its setup was backed out.
+    .PARAMETER Name
+        The tool name.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    foreach ($note in @($script:DFNewSetupNotes | Where-Object Tool -eq $Name)) { $null = $script:DFNewSetupNotes.Remove($note) }
+}
+
 function Write-DFSetupNoteNotice {
     <#
     .SYNOPSIS

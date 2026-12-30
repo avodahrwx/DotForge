@@ -1,17 +1,18 @@
 #Requires -Version 7.2
 
-# Runs a setup plan (Get-DFToolSetupPlan), recording each step in the machine record as it goes, so
-# a run that fails or is interrupted continues where it stopped.
+# Runs a setup plan (Get-DFToolSetupPlan). It works completely or not at all: each change is recorded
+# with its undo before it is made (DFSetupUndo.ps1), and a step that fails backs all of them out.
 
 function Invoke-DFToolSetupPlan {
     <#
     .SYNOPSIS
         Sets one tool up as planned: places its data, copies DotForge's files and its default config files, runs its setup script, then writes its desktop settings.
     .DESCRIPTION
-        Never throws. The first step that fails ends the run: the tool is
-        recorded as partial with that step's name, and what worked is kept. A
-        tool that was already set up stays ready when a step a newer DotForge
-        added fails; the next plan has that step again.
+        Never throws. The first step that fails ends the run and everything it
+        did is undone, down to a program this run installed. The tool is
+        recorded as not set up, with that step's name. A tool that was already
+        set up loses only the new steps and stays ready; the next plan has
+        them again.
 
         A plan with a problem or an open question changes nothing.
     .PARAMETER Tool
@@ -22,40 +23,43 @@ function Invoke-DFToolSetupPlan {
         Who chose: config, asked or default.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
+    .PARAMETER ToolDb
+        Every tool record, to uninstall the program when this run installed it.
     .OUTPUTS
-        pscustomobject: Tool; State (ready, partial, or empty when nothing was
+        pscustomobject: Tool; State (ready, not-set-up, or empty when nothing was
         run); Step and Reason (what failed, or why nothing ran); Aside (where
-        renamed copies went); Notes.
+        renamed copies went); Notes; Report (Invoke-DFSetupUndo's result after a failure).
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [Parameter(Mandatory)][pscustomobject]$Plan,
         [ValidateSet('config', 'asked', 'default')][string]$ChosenBy = 'default',
-        [string]$ToolsPath
+        [string]$ToolsPath,
+        [hashtable]$ToolDb
     )
     $run = [pscustomobject]@{
-        Tool = $Tool.name; State = ''; Step = ''; Reason = ''; Aside = [string[]]@(); Notes = [string[]]@()
+        Tool = $Tool.name; State = ''; Step = ''; Reason = ''; Aside = [string[]]@(); Notes = [string[]]@(); Report = $null
     }
     if ($WhatIfPreference) { $run.Reason = 'nothing changes with -WhatIf'; return $run }
     if ($Plan.Problem) { $run.Reason = $Plan.Problem; return $run }
     if ($Plan.Question.Count) { $run.Reason = 'its existing data needs a choice first'; return $run }
     $wasReady = Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $Tool.name)
     try {
+        Start-DFSetupUndo -Tool $Tool
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
         Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
-        Set-DFSetupProgress -Name $Tool.name -State ready
+        Complete-DFSetupUndo -Name $Tool.name
         $run.State = 'ready'
         $run.Step = ''
     } catch {
-        $run.State = if ($wasReady) { 'ready' } else { 'partial' }
+        $run.State = if ($wasReady) { 'ready' } else { 'not-set-up' }
         $run.Reason = $_.Exception.Message
-        if (-not $wasReady) {
-            try { Set-DFSetupProgress -Name $Tool.name -State partial -Step $run.Step -Reason $run.Reason }
-            catch { $run.Reason += "; that couldn't be recorded either: $($_.Exception.Message)" }
-        }
+        $run.Aside = [string[]]@()
+        $run.Report = Invoke-DFSetupUndo -Tool $Tool.name -Step $run.Step -Reason $run.Reason -ToolDb $ToolDb -ToolsPath $ToolsPath
+        Add-DFSetupFailure -Report $run.Report -ErrorRecord $_
     }
     $run
 }
@@ -119,15 +123,15 @@ function Test-DFSetupFinished {
 function Set-DFSetupProgress {
     <#
     .SYNOPSIS
-        Records a tool's state: ready, partial with the step it stopped at, or needs-action with what is missing.
+        Records a tool's state: ready, or needs-action with what is missing.
     .PARAMETER Name
         The tool.
     .PARAMETER State
-        ready, partial or needs-action.
+        ready or needs-action.
     .PARAMETER Step
-        The step, for partial and needs-action.
+        The step, for needs-action.
     .PARAMETER Reason
-        Why it stopped there. The default is what's true if the run never comes back.
+        What is missing.
     .OUTPUTS
         None. Throws when the machine record can't be changed.
     #>
@@ -135,9 +139,9 @@ function Set-DFSetupProgress {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('ready', 'partial', 'needs-action')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('ready', 'needs-action')][string]$State,
         [string]$Step,
-        [string]$Reason = 'it was interrupted'
+        [string]$Reason
     )
     Update-DFMachineRecord {
         param([hashtable]$Tools)
@@ -150,23 +154,31 @@ function Set-DFSetupProgress {
 function Start-DFSetupStep {
     <#
     .SYNOPSIS
-        Names the step about to run, in the result and (unless the tool stays ready) in the machine record.
+        Names the step about to run, in the result and (unless the tool stays ready) in the machine record, and records how to undo it.
     .PARAMETER Step
         A New-DFSetupStep.
     .PARAMETER Run
         Invoke-DFToolSetupPlan's result.
     .PARAMETER KeepReady
-        The tool was already set up: don't mark it partial.
+        The tool was already set up: its record doesn't name the step.
+    .PARAMETER Undo
+        New-DFSetupUndoStep's results, for the change the step makes.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady)
+    param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady, [AllowEmptyCollection()][object[]]$Undo = @())
     $verb = @{ Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
     $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path' }[$Step.Action]
     $Run.Step = "$verb $(Format-DFHomePath $Step.Path)$where"
-    if (-not $KeepReady) { Set-DFSetupProgress -Name $Run.Tool -State partial -Step $Run.Step }
+    if ($KeepReady -and -not $Undo) { return }
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Run.Tool
+        if (-not $KeepReady) { $entry['problem']['step'] = $Run.Step }
+        if ($Undo) { $entry['undo']['steps'] = @(@($entry['undo']['steps']) + $Undo) }
+    }
 }
 
 function Invoke-DFSetupPlacement {
@@ -174,9 +186,7 @@ function Invoke-DFSetupPlacement {
     .SYNOPSIS
         The Place steps: renames copies aside, records the choice, makes the links and folders, and sets the tool's variables in this session.
     .DESCRIPTION
-        Copies are renamed all or none, and the choice is recorded only then,
-        with its links not made yet: until that point a new run asks again, and
-        from there it only makes the links that are missing.
+        Copies are renamed all or none, and the choice is recorded only then.
     .PARAMETER Tool
         The tool record.
     .PARAMETER Plan
@@ -200,9 +210,15 @@ function Invoke-DFSetupPlacement {
     )
     $aside = @($Plan.Steps | Where-Object Action -eq 'Aside')
     if ($aside) {
-        Start-DFSetupStep -Step $aside[0] -Run $Run -KeepReady:$KeepReady
-        $renamed = [pscustomobject]@{ Aside = [string[]]@(); Problems = [string[]]@() }
-        if (-not (Invoke-DFConflictSetAside -Paths $aside.Path -Result $renamed -Tool $Tool.name)) { throw ($renamed.Problems -join '; ') }
+        Start-DFSetupStep -Step $aside[0] -Run $Run -KeepReady:$KeepReady -Undo @($aside | ForEach-Object { New-DFSetupUndoStep -Kind aside -Path $_.Path -Tool $Tool.name })
+        $renamed = $null
+        foreach ($attempt in 1, 2) {
+            $renamed = [pscustomobject]@{ Aside = [string[]]@(); Problems = [string[]]@() }
+            # The problems go into the failure report, so no warning too.
+            if (Invoke-DFConflictSetAside -Paths $aside.Path -Result $renamed -Tool $Tool.name 3>$null) { break }
+            if ($attempt -eq 1) { Start-Sleep -Milliseconds 500 }
+        }
+        if ($renamed.Problems) { throw ($renamed.Problems -join '; ') }
         $Run.Aside = $renamed.Aside
     }
     $relocated = @(Get-DFToolRelocation -Tool $Tool)
@@ -217,13 +233,13 @@ function Invoke-DFSetupPlacement {
         }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Link') {
-        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady
-        $link = New-DFToolLink -Path $step.Path -Target $step.Target
+        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind link -Path $step.Path -Target $step.Target -Tool $Tool.name)
+        $link = Invoke-DFSetupRetry { New-DFToolLink -Path $step.Path -Target $step.Target }
         # Without Developer Mode a file can't be linked: the tool uses it where it is, and the next plan has this step again.
         if ($link.Made) { Set-DFSetupLinkMade -Name $Tool.name -Path $step.Path } else { $Run.Notes += $link.Note }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Folder') {
-        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady
+        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind folder -Path $step.Path -Tool $Tool.name)
         New-DFDirectory $step.Path 3>$null
         if (-not (Test-Path -LiteralPath $step.Path -PathType Container)) { throw "couldn't create $($step.Path)" }
     }
@@ -259,9 +275,8 @@ function Invoke-DFSetupConfiguration {
     .SYNOPSIS
         The Configure steps: copies default config files that were never recorded, then runs the setup script once.
     .DESCRIPTION
-        Each file is recorded as soon as it is copied, so a run that continues
-        never brings back one you deleted since. For a tool whose setup already
-        ran, only the plan's new files are copied.
+        For a tool whose setup already ran, only the plan's new files are
+        copied.
     .PARAMETER Tool
         The tool record.
     .PARAMETER Plan
@@ -304,8 +319,14 @@ function Invoke-DFSetupConfiguration {
         # Complete-DFToolSetup replaces what is recorded with these and the script's own actions.
         Set-DFPendingSeedAction -Name $Tool.name -Actions @(@($recorded | ForEach-Object { ConvertFrom-DFSetupArtifact -Artifact $_ }) + $kept)
         if ($script) {
-            Start-DFSetupStep -Step (New-DFSetupStep -Action SetupScript -Path $script) -Run $Run -KeepReady:$KeepReady
-            Invoke-DFSetupScript -Tool $Tool -Path $script
+            Start-DFSetupStep -Step (New-DFSetupStep -Action SetupScript -Path $script) -Run $Run -KeepReady:$KeepReady -Undo @(
+                # A script that declares [] changes nothing; one that declares nothing may change anything.
+                $changes = $Tool.setup?.changes
+                if ($null -eq $changes -or @($changes).Count) { [ordered]@{ kind = 'setupScript'; path = $script; changes = @($changes | Where-Object { $_ }) } }
+            )
+            Set-DFSetupScriptTool -Name $Tool.name
+            try { Invoke-DFSetupScript -Tool $Tool -Path $script } finally { Set-DFSetupScriptTool -Name '' }
+            Set-DFSetupUndoHash -Name $Tool.name
             if (-not (Get-DFSetupEntry -Name $Tool.name)['setupAt']) { throw "it ended without recording that it finished" }
         } else { Complete-DFToolSetup -Name $Tool.name }
     } finally {
@@ -353,8 +374,9 @@ function Copy-DFSetupSeed {
         [Parameter(Mandatory)][string]$Folder,
         [switch]$KeepReady
     )
-    Start-DFSetupStep -Step $Step -Run $Run -KeepReady:$KeepReady
-    $actions = @(Invoke-DFToolSeed -Tool $Tool -ToolsPath $Folder -Only $Step.Path -ErrorAction Stop)
+    Start-DFSetupStep -Step $Step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind path -Path $Step.Path -Tool $Tool.name)
+    $actions = @(Invoke-DFSetupRetry { Invoke-DFToolSeed -Tool $Tool -ToolsPath $Folder -Only $Step.Path -ErrorAction Stop })
+    Set-DFSetupUndoHash -Name $Tool.name
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name

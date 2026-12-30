@@ -522,15 +522,16 @@ One object per requested (or excluded) tool:
                  but a tool it requires isn't active), Failed (setup or
                  activation threw), Excluded (by ExcludeTools),
                  Conflict (its old config location holds your config;
-                 see Resolve-DFToolConflict), Partial (a setup step
-                 failed; Install-DFTool -Pending continues from it), or
+                 see Resolve-DFToolConflict), NotSetUp (its setup
+                 failed and was undone; Install-DFTool -Pending tries
+                 again), or
                  Skipped (you told Install-DFTool to leave it alone)
     RequestedBy  Tools, the +group that requested it, Install-DFTool
                  (installed by name, not in Tools), or Register-DFTool
     Roles        roles it won this session, e.g. prompt
     NeedsAction  for a loaded tool that isn't usable yet, what is missing
                  and how to fix it (also in Detail); otherwise empty
-    Detail       why it is Missing, Failed, Partial or in Conflict, or the tool standing in for it
+    Detail       why it is Missing, Failed, NotSetUp or in Conflict, or the tool standing in for it
 It reports what already happened, and tests only the paths that tell
 whether a tool is usable, so it is instant. Pipe -Missing
 into Install-DFTool to install those tools.
@@ -626,7 +627,7 @@ Existing data: when a tool already has data in its own folder, you choose what h
 
 Some tools need one more thing before they work: fnm needs a default Node version. You're asked whether to install that too. If it stays missing, the tool is loaded and marked as needing action.
 
-If a step fails, what worked is kept and the tool isn't loaded until you run the command again, which continues from that step.
+A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and a program this run installed is uninstalled again. You're told what failed, why, and how to fix it. A run that is cut off is undone by the next one, before it starts.
 
 It builds one plan for all targets: a source and manager per tool (InstallVia, the tool's install.prefer, InstallOrder, DotForge's order; ExcludeSources never used unless InstallVia names it), in stages so that a manager or runtime installs before the tools that need it. Nothing you didn't ask for is installed, unless you choose it or pass -UseDefaults.
 
@@ -657,7 +658,7 @@ Afterwards, the tools are activated in this session. A tool you named that isn't
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, Partial or Failed in Get-DFToolStatus); Detail says why. A Failed Detail has the manager's last lines; -Verbose shows all of its output.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why. Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
 
 **Example 1**
 

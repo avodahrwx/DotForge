@@ -306,7 +306,8 @@ A file that already exists is kept. Because seeding is part of setup, a file the
 
 **A setup script.** For a persistent change the user may later undo, such as a line in their global git config, add `Tools/<name>.setup.ps1`. It runs after the seeds:
 
-- It must call `Complete-DFToolSetup -Name <name>` as its last line, and only after its work succeeded. If it throws, nothing is recorded and it runs again next time.
+- It must call `Complete-DFToolSetup -Name <name>` as its last line, and only after its work succeeded. If it can't do its work, it throws with a message that says why and what to do. The whole setup is then undone. Don't leave a note instead: a tool is set up completely or not at all.
+- Call `Protect-DFSetupPath -Path <file or folder>` before creating or changing anything, so it can be put back when this script or a later step fails. A test requires it for shipped tools.
 - Once recorded in `$XDG_STATE_HOME\dotforge\tools.json`, it never runs again, so a user's edit or removal sticks.
 - Print what you changed and how to undo it.
 - Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools.
