@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 
 # Desktop variables: the Windows user environment (HKCU\Environment) that programs started
-# outside pwsh see. A record suggests them (desktop); Install-DFTool and Set-DFDesktopEnv write them,
+# outside pwsh see. A record suggests them (desktop); Install-DFTool writes them,
 # never a load. See docs/superpowers/specs/2026-10-26-desktop-variables-design.md.
 
 function Test-DFIsWindows {
@@ -236,8 +236,7 @@ function Get-DFDesktopEnvNote {
         A normalized tool record.
     .DESCRIPTION
         The note names the command that sets what is missing: Install-DFTool,
-        or Set-DFDesktopEnv for what you removed after DotForge set it, which
-        Install-DFTool doesn't bring back.
+        with -Redo for what you removed after DotForge set it.
     .PARAMETER Skip
         Variables to say nothing about (Get-DFDesktopEnvSkip).
     .OUTPUTS
@@ -252,8 +251,8 @@ function Get-DFDesktopEnvNote {
         $current = Get-DFDesktopEnvValue -Name $want.Name
         if ($want.Name -in $Skip) { continue }
         if (-not $current) {
-            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
-            "$($want.Name) isn't set for desktop apps; $command $($Tool.name) sets it"
+            $redo = if (${written}?.Vars?.ContainsKey($want.Name)) { ' -Redo' }
+            "$($want.Name) isn't set for desktop apps; Install-DFTool $($Tool.name)$redo sets it"
         }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }
@@ -312,7 +311,7 @@ function Remove-DFDesktopEnvSet {
     .PARAMETER State
         Read-DFDesktopEnvState's object (not $null); its Vars and Path are updated and saved.
     .OUTPUTS
-        DotForge.DesktopEnvResult per recorded variable and Path entry: Kind, Tool, Name, Value, Current, Action (Removed, Changed or Failed), Shadowed, Before.
+        DotForge.DesktopEnvResult per recorded variable and Path entry: Kind, Tool, Name, Value, Current, Action (Removed, Changed or Failed).
     #>
     [CmdletBinding()]
     param([string[]]$Tool, [Parameter(Mandatory)][pscustomobject]$State)
@@ -330,7 +329,7 @@ function Remove-DFDesktopEnvSet {
 function New-DFDesktopEnvRemoval {
     <#
     .SYNOPSIS
-        One removal result, shaped like Set-DFDesktopEnv's (DotForge.DesktopEnvResult).
+        One removal result (DotForge.DesktopEnvResult).
     .PARAMETER Kind
         Variable or Path.
     .PARAMETER Tool
@@ -350,7 +349,7 @@ function New-DFDesktopEnvRemoval {
     param([string]$Kind, [string]$Tool, [string]$Name, [string]$Value, [AllowNull()][string]$Current, [string]$Action)
     [pscustomobject]@{
         PSTypeName = 'DotForge.DesktopEnvResult'; Kind = $Kind; Tool = $Tool; Name = $Name; Value = $Value
-        Current = if ($Current) { $Current } else { $null }; Action = $Action; Shadowed = @(); Before = $null
+        Current = if ($Current) { $Current } else { $null }; Action = $Action
     }
 }
 
@@ -365,7 +364,7 @@ function Remove-DFDesktopEnvVariable {
     .OUTPUTS
         pscustomobject: Results (DotForge.DesktopEnvResult per variable), Removed (how many were deleted) and Errors (why each Failed one failed).
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console lines that are the point of the command, as in Set-DFDesktopEnv.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console lines that are the point of the command, as in Remove-DFDesktopEnv.')]
     [CmdletBinding()]
     param([string[]]$Tool, [Parameter(Mandatory)][pscustomobject]$State)
     $vars = $State.Vars

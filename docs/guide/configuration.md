@@ -348,9 +348,9 @@ Or set `ExistingData` in your config file, which is useful on a new PC:
 }
 ```
 
-With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. Only `Install-DFTool` reads `ExistingData`; a shell that loads a listed tool still follows rules 1 to 4 above.
+With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. Only `Install-DFTool` reads `ExistingData`; a new shell never asks and never changes this.
 
-`Remove-DFTool` removes the links DotForge made, never what they point to. When a link's target disappears (you uninstalled the tool another way), DotForge removes the link on the next load and says so. A target on a drive or network share that isn't connected right now is left alone, and checked again on later loads.
+`Remove-DFTool` removes the links DotForge made, never what they point to. When a link's target disappears (you uninstalled the tool another way), `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` sets the tool up again.
 
 For everything natively in the XDG folders, without links: uninstall the tool the way it was installed, then install it with `Install-DFTool`, which sets its variables before the installer runs. Copy anything you want to keep first.
 
@@ -374,7 +374,7 @@ KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
   komorebi     desktop KOMOREBI_CONFIG_HOME = C:\Users\you\.config\komorebi
 ```
 
-Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back.
+Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back unless you ask, with `-Redo`.
 
 To have `Install-DFTool` leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
 
@@ -387,18 +387,7 @@ To have `Install-DFTool` leave the Windows user environment alone, set `DesktopC
 }
 ```
 
-`Set-DFDesktopEnv` writes only these settings, for the tools you name or every tool your session requests. Use it to replace a value of your own, to choose where a `PATH` folder goes, or to bring back something you removed:
-
-<!-- system -->
-
-```powershell
-Set-DFDesktopEnv -WhatIf     # what it would set
-Set-DFDesktopEnv komorebi    # set komorebi's
-```
-
-1. A variable that's missing is written.
-2. One already set to the same value is left as it is, and stays yours: DotForge won't remove it.
-3. One set to something else, by you or by a package manager, is yours. In an interactive console you're asked whether to keep it or replace it. Otherwise, or with `-Confirm:$false`, it's kept, and the output says so.
+To use DotForge's value instead of your own, delete yours in Windows (**Edit environment variables for your account**), then run `Install-DFTool <tool> -Redo`.
 
 A tool can also name a folder desktop apps need on the user `PATH`. fnm's is `$XDG_DATA_HOME\fnm\aliases\default`, which holds Node, npm, npx and every global npm package, and follows `fnm default`. `Get-DFToolStatus` notes it while it's missing:
 
@@ -408,26 +397,13 @@ A tool can also name a folder desktop apps need on the user `PATH`. fnm's is `$X
 fnm's folder isn't on the desktop Path; Install-DFTool fnm adds it
 ```
 
-`Install-DFTool fnm` and `Set-DFDesktopEnv fnm` add the folder to the end of the user `PATH` and leave every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours. If another copy of one of the tool's commands (`node`, `npm`, `npx`) is already on the `PATH`, `Install-DFTool`'s plan names the copy desktop apps find first, and `Set-DFDesktopEnv` in an interactive console asks where the folder goes:
+`Install-DFTool fnm` adds the folder to the end of the user `PATH` and leaves every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours.
 
-<!-- fragment -->
+If another copy of one of the tool's commands (`node`, `npm`, `npx`) is already on the `PATH`, the plan names the copy desktop apps find first. To have them find fnm's first, move its folder up in the same Windows dialog; DotForge still recognizes it there. A copy on the system `PATH` always comes first.
 
-```text
-  node is also at C:\Users\you\scoop\apps\nodejs-lts\current (user Path).
-  Put fnm's folder [B]efore it, [A]fter it or [S]kip (Enter: After)
-```
+DotForge adds the folder only when the tool lives where its own variable puts it. If `FNM_DIR` is set to something else, in your shell or for desktop apps, the plan says that it keeps your `PATH` as it is, and `Get-DFToolStatus fnm` says why. Add your own folder's `aliases\default` yourself, or remove your `FNM_DIR`.
 
-A copy on the system `PATH` is found first whatever the user `PATH` order, so then the question is only `[A]dd fnm's folder anyway or [S]kip (Enter: Add)`. Unattended, or with `-Confirm:$false`, the folder goes at the end and the output names the copy that comes first. Your shell load only notes a missing or skipped entry; the other-copy check and every write happen in those two commands. `Get-DFToolStatus` never says which other copy runs first.
-
-DotForge adds the folder only when the tool lives where its own variable puts it. If `FNM_DIR` is set to something else, in your shell or for desktop apps, the entry is skipped and the output says why, so DotForge never adds a folder the tool doesn't use:
-
-<!-- fragment -->
-
-```text
-Skipped fnm's Path entry: FNM_DIR is C:\Users\you\.fnm for desktop apps, so fnm's folder isn't under C:\Users\you\.local\share\fnm. Add C:\Users\you\.fnm\aliases\default yourself, or let DotForge set FNM_DIR.
-```
-
-New programs see the change; programs already running keep their environment. DotForge records what it wrote in `$XDG_STATE_HOME\dotforge\tools.json`. `Remove-DFDesktopEnv` removes it, variables and `PATH` entries, and `Remove-DFTool` removes a tool's, each only while the value is still the one DotForge wrote. A `PATH` folder is removed wherever it now sits in the user `PATH`, but only an entry that names the folder the way DotForge wrote it (any spelling: case, trailing `\`, `%VARS%`); one of yours that only points at the same folder through a link (such as fnm's Node installation folder) stays, even when DotForge's own entry is gone. A write Windows refuses is `Failed` in the output, and an error says why. A failed `Set-DFDesktopEnv` write isn't recorded; a failed removal stays recorded, so `Remove-DFDesktopEnv` can try again.
+New programs see the change; programs already running keep their environment. DotForge records what it wrote in `$XDG_STATE_HOME\dotforge\tools.json`. `Remove-DFDesktopEnv` removes it, variables and `PATH` entries, and `Remove-DFTool` removes a tool's, each only while the value is still the one DotForge wrote. A `PATH` folder is removed wherever it now sits in the user `PATH`, but only an entry that names the folder the way DotForge wrote it (any spelling: case, trailing `\`, `%VARS%`); one of yours that only points at the same folder through a link (such as fnm's Node installation folder) stays, even when DotForge's own entry is gone. When Windows refuses a write, the tool's setup fails and is undone. A failed removal stays recorded, so `Remove-DFDesktopEnv` can try again.
 
 ## Prefer a package manager
 

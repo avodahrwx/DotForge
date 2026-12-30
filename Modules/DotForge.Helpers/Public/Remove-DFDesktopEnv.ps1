@@ -3,7 +3,7 @@
 function Remove-DFDesktopEnv {
     <#
     .SYNOPSIS
-        Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Set-DFDesktopEnv), for some tools or all.
+        Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Install-DFTool), for some tools or all.
     .DESCRIPTION
         Only variables and Path entries DotForge recorded in
         $XDG_STATE_HOME\dotforge\tools.json are touched. A variable goes
@@ -45,6 +45,6 @@ function Remove-DFDesktopEnv {
     $mine = @($state.Vars.Keys | Where-Object { -not $Name -or $state.Vars[$_].tool -in $Name } | Sort-Object) +
         @($state.Path.Keys | Where-Object { -not $Name -or $state.Path[$_].tool -in $Name } | Sort-Object | ForEach-Object { "Path -= $_" })
     if (-not $mine) { Write-Host 'DotForge set no desktop variables or Path entries for these tools.'; return }
-    if (-not (Test-DFDesktopEnvShouldProcess -Cmdlet $PSCmdlet -Target 'the Windows user environment' -Action "Remove $($mine -join ', ')")) { return }
+    if (-not ($PSCmdlet.ShouldProcess('the Windows user environment', "Remove $($mine -join ', ')"))) { return }
     Remove-DFDesktopEnvSet -Tool $Name -State $state
 }

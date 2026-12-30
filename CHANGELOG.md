@@ -66,16 +66,11 @@ All notable changes to DotForge are documented here.
   updates. Both install from winget first: scoop's packages set the same variable in the user
   environment.
 - **Desktop Path entries.** A tool record can name folders desktop apps need on the Windows user
-  `PATH` (`desktopPath`). `Set-DFDesktopEnv fnm` adds fnm's `aliases\default` folder, which gives
-  desktop apps Node, npm, npx and global npm packages. It adds only when asked, never when your shell
-  loads; it keeps every other `PATH` entry as it was; it asks where to put the folder when another copy
-  of `node`, `npm` or `npx` is already on the `PATH`; and it skips the entry when `FNM_DIR` points
-  elsewhere. `Remove-DFDesktopEnv` and `Remove-DFTool` remove only the folders DotForge added, and
-  `Get-DFToolStatus` notes a missing or skipped one, but never which other copy runs first (only
-  `Set-DFDesktopEnv` checks that). Removal takes only an entry that names the folder the way DotForge wrote it, never one of yours
-  that merely points at the same folder through a link. A registry write that fails is `Failed` in the
-  output with an error, and DotForge's record stays true to what was written. A `desktopPath` path
-  must start with an `${XDG_*_HOME}` token or be a full path.
+  `PATH` (`desktopPath`). `Install-DFTool fnm` adds fnm's `aliases\default` folder, which gives
+  desktop apps Node, npm, npx and global npm packages. It shows it in the plan first, and names another
+  copy of `node`, `npm` or `npx` that comes earlier. It keeps every other `PATH` entry as it was, and
+  skips its own when `FNM_DIR` points elsewhere. `Remove-DFDesktopEnv` and `Remove-DFTool` remove only
+  the folders DotForge added, and `Get-DFToolStatus` notes a missing or skipped one.
 
 ### Changed
 
@@ -88,7 +83,7 @@ All notable changes to DotForge are documented here.
     variable you set yourself still wins, and `Get-DFToolStatus` shows the difference.
   - `Register-DFTool` doesn't set a tool up either. It names the `Install-DFTool` command.
   - When DotForge's record can't be read, only tools with nothing to set up are loaded.
-  - `Get-DFToolStatus -NotSetUp` lists the tools that aren't set up. The `Conflict` state is gone.
+  - `Get-DFToolStatus -NotSetUp` lists the tools that aren't set up.
 - **A tool you install by name loads in every shell.** `Install-DFTool glow` used to load glow only in the
   current shell when it wasn't in `Tools`. Now it stays until `Remove-DFTool` removes it; `ExcludeTools`
   keeps it out of your shells.
@@ -117,10 +112,7 @@ All notable changes to DotForge are documented here.
   folders, every `mise.toml` in them included, so it warns to list only folders you write yourself. A
   `.env` in your home folder gets a one-time note, because it would block every folder under it. To
   keep ps-dotenv, set `Defaults = @{ 'project-env' = 'ps-dotenv' }`.
-- **A desktop variable that was already set stays yours.** `Set-DFDesktopEnv` no longer records a
-  variable that already had DotForge's value as one it wrote, so removing the tool leaves it.
-
-- **fnm and npm name their desktop variables.** `Set-DFDesktopEnv fnm, npm` writes `FNM_DIR`,
+- **fnm and npm name their desktop variables.** `Install-DFTool fnm, npm` writes `FNM_DIR`,
   `NPM_CONFIG_USERCONFIG` and `NPM_CONFIG_CACHE` to the Windows user environment, so a desktop app
   that runs `npx` uses the same npm config and cache as your shell. The tools guide explains the
   user `PATH` entry such apps also need (`fnm\aliases\default`).
@@ -184,10 +176,10 @@ All notable changes to DotForge are documented here.
   record says.
 - **`ifFree` aliases**: an alias a record marks `ifFree` isn't defined when a program of that name is
   on PATH.
-- **Desktop variables, on request.** A tool record can suggest variables that programs started
+- **Desktop variables.** A tool record can suggest variables that programs started
   outside pwsh need (`desktop`): komorebi at sign-in needs `KOMOREBI_CONFIG_HOME`. `Get-DFToolStatus`
-  notes the ones the Windows user environment lacks; `Set-DFDesktopEnv` writes them, asking before it
-  replaces a value you set (and keeping yours where it can't ask), and `Remove-DFDesktopEnv` or
+  notes the ones the Windows user environment lacks; `Install-DFTool` writes them, listed in its
+  plan first, and keeps a value you set yourself, and `Remove-DFDesktopEnv` or
   `Remove-DFTool` remove only what DotForge wrote, while it is unchanged. Nothing is written during a
   shell load.
 - **komorebi**, the tiling window manager: its config moves to `$XDG_CONFIG_HOME\komorebi`, and it
@@ -276,20 +268,13 @@ All notable changes to DotForge are documented here.
 - **DotForge never hides config or data you already have, and never moves it.** A tool you list in
   `Tools` whose own default location already holds your config or data (bat's `%APPDATA%\bat\config`,
   zoxide's database, an existing Rust toolchain, a Bitwarden vault in scoop's folder, …) keeps it
-  there: DotForge links the empty XDG location to it (a junction; a single file gets a symlink when
+  there: `Install-DFTool` links the XDG location to it (a junction; a single file gets a symlink when
   Developer Mode is on), leaves the variable that would hide it unset, and loads the tool, so it works
   the same inside and outside DotForge's shells. A variable you or a package manager set (scoop's
   `env_set`) is kept, and the XDG location linked to where it points. Links are listed in
-  `Get-DFToolStatus`, removed by `Remove-DFTool` (never their targets), and cleaned up when their
-  target disappears. Only a tool with content in both places waits, with a warning on each load:
-  `Resolve-DFToolConflict <tool> -Adopt` keeps the existing copy (the XDG copy is renamed to
-  `<name>.dotforge-moved`, never deleted) and links to it; `-KeepXdg` keeps the XDG copy, such as
-  config restored from your dotfiles, and sets the existing copy aside the same way.
-  `Resolve-DFToolConflict` with no tool name goes through them one at a time. Tool
+  `Get-DFToolStatus` and removed by `Remove-DFTool` (never their targets). Tool
   records declare their old locations in `xdg.native` (roots `${HOME}`, `${APPDATA}`,
   `${LOCALAPPDATA}`, `${SCOOP}`); bitwarden now uses `$XDG_DATA_HOME\bitwarden` for a fresh install.
-  **If you used a development build:** `-Move` and `-Done` are gone, and `-Adopt` now keeps the
-  existing copy rather than the XDG one. A tool already resolved stays as it is.
 - **Your own tools, without forking DotForge:** tool records in `$XDG_CONFIG_HOME\dotforge\tools` load
   with DotForge's own, and one with a shipped tool's name replaces that tool. Their companion, setup
   and manage scripts and data files are read from the same folder. `New-DFTool -Name` starts a record
@@ -350,8 +335,6 @@ All notable changes to DotForge are documented here.
   every start after Ctrl+C. It now stops after 60 s and leaves the note to run `tv update-channels` yourself.
 - **Ctrl+T inserted file names like `1kb`, `0x10` or `1e3` unquoted**, so PowerShell read them as numbers;
   they are now quoted.
-- **Running a tool's setup again (`Invoke-DFToolSetup`) took DotForge's own seeded config for yours** and
-  showed a note meant for a config you already had. A setup script's seeded files are now recorded too.
 
 - **`pg` split a double-quoted `PAGER` argument** (a path with a space) into pieces; it now keeps it whole.
 - **eza's and lsd's dates, sizes and permissions ignored your theme** (eza's dates were a dark blue).
@@ -397,14 +380,13 @@ All notable changes to DotForge are documented here.
 - **A slow package manager could make `trifle` throw:** when listing installed packages hit its
   10-second limit, the whole lookup failed under `$ErrorActionPreference = 'Stop'` (and printed an
   error otherwise). It now keeps what finished and notes the cut-off under `-Verbose`.
-- **`Invoke-DFToolSetup -WhatIf` changed state and could fail:** it cleared the tool's setup record
-  before checking `-WhatIf`, and the skipped write then raised an error (a terminating one under
-  `$ErrorActionPreference = 'Stop'`). `-WhatIf` now only reports what it would do.
 
 ### Removed
 
-- **`Resolve-DFToolConflict` and `Invoke-DFToolSetup` are gone.** `Install-DFTool <tool>` asks what to do with data you
-  already have (`-Existing Follow` or `KeepXdg` answers it), and `Install-DFTool <tool> -Redo` sets a tool up again.
+- **`Invoke-DFToolSetup` is gone.** `Install-DFTool <tool> -Redo` sets a tool up again.
+  [Changing over from 0.7](docs/guide/changing-over.md) lists what else works differently.
+  Development builds also had `Resolve-DFToolConflict` and `Set-DFDesktopEnv`; that page names their
+  replacements too.
 
 ## [0.7.0-preview] - 2026-10-10
 

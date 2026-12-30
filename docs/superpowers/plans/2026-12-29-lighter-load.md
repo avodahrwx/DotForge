@@ -6,7 +6,7 @@
 **Goal:** all the slow work happens once, when a tool is set up. Opening a shell only loads. A setup that fails leaves
 the tool as it was and tells you why.
 
-**Status:** agreed 2026-12-29, chunks 1 to 4 built. D31 and D32 were answered on 2026-12-30.
+**Status:** agreed 2026-12-29, all five chunks built. D31 and D32 were answered on 2026-12-30.
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
@@ -95,11 +95,11 @@ in this chunk, not in chunk 5: they only worked with the code this chunk removed
 
 ## Chunk 5: remove the old commands
 
-**You'll notice:** `Resolve-DFToolConflict`, `Invoke-DFToolSetup` and `Set-DFDesktopEnv` are gone (D3).
+**You'll notice:** `Resolve-DFToolConflict`, `Invoke-DFToolSetup` and `Set-DFDesktopEnv` are gone (D3). The first two went in chunk 4.
 
-- [ ] Remove them, and name the replacement in every message and help text
-- [ ] Move the tests that still apply to `Install-DFTool`
-- [ ] Update the guide, with a "how to change over" page
+- [x] Remove them, and name the replacement in every message and help text
+- [x] Move the tests that still apply to `Install-DFTool`
+- [x] Update the guide, with a "how to change over" page
 
 ## For your dotfiles
 

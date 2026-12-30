@@ -52,7 +52,6 @@ $sectionByFile = [ordered]@{
     'New-DFShim'                 = 'Core'
     'Register-DFTool'            = 'Core'
     'New-DFTool'                 = 'Core'
-    'Set-DFDesktopEnv'           = 'Core'
     'Remove-DFDesktopEnv'        = 'Core'
     'DFHelpers.Help'             = 'Help and discovery'
     'DFHelpers.Navigation'       = 'Navigation'

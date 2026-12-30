@@ -30,9 +30,8 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [New-DFShim](#new-dfshim) |  | Creates a .cmd shim that forwards invocations to a target executable, preserving the caller's working directory and exit code. |
 | [New-DFTool](#new-dftool) |  | Starts your own tool record in $XDG_CONFIG_HOME\\dotforge\\tools, or copies a shipped one there to change it. |
 | [Register-DFTool](#register-dftool) |  | Adds one or more tools to the current session, without restarting the shell. |
-| [Remove-DFDesktopEnv](#remove-dfdesktopenv) |  | Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Set-DFDesktopEnv), for some tools or all. |
+| [Remove-DFDesktopEnv](#remove-dfdesktopenv) |  | Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Install-DFTool), for some tools or all. |
 | [Remove-DFTool](#remove-dftool) |  | Removes tools through the package manager each one came from, then lists what DotForge left behind. |
-| [Set-DFDesktopEnv](#set-dfdesktopenv) |  | Writes the desktop variables your tools suggest to the Windows user environment, so programs started outside pwsh see them. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
 | [Sync-DFTool](#sync-dftool) |  | Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it. |
@@ -991,7 +990,7 @@ Adds every tool in the +git group (delta, gh, lazygit) to this session.
 
 ### Remove-DFDesktopEnv
 
-Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Set-DFDesktopEnv), for some tools or all.
+Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Install-DFTool), for some tools or all.
 
 ```text
 Remove-DFDesktopEnv [[-Name] <string[]>] [-WhatIf] [-Confirm] [<CommonParameters>]
@@ -1065,56 +1064,6 @@ Remove-DFTool -Name fzf -IncludeDependents -WhatIf
 Shows that PSFzf would be removed first, then fzf, without removing anything.
 
 **See also:** [getting-started](guide/getting-started.md)
-
-### Set-DFDesktopEnv
-
-Writes the desktop variables your tools suggest to the Windows user environment, so programs started outside pwsh see them.
-
-```text
-Set-DFDesktopEnv [[-Name] <string[]>] [-WhatIf] [-Confirm] [<CommonParameters>]
-```
-
-DotForge sets a tool's variables in each pwsh session only. A program started another way (komorebi at sign-in, a desktop app, an editor) sees only the Windows user environment (HKCU\\Environment). A tool record suggests which of its variables those programs need (desktop); Get-DFToolStatus notes the ones they lack. Install-DFTool writes them when it sets a tool up. This command writes only them, and can replace a value of yours, ask where a Path folder goes, and bring back what you removed. Loading a shell never writes them.
-
-A variable that is missing is written. One already set to the same value is left as it is, and stays yours: DotForge won't remove it (it isn't recorded, so removing the tool never removes it). One set to something else (by you, or by a package manager) is yours: in an interactive console you're asked whether to keep it or replace it; otherwise, or with -Confirm:$false, it is kept, and the output says so.
-
-A record may also name folders desktop apps need on the Windows user Path (desktopPath; fnm's default Node). A folder already on it, however written, is left as it is and stays yours. A missing one is added at the end. When another copy of one of its commands is on the Path, an interactive console asks whether to put the folder before that copy, after it, or skip it (a copy on the system Path comes first whatever the order, so then you're asked only whether to add it); otherwise it is added at the end and the output names the copy that comes first. A folder under one of the tool's variables is skipped while that variable has another value, in this shell or for desktop apps: the folder would be one the tool never uses, and the output says what to add instead. A folder that isn't a full path is skipped too.
-
-A write that fails (the registry refuses it) is Failed in the output, isn't recorded, and an error says why; the other writes still happen.
-
-What DotForge writes is recorded in $XDG_STATE_HOME\\dotforge\\tools.json, so Remove-DFDesktopEnv and Remove-DFTool remove only that, and only while it is unchanged. New programs see the change; running ones keep their environment.
-
-| Parameter | Type | Default | Required | Pipeline | Description |
-| --- | --- | --- | --- | --- | --- |
-| `-Name` | string[] |  |  |  | The tools. Leave it out for every tool your session requests. |
-
-**Outputs:** DotForge.DesktopEnvResult per variable and per Path entry: Kind (Variable or Path), Tool, Name (the variable, or Path), Value (DotForge's value, or the folder), Current (the value before; for a Path entry the matching segment as written, or $null), Action (Set, AlreadySet, Kept, Replaced or Failed; for a Path entry Set, AlreadySet, Skipped or Failed), Shadowed (a Path entry's other copies of its commands: Command, Path, Scope) and Before (the folder a Path entry was put before, or $null when it was added at the end).
-
-**Example 1**
-
-```powershell
-Set-DFDesktopEnv -WhatIf
-```
-
-Shows which desktop variables your requested tools would set, without writing anything.
-
-**Example 2**
-
-```powershell
-Set-DFDesktopEnv komorebi
-```
-
-Sets KOMOREBI_CONFIG_HOME in the Windows user environment, so komorebi finds its config when it starts at sign-in.
-
-**Example 3**
-
-```powershell
-Set-DFDesktopEnv fnm
-```
-
-Sets FNM_DIR for desktop apps and adds fnm's default Node folder to the user Path, so an editor started from the Start menu finds node.
-
-**See also:** [configuration](guide/configuration.md)
 
 ### Set-DFToolTheme
 

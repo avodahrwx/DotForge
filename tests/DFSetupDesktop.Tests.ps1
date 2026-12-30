@@ -56,7 +56,10 @@ Describe 'The Desktop steps of a setup' -Skip:(-not $IsWindows) {
         (Get-DFToolSetupPlan -Tool $tool).Done | Should -BeTrue
         $notes = @(Get-DFDesktopEnvNote -Tool $tool)
         $notes.Count | Should -Be 2
-        $notes | Should -Match 'Set-DFDesktopEnv desk (sets|adds) it$'
+        $notes | Should -Match 'Install-DFTool desk -Redo (sets|adds) it$'
+        $null = Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Redo)
+        Get-DFDesktopEnvValue -Name DESK_DIR | Should -Be $script:Data
+        Get-DFUserPathValue | Should -Be "C:\mine;$script:Bin"
     }
     It 'still notes what is missing when the record cannot be read' {
         $record = Get-DFMachineRecordPath
@@ -64,6 +67,31 @@ Describe 'The Desktop steps of a setup' -Skip:(-not $IsWindows) {
         $notes = @(Get-DFDesktopEnvNote -Tool (New-TestTool) 3>$null)
         $notes.Count | Should -Be 2
         $notes | Should -Match 'Install-DFTool desk (sets|adds) it$'
+    }
+    It 'does not record what another tool set, and a failed write keeps that tool''s record' {
+        $theirs = [pscustomobject]@{ tool = 'other'; value = 'C:\gone'; since = 'earlier' }
+        Save-DFDesktopEnvState -State ([pscustomobject]@{ Vars = @{ DESK_DIR = $theirs }; Path = @{} })
+        Set-DFDesktopEnvValue -Name DESK_DIR -Value $script:Data
+        $null = Invoke-TestRun (New-TestTool)
+        (Read-DFDesktopEnvState).Vars['DESK_DIR'].tool | Should -Be 'other'
+        Remove-DFDesktopEnvValue -Name DESK_DIR
+        Mock Set-DFDesktopEnvValue { throw 'access denied' }
+        $plan = @(Get-DFDesktopEnvPlan -Tool (New-TestTool))
+        Write-DFDesktopEnvPlan -Plan $plan -State (Read-DFDesktopEnvState) -ErrorAction SilentlyContinue
+        $plan.Action | Should -Be 'Failed'
+        (Read-DFDesktopEnvState).Vars['DESK_DIR'].since | Should -Be 'earlier'
+    }
+    It 'writes nothing when it cannot be recorded' {
+        Mock Save-DFDesktopEnvState { throw 'disk full' }
+        $run = Invoke-TestRun (New-TestTool)
+        $run.State | Should -Be 'not-set-up'
+        $run.Reason | Should -Match 'disk full'
+        Get-DFDesktopEnvValue -Name DESK_DIR | Should -BeNullOrEmpty
+        Get-DFUserPathValue | Should -BeNullOrEmpty
+    }
+    It 'never writes a folder that is not a full path' {
+        $relative = ConvertTo-DFToolRecord ([pscustomobject]@{ name = 'deskr'; executable = 'deskr.exe'; desktopPath = @([pscustomobject]@{ path = 'relative/bin' }) })
+        (Get-DFDesktopPathPlan -Tool $relative 3>$null).Action | Should -Be 'Skipped'
     }
     It 'leaves alone, and does not record, what is already there' {
         Set-DFDesktopEnvValue -Name DESK_DIR -Value "$script:Data\"

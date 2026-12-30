@@ -67,6 +67,7 @@ Install a tool you don't have yet with `Install-DFTool -Name ripgrep`. To run th
 | Page | Read it to |
 | --- | --- |
 | [Getting started](docs/guide/getting-started.md) | install DotForge and set up your profile, step by step |
+| [Changing over from 0.7](docs/guide/changing-over.md) | see what to run after updating, and what replaced each removed command |
 | [Configuration](docs/guide/configuration.md) | choose tools, change themes, pick between eza and lsd, and set every configuration key |
 | [Tools](docs/guide/tools.md) | see the 43 tools and the commands each adds |
 | [Fonts and icons](docs/guide/fonts.md) | install a Nerd Font so tools can draw icons, and add font installers |

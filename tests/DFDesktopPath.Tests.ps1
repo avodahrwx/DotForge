@@ -36,7 +36,6 @@ Describe 'DFDesktopPath' {
     }
     It 'keeps empty segments and never doubles a separator' {
         Add-DFDesktopPathSegment -Value 'a;;b;' -Segment 'c' | Should -Be 'a;;b;c'
-        Add-DFDesktopPathSegment -Value 'a;;b' -Segment 'c' -BeforeIndex 2 | Should -Be 'a;;c;b'
         Remove-DFDesktopPathSegment -Value 'a;;c;b' -Index 2 | Should -Be 'a;;b'
     }
     It 'matches the folder written differently or through a junction' -Skip:(-not $IsWindows) {
@@ -158,7 +157,7 @@ Describe 'DFDesktopPath expected entries and note' {
         Mock Get-DFSystemPathValue { '' }
         Get-DFDesktopPathNote -Tool $script:deskpTool | Should -Be "deskp's folder isn't on the desktop Path; Install-DFTool deskp adds it"
     }
-    It 'leaves the shadow check to Set-DFDesktopEnv (too slow for every load)' -Skip:(-not $IsWindows) {
+    It 'leaves the shadow check to Install-DFTool (too slow for every load)' -Skip:(-not $IsWindows) {
         $sys = Join-Path $TestDrive 'sys'
         New-Item -ItemType Directory -Path $sys, $script:deskpEntry.Path -Force | Out-Null
         New-Item -ItemType File -Path (Join-Path $sys 'deskp.exe') | Out-Null

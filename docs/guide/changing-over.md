@@ -1,0 +1,47 @@
+# Changing over from 0.7
+
+**Audience:** anyone who used DotForge 0.7 or a development build after it.  
+**Topic:** what to run once after updating, and what replaces the removed commands.  
+**Goal:** get the same tools as before in your shell.
+
+## Run this once
+
+In 0.7, starting a shell also set your tools up. Now `Install-DFTool` does that, and a shell only loads tools that are set up. After updating, open a new shell and run:
+
+<!-- system -->
+
+```powershell
+Install-DFTool -Pending -WhatIf   # shows what it would do
+Install-DFTool -Pending
+```
+
+It lists the tools that aren't set up yet, shows a plan, and asks once. If you already have data for a tool, it asks what to do with it. Tools that an earlier DotForge set up completely stay as they are. If a tool's setup fails, everything it did for that tool is put back, and it tells you why.
+
+## Commands that are gone
+
+| You used | Now |
+| --- | --- |
+| `Invoke-DFToolSetup bat` | `Install-DFTool bat -Redo` |
+| `Invoke-DFToolSetup bat -Force` | Delete or rename the config file, then `Install-DFTool bat -Redo` |
+
+Only development builds had these:
+
+| You used | Now |
+| --- | --- |
+| `Resolve-DFToolConflict` | `Install-DFTool -Pending`: it asks about each tool |
+| `Resolve-DFToolConflict bat -Adopt` | `Install-DFTool bat -Existing Follow` |
+| `Resolve-DFToolConflict bat -KeepXdg` | `Install-DFTool bat -Existing KeepXdg` |
+| `Get-DFToolStatus -Conflict` | `Get-DFToolStatus -NotSetUp` |
+| `Set-DFDesktopEnv komorebi` | `Install-DFTool komorebi`; with `-Redo` to bring back a setting you removed |
+| `Set-DFDesktopEnv`, answering Replace | Delete your own value in Windows, then `Install-DFTool komorebi -Redo` |
+| `Set-DFDesktopEnv fnm`, answering Before | `Install-DFTool fnm`, then move its folder up in the Windows `PATH` dialog |
+
+`Remove-DFDesktopEnv` stays.
+
+## Other things that work differently
+
+- **Deleting a tool from `Tools` doesn't stop it from loading** once it is set up. Run `Sync-DFTool`: it shows what your config no longer names and asks before it removes anything. To only stop loading a tool, add it to `ExcludeTools`.
+- **`Register-DFTool` doesn't set a tool up.** For a tool that isn't set up, it names the `Install-DFTool` command.
+- **In a script** that prepares a new PC, use `Sync-DFTool -UseDefaults` instead of `Install-DFTool -Missing -UseDefaults`. It installs what is missing, sets everything up, and never removes anything without a person to say yes.
+
+See [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config) for what `Follow` and `KeepXdg` do.

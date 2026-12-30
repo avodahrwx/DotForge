@@ -48,7 +48,6 @@
         # Layer 3 — Tool Operations: fonts
         'Install-DFNerdFont',
         # Layer 3 — Tool Operations: desktop variables
-        'Set-DFDesktopEnv',
         'Remove-DFDesktopEnv'
     )
     CmdletsToExport   = @()

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 751196ea63752d756fa34d3c9fbb64565eb2e2270ec6a3e9b5c2e25333dcbd1e
+# sources-sha256: a40fb14eee0211ea4ce32e370c4fd51f78b1521fedda760dcaff45c1e95753c0
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -93,7 +93,7 @@ function Get-DFXdgPath {
 #Requires -Version 7.2
 
 # Desktop variables: the Windows user environment (HKCU\Environment) that programs started
-# outside pwsh see. A record suggests them (desktop); Install-DFTool and Set-DFDesktopEnv write them,
+# outside pwsh see. A record suggests them (desktop); Install-DFTool writes them,
 # never a load. See docs/superpowers/specs/2026-10-26-desktop-variables-design.md.
 
 function Test-DFIsWindows {
@@ -328,8 +328,7 @@ function Get-DFDesktopEnvNote {
         A normalized tool record.
     .DESCRIPTION
         The note names the command that sets what is missing: Install-DFTool,
-        or Set-DFDesktopEnv for what you removed after DotForge set it, which
-        Install-DFTool doesn't bring back.
+        with -Redo for what you removed after DotForge set it.
     .PARAMETER Skip
         Variables to say nothing about (Get-DFDesktopEnvSkip).
     .OUTPUTS
@@ -344,8 +343,8 @@ function Get-DFDesktopEnvNote {
         $current = Get-DFDesktopEnvValue -Name $want.Name
         if ($want.Name -in $Skip) { continue }
         if (-not $current) {
-            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
-            "$($want.Name) isn't set for desktop apps; $command $($Tool.name) sets it"
+            $redo = if (${written}?.Vars?.ContainsKey($want.Name)) { ' -Redo' }
+            "$($want.Name) isn't set for desktop apps; Install-DFTool $($Tool.name)$redo sets it"
         }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }
@@ -404,7 +403,7 @@ function Remove-DFDesktopEnvSet {
     .PARAMETER State
         Read-DFDesktopEnvState's object (not $null); its Vars and Path are updated and saved.
     .OUTPUTS
-        DotForge.DesktopEnvResult per recorded variable and Path entry: Kind, Tool, Name, Value, Current, Action (Removed, Changed or Failed), Shadowed, Before.
+        DotForge.DesktopEnvResult per recorded variable and Path entry: Kind, Tool, Name, Value, Current, Action (Removed, Changed or Failed).
     #>
     [CmdletBinding()]
     param([string[]]$Tool, [Parameter(Mandatory)][pscustomobject]$State)
@@ -422,7 +421,7 @@ function Remove-DFDesktopEnvSet {
 function New-DFDesktopEnvRemoval {
     <#
     .SYNOPSIS
-        One removal result, shaped like Set-DFDesktopEnv's (DotForge.DesktopEnvResult).
+        One removal result (DotForge.DesktopEnvResult).
     .PARAMETER Kind
         Variable or Path.
     .PARAMETER Tool
@@ -442,7 +441,7 @@ function New-DFDesktopEnvRemoval {
     param([string]$Kind, [string]$Tool, [string]$Name, [string]$Value, [AllowNull()][string]$Current, [string]$Action)
     [pscustomobject]@{
         PSTypeName = 'DotForge.DesktopEnvResult'; Kind = $Kind; Tool = $Tool; Name = $Name; Value = $Value
-        Current = if ($Current) { $Current } else { $null }; Action = $Action; Shadowed = @(); Before = $null
+        Current = if ($Current) { $Current } else { $null }; Action = $Action
     }
 }
 
@@ -457,7 +456,7 @@ function Remove-DFDesktopEnvVariable {
     .OUTPUTS
         pscustomobject: Results (DotForge.DesktopEnvResult per variable), Removed (how many were deleted) and Errors (why each Failed one failed).
     #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console lines that are the point of the command, as in Set-DFDesktopEnv.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console lines that are the point of the command, as in Remove-DFDesktopEnv.')]
     [CmdletBinding()]
     param([string[]]$Tool, [Parameter(Mandatory)][pscustomobject]$State)
     $vars = $State.Vars
@@ -687,13 +686,11 @@ function Find-DFDesktopPathSegment {
 function Add-DFDesktopPathSegment {
     <#
     .SYNOPSIS
-        A Path value with one more segment: appended, or inserted before an index. Existing segments stay as written.
+        A Path value with one more segment at the end. Existing segments stay as written.
     .PARAMETER Value
         A Path value, as stored; may be empty.
     .PARAMETER Segment
         The segment to add.
-    .PARAMETER BeforeIndex
-        Insert before this segment of the split value; -1 appends.
     .OUTPUTS
         System.String.
     #>
@@ -701,14 +698,8 @@ function Add-DFDesktopPathSegment {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Value,
-        [Parameter(Mandatory)][string]$Segment,
-        [int]$BeforeIndex = -1
+        [Parameter(Mandatory)][string]$Segment
     )
-    if ($BeforeIndex -ge 0) {
-        $segments = [System.Collections.Generic.List[string]]::new([string[]]($Value -split ';'))
-        $segments.Insert([Math]::Min($BeforeIndex, $segments.Count), $Segment)
-        return $segments -join ';'
-    }
     if ($Value -eq '') { return $Segment }
     if ($Value.EndsWith(';')) { return $Value + $Segment }
     $Value + ';' + $Segment
@@ -873,14 +864,14 @@ function Get-DFDesktopPathNote {
     .PARAMETER Tool
         A normalized tool record.
     .PARAMETER Written
-        Read-DFDesktopEnvState's object: what DotForge added before is named with Set-DFDesktopEnv.
+        Read-DFDesktopEnvState's object: what DotForge added before needs -Redo.
     .OUTPUTS
         System.String per note; nothing off Windows or for a record without desktopPath (no registry read then).
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][pscustomobject]$Written)
-    # The other-copy (shadow) check is left to Set-DFDesktopEnv: it probes every folder of the system and user
+    # The other-copy (shadow) check is left to Install-DFTool: it probes every folder of the system and user
     # Path, ~170 ms per load (docs/superpowers/specs/2026-11-03-desktop-path-design.md, Status note).
     if (-not @($Tool.desktopPath).Count -or -not (Test-DFIsWindows)) { return }
     $userPath = Get-DFUserPathValue
@@ -889,8 +880,8 @@ function Get-DFDesktopPathNote {
         if ($guard) {
             "$($Tool.name)'s Path entry is skipped: $($guard.Name) is $($guard.Current) $($guard.Where), so its folder isn't under $($entry.UnderValue)"
         } elseif ((Find-DFDesktopPathSegment -Value $userPath -Folder $entry.Path) -lt 0) {
-            $command = if (${Written}?.Path?.ContainsKey($entry.Path)) { 'Set-DFDesktopEnv' } else { 'Install-DFTool' }
-            "$($Tool.name)'s folder isn't on the desktop Path; $command $($Tool.name) adds it"
+            $redo = if (${Written}?.Path?.ContainsKey($entry.Path)) { ' -Redo' }
+            "$($Tool.name)'s folder isn't on the desktop Path; Install-DFTool $($Tool.name)$redo adds it"
         }
     }
 }

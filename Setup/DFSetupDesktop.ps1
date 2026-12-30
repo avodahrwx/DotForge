@@ -36,8 +36,8 @@ function Get-DFSetupDesktop {
     $skip = @(Get-DFDesktopEnvSkip -Tool $Tool -Linked @($Links | ForEach-Object { $_.key })) + $written
     $suggested = $Tool.PSObject.Copy()
     $suggested.desktop = @($Tool.desktop | Where-Object { $_ -notin $skip })
-    $variables = @(Get-DFDesktopEnvPlan -Tools $suggested -Ask $false)
-    $folders = @(Get-DFDesktopPathPlan -Tools $suggested -Ask $false -VarPlan $variables -Quiet | Where-Object { $_.Value -notin $written })
+    $variables = @(Get-DFDesktopEnvPlan -Tool $suggested)
+    $folders = @(Get-DFDesktopPathPlan -Tool $suggested -VarPlan $variables | Where-Object { $_.Value -notin $written })
     $result.Items = @(@($variables) + @($folders) | Where-Object { $_.Action -eq 'Set' })
     $result.Steps = @(foreach ($item in $result.Items) {
         if ($item.Kind -eq 'Variable') { New-DFSetupStep -Action DesktopVariable -Path $item.Name -Target $item.Value; continue }

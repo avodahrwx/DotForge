@@ -1,8 +1,8 @@
 # One setup step for every starting point (T-91)
 
-**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slices 1 and 2 built. Revised on 2026-12-29 with
-two rules from you: a failed setup backs out (D16), and a load doesn't check or repair (D8, D30). D31 and D32 need
-your answer. The words are in the [glossary](../../glossary.md). Builds on the analysis
+**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slices 1 to 3 built. Revised on 2026-12-29 with
+two rules from you: a failed setup backs out (D16), and a load doesn't check or repair (D8, D30). You answered
+D31 and D32 on 2026-12-30. The words are in the [glossary](../../glossary.md). Builds on the analysis
 (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
 [Decisions](#decisions).
 
@@ -239,7 +239,7 @@ nothing waiting, set `ExistingData` in the config.
 #### D3. The three old commands
 
 `Resolve-DFToolConflict`, `Invoke-DFToolSetup` and `Set-DFDesktopEnv` are replaced by
-`Install-DFTool` and `Repair-DFTool` (D13).
+`Install-DFTool` and `Repair-DFTool` (D13). They went on 2026-12-30; only `Invoke-DFToolSetup` had been released.
 
 | Option | Pros | Cons |
 |---|---|---|
