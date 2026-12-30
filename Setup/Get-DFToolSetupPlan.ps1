@@ -120,7 +120,7 @@ function New-DFSetupStep {
     .PARAMETER Target
         What a link points to, or pointed to; the value of a desktop variable or git setting.
     .PARAMETER Text
-        What a script changes, one line each; what to know about a desktop setting.
+        What a script changes, one line each; what to know about a desktop setting; what a deployed file is, with {name} for its name.
     .OUTPUTS
         pscustomobject: Action, Path, Target, Text.
     #>

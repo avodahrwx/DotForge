@@ -445,6 +445,7 @@
             "${XDG_CONFIG_HOME}/broot/verbs.hjson": "broot/verbs.hjson"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": [
@@ -545,6 +546,7 @@
             "${EXECUTABLE_DIR}/themes/catppuccin_macchiato.theme": "btop/catppuccin_macchiato.theme",
             "${EXECUTABLE_DIR}/themes/catppuccin_mocha.theme": "btop/catppuccin_mocha.theme"
           },
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": []
@@ -694,7 +696,7 @@
       }
     },
     "carapace": {
-      "sha256": "a8e7b368010be9a5fa6ae498a7930a46a1b1b0862858ec5e70d56831ea42221c",
+      "sha256": "bb51b2b836e399914f1f59c5a74e83a6f0547297d806394156fb667785d4c94b",
       "record": {
         "name": "carapace",
         "executable": "carapace.exe",
@@ -768,6 +770,7 @@
           "deploy": {
             "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs"
           },
+          "deployText": "Tab completions for {name}",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -1163,6 +1166,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": [
@@ -1332,6 +1336,7 @@
           "deploy": {
             "${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig": "delta/catppuccin.gitconfig"
           },
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": [
@@ -1934,6 +1939,7 @@
             "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": "fastfetch/config.jsonc"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -2228,6 +2234,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "FontGet's per-user installs don't survive a reboot yet (https://github.com/Graphixa/FontGet/issues/9). Install with --scope machine (admin), or use Install-DFNerdFont or the NerdFonts module."
@@ -2379,6 +2386,7 @@
             "${XDG_CONFIG_HOME}/fzf/fzfrc": "fzf/fzfrc"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -2927,6 +2935,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",
@@ -3017,6 +3026,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "Install a font with Install-GoogleFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
@@ -3260,6 +3270,7 @@
             "${XDG_CONFIG_HOME}/inshellisense/rc.toml": "inshellisense/rc.toml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": [
@@ -3608,6 +3619,7 @@
             "${XDG_CONFIG_HOME}/less/lesskey": "less/lesskey"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "Your lesskey (LESSKEYIN) was kept. DotForge no longer sets LESS; to keep its options, add two lines to it: #env and LESS = --RAW-CONTROL-CHARS --quit-if-one-screen --no-init",
@@ -3947,6 +3959,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": [
@@ -4127,6 +4140,7 @@
             "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": "mise/dotenv.toml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "mise now loads .env files from each folder and its parents, after you approve each one. You have a .env in your home folder, a parent of almost every folder: until you run 'mise trust $HOME\\.env' (it then loads in every shell under your home) or move it, the shell warns that it isn't trusted and mise's own commands stop with an error.",
@@ -4360,6 +4374,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "Install a font with Install-NerdFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
@@ -4919,6 +4934,7 @@
             "${XDG_CONFIG_HOME}/peco/config.json": "{theme}"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -6179,6 +6195,7 @@
             "${XDG_CONFIG_HOME}/ripgrep/ripgreprc": "ripgrep/ripgreprc"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -6742,6 +6759,7 @@
         "setup": {
           "seed": null,
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": []
@@ -6850,6 +6868,7 @@
             "${XDG_CONFIG_HOME}/tealdeer/config.toml": "{theme}/config.toml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -7013,6 +7032,7 @@
             "${XDG_CONFIG_HOME}/television/themes/catppuccin-latte.toml": "television/catppuccin-latte/theme.toml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [
             {
               "text": "your television config.toml predates DotForge; set ui.theme = \"catppuccin-mocha\" (or catppuccin-macchiato, -frappe, -latte) in it to use the DotForge theme.",
@@ -7179,6 +7199,7 @@
             "${XDG_CONFIG_HOME}/tlrc/config.toml": "{theme}/config.toml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -7486,6 +7507,7 @@
             "${XDG_CONFIG_HOME}/vivid/filetypes.yml": "vivid/filetypes.yml"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null
@@ -7577,6 +7599,7 @@
             "${XDG_CONFIG_HOME}/wget/wgetrc": "wget/wgetrc"
           },
           "deploy": null,
+          "deployText": "",
           "notes": [],
           "gitConfig": null,
           "changes": null

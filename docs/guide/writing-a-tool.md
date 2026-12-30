@@ -313,7 +313,7 @@ function Initialize-DFRolePrompt {
 
 `Install-DFTool` runs a tool's setup, once per machine. A load never does: it applies tools that are set up, and leaves the others alone. A tool with nothing to set up (no `xdg.dirs`, `setup`, `desktop`, `verify` or `native` paths, and no setup script) loads wherever it is installed. So a companion must never create files, except caches: declare them here. It has two parts, either or both.
 
-**Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited.
+**Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited. When the files are named after something else, say what they are with `"deployText": "Tab completions for {name}"`: the plan shows that, with the file names in place of `{name}`.
 
 **Seeding a default config file.** Ship the file under `Tools/<name>/` and declare it in `setup.seed`, keyed by its destination:
 

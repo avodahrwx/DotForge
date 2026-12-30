@@ -95,7 +95,10 @@ function Invoke-DFSessionActivation {
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
                 # Deleted from the config and uninstalled: nobody is missing it.
                 if ($state -eq 'Missing' -and $requestedBy[$tool.name] -eq 'record') { continue }
+                $earlier = $status[$tool.name]
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
+                # Named by an earlier load of this session: not again, unless you ask for it by name.
+                if ($state -eq 'Missing' -and $earlier -and $earlier.State -eq 'Missing' -and $tool.name -notin $Reactivate) { $status[$tool.name].Warned = $earlier.Warned }
                 continue
             }
             # Not set up, and found only now: an earlier companion put it on PATH, as fnm does for node and npm.
@@ -400,17 +403,19 @@ function Write-DFSessionNotice {
         Silent when nothing is missing. Up to five missing tools are named,
         each with the role it was preferred for and its stand-in when one is
         in use; more than five gives the count and the commands instead.
-        Failed tools get their own line.
+        Each is named once per session. Failed tools get their own line.
+    .PARAMETER NewSetupSteps
+        This DotForge also has setup steps this PC hasn't been through: with a missing tool, one line names the one command that does both.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param()
+    param([switch]$NewSetupSteps)
     Write-DFSetupNoteNotice
     Write-DFNerdFontNotice
     if (-not $script:DFSessionStatus) { return }
     $all = @($script:DFSessionStatus.Values)
-    $missing = @($all | Where-Object State -eq 'Missing')
+    $missing = @($all | Where-Object { $_.State -eq 'Missing' -and -not $_.Warned })
     $failed = @($all | Where-Object State -eq 'Failed')
     $blocked = @($all | Where-Object State -eq 'Blocked')
     if ($blocked) {
@@ -418,15 +423,16 @@ function Write-DFSessionNotice {
         Write-Warning "DotForge: $what`: $(($blocked | ForEach-Object { "$($_.Name) ($($_.Detail))" }) -join ', ')."
     }
     if ($missing) {
+        foreach ($tool in $missing) { $tool.Warned = $true }
         $n = $missing.Count
         $what = if ($n -eq 1) { "1 requested tool isn't installed" } else { "$n requested tools aren't installed" }
         if ($n -le 5) {
             $names = foreach ($m in $missing) {
                 if ($m.PSObject.Properties['FallbackTool']) { "$($m.Name) ($($m.FallbackRole) — using $($m.FallbackTool))" } else { $m.Name }
             }
-            Write-Warning "DotForge: $what`: $($names -join ', '). Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })."
+            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
         } else {
-            Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing; install them with Install-DFTool -Missing."
+            Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { '; install them with Install-DFTool -Missing.' })"
         }
     }
     if ($failed) {
@@ -604,23 +610,23 @@ function Add-DFInstallHint {
     }
 }
 
-function Write-DFSetupVersionNotice {
+function Test-DFNewSetupStep {
     <#
     .SYNOPSIS
-        One line when this DotForge has setup steps this PC hasn't been through.
+        Whether this DotForge has setup steps this PC hasn't been through.
     .DESCRIPTION
-        Compares two values and looks at nothing else. Silent when there is no
-        record yet, or when the load already named Install-DFTool -Pending.
+        Compares two values and looks at nothing else. False when there is no
+        record yet, or when a tool isn't set up: the load names Install-DFTool
+        -Pending for that already.
     .OUTPUTS
-        None.
+        System.Boolean.
     #>
     [CmdletBinding()]
+    [OutputType([bool])]
     param()
     $record = Get-DFMachineRecordState
-    if (-not $record.Tools -or -not $record.Tools.Count) { return }
-    if (@($script:DFSessionStatus.Values | Where-Object State -eq 'NotSetUp')) { return }
+    if (-not $record.Tools -or -not $record.Tools.Count) { return $false }
+    if (@($script:DFSessionStatus.Values | Where-Object State -eq 'NotSetUp')) { return $false }
     $version = Get-DFSetupVersion
-    if ($version -and $record.SetupVersion -ne $version) {
-        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
-    }
+    [bool]$version -and $record.SetupVersion -ne $version
 }

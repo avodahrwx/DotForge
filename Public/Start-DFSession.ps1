@@ -119,7 +119,10 @@ function Start-DFSession {
         $active = if ($activeNames) { @((Import-DFToolDb -Name $activeNames @pathArgs).Values) } else { @() }
         Write-DFConflictNotice -Tools $active
     }
-    Write-DFSessionNotice
-    if (-not $ToolsPath) { Write-DFSetupVersionNotice }   # the version is the shipped tools'
+    $newSteps = -not $ToolsPath -and (Test-DFNewSetupStep)   # the version is the shipped tools'
+    Write-DFSessionNotice -NewSetupSteps:$newSteps
+    if ($newSteps -and -not @($script:DFSessionStatus.Values | Where-Object State -eq 'Missing')) {
+        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
+    }
     Register-DFIdleRepair
 }

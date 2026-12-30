@@ -47,7 +47,11 @@ function Get-DFSetupPlanLine {
     # One line per folder: a tool can have many.
     foreach ($folder in $Plan.Steps | Where-Object Action -eq 'Deploy' | Group-Object { Split-Path $_.Path }) {
         $where = (Format-DFHomePath $folder.Name).Replace('${EXECUTABLE_DIR}', "$($Plan.Tool)'s program folder")
-        & $line 'file' $(if ($folder.Count -eq 1) { Join-Path $where (Split-Path $folder.Group[0].Path -Leaf) } else { "$($folder.Count) of DotForge's files in $where" })
+        $place = if ($folder.Count -eq 1) { Join-Path $where (Split-Path $folder.Group[0].Path -Leaf) } else { "$($folder.Count) of DotForge's files in $where" }
+        # The record can say what the files are, so that a file named after another tool isn't taken for that tool.
+        $names = @($folder.Group | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Path) })
+        $what = if ($folder.Group[0].Text -and $names.Count -le 5) { "$($folder.Group[0].Text)".Replace('{name}', $names -join ', ') }
+        & $line 'file' $(if ($what) { "$what ($place)" } else { $place })
     }
     foreach ($step in $Plan.Steps | Where-Object Action -ne 'Deploy') {
         $path = Format-DFHomePath $step.Path

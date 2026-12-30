@@ -433,6 +433,7 @@ function ConvertTo-DFSetupBlock {
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
         deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
+        deployText = "$(Get-DFToolRecordProperty $RawSetup 'deployText' '')"
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         gitConfig = $gitConfig
         changes = $changes

@@ -337,7 +337,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.notes, setup.gitConfig and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -351,6 +351,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
                 $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
             'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
+        }
+        $deployText = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deployText']?.Value }
+        if ($null -ne $deployText -and ($deployText -isnot [string] -or -not $deployText.Contains('{name}') -or -not $deploy)) {
+            'setup.deployText must be a text with {name} in it, next to setup.deploy: what each deployed file is'
         }
         # Assigned directly: an if-statement's output would unroll a one-note array.
         $notes = $null
@@ -583,7 +587,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'notes', 'gitConfig', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'

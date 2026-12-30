@@ -215,6 +215,16 @@ Describe 'A load and the machine record' {
             Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) }
             "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match 'new setup steps\. Run Install-DFTool -Pending'
         }
+        It 'names one command for both when a tool is missing too, and names the missing tool once per session' {
+            Set-DFTestToolReady loada
+            Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) }
+            @{ name = 'absent'; executable = 'dftest-not-there.exe' } | ConvertTo-Json | Set-Content (Join-Path $script:UserTools 'absent.json')
+            $text = "$(Start-DFSession -Config @{ Tools = @('loada', 'absent') } 3>&1)"
+            $text | Should -Match "1 requested tool isn't installed: absent\. This version also has new setup steps\. Run Sync-DFTool to do both\."
+            $text | Should -Not -Match 'Install-DFTool'
+            "$(Register-DFTool -Name loada 3>&1)" | Should -Not -Match 'absent'
+            "$(Register-DFTool -Name absent 3>&1)" | Should -Match "isn't installed: absent\. Run Install-DFTool -Missing"
+        }
         It 'says nothing when they are the same, or nothing was ever set up' {
             "$(Start-DFSession -Config @{ Tools = @('plain') } 3>&1)" | Should -Not -Match 'new setup steps'
             Set-DFTestToolReady loada

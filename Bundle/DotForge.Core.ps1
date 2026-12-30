@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: e4f5daaf3d16540f2f9d5a67a9a3753aeb76bfd59ac3da6884208744edbaf69c
+# sources-sha256: 8dd1aae9b18072ae3f88767e330041143f62217212017a12e42e62647a0cbbad
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2951,6 +2951,7 @@ function ConvertTo-DFSetupBlock {
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
         deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
+        deployText = "$(Get-DFToolRecordProperty $RawSetup 'deployText' '')"
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         gitConfig = $gitConfig
         changes = $changes
@@ -3857,7 +3858,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.notes, setup.gitConfig and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -3871,6 +3872,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
                 $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
             'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
+        }
+        $deployText = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deployText']?.Value }
+        if ($null -ne $deployText -and ($deployText -isnot [string] -or -not $deployText.Contains('{name}') -or -not $deploy)) {
+            'setup.deployText must be a text with {name} in it, next to setup.deploy: what each deployed file is'
         }
         # Assigned directly: an if-statement's output would unroll a one-note array.
         $notes = $null
@@ -4103,7 +4108,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'notes', 'gitConfig', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -10345,7 +10350,10 @@ function Invoke-DFSessionActivation {
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
                 # Deleted from the config and uninstalled: nobody is missing it.
                 if ($state -eq 'Missing' -and $requestedBy[$tool.name] -eq 'record') { continue }
+                $earlier = $status[$tool.name]
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
+                # Named by an earlier load of this session: not again, unless you ask for it by name.
+                if ($state -eq 'Missing' -and $earlier -and $earlier.State -eq 'Missing' -and $tool.name -notin $Reactivate) { $status[$tool.name].Warned = $earlier.Warned }
                 continue
             }
             # Not set up, and found only now: an earlier companion put it on PATH, as fnm does for node and npm.
@@ -10650,17 +10658,19 @@ function Write-DFSessionNotice {
         Silent when nothing is missing. Up to five missing tools are named,
         each with the role it was preferred for and its stand-in when one is
         in use; more than five gives the count and the commands instead.
-        Failed tools get their own line.
+        Each is named once per session. Failed tools get their own line.
+    .PARAMETER NewSetupSteps
+        This DotForge also has setup steps this PC hasn't been through: with a missing tool, one line names the one command that does both.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param()
+    param([switch]$NewSetupSteps)
     Write-DFSetupNoteNotice
     Write-DFNerdFontNotice
     if (-not $script:DFSessionStatus) { return }
     $all = @($script:DFSessionStatus.Values)
-    $missing = @($all | Where-Object State -eq 'Missing')
+    $missing = @($all | Where-Object { $_.State -eq 'Missing' -and -not $_.Warned })
     $failed = @($all | Where-Object State -eq 'Failed')
     $blocked = @($all | Where-Object State -eq 'Blocked')
     if ($blocked) {
@@ -10668,15 +10678,16 @@ function Write-DFSessionNotice {
         Write-Warning "DotForge: $what`: $(($blocked | ForEach-Object { "$($_.Name) ($($_.Detail))" }) -join ', ')."
     }
     if ($missing) {
+        foreach ($tool in $missing) { $tool.Warned = $true }
         $n = $missing.Count
         $what = if ($n -eq 1) { "1 requested tool isn't installed" } else { "$n requested tools aren't installed" }
         if ($n -le 5) {
             $names = foreach ($m in $missing) {
                 if ($m.PSObject.Properties['FallbackTool']) { "$($m.Name) ($($m.FallbackRole) — using $($m.FallbackTool))" } else { $m.Name }
             }
-            Write-Warning "DotForge: $what`: $($names -join ', '). Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })."
+            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
         } else {
-            Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing; install them with Install-DFTool -Missing."
+            Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { '; install them with Install-DFTool -Missing.' })"
         }
     }
     if ($failed) {
@@ -10854,25 +10865,25 @@ function Add-DFInstallHint {
     }
 }
 
-function Write-DFSetupVersionNotice {
+function Test-DFNewSetupStep {
     <#
     .SYNOPSIS
-        One line when this DotForge has setup steps this PC hasn't been through.
+        Whether this DotForge has setup steps this PC hasn't been through.
     .DESCRIPTION
-        Compares two values and looks at nothing else. Silent when there is no
-        record yet, or when the load already named Install-DFTool -Pending.
+        Compares two values and looks at nothing else. False when there is no
+        record yet, or when a tool isn't set up: the load names Install-DFTool
+        -Pending for that already.
     .OUTPUTS
-        None.
+        System.Boolean.
     #>
     [CmdletBinding()]
+    [OutputType([bool])]
     param()
     $record = Get-DFMachineRecordState
-    if (-not $record.Tools -or -not $record.Tools.Count) { return }
-    if (@($script:DFSessionStatus.Values | Where-Object State -eq 'NotSetUp')) { return }
+    if (-not $record.Tools -or -not $record.Tools.Count) { return $false }
+    if (@($script:DFSessionStatus.Values | Where-Object State -eq 'NotSetUp')) { return $false }
     $version = Get-DFSetupVersion
-    if ($version -and $record.SetupVersion -ne $version) {
-        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
-    }
+    [bool]$version -and $record.SetupVersion -ne $version
 }
 
 # ---- Private/Invoke-DFToolCompanion.ps1
@@ -15383,8 +15394,11 @@ function Start-DFSession {
         $active = if ($activeNames) { @((Import-DFToolDb -Name $activeNames @pathArgs).Values) } else { @() }
         Write-DFConflictNotice -Tools $active
     }
-    Write-DFSessionNotice
-    if (-not $ToolsPath) { Write-DFSetupVersionNotice }   # the version is the shipped tools'
+    $newSteps = -not $ToolsPath -and (Test-DFNewSetupStep)   # the version is the shipped tools'
+    Write-DFSessionNotice -NewSetupSteps:$newSteps
+    if ($newSteps -and -not @($script:DFSessionStatus.Values | Where-Object State -eq 'Missing')) {
+        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
+    }
     Register-DFIdleRepair
 }
 

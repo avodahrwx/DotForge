@@ -110,6 +110,44 @@ function Get-DFPendingCandidate {
     }
 }
 
+function Get-DFPendingMissing {
+    <#
+    .SYNOPSIS
+        The tools in Tools that aren't installed: -Pending sets up installed tools only, so it leaves these.
+    .PARAMETER Config
+        The tools in Tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowEmptyCollection()][string[]]$Config = @(), [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable)
+    $excluded = @(Get-DFExcludedToolNames)
+    foreach ($tool in $Config) {
+        if ($tool -notin $excluded -and $ToolDb.ContainsKey($tool) -and -not (& $IsAvailable $ToolDb[$tool])) { $tool }
+    }
+}
+
+function Write-DFPendingMissing {
+    <#
+    .SYNOPSIS
+        The last line of -Pending: what it didn't install, and the command that does. Nothing when there is none.
+    .PARAMETER Name
+        Get-DFPendingMissing's names.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][string[]]$Name = @())
+    if (-not $Name) { return }
+    $names = if ($Name.Count -le 5) { $Name -join ', ' } else { "$($Name.Count) tools" }
+    Write-Host "  Not installed: $names (Install-DFTool $(if ($Name.Count -eq 1) { $Name[0] } else { '-Missing' }))"
+}
+
 function Get-DFSetupDecision {
     <#
     .SYNOPSIS

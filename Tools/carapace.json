@@ -17,7 +17,7 @@
     "compliance": "full",
     "method": "default"
   },
-  "setup": { "deploy": { "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs" } },
+  "setup": { "deploy": { "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs" }, "deployText": "Tab completions for {name}" },
   "aliases": {},
   "picker": null
 }

@@ -262,12 +262,13 @@ Install them with winget, DotForge's first choice for both. Scoop's packages set
 Both encrypt files, with a small key or a passphrase. They do the same job and read each other's files, so you need only one; having both does no harm. GPG can't read their files, nor they GPG's.
 
 - **You make and keep your keys.** DotForge never makes, moves or looks for them, and neither tool has a usual place for them. **If you lose the key, the files are lost too,** so keep a copy of it somewhere safe.
-- rage needs Microsoft's C++ runtime. winget installs it along with rage; scoop doesn't, so DotForge uses scoop for rage only when you ask for it. If the runtime is missing, `Get-DFToolStatus` says so.
+- rage needs Microsoft's C++ runtime. winget installs it along with rage; scoop doesn't, so DotForge tries scoop last for rage. If the runtime is missing, `Get-DFToolStatus` says so.
 - With carapace set up, Tab completes the options of both.
 
 Make a key, encrypt a file, and get it back. With rage, the commands are `rage-keygen` and `rage`:
 
-<!-- requires: age -->
+<!-- Not run by the tests: age-keygen writes to stderr even when it works. Run by hand in Windows Sandbox, 2026-12-30. -->
+<!-- fragment -->
 ```powershell
 Set-Content notes.txt 'something private'
 age-keygen -o key.txt
@@ -275,7 +276,13 @@ age --encrypt -i key.txt -o notes.txt.age notes.txt
 age --decrypt -i key.txt -o notes-again.txt notes.txt.age
 ```
 
-`age-keygen` warns that the key file is "world-readable". In your own user folder that isn't so: only you, Windows itself and administrators can read it. To let someone else encrypt files for you, give them your public key, never the key file: `age-keygen -y key.txt` prints it.
+<!-- output: varies -->
+```text
+age-keygen: warning: writing secret key to a world-readable file
+Public key: age1pq1...
+```
+
+You can ignore the warning in your own user folder: only you, Windows itself and administrators can read the file. The public key is about 2,000 characters long. To let someone else encrypt files for you, give them your public key, never the key file: `age-keygen -y key.txt` prints it.
 
 ### fnm and zoxide
 

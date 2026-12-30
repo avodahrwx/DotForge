@@ -296,7 +296,7 @@ Each `Tools/*.json` must have at minimum:
   tests only tools recorded so (`Private/DFToolCheck.ps1`, `Setup/DFSetupCheck.ps1`).
 - `setup` (optional): `seed` (destination → file under `Tools/`; a source may use `{theme}`), `deploy` (destination
   → file or folder, for files that stay DotForge's: updated while unedited, tracked by hash; `${EXECUTABLE_DIR}` is the
-  program's folder; `Setup/DFSetupDeploy.ps1`) and `notes` (`{ text,
+  program's folder; `deployText` says in the plan what they are, `{name}` = the file names; `Setup/DFSetupDeploy.ps1`) and `notes` (`{ text,
   ifFile?, unlessFile? }`, checked before seeding, printed once at the end of the load and kept in `Get-DFToolStatus`;
   a setup script adds one with `Add-DFToolSetupNote`), `gitConfig` (git setting → value or `{ value, same }`; `${EXECUTABLE}` is the program;
   written once, only when git has no value, corrected when the program moves; `Setup/DFSetupGitConfig.ps1`), and `changes` (one text per thing the setup script

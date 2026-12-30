@@ -12,6 +12,16 @@ BeforeAll {
     function Get-TestDeployed { @((Get-DFMachineRecordState).Tools['dep']['artifacts'] | Where-Object { $_['type'] -eq 'deployed' }) }
 }
 
+Describe 'setup.deployText' {
+    It 'needs {name}, and something deployed' {
+        $deploy = [pscustomobject]@{ '${XDG_CONFIG_HOME}/t/x' = 'x' }
+        $test = { param($Setup) (Test-DFToolSchema -Tool ([pscustomobject]@{ name = 't'; executable = 't.exe'; setup = [pscustomobject]$Setup })).Errors }
+        & $test @{ deploy = $deploy; deployText = 'For {name}' } | Should -BeNullOrEmpty
+        & $test @{ deploy = $deploy; deployText = 'For it' } | Should -Match 'setup.deployText must be'
+        & $test @{ deployText = 'For {name}' } | Should -Match 'setup.deployText must be'
+    }
+}
+
 Describe 'Files DotForge deploys' {
     BeforeEach {
         Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
@@ -31,6 +41,16 @@ Describe 'Files DotForge deploys' {
         Get-Content "$script:Dest/a.yaml", "$script:Dest/b.yaml" | Should -Be 'a1', 'b1'
         (Get-TestDeployed | ForEach-Object { $_['hash'] } | Sort-Object) | Should -Be (@(Get-FileHash "$script:Source/specs/*").Hash | Sort-Object)
         (Get-DFToolSetupPlan -Tool $tool).Done | Should -BeTrue
+    }
+    It 'says what the files are when the record does' {
+        $tool = New-TestTool
+        $tool.setup.deployText = 'Completions for {name}'
+        $dest = Format-DFHomePath $script:Dest
+        @(Get-DFSetupPlanLine -Plan (Get-DFToolSetupPlan -Tool $tool)).Text | Should -Be "Completions for a, b (2 of DotForge's files in $dest)"
+        Remove-Item "$script:Source/specs/b.yaml"
+        @(Get-DFSetupPlanLine -Plan (Get-DFToolSetupPlan -Tool $tool)).Text | Should -Be "Completions for a ($(Join-Path $dest 'a.yaml'))"
+        foreach ($n in 1..6) { Set-Content "$script:Source/specs/n$n.yaml" 'n' }
+        @(Get-DFSetupPlanLine -Plan (Get-DFToolSetupPlan -Tool $tool)).Text | Should -Be "7 of DotForge's files in $dest"
     }
     It 'updates a copy that is still as DotForge wrote it, and copies one that is gone' {
         $tool = New-TestTool

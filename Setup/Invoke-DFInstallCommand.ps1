@@ -87,9 +87,11 @@ function Invoke-DFInstallCommand {
 
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
     $question = Get-DFInstallRunQuestion -Run $run -Removal $removal
+    $missing = @(if ($Mode -eq 'Pending') { Get-DFPendingMissing -Config $request.Config -ToolDb $db -IsAvailable $isAvailable })
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
         $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$everything)
         Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC matches your config' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
+        Write-DFPendingMissing -Name $missing
         return
     }
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
@@ -98,6 +100,7 @@ function Invoke-DFInstallCommand {
     if ($WhatIfPreference -or ($question -and $interactive -and -not $SkipConfirm -and
             (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default $default) -ne 'y')) {
         Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
+        Write-DFPendingMissing -Name $missing
         if ($PassThru) { $untouched }
         return
     }
@@ -113,5 +116,6 @@ function Invoke-DFInstallCommand {
     $all = $results + $untouched + @(Invoke-DFSyncRemoval -Removal $removal @pathArgs)
     Write-DFInstallSummary -Result $all
     Write-DFSetupFailure
+    Write-DFPendingMissing -Name $missing
     if ($PassThru) { $all }
 }

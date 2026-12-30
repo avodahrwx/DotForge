@@ -370,6 +370,17 @@ Describe 'Install-DFTool sets tools up' {
         Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'every installed tool is set up'
     }
 
+    It '-Pending ends with the tools in Tools it didn''t install' {
+        Set-DFTestConfig @{ Tools = @('runa', 'plain') }
+        $last = { @((Install-DFTool -Pending -ToolsPath $script:Tools @args 6>&1 3>$null | Out-String).Trim() -split "`r?`n")[-1].Trim() }
+        & $last -WhatIf | Should -Be 'Not installed: plain (Install-DFTool plain)'
+        & $last | Should -Be 'Not installed: plain (Install-DFTool plain)'
+        & $last | Should -Be 'Not installed: plain (Install-DFTool plain)'   # nothing left to set up
+        Set-DFTestConfig @{ Tools = @('runa', 'plain'); ExcludeTools = @('plain') }
+        & $last | Should -Not -Match 'Not installed'
+        $script:Calls | Should -BeNullOrEmpty
+    }
+
     Context 'a tool that is not in Tools' {
         It 'gets no promise that shells load it when its setup failed' {
             Set-Content (Join-Path $script:Tools 'plain.setup.ps1') "throw 'no'"

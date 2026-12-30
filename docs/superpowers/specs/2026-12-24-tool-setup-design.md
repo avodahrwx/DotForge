@@ -388,7 +388,8 @@ Changed on 2026-12-29. On 2026-11-06 you chose A.
 **Why B:** it follows D30. `Get-DFToolStatus` shows what is broken when you ask.
 
 **When DotForge itself is updated,** its setup steps may have changed. A load compares one recorded value with its own, and
-if they differ it says in one line to run `Install-DFTool -Pending`.
+if they differ it says in one line to run `Install-DFTool -Pending`. When a requested tool is missing too, the line names
+`Sync-DFTool` instead, which does both (2026-12-30).
 
 #### D9. May DotForge move data?
 

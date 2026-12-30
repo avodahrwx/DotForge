@@ -84,7 +84,7 @@ function Get-DFSetupDeploy {
     $result.Items = $items.ToArray()
     $result.Current = $current.ToArray()
     $result.Notes = $notes.ToArray()
-    $result.Steps = @(foreach ($item in $items) { New-DFSetupStep -Action Deploy -Path $item.Path })
+    $result.Steps = @(foreach ($item in $items) { New-DFSetupStep -Action Deploy -Path $item.Path -Text @($Tool.setup.deployText | Where-Object { $_ }) })
     $result
 }
 
