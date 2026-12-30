@@ -1,7 +1,8 @@
 # One setup step for every starting point (T-91)
 
-**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slice 1 built. D25 and D26 were added the same
-day, and D29 on 2026-12-28; D27 and D28 are new and open. Builds on the analysis
+**Status:** design agreed 2026-12-26 (drafted 2026-12-24), slices 1 and 2 built. Revised on 2026-12-29 with
+two rules from you: a failed setup backs out (D16), and a load doesn't check or repair (D8, D30). D31 and D32 need
+your answer. The words are in the [glossary](../../glossary.md). Builds on the analysis
 (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
 [Decisions](#decisions).
 
@@ -23,15 +24,18 @@ end up in different states.
   `ownership.json`, `setup-state.json` and `desktop-env.json`.
 - **The config says what you asked for; the record says what you have.** The record decides what
   loads. Editing the config changes nothing until you ask DotForge to match it.
-- **An update is noticed at the next load**, once, and only DotForge's own pieces are repaired.
+- **Setup works completely or not at all.** When a step fails, DotForge backs out, so the tool is as it was, and
+  explains what went wrong and how to fix it.
+- **The slow work happens once, at setup.** A load doesn't check, scan or repair; each exception is listed with its
+  reason (D30).
 
 ## Goals
 
 - A fresh PC, an already installed tool, leftovers of a removed tool, and a restore all end in the
   same state, or in one you chose and DotForge recorded.
-- A load writes nothing outside its caches, with a few exceptions, each once per event: the repair
-  after an update (D8), an entry for a tool with nothing to set up (D27, open), the move from today's files (D21), and setting aside another machine's
-  record (D15).
+- A tool is always in a known state. Failing and backing out is better than an inconsistent or unknown one.
+- A load writes nothing outside its caches, with two exceptions, each once per event: the move from the three old
+  files (D21), and setting aside another machine's record (D15).
 - Re-running any setup is safe: finished steps are recognized and skipped.
 - Moving from today's three files needs nothing from you: a tool DotForge has already set up keeps
   loading, and any it can't bring across is named.
@@ -42,7 +46,6 @@ end up in different states.
   design can build on it.
 - A general plan/apply engine (approach C in the analysis).
 - Changing how a source is chosen, beyond D10 (sources that set the tool's own variable last).
-- Rolling back a package install when a later step fails.
 
 ## Anti-goals
 
@@ -64,7 +67,13 @@ numbers stay the same.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
-| [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | **Recommended** | The first load writes it |
+| [D31](#d31-repeating-a-finished-step) | Repeating a finished step | **Recommended** | `Install-DFTool <tool> -Redo` |
+| [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | **Recommended** | Only what DotForge installed |
+| [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Settled (2026-12-29) | Back out completely, and explain |
+| [D30](#d30-what-a-load-may-check) | What a load may check | Settled (2026-12-29) | Nothing, except what is listed |
+| [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled (2026-12-29) | Not at load |
+| [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | Settled (2026-12-29) | A command writes it, never a load |
+| [D35](#d35-tools-that-are-already-set-up) | Tools that are already set up | Settled (2026-12-29) | You run `-Pending` once |
 | [D25](#d25-what-you-asked-for-and-what-you-have) | What you asked for and what you have | Settled (2026-12-26) | Config and record, with a reason per tool |
 | [D26](#d26-deleting-a-tool-from-the-config) | Deleting a tool from the config | Settled (2026-12-26) | It keeps loading until you ask |
 | [D2](#d2-what--usedefaults-does-with-existing-data) | What `-UseDefaults` does with existing data | Settled (2026-12-26) | `Follow`, unless both places hold data |
@@ -73,7 +82,6 @@ numbers stay the same.
 | [D5](#d5-overall-approach) | Overall approach | Settled | A record and one setup step |
 | [D6](#d6-what-a-load-does-with-a-tool-that-isnt-set-up) | What a load does with a tool that isn't set up | Settled (2026-12-26) | Nothing: it isn't loaded |
 | [D7](#d7-where-your-choice-lives) | Where your choice lives | Settled | Intent in the config, result on the machine |
-| [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled | Detect and repair at load |
 | [D9](#d9-may-dotforge-move-data) | May DotForge move data? | Settled | Yes, where a record says how |
 | [D10](#d10-sources-that-set-the-tools-own-variable) | Sources that set the tool's own variable | Settled | Rank them last |
 | [D11](#d11-files-dotforge-deploys) | Files DotForge deploys | Settled | DotForge's, tracked by hash |
@@ -85,30 +93,98 @@ numbers stay the same.
 | [D28](#d28-the-command-that-matches-the-config) | The command that matches the config | Proposed | `Sync-DFTool` |
 | [D14](#d14-how-the-record-is-stored) | How the record is stored | Proposed | One file |
 | [D15](#d15-how-a-record-from-another-machine-is-recognized) | How a record from another machine is recognized | Proposed | Hash of the machine ID |
-| [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Proposed | Keep what worked, continue later |
 | [D17](#d17-when-the-record-cant-be-read) | When the record can't be read | Proposed | Change nothing, warn |
 | [D18](#d18-data-in-both-places) | Data in both places | Proposed | Ask, with a `KeepXdg` answer |
 | [D19](#d19-what-verify-can-check) | What `verify` can check | Proposed | Paths only |
 | [D20](#d20-how-companions-find-a-tools-folders) | How companions find a tool's folders | Proposed | `Get-DFToolLocation` |
 | [D21](#d21-moving-from-todays-three-files) | Moving from today's three files | Proposed | Automatic, at the first load |
-| [D22](#d22-how-the-work-is-split) | How the work is split | Proposed | Five slices |
+| [D22](#d22-how-the-work-is-split) | How the work is split | Proposed | Five slices, slice 3 in five chunks |
+| [D33](#d33-register-dftool-with-a-tool-that-isnt-set-up) | `Register-DFTool` with a tool that isn't set up | Proposed | It names the command to run |
+| [D34](#d34-remove-dfdesktopenv) | `Remove-DFDesktopEnv` | Proposed | Keep it |
+| [D36](#d36-where-a-load-gets-a-tools-folders) | Where a load gets a tool's folders | Proposed | From the record |
 
 ### Your answer needed
 
-#### D27. A tool with nothing to set up gets an entry
+#### D31. Repeating a finished step
 
-D23 lets such a tool load with no entry in the record. Deleting it from the config would then stop it
-loading, which breaks D26.
+`Install-DFTool` treats a finished step as done, even if you deleted what it made. That's right by default, but you need
+a way to ask for it again. `Invoke-DFToolSetup` and `Set-DFDesktopEnv` do that today, and both go away (D3).
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. The first load that finds it installed and in `Tools` writes its entry** (recommended) | D23 stays: it loads with no command. D26 then holds for every tool | A fourth case where a load writes a file, once per new tool |
-| B. It needs `Install-DFTool` like the others | One rule: only what's in the record loads. A load never adds a tool | Reverses D23. After a restore, even simple tools wait for a command |
-| C. Leave it as it is | Nothing to write | Deleting a tool from the config works differently for different tools |
+| **A. `Install-DFTool fastfetch -Redo`** (recommended) | One command. It shows the same plan and asks once | One more option to learn |
+| B. Wait for `Repair-DFTool` | No new option | No way to do it until then. Repair fixes only DotForge's pieces, not your config files |
+| C. Keep `Invoke-DFToolSetup` | Nothing breaks | Two ways to set a tool up, which D3 removes |
 
-**Why A:** it keeps both of your decisions. The entry only notes a tool that is already loading.
+**Why A:** it's the same work, so it belongs in the same command. It brings back what is missing and runs the setup
+script again. It never overwrites a file or variable of yours: to get a default config file back, rename yours first.
+
+#### D32. What `Sync-DFTool` may uninstall
+
+Some tools were on your PC before DotForge, or came from your dotfiles' package list.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. It offers to uninstall only what DotForge installed. For any other tool it offers to stop loading it** (recommended) | Never removes something you installed yourself | Tools installed before the record held a source stay installed until you run `Remove-DFTool` |
+| B. Every tool marked `config` | The PC matches the config completely | Can uninstall something DotForge never installed |
+
+**Why A:** what was there first is yours. The recorded source says what DotForge installed.
 
 ### Settled
+
+#### D16. When a setup step fails
+
+Changed on 2026-12-29. The draft proposed A, and slice 2 was built that way.
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. Keep what worked, record `partial`, continue later | Running it again finishes the job | Leaves a half-finished tool behind, in a state that is hard to describe |
+| **B. Back out everything that run did for the tool, and explain** (selected) | The tool is always in a known state. No `partial` state | Every step needs an undo. An undo can fail too. Trying again starts over |
+
+**Why B:** your rule: failing completely is better than any inconsistent or unknown state. See
+[When a step fails](#when-a-step-fails).
+
+#### D30. What a load may check
+
+Your guide, 2026-12-29: normal startup rarely scans or checks. The slow work happens when a tool is installed.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Nothing, except what is on a list with its reason** (selected) | Fast, and easy to predict | Something broken outside DotForge isn't noticed until you look or run a command |
+| B. Whatever is cheap enough | Notices more | Small checks add up, and no one decides on them |
+
+**The candidates for that list.** Each is measured in slice 3 and then either moved to setup or kept with its reason:
+
+| Check | Why it might stay |
+|---|---|
+| Is the tool still installed? | Without it, an uninstalled tool leaves aliases that don't work |
+| Is a cached startup script older than its program? | Without it, an updated program can run an old script |
+| Do the paths of a `needs-action` tool exist now? | Usually no tool is in that state |
+| Do the five XDG folders exist? | Every tool relies on them |
+| Lookups in tool scripts (btop, gsudo, scoop and carapace among them) | Case by case |
+
+#### D27. A tool with nothing to set up gets an entry
+
+Without an entry, a tool you delete from the config would stop loading, which breaks D26.
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. The first load that finds it writes its entry | It happens by itself | A load has to check, and writes the record |
+| **B. `Install-DFTool` and `Sync-DFTool` write it. Until then it loads without one** (selected) | A load never writes. D23 stays | Until one of those has run, deleting the tool from the config stops it loading |
+| C. Never write one | Nothing to do | Deleting a tool works differently for different tools |
+
+**Why B:** it follows D30.
+
+#### D35. Tools that are already set up
+
+Older versions set tools up without recording that they finished.
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. The first load checks every tool once | Nothing for you to run | A slow load that checks and writes |
+| **B. You run `Install-DFTool -Pending` once, before the load changes** (selected) | A load stays simple | Anyone who updates straight to the lighter load has tools missing until they run it. One line says so |
+
+**Why B:** it follows D30. The command arrives before the lighter load does, so on your PC nothing is ever missing.
 
 #### D25. What you asked for and what you have
 
@@ -213,13 +289,17 @@ win a role.
 
 #### D8. Updates made outside DotForge
 
+Changed on 2026-12-29. On 2026-11-06 you chose A.
+
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Detect at load and repair** (selected) | Catches a plain `scoop update`. Runs once per update | One file check per tool on every load. A load may write |
-| B. Only through `Update-DFTool` and a maintenance command | Loads never write | Updates made any other way break things silently |
+| A. Detect at load and repair | Catches a plain `scoop update` | A file check per tool on every load. A load may write |
+| **B. Only in `Update-DFTool`, the pickers and `Repair-DFTool`** (selected) | A load checks and writes nothing | If an update made another way breaks a tool's setup, no load notices |
 
-**Why A:** updates often happen outside DotForge. `Update-DFTool` and the pickers use the same code
-straight after they run, so the load is the safety net.
+**Why B:** it follows D30. `Get-DFToolStatus` shows what is broken when you ask.
+
+**When DotForge itself is updated,** its setup steps may have changed. A load compares one recorded value with its own, and
+if they differ it says in one line to run `Install-DFTool -Pending`.
 
 #### D9. May DotForge move data?
 
@@ -307,12 +387,11 @@ default Node is the known case. Your idea, 2026-12-28.
 |---|---|---|
 | **A. Finish it in the same run where DotForge can. Otherwise load the tool and flag it `needs-action`** (selected) | Usually no middle state. When there is one, it's visible, and you can use the tool to fix it | A fourth state, and a new field for tool authors |
 | B. Only finish it in the same run | No new state | Can't cover a step you decline, a download that fails, or a sign-in only you can do |
-| C. `partial`: don't load it | "Loaded" always means it works | fnm can't be used to install the Node it lacks |
+| C. Treat it as a failure: back out | "Loaded" always means it works | fnm can't be used to install the Node it lacks |
 | D. `ready`, with a note | No new state | A failed check looks almost like success |
 
-**Why A:** the states then say who has to act. `partial` means one of DotForge's steps failed, so loading the
-tool could make it use the wrong folders. `needs-action` means the folders are right and something is
-missing from the tool itself.
+**Why A:** this isn't a failed step (D16). DotForge's part worked and the tool's state is known: its folders are right, and
+one named thing is missing from the tool itself.
 
 ### Proposed in this draft
 
@@ -348,16 +427,6 @@ With no one to ask, nothing is removed.
 | C. Check that the recorded paths exist | Needs no ID | The same user name gives the same paths on another PC |
 
 **Why A:** a restore onto a reinstalled PC is the main case, and B and C both miss it.
-
-#### D16. When a setup step fails
-
-| Option | Pros | Cons |
-|---|---|---|
-| **A. Keep what worked, record `partial`, continue later** (proposed) | Running it again finishes the job. Nothing is lost | The tool isn't loaded until you do, even if only the last step failed |
-| B. Undo everything | All or nothing | Undo can fail too, and uninstalling a package is slow and may remove data |
-
-**Why A:** every step is safe to repeat, so continuing is simpler and safer than undoing.
-The load's message names the failed step.
 
 #### D17. When the record can't be read
 
@@ -416,10 +485,40 @@ version may add one (D24).
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Five slices, each releasable** (proposed) | Problems show up early and in small pieces. Only slice 3 breaks anything | Old and new code live side by side until slice 3 |
+| **A. Five slices, each releasable, with slice 3 in five small chunks** (proposed) | Problems show up early and in small pieces. Only slice 3 breaks anything | Old and new code live side by side until slice 3 |
 | B. One large change | No in-between state | Hard to review, and hard to find what broke |
 
-**Why A:** each slice can be tested on a real PC before the next one builds on it.
+**Why A:** each slice can be tested on a real PC before the next one builds on it. Small chunks are also easier to review.
+Slice 3 can be published without waiting for slice 4, because no load repairs anything any more (D8).
+
+#### D33. `Register-DFTool` with a tool that isn't set up
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. It doesn't load the tool, and names the `Install-DFTool` command** (proposed) | The same rule as a shell load | One more command when trying a tool out |
+| B. It sets the tool up, as today | Convenient | A second way to set a tool up, with no plan shown |
+
+**Why A:** setup happens in one place. A tool with nothing to set up still loads, for that shell only.
+
+#### D34. `Remove-DFDesktopEnv`
+
+D3 names three commands to remove, and this isn't one of them.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Keep it** (proposed) | The only way to undo desktop settings without removing the tool | Its partner command is gone |
+| B. Remove it too | Fewer commands | You'd have to edit the registry by hand |
+
+**Why A:** T-38 (undoing a tool's setup) can replace it later.
+
+#### D36. Where a load gets a tool's folders
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. From the record** (proposed) | The tool keeps the folders it was set up with, even if an XDG variable changes later | The two can differ, so `Get-DFToolStatus` must say so |
+| B. Worked out at each load, as today | Nothing to write | Changing `XDG_CONFIG_HOME` silently points every tool at an empty folder |
+
+**Why A:** it's one lookup, and it matches what setup did. A variable you set yourself still wins.
 
 ## Design
 
@@ -431,6 +530,7 @@ version may add one (D24).
 {
   "schema": 1,
   "machine": "<hash>",
+  "setupVersion": "<hash of DotForge's setup steps>",
   "tools": {
     "fnm": {
       "state": "ready",
@@ -438,7 +538,6 @@ version may add one (D24).
       "source": "winget",
       "choice": "Fresh",
       "chosenBy": "default",
-      "executable": { "path": "…\\fnm.exe", "size": 9123456, "time": 639021 },
       "locations": { "FNM_DIR": { "path": "…\\fnm", "how": "variable" } },
       "artifacts": [
         { "type": "desktopVariable", "name": "FNM_DIR", "value": "…" },
@@ -453,8 +552,10 @@ version may add one (D24).
 - **`machine`** is a hash of the Windows `MachineGuid` (`/etc/machine-id` elsewhere). It changes when
   Windows is reinstalled, which a computer name doesn't. A record from another machine is set aside
   as `tools.<date>.json`, and every tool is then not set up here.
-- **`state`** is `ready`, `needs-action` with the check that failed (D29), `partial` with the step that
-  failed, or `skipped`. `ready` and `needs-action` tools are loaded. A tool that needs setup and has
+- **`setupVersion`** changes only when a DotForge update changes a setup step. `Install-DFTool -Pending` and
+  `Sync-DFTool` store it (D8).
+- **`state`** is `ready`, `needs-action` with the check that failed (D29), or `skipped`. While a run is setting a tool
+  up, its entry lists the steps to undo; that list is gone when the run ends. `ready` and `needs-action` tools are loaded. A tool that needs setup and has
   no entry isn't ready.
 - **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
   was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
@@ -476,16 +577,32 @@ version may add one (D24).
 | 1. Look | Is it installed? Is there data at the native or XDG locations, or a variable already set? | stop: nothing changed |
 | 2. Choose | Pick `Fresh`, `Follow`, `Skip` or `Relocate` (below) | stop: nothing changed |
 | 3. Install | Only when missing, with the tool's location variables set for the manager's command | stop: reported as Failed |
-| 4. Place | Create folders and links; set the variables | `partial` |
-| 5. Configure | Seeds, DotForge's deployed files, the setup script | `partial` |
-| 6. Desktop | The record's desktop variables and Path entries | `partial` |
+| 4. Place | Create folders and links; set the variables | back out |
+| 5. Configure | Seeds, DotForge's deployed files, the setup script | back out |
+| 6. Desktop | The record's desktop variables and Path entries | back out |
 | 7. Verify | Run the tool record's `verify` checks, after its `finish` step if it has one | `needs-action` |
 
 Look and Choose come **before** the install. Today the check runs after it, so an installer can
 fill the XDG folder while your old data exists, which creates the conflict.
 
-A `partial` tool isn't loaded (D6). Running `Install-DFTool` again continues from the failed step. When
-the last step succeeds, the tool is loaded in the current shell too.
+When the last step succeeds, the tool is loaded in the current shell too.
+
+#### When a step fails
+
+1. **Correct it if DotForge can.** A file in use or a failed download is tried once more.
+2. **Otherwise back out,** in reverse order: desktop settings, the setup script's changes, copied files, links, folders
+   that are still empty, and copies that were set aside. If this run installed the program, it's uninstalled too.
+   A program that was there before never is.
+3. **Explain:** the step, the real error, what was undone, how to fix it, the command to try again, and a log file.
+
+- **Changed since:** a file you edited after DotForge copied it is kept, and the report says so.
+- **An undo fails:** the report names exactly what is left. It stays in the record, so the next run tries again.
+- **The run is cut off** (a power cut, a closed window): each step is recorded before it starts. The next
+  `Install-DFTool` backs out the leftovers first. Until then the tool isn't loaded.
+- **Several tools in one run:** each succeeds or fails by itself. A tool that needs a failed one isn't installed.
+- **A tool that was ready** and fails at a new step (D24) loses only that step, and stays ready.
+- **Setup scripts** follow the same rule: a script that can't do its work fails, instead of leaving a note, and
+  everything it changes can be undone.
 
 `verify` is a new optional field, needed because "installed" and "working" differ: fnm can be
 installed with no default Node.
@@ -553,7 +670,7 @@ Intent lives in the config, so it travels with your dotfiles:
 | `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready (`needs-action` included), and new steps for ready ones (D24) |
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
 | `Sync-DFTool` | makes this PC match the config (D28) |
-| `Repair-DFTool [<name>]` | re-verifies now, with the code a load runs after an update |
+| `Repair-DFTool [<name>]` | re-verifies now, and puts back DotForge's own pieces |
 | `Remove-DFTool` | undoes the artifacts, then removes the entry. If the tool is still in `Tools`, says that `Sync-DFTool` would bring it back |
 | `Get-DFToolStatus` | also shows where the config and the record differ |
 
@@ -572,7 +689,7 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
    worked out when the tool registry is built, not at load.
 4. Skip every other tool completely. A tool that requires one of them isn't loaded either, and the
    message names the one to set up.
-5. Compare each tool's executable with the record. On a difference, repair that tool (below).
+5. Compare `setupVersion` with DotForge's own. If they differ, print one line that says to run `Install-DFTool -Pending` (D8).
 6. Print one line when installed tools aren't ready: `3 tools aren't set up and weren't loaded: a, b, c.
    Run Install-DFTool -Pending.` A `needs-action` tool gets its own line with the check's message.
 
@@ -589,19 +706,16 @@ module imports and the opt-in banner. Each gets a line in `docs/guide/safety.md`
 
 ### After an update
 
-A load compares path, size and time, resolving scoop's shims the way `Get-DFCachedCommandOutput`
-does. That's one file stat per tool. When it differs, once:
+`Update-DFTool`, the package pickers and `Repair-DFTool` run one shared check of the tool. A load doesn't (D8).
 
 - **Repair silently** what is DotForge's: a link that disappeared, a deployed file whose hash is
   still DotForge's, stale caches.
 - **Report, never touch,** what is yours: an edited deployed file, a seed, a variable a manager
   rewrote.
-- Then store the new executable facts, so it runs once per update.
 
 A repair that fails leaves the tool ready and loaded, with a note in its status.
 
-`Update-DFTool` and the package pickers run the same function straight after they finish, which
-means the pickers' manager calls go through `Invoke-DFManagerCommand`.
+This means the pickers' manager calls go through `Invoke-DFManagerCommand`.
 
 A manager plugin may define a function that lists the variables a package sets (scoop: `env_set` in
 the installed `manifest.json`). Core uses it for D10 and to explain a rewritten variable.
@@ -643,7 +757,7 @@ only the tools with nothing to set up, and tries again next time.
 
 ## Startup cost
 
-One JSON file instead of up to three, one stat per tool, and no probing. The target is no slower than
+One JSON file instead of up to three, and no probing beyond the list in D30. The target is no slower than
 today, measured before and after with the same 40-tool config. The slice that changes the load doesn't
 merge if it's slower.
 
@@ -652,7 +766,8 @@ merge if it's slower.
 - **A matrix of starting points against end states:** fresh, installed with native data, installed
   with your variable, both places full, leftovers, restored record from another machine. Each must
   end `ready` with the same locations, or in the recorded choice.
-- **Every step fails once:** the record says `partial`, the tool isn't loaded, and a second run finishes it.
+- **Every step fails once:** every folder, file, variable and Path entry is as it was before the run, and the report names the
+  cause. Also with an undo that fails, and with a run cut off after each step.
 - **A failed check:** the tool is `needs-action` and loaded, and the message goes away once the path
   exists. Test it with the `finish` step accepted, declined and failing.
 - **A tool that isn't loaded leaves no trace in the shell:** no alias, function, variable, completion or
@@ -672,8 +787,8 @@ Each slice is releasable alone.
 |---|---|---|
 | 1 | `tools.json`: read, write, migrate; typed artifacts. Today's code uses it in place of the three files | no |
 | 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` with `needs-action`, and desktop config; `requestedBy`, with `manual` tools loading in every shell. Delivered in two parts | no |
-| 3 | The lighter load, driven by the record (D26); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go | **yes** |
-| 4 | Updates: detection, `Repair-DFTool`, pickers | no |
+| 3 | Backing out (D16); the lighter load, driven by the record (D26, D30); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go. In five chunks | **yes** |
+| 4 | Updates: `Repair-DFTool`, and the same check after `Update-DFTool` and the pickers | no |
 | 5 | Relocate | no |
 
 Slice 3 must follow slice 2: until setup is explicit and covers existing data, a lighter load would

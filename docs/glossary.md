@@ -3,6 +3,68 @@
 Words DotForge uses in a particular way. A term is added when it has caused confusion or a reader would
 have to guess. No implementation details here.
 
+Specs, plans, messages and help all use these words, and only these, for these things.
+
+## Setting tools up
+
+### The things
+
+- **Tool:** a program or PowerShell module that DotForge knows how to install and configure.
+- **Config:** what you ask for. Your settings, including the `Tools` list. You own it, and DotForge never edits it.
+- **Record:** what you have on this PC. DotForge's own list of the tools it manages and what it did for each.
+- **Source:** where a tool is installed from, such as winget, scoop or npm.
+- **Plan:** the list of steps a command is about to run. You see it before anything changes.
+- **Step:** one change in a plan, such as making a link or copying a file.
+- **Run:** one use of a command that carries out a plan.
+
+### What can happen to a tool
+
+- **Install:** put the program on the PC, through its source.
+- **Set up:** do everything the tool needs once: folders, links, config files, desktop settings. It happens in
+  `Install-DFTool`, never when a shell opens.
+- **Load:** make a tool that is set up usable in one shell: its variables, aliases, functions and theme. It happens every
+  time a shell opens, and changes nothing on the PC.
+- **Fail:** a step didn't work, and DotForge couldn't correct it. A failure always leads to backing out.
+- **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
+- **Redo:** run a setup step again after it has finished, because you asked.
+- **Sync:** make the PC match your config: add what is missing and offer to remove what you deleted from it.
+- **Repair:** put back DotForge's own pieces when something else has broken them. It never touches yours.
+- **Remove:** uninstall a tool and take it out of the record.
+
+### The state a tool is in
+
+A tool is always in exactly one of these.
+
+| State | Meaning | Loads? |
+|---|---|---|
+| **Missing** | You asked for it, and it isn't installed | no |
+| **Not set up** | It's installed, but it hasn't been set up. Also the state of an installed tool whose setup failed | no |
+| **Ready** | Everything is done | yes |
+| **Needs action** | DotForge's part is done, but the tool needs one more thing, such as fnm without a default Node | yes |
+| **Skipped** | You told DotForge to leave it alone on this PC | no |
+
+### Files and folders
+
+- **XDG folders:** the standard folders DotForge puts config, data, state and caches in, such as `~\.config`.
+- **Native location:** where a tool keeps its files when nobody tells it otherwise.
+- **Existing data:** files a tool already had at its native location before DotForge set it up.
+- **Default config file:** a starting config DotForge copies once, only if you have none. From then on it's yours.
+- **DotForge's file:** a file DotForge copies and keeps up to date, such as delta's theme. If you edit it, DotForge
+  leaves it alone.
+- **Desktop settings:** variables and Path folders saved in your Windows account, for programs that don't start from a
+  shell.
+- **Set aside:** rename a file or folder so it's no longer used. Nothing is deleted.
+
+### Your answer about existing data
+
+- **Fresh:** there is none, so the tool starts in the XDG folders.
+- **Follow:** use your data where it already is.
+- **Keep XDG:** both places hold data. Use the XDG copy, and set the other aside.
+- **Skip:** leave this tool alone on this PC.
+- **Relocate:** move your data into the XDG folders. Not built yet.
+
+## Updating PowerShell modules
+
 - **All-users module:** a PowerShell module installed for everyone on the PC. Changing it needs
   administrator rights.
 - **DotForge-managed module:** a PowerShell module that one of DotForge's tool records installs from the
