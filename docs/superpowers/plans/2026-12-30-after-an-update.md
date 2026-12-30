@@ -87,7 +87,7 @@ Today the status covers a link whose target is gone, and settings for desktop ap
 - [x] Have setup record what is in place and the program's date and size, so a later check can compare (D39)
 - [x] Show the result in `Get-DFToolStatus`, with the command that fixes it
 - [x] Test that a load doesn't run the check, and that nothing of yours is ever listed as broken
-- [ ] Merge, and check that your 46 tools show no false warnings
+- [x] Merge, and check that your 46 tools show no false warnings
 
 ## Chunk 2: how each manager updates
 
