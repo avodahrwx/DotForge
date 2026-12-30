@@ -68,7 +68,7 @@ function Test-DFEntryPiece {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
-    [bool]@($Entry['artifacts'] | Where-Object { $_ -and ($_['type'] -in 'deployed', 'desktopVariable', 'desktopPath' -or ($_['type'] -eq 'link' -and $_['made'])) })
+    [bool]@($Entry['artifacts'] | Where-Object { $_ -and ($_['type'] -in 'deployed', 'desktopVariable', 'desktopPath', 'gitConfig' -or ($_['type'] -eq 'link' -and $_['made'])) })
 }
 
 function Set-DFEntrySeen {

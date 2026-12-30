@@ -6,7 +6,7 @@
 function Invoke-DFToolSetupPlan {
     <#
     .SYNOPSIS
-        Sets one tool up as planned: places its data, copies DotForge's files and its default config files, runs its setup script, then writes its desktop settings.
+        Sets one tool up as planned: places its data, copies DotForge's files and its default config files, runs its setup script, then writes its git and desktop settings.
     .DESCRIPTION
         Never throws. The first step that fails ends the run and everything it
         did is undone, down to a program this run installed. The tool is
@@ -51,6 +51,8 @@ function Invoke-DFToolSetupPlan {
         Invoke-DFSetupPlacement -Tool $Tool -Plan $Plan -ChosenBy $ChosenBy -Run $run -KeepReady:$wasReady
         Invoke-DFSetupDeploy -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath
         if ($null -eq $Plan.Repair) { Invoke-DFSetupConfiguration -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady -ToolsPath $ToolsPath }
+        Set-DFSetupProgramFirst -Tool $Tool
+        Invoke-DFSetupGitConfig -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
         Invoke-DFSetupDesktop -Tool $Tool -Plan $Plan -Run $run -KeepReady:$wasReady
         Complete-DFSetupUndo -Tool $Tool
         $run.State = 'ready'
@@ -170,8 +172,8 @@ function Start-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Step, [Parameter(Mandatory)][pscustomobject]$Run, [switch]$KeepReady, [AllowEmptyCollection()][object[]]$Undo = @())
-    $verb = @{ Unlink = 'remove the link'; Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add' }[$Step.Action]
-    $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path' }[$Step.Action]
+    $verb = @{ Unlink = 'remove the link'; Aside = 'rename'; Link = 'link'; Folder = 'create'; Deploy = 'copy'; Seed = 'copy'; SetupScript = 'run'; DesktopVariable = 'set'; DesktopPath = 'add'; GitConfig = 'set' }[$Step.Action]
+    $where = @{ DesktopVariable = ' for desktop apps'; DesktopPath = ' to the user Path'; GitConfig = ' in your git settings' }[$Step.Action]
     $Run.Step = "$verb $(Format-DFHomePath $Step.Path)$where"
     if ($KeepReady -and -not $Undo) { return }
     Update-DFMachineRecord {

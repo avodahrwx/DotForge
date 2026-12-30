@@ -11,7 +11,9 @@ function Set-DFToolXdgConfig {
         each to the folder the machine record says the tool was set up with, else to its XDG default;
         'manual' warns with any instructions; 'wrapper' and 'default' are
         no-ops here (handled by a companion .ps1, or not needed at all). Folders
-        and default config files are made by Install-DFTool, never here.
+        and default config files are made by Install-DFTool, never here. A program
+        folder setup recorded goes first on this shell's PATH: another copy, which
+        can't be used, comes before it.
     .PARAMETER Tool
         The tool record (from the tool JSON database) to configure.
     .PARAMETER Skip
@@ -34,6 +36,7 @@ function Set-DFToolXdgConfig {
             # (profile, system) is kept, one DotForge wrote is updated (Set-DFEnv).
             $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
             $recorded = if ($entry) { $entry['locations'] }
+            if ($entry -and $entry['programFolder']) { Add-DFToPath -Dir $entry['programFolder'] -Prepend }
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }

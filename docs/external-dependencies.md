@@ -277,6 +277,8 @@ Two categories, and the difference matters:
   portable: it ignores `GNUPGHOME`. Git's own `gpg` reads `C:\…` as a path inside the current folder. `gpg --version` creates nothing.
 - **Seen:** 2026-12-30, GnuPG 2.4.8 to 2.5.24 from winget, scoop and Chocolatey, and Git's 2.4.9.
 - **If it breaks:** without that line there is no clear answer, so `Install-DFTool gnupg` stops, says so and changes nothing. A tool that is set up keeps loading.
+- **Git's side:** git reads `gpg.program` and `gpg.openpgp.program` as one setting (the last one wins). `git config --global` writes to `~\.gitconfig`, or to the file in the XDG folder when only that one
+  exists, but reads just one of them, so DotForge asks without `--global` (`Private/DFGitSetting.ps1`). `git config --get` exits with 1 for "no value"; any other failure stops the setup.
 
 ## Documented but load-bearing
 

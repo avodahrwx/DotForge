@@ -52,6 +52,8 @@ function Get-DFSetupRedoEntry {
             }
             $piece = $missing["$($artifact['type'])|$key"]
             if (-not $piece -or $piece.Problem -eq 'replaced') { $artifact; continue }
+            # One that names a program that is gone stays recorded: that says the value is DotForge's to correct.
+            if ($artifact['type'] -eq 'gitConfig') { if ($piece.Problem -ne 'gone') { $artifact }; continue }
             if ($artifact['type'] -eq 'link') {
                 $again = Get-DFFieldCopy -Table $artifact
                 $again['made'] = $false

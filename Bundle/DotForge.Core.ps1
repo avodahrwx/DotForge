@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: c5577b245209a2d908a3eaf0ec7109c456d69c6d1d4d0ee4540a9f46c42e46c1
+# sources-sha256: e4f5daaf3d16540f2f9d5a67a9a3753aeb76bfd59ac3da6884208744edbaf69c
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1582,7 +1582,7 @@ function Set-DFMachineRecordArtifact {
     .PARAMETER Entry
         The tool's entry.
     .PARAMETER Group
-        Link, Desktop, Deployed, or Setup (every other type).
+        Link, Desktop, Deployed, Git, or Setup (every other type).
     .PARAMETER Artifact
         The group's new artifacts; none removes them.
     .OUTPUTS
@@ -1591,7 +1591,7 @@ function Set-DFMachineRecordArtifact {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
-        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Deployed', 'Setup')][string]$Group,
+        [Parameter(Mandatory)][ValidateSet('Link', 'Desktop', 'Deployed', 'Git', 'Setup')][string]$Group,
         [AllowEmptyCollection()][object[]]$Artifact = @()
     )
     $others = @($Entry['artifacts'] | Where-Object { $_ -and (Get-DFArtifactGroup -Type $_['type']) -ne $Group })
@@ -1601,7 +1601,7 @@ function Set-DFMachineRecordArtifact {
 function Get-DFArtifactGroup {
     <#
     .SYNOPSIS
-        Which part of DotForge owns an artifact type: Link, Desktop, Deployed or Setup.
+        Which part of DotForge owns an artifact type: Link, Desktop, Deployed, Git or Setup.
     .PARAMETER Type
         The artifact's type.
     .OUTPUTS
@@ -1613,6 +1613,7 @@ function Get-DFArtifactGroup {
     switch ($Type) {
         'link' { 'Link' }
         'deployed' { 'Deployed' }
+        'gitConfig' { 'Git' }
         { $_ -in 'desktopVariable', 'desktopPath' } { 'Desktop' }
         default { 'Setup' }
     }
@@ -2934,10 +2935,24 @@ function ConvertTo-DFSetupBlock {
     $changes = $null
     if ($RawSetup.PSObject.Properties['changes']) { $changes = [string[]]@($RawSetup.changes) }
 
+    $gitConfig = $null
+    if ($RawSetup.PSObject.Properties['gitConfig']) {
+        $settings = [ordered]@{}
+        foreach ($p in $RawSetup.gitConfig.PSObject.Properties) {
+            $isObject = $p.Value -is [pscustomobject]
+            $settings[$p.Name] = [pscustomobject]@{
+                value = if ($isObject) { "$(Get-DFToolRecordProperty $p.Value 'value' '')" } else { "$($p.Value)" }
+                same  = [string[]]@(if ($isObject) { Get-DFToolRecordProperty $p.Value 'same' @() })
+            }
+        }
+        $gitConfig = [pscustomobject]$settings
+    }
+
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
         deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        gitConfig = $gitConfig
         changes = $changes
     }
 }
@@ -3842,7 +3857,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.notes and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.notes, setup.gitConfig and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -3867,6 +3882,16 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
                 @('ifFile', 'unlessFile' | Where-Object { $null -ne $note.PSObject.Properties[$_]?.Value -and $note.$_ -isnot [string] }).Count
             }).Count
             if ($bad) { 'setup.notes must be an array of { text, ifFile?, unlessFile? } objects with string values' }
+        }
+        $git = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['gitConfig']?.Value }
+        if ($null -ne $git) {
+            $name = '^[A-Za-z][\w-]*(\..+)?\.[A-Za-z][\w-]*$'
+            $bad = $git -isnot [pscustomobject] -or @($git.PSObject.Properties | Where-Object {
+                $value = if ($_.Value -is [pscustomobject]) { Get-DFSchemaProperty $_.Value 'value' } else { $_.Value }
+                $same = if ($_.Value -is [pscustomobject]) { Get-DFSchemaProperty $_.Value 'same' }
+                $_.Name -notmatch $name -or $value -isnot [string] -or -not $value -or @($same | Where-Object { $null -ne $_ -and ($_ -isnot [string] -or $_ -notmatch $name) }).Count
+            }).Count
+            if ($bad) { 'setup.gitConfig must map git settings (section.name) to a value or { value, same? }, where same lists git''s other names for it' }
         }
         $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
         if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
@@ -4078,7 +4103,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'notes', 'changes'
+        setup  = 'seed', 'deploy', 'notes', 'gitConfig', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -5270,6 +5295,55 @@ function Enter-DFDirectory {
     }
 }
 
+# ---- Private/DFGitSetting.ps1
+#Requires -Version 7.2
+
+# Reading the user's git settings. Git is always asked: they can be in several files.
+
+function Get-DFGitSetting {
+    <#
+    .SYNOPSIS
+        The value git uses for a setting outside any repository, from whichever settings file it is in. Changes nothing.
+    .PARAMETER Name
+        The setting; more than one when git has several names for it. The first that has a value is the answer.
+    .OUTPUTS
+        pscustomobject: Status (Set; Unset; NoGit: git isn't installed; Failed: git can't read its settings); Name; Value; Reason (Failed only).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Name)
+    $result = [pscustomobject]@{ Status = 'Unset'; Name = $Name[0]; Value = ''; Reason = '' }
+    # Not 'git': that can be a function or alias of the user's.
+    $git = (Get-Command -Name git -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if (-not $git) { $result.Status = 'NoGit'; return $result }
+    $PSNativeCommandUseErrorActionPreference = $false   # "no value" is exit code 1
+    foreach ($item in $Name) {
+        # From the root of the drive: the settings of the repository you are in don't count.
+        $output = @(& $git -C ([IO.Path]::GetPathRoot($HOME)) config --get $item 2>&1)
+        if ($LASTEXITCODE -eq 0) { $result.Status = 'Set'; $result.Name = $item; $result.Value = "$($output -join "`n")"; return $result }
+        if ($LASTEXITCODE -ne 1) { $result.Status = 'Failed'; $result.Reason = "$($output -join ' ')"; return $result }
+    }
+    $result
+}
+
+function Get-DFGitDeclaration {
+    <#
+    .SYNOPSIS
+        One git setting a tool's record declares (setup.gitConfig), with every name git has for it.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Name
+        The setting; all of them when left out.
+    .OUTPUTS
+        pscustomobject per setting: Name; Value (a template); Names (Name first).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$Name)
+    foreach ($item in @(${Tool}?.setup?.gitConfig?.PSObject.Properties)) {
+        if (-not $item -or ($Name -and $item.Name -ne $Name)) { continue }
+        [pscustomobject]@{ Name = $item.Name; Value = $item.Value.value; Names = [string[]]@(@($item.Name) + @($item.Value.same)) }
+    }
+}
+
 # ---- Private/DFInstallHost.ps1
 #Requires -Version 7.2
 
@@ -6386,7 +6460,7 @@ function Test-DFPathGone {
 function Get-DFArtifactKey {
     <#
     .SYNOPSIS
-        What names a piece in its tool's record: a path, a variable or a Path folder.
+        What names a piece in its tool's record: a path, a variable, a git setting or a Path folder.
     .PARAMETER Artifact
         An artifact of a machine record entry.
     .OUTPUTS
@@ -6396,7 +6470,7 @@ function Get-DFArtifactKey {
     [OutputType([string])]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Artifact)
     switch ($Artifact['type']) {
-        'desktopVariable' { $Artifact['name'] }
+        { $_ -in 'desktopVariable', 'gitConfig' } { $Artifact['name'] }
         'desktopPath' { $Artifact['entry'] }
         default { "$($Artifact['path'])" }
     }
@@ -6415,8 +6489,8 @@ function Get-DFMissingPiece {
     .PARAMETER Entry
         Its machine record entry.
     .OUTPUTS
-        pscustomobject per piece: Type (link, deployed, desktopVariable or desktopPath); Key (Get-DFArtifactKey);
-        Problem (gone; changed: a variable with another value; replaced: a link's place holds files); Current (a changed variable's value).
+        pscustomobject per piece: Type (link, deployed, gitConfig, desktopVariable or desktopPath); Key (Get-DFArtifactKey);
+        Problem (gone; changed: a variable with another value; replaced: a link's place holds files; moved: a git setting names a program that is gone); Current (a changed variable's value).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
@@ -6433,6 +6507,12 @@ function Get-DFMissingPiece {
                 if (Test-DFPathHasContent $key) { 'replaced' } elseif ((Test-Path -LiteralPath $key) -or (Test-DFPathGone $key)) { 'gone' }
             }
             'deployed' { if (-not $skipsSetup -and (Test-DFPathGone $key)) { 'gone' } }
+            'gitConfig' {
+                if ($skipsSetup) { break }
+                $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)
+                if ($setting.Status -eq 'Unset') { 'gone' }
+                elseif ($setting.Value -eq $artifact['value'] -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
+            }
             'desktopVariable' {
                 if (-not $desktop) { break }
                 $current = Get-DFDesktopEnvValue -Name $key
@@ -6476,6 +6556,8 @@ function Get-DFUpdateDamage {
     if (-not $stamp -or ($stamp -eq $seen['program'] -and -not $Updated)) { return }
     foreach ($item in $Piece) {
         if ($item.Key -in @($seen['missing'])) { continue }
+        # An update of the program never edits your git settings: you did.
+        if ($item.Type -eq 'gitConfig' -and $item.Problem -eq 'gone') { continue }
         if ($item.Problem -eq 'changed') {
             $ours = (Get-DFDesktopEnvExpected -Tool $Tool | Where-Object Name -eq $item.Key).Value
             $recorded = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'desktopVariable' -and $_['name'] -eq $item.Key })[0]['value']
@@ -6520,6 +6602,10 @@ function Get-DFToolPieceNote {
     foreach ($folder in $Piece | Where-Object Type -eq 'deployed' | Group-Object { Split-Path $_.Key }) {
         if ($folder.Count -eq 1) { "$($folder.Group[0].Key) is gone; $redo puts it back" }
         else { "$($folder.Count) of DotForge's files in $($folder.Name) are gone; $redo puts them back" }
+    }
+    foreach ($item in $Piece | Where-Object Type -eq 'gitConfig') {
+        if ($item.Problem -eq 'gone') { "the git setting $($item.Key), which DotForge made, is gone; $redo puts it back" }
+        else { "git's $($item.Key) names a program that is gone; $redo corrects it" }
     }
     foreach ($item in Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $Piece | Where-Object Problem -eq 'changed') {
         "an update changed $($item.Key) for desktop apps to $($item.Current); $redo puts DotForge's value back"
@@ -12946,7 +13032,9 @@ function Set-DFToolXdgConfig {
         each to the folder the machine record says the tool was set up with, else to its XDG default;
         'manual' warns with any instructions; 'wrapper' and 'default' are
         no-ops here (handled by a companion .ps1, or not needed at all). Folders
-        and default config files are made by Install-DFTool, never here.
+        and default config files are made by Install-DFTool, never here. A program
+        folder setup recorded goes first on this shell's PATH: another copy, which
+        can't be used, comes before it.
     .PARAMETER Tool
         The tool record (from the tool JSON database) to configure.
     .PARAMETER Skip
@@ -12969,6 +13057,7 @@ function Set-DFToolXdgConfig {
             # (profile, system) is kept, one DotForge wrote is updated (Set-DFEnv).
             $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
             $recorded = if ($entry) { $entry['locations'] }
+            if ($entry -and $entry['programFolder']) { Add-DFToPath -Dir $entry['programFolder'] -Prepend }
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }
@@ -13214,8 +13303,8 @@ function Test-DFToolNeedsSetup {
     .SYNOPSIS
         Whether a tool has anything to set up. One that hasn't loads without an entry in the machine record.
     .DESCRIPTION
-        Read from its record: folders to make, files to copy, notes, desktop
-        settings, checks, a place where you may already have data, or a setup
+        Read from its record: folders to make, files to copy, notes, git and
+        desktop settings, checks, a place where you may already have data, or a setup
         script. A load asks this only for a tool that has no entry.
     .PARAMETER Tool
         A normalized tool record.
@@ -13228,7 +13317,7 @@ function Test-DFToolNeedsSetup {
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
     if ($Tool.xdg?.method -eq 'env' -and @($Tool.xdg.dirs | Where-Object { $_ })) { return $true }
-    if ($Tool.setup -and ($Tool.setup.seed -or $Tool.setup.deploy -or @($Tool.setup.notes | Where-Object { $_ }))) { return $true }
+    if ($Tool.setup -and ($Tool.setup.seed -or $Tool.setup.deploy -or $Tool.setup.gitConfig -or @($Tool.setup.notes | Where-Object { $_ }))) { return $true }
     if (@($Tool.desktop).Count -or @($Tool.desktopPath).Count -or @($Tool.verify).Count) { return $true }
     if (@(Get-DFToolRelocation -Tool $Tool | Where-Object { $_.Native -and @($_.Native.paths | Where-Object { $_ }) })) { return $true }
     $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
@@ -13498,6 +13587,9 @@ function Write-DFRemoveLeftover {
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
         if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
+        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
+            $lines.Add("git setting DotForge made: $($artifact['name']) = $($artifact['value']); remove it with: git config --global --unset $($artifact['name'])")
+        }
     }
     $record = (Get-DFToolSetupState).PSObject.Properties[$Tool.name]?.Value
     foreach ($action in @(${record}?.actions | Where-Object { $_ })) {

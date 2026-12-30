@@ -337,7 +337,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.notes and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.notes, setup.gitConfig and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -362,6 +362,16 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
                 @('ifFile', 'unlessFile' | Where-Object { $null -ne $note.PSObject.Properties[$_]?.Value -and $note.$_ -isnot [string] }).Count
             }).Count
             if ($bad) { 'setup.notes must be an array of { text, ifFile?, unlessFile? } objects with string values' }
+        }
+        $git = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['gitConfig']?.Value }
+        if ($null -ne $git) {
+            $name = '^[A-Za-z][\w-]*(\..+)?\.[A-Za-z][\w-]*$'
+            $bad = $git -isnot [pscustomobject] -or @($git.PSObject.Properties | Where-Object {
+                $value = if ($_.Value -is [pscustomobject]) { Get-DFSchemaProperty $_.Value 'value' } else { $_.Value }
+                $same = if ($_.Value -is [pscustomobject]) { Get-DFSchemaProperty $_.Value 'same' }
+                $_.Name -notmatch $name -or $value -isnot [string] -or -not $value -or @($same | Where-Object { $null -ne $_ -and ($_ -isnot [string] -or $_ -notmatch $name) }).Count
+            }).Count
+            if ($bad) { 'setup.gitConfig must map git settings (section.name) to a value or { value, same? }, where same lists git''s other names for it' }
         }
         $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
         if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
@@ -573,7 +583,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'notes', 'changes'
+        setup  = 'seed', 'deploy', 'notes', 'gitConfig', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'

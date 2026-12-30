@@ -165,6 +165,8 @@ function Update-DFSeenProgram {
     param([Parameter(Mandatory)][pscustomobject[]]$Tool)
     $checked = @($Tool | Where-Object { $entry = Get-DFSetupEntry -Name $_.name; (Test-DFSetupFinished -Entry $entry) -and (Test-DFEntryPiece -Entry $entry) })
     if (-not $checked) { return }
+    # A program that moved may need another folder first on PATH.
+    foreach ($item in $checked) { Set-DFSetupProgramFirst -Tool $item }
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         foreach ($item in $checked) { if ($Tools.ContainsKey($item.name)) { Set-DFEntrySeen -Entry $Tools[$item.name] -Tool $item } }
@@ -234,6 +236,7 @@ function Format-DFUpdateRepair {
             switch ($item.Type) {
                 'link' { "removed the link $(Format-DFHomePath $item.Key) to your $(Format-DFHomePath $Target[$item.Key]); it's back." }
                 'desktopVariable' { "$(if ($item.Problem -eq 'gone') { 'removed' } else { 'changed' }) $($item.Key) for desktop apps; it's $($values[$item.Key]) again." }
+                'gitConfig' { "moved it, so git's $($item.Key) was wrong; it's $(Format-DFHomePath (Get-DFGitSetting -Name $item.Key).Value) now." }
                 'desktopPath' { "removed $(Format-DFHomePath $item.Key) from the user Path; it's back." }
             }
         }

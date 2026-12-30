@@ -146,3 +146,54 @@ function Get-DFOwnFolder {
     if (-not $Entry['locations']) { return }
     foreach ($location in $Entry['locations'].Values) { if ($location['how'] -eq 'program') { return $location['path'] } }
 }
+
+function Get-DFSetupProgram {
+    <#
+    .SYNOPSIS
+        The full path of the program DotForge sets up: the one a shim starts, and never a copy that can't be used.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.String; empty when there is no such program.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if (-not $Tool.xdg?.folderCheck) { $program = Get-DFProgramFile -Tool $Tool }
+    else {
+        $found = Get-DFProgramFolder -Tool $Tool
+        $program = if ($found.Status -in 'Follows', 'Own') { Resolve-DFExecutableTarget -Path $found.Program }
+    }
+    if ($program) { ConvertTo-DFPath $program } else { '' }
+}
+
+function Set-DFSetupProgramFirst {
+    <#
+    .SYNOPSIS
+        Makes shells start the copy that was set up, when one that can't be used comes first on PATH.
+    .DESCRIPTION
+        Records the program's folder (programFolder), which a load then puts
+        first on PATH. A folder recorded before stays while the program is
+        there: it's the reason this shell finds the right copy.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        None. Throws when the machine record can't be changed.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if (-not $Tool.xdg?.folderCheck) { return }
+    $program = Get-DFSetupProgram -Tool $Tool
+    if (-not $program) { return }
+    $folder = Split-Path $program
+    $recorded = (Get-DFSetupEntry -Name $Tool.name)['programFolder']
+    $first = $recorded -eq $folder -or (Get-DFProgramFile -Tool $Tool | ForEach-Object { ConvertTo-DFPath $_ }) -ne $program
+    if ($first) { Add-DFToPath -Dir $folder -Prepend }
+    if ("$recorded" -eq $(if ($first) { $folder } else { '' })) { return }
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
+        if ($first) { $entry['programFolder'] = $folder } else { $entry.Remove('programFolder') }
+    }
+}

@@ -33,6 +33,9 @@
   },
   "desktop": ["GNUPGHOME"],
   "setup": {
+    "gitConfig": {
+      "gpg.program": { "value": "${EXECUTABLE}", "same": ["gpg.openpgp.program"] }
+    },
     "notes": [
       {
         "text": "Git's own GPG keeps its keys in ~\\.gnupg, and this GPG doesn't read them. To use them here, export them with Git's gpg and import them with this one.",

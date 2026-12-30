@@ -375,6 +375,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": [
             "tells broot its br function is handled, so it never offers to edit your shell profiles"
           ]
@@ -474,6 +475,7 @@
             "${EXECUTABLE_DIR}/themes/catppuccin_mocha.theme": "btop/catppuccin_mocha.theme"
           },
           "notes": [],
+          "gitConfig": null,
           "changes": []
         },
         "banner": null,
@@ -696,6 +698,7 @@
             "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs"
           },
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -1090,6 +1093,7 @@
           "seed": null,
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": [
             "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
           ]
@@ -1258,6 +1262,7 @@
             "${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig": "delta/catppuccin.gitconfig"
           },
           "notes": [],
+          "gitConfig": null,
           "changes": [
             "adds an include.path line to your global git config, if it isn't there"
           ]
@@ -1859,6 +1864,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": {
@@ -2156,6 +2162,7 @@
               "text": "FontGet's per-user installs don't survive a reboot yet (https://github.com/Graphixa/FontGet/issues/9). Install with --scope machine (admin), or use Install-DFNerdFont or the NerdFonts module."
             }
           ],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -2302,6 +2309,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -2761,7 +2769,7 @@
       }
     },
     "gnupg": {
-      "sha256": "efd4147c3115430f3a4c2c49b19982f9e6baa151006499c5370f2de7b2d1de68",
+      "sha256": "cc635b09e4200195c5c2dc0dead893cab484baf0c8bfef9bc36a2c64c98b0b33",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -2846,6 +2854,14 @@
               "unlessFile": "~/.gnupg/public-keys.d/pubring.db"
             }
           ],
+          "gitConfig": {
+            "gpg.program": {
+              "value": "${EXECUTABLE}",
+              "same": [
+                "gpg.openpgp.program"
+              ]
+            }
+          },
           "changes": null
         },
         "banner": null,
@@ -2922,6 +2938,7 @@
               "text": "Install a font with Install-GoogleFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
             }
           ],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -3160,6 +3177,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": [
             "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
           ]
@@ -3512,6 +3530,7 @@
               "ifFile": "${XDG_CONFIG_HOME}/less/lesskey"
             }
           ],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -3845,6 +3864,7 @@
           "seed": null,
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": [
             "writes config.yaml with your theme in mdv's config folder, if there is none"
           ]
@@ -4029,6 +4049,7 @@
               "ifFile": "~/.env"
             }
           ],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -4260,6 +4281,7 @@
               "text": "Install a font with Install-NerdFont -Name <font> -Scope CurrentUser, then restart your terminal: the module doesn't tell running apps about a new font."
             }
           ],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -4814,6 +4836,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -5999,6 +6022,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -6561,6 +6585,7 @@
           "seed": null,
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": []
         },
         "banner": null,
@@ -6668,6 +6693,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -6835,6 +6861,7 @@
               "ifFile": "${XDG_CONFIG_HOME}/television/config.toml"
             }
           ],
+          "gitConfig": null,
           "changes": [
             "downloads television's channels into its config folder"
           ]
@@ -6995,6 +7022,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -7301,6 +7329,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,
@@ -7391,6 +7420,7 @@
           },
           "deploy": null,
           "notes": [],
+          "gitConfig": null,
           "changes": null
         },
         "banner": null,

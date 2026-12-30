@@ -54,7 +54,7 @@ each one is self-contained; the same keys go in your file.
 | `Tools` | string[] | none | Tool names and `+groups` to configure. |
 | `ExcludeTools` | string[] | none | Tools and `+groups` removed from `Tools`; exclusions win. |
 | `ExistingData` | hashtable | ask | What `Install-DFTool` does with data a tool already has: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
-| `SkipSetup` | string[] | none | Tools whose one-time setup script never runs (`delta`, `mdv`). See [Safety](safety.md). |
+| `SkipSetup` | string[] | none | Tools whose one-time setup script never runs, and whose git settings are never made (`delta`, `gnupg`, `mdv`). See [Safety](safety.md). |
 | `Defaults` | hashtable | none | Role → tool: which installed tool fills each role (`prompt`, `pager`, `listing`, …). See [Choose a tool for each role](#choose-a-tool-for-each-role). |
 | `DirectoryJumpDepth` | int | `6` | How many levels below the current folder Alt+C's folder list scans. |
 | `DirectoryJumpMinScore` | number | `3` | Lowest zoxide score a folder needs to appear at the top of Alt+C's list. `0` shows them all. |

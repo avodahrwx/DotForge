@@ -243,7 +243,7 @@ Each `Tools/*.json` must have at minimum:
 - `xdg.folderCheck` (optional): `{ variable, args, match }`, for a tool whose builds differ in whether they take the folder
   DotForge sets (`Setup/DFSetupProgramFolder.ps1`): setup asks the program, with a folder that doesn't exist. A build that
   always uses its own folder gets a location with `how: program` and no variable; one that can't use a Windows folder
-  doesn't count as installed. Never asked at load. Try every source before writing a record (`TODO-Tools.md`).
+  doesn't count as installed. Never asked at load. When an unusable copy comes first on `PATH`, setup records the right one's folder (`programFolder`) and a load puts it first. Try every source before writing a record (`TODO-Tools.md`).
 - `desktop` (optional): variables from `xdg.vars`/`env` that programs started outside pwsh need
   (komorebi at sign-in). Written to `HKCU\Environment` by `Install-DFTool` (`Setup/DFSetupDesktop.ps1`; off with
   `DesktopConfig = $false`), never at load,
@@ -298,7 +298,8 @@ Each `Tools/*.json` must have at minimum:
   → file or folder, for files that stay DotForge's: updated while unedited, tracked by hash; `${EXECUTABLE_DIR}` is the
   program's folder; `Setup/DFSetupDeploy.ps1`) and `notes` (`{ text,
   ifFile?, unlessFile? }`, checked before seeding, printed once at the end of the load and kept in `Get-DFToolStatus`;
-  a setup script adds one with `Add-DFToolSetupNote`), and `changes` (one text per thing the setup script
+  a setup script adds one with `Add-DFToolSetupNote`), `gitConfig` (git setting → value or `{ value, same }`; `${EXECUTABLE}` is the program;
+  written once, only when git has no value, corrected when the program moves; `Setup/DFSetupGitConfig.ps1`), and `changes` (one text per thing the setup script
   changes, shown before it runs; `[]` for none; required with a script).
 - `requires` (optional): tools (`"fzf"`) or roles (`"role:js-runtime"`) the tool can't work without.
   Read a `requires`/`after` entry only through `ConvertFrom-DFToolReference`, and list a role's members

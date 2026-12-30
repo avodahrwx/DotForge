@@ -72,7 +72,7 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 | `themeMap` | | Legacy: use `theme.map`. Still read when `theme.map` is absent. |
 | `settings` | | Free-form values for the tool's companion script (`$DFCurrentTool.settings`). |
 | `prewarm` | | `false` stops DotForge pre-loading a module tool in the background. |
-| `setup` | | `{ "seed": { "<destination>": "<file under Tools/>" }, "deploy": { "<destination>": "<file or folder under Tools/>" }, "notes": [ { "text", "ifFile"?, "unlessFile"? } ] }`: default config files copied once, files DotForge keeps up to date, and notes for steps only the user can take, in the one-time setup step (see below). |
+| `setup` | | `{ "seed": { "<destination>": "<file under Tools/>" }, "deploy": { "<destination>": "<file or folder under Tools/>" }, "notes": [ { "text", "ifFile"?, "unlessFile"? } ], "gitConfig": { "<setting>": "<value>" } }`: default config files copied once, files DotForge keeps up to date, git settings, and notes for steps only the user can take, in the one-time setup step (see below). |
 
 ### `xdg.method`
 
@@ -324,6 +324,16 @@ function Initialize-DFRolePrompt {
 A source may use `{theme}`, the tool's theme this session. With `theme.files` that's the theme's own file or folder, so a tool can seed a themed config: `"${XDG_CONFIG_HOME}/peco/config.json": "{theme}"` or `"…/config.toml": "{theme}/config.toml"`.
 
 A file that already exists is kept. Because seeding is part of setup, a file the user deletes on purpose isn't recreated.
+
+**A git setting.** When git has to know about the tool, declare the setting in `setup.gitConfig`. `${EXECUTABLE}` is the program's full path, and `same` lists git's other names for the setting:
+
+<!-- fragment -->
+
+```json
+"setup": { "gitConfig": { "gpg.program": { "value": "${EXECUTABLE}", "same": ["gpg.openpgp.program"] } } }
+```
+
+It's written to the user's global git config once, only when git has no value in any of its settings files. A line the user removes stays removed. When an update moves the program, DotForge corrects the value if it's still the one it wrote.
 
 **A setup script.** For a persistent change the user may later undo, such as a line in their global git config, add `Tools/<name>.setup.ps1`. It runs after the seeds:
 

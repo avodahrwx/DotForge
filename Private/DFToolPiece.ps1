@@ -74,7 +74,7 @@ function Test-DFPathGone {
 function Get-DFArtifactKey {
     <#
     .SYNOPSIS
-        What names a piece in its tool's record: a path, a variable or a Path folder.
+        What names a piece in its tool's record: a path, a variable, a git setting or a Path folder.
     .PARAMETER Artifact
         An artifact of a machine record entry.
     .OUTPUTS
@@ -84,7 +84,7 @@ function Get-DFArtifactKey {
     [OutputType([string])]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Artifact)
     switch ($Artifact['type']) {
-        'desktopVariable' { $Artifact['name'] }
+        { $_ -in 'desktopVariable', 'gitConfig' } { $Artifact['name'] }
         'desktopPath' { $Artifact['entry'] }
         default { "$($Artifact['path'])" }
     }
@@ -103,8 +103,8 @@ function Get-DFMissingPiece {
     .PARAMETER Entry
         Its machine record entry.
     .OUTPUTS
-        pscustomobject per piece: Type (link, deployed, desktopVariable or desktopPath); Key (Get-DFArtifactKey);
-        Problem (gone; changed: a variable with another value; replaced: a link's place holds files); Current (a changed variable's value).
+        pscustomobject per piece: Type (link, deployed, gitConfig, desktopVariable or desktopPath); Key (Get-DFArtifactKey);
+        Problem (gone; changed: a variable with another value; replaced: a link's place holds files; moved: a git setting names a program that is gone); Current (a changed variable's value).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
@@ -121,6 +121,12 @@ function Get-DFMissingPiece {
                 if (Test-DFPathHasContent $key) { 'replaced' } elseif ((Test-Path -LiteralPath $key) -or (Test-DFPathGone $key)) { 'gone' }
             }
             'deployed' { if (-not $skipsSetup -and (Test-DFPathGone $key)) { 'gone' } }
+            'gitConfig' {
+                if ($skipsSetup) { break }
+                $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)
+                if ($setting.Status -eq 'Unset') { 'gone' }
+                elseif ($setting.Value -eq $artifact['value'] -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
+            }
             'desktopVariable' {
                 if (-not $desktop) { break }
                 $current = Get-DFDesktopEnvValue -Name $key
@@ -164,6 +170,8 @@ function Get-DFUpdateDamage {
     if (-not $stamp -or ($stamp -eq $seen['program'] -and -not $Updated)) { return }
     foreach ($item in $Piece) {
         if ($item.Key -in @($seen['missing'])) { continue }
+        # An update of the program never edits your git settings: you did.
+        if ($item.Type -eq 'gitConfig' -and $item.Problem -eq 'gone') { continue }
         if ($item.Problem -eq 'changed') {
             $ours = (Get-DFDesktopEnvExpected -Tool $Tool | Where-Object Name -eq $item.Key).Value
             $recorded = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'desktopVariable' -and $_['name'] -eq $item.Key })[0]['value']
@@ -208,6 +216,10 @@ function Get-DFToolPieceNote {
     foreach ($folder in $Piece | Where-Object Type -eq 'deployed' | Group-Object { Split-Path $_.Key }) {
         if ($folder.Count -eq 1) { "$($folder.Group[0].Key) is gone; $redo puts it back" }
         else { "$($folder.Count) of DotForge's files in $($folder.Name) are gone; $redo puts them back" }
+    }
+    foreach ($item in $Piece | Where-Object Type -eq 'gitConfig') {
+        if ($item.Problem -eq 'gone') { "the git setting $($item.Key), which DotForge made, is gone; $redo puts it back" }
+        else { "git's $($item.Key) names a program that is gone; $redo corrects it" }
     }
     foreach ($item in Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $Piece | Where-Object Problem -eq 'changed') {
         "an update changed $($item.Key) for desktop apps to $($item.Current); $redo puts DotForge's value back"

@@ -417,10 +417,24 @@ function ConvertTo-DFSetupBlock {
     $changes = $null
     if ($RawSetup.PSObject.Properties['changes']) { $changes = [string[]]@($RawSetup.changes) }
 
+    $gitConfig = $null
+    if ($RawSetup.PSObject.Properties['gitConfig']) {
+        $settings = [ordered]@{}
+        foreach ($p in $RawSetup.gitConfig.PSObject.Properties) {
+            $isObject = $p.Value -is [pscustomobject]
+            $settings[$p.Name] = [pscustomobject]@{
+                value = if ($isObject) { "$(Get-DFToolRecordProperty $p.Value 'value' '')" } else { "$($p.Value)" }
+                same  = [string[]]@(if ($isObject) { Get-DFToolRecordProperty $p.Value 'same' @() })
+            }
+        }
+        $gitConfig = [pscustomobject]$settings
+    }
+
     [pscustomobject]@{
         seed    = Get-DFToolRecordProperty $RawSetup 'seed' $null
         deploy  = Get-DFToolRecordProperty $RawSetup 'deploy' $null
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
+        gitConfig = $gitConfig
         changes = $changes
     }
 }

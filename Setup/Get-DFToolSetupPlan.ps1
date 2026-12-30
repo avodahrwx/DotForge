@@ -72,8 +72,10 @@ function Get-DFToolSetupPlan {
     $deploy = Get-DFSetupDeploy -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
     $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links -Unset @(if ($plan.OwnFolder) { $Tool.xdg.folderCheck.variable })
-    $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($desktop.Notes) | Where-Object { $_ })
-    $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($desktop.Steps) | Where-Object { $_ })
+    $git = Get-DFSetupGitConfig -Tool $Tool -Entry $entry
+    if ($git.Problem) { $plan.Problem = $git.Problem; return $plan }
+    $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) | Where-Object { $_ })
+    $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($desktop.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
     $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
@@ -102,7 +104,7 @@ function Select-DFRepairStep {
     $kept = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' } | ForEach-Object { $_['path'] })
     $names = @($Repair | Where-Object Type -eq 'deployed' | ForEach-Object { Split-Path $_.Key -Leaf })
     foreach ($item in $Step) {
-        if ($item.Action -in 'Link', 'DesktopVariable', 'DesktopPath') { if ($item.Path -in $Repair.Key) { $item } }
+        if ($item.Action -in 'Link', 'GitConfig', 'DesktopVariable', 'DesktopPath') { if ($item.Path -in $Repair.Key) { $item } }
         elseif ($item.Action -eq 'Deploy' -and $item.Path -notin $kept -and (Split-Path $item.Path -Leaf) -in $names) { $item }
     }
 }
@@ -112,11 +114,11 @@ function New-DFSetupStep {
     .SYNOPSIS
         One step of a setup plan.
     .PARAMETER Action
-        Unlink, Aside, Link, Folder, Deploy, Seed, SetupScript, DesktopVariable or DesktopPath.
+        Unlink, Aside, Link, Folder, Deploy, Seed, SetupScript, GitConfig, DesktopVariable or DesktopPath.
     .PARAMETER Path
-        What the step creates, renames or runs; a desktop variable's name.
+        What the step creates, renames or runs; the name of a desktop variable or git setting.
     .PARAMETER Target
-        What a link points to, or pointed to; a desktop variable's value.
+        What a link points to, or pointed to; the value of a desktop variable or git setting.
     .PARAMETER Text
         What a script changes, one line each; what to know about a desktop setting.
     .OUTPUTS
@@ -125,7 +127,7 @@ function New-DFSetupStep {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Unlink', 'Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'DesktopVariable', 'DesktopPath')][string]$Action,
+        [Parameter(Mandatory)][ValidateSet('Unlink', 'Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'GitConfig', 'DesktopVariable', 'DesktopPath')][string]$Action,
         [Parameter(Mandatory)][string]$Path,
         [string]$Target,
         [AllowEmptyCollection()][string[]]$Text = @()

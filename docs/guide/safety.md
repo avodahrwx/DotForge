@@ -9,7 +9,7 @@
 | | |
 | --- | --- |
 | **Reads** | the configuration passed to `Start-DFSession`, environment variables, its own tool records, your requested installed tools and modules, package managers' local catalog files. |
-| **Writes** | Folders and files under your XDG folders (`~\.config`, `~\.local\share`, `~\.local\state`, `~\.cache`, `~\.local\bin`). One line in your global git config (delta, once). Shims, only when you run `New-DFShim`. |
+| **Writes** | Folders and files under your XDG folders (`~\.config`, `~\.local\share`, `~\.local\state`, `~\.cache`, `~\.local\bin`). A line in your global git config for delta and one for gnupg, each once. Shims, only when you run `New-DFShim`. |
 | **Changes for the session only** | Environment variables, `PATH`, aliases, functions, PSReadLine options and key bindings, the prompt. Nothing is written to the registry or to user/machine environment variables. |
 | **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Update-DFModule` or a picker action. |
 | **Network** | DotForge itself makes no requests while importing or registering. Only `trifle`/`ftrifle`, `Update-DFPackageCache`, `Update-DFCategoryDb`, `Update-DFToolIdentityGuide`, `Install-DFTool`, `Update-DFModule` and the package-manager pickers use it. |
@@ -87,7 +87,7 @@ A few things still happen on every load, each for a reason:
 | `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | `Install-DFTool` | once, only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | `Install-DFTool` | once, only if missing |
-| `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
+| `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files, git settings and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
@@ -115,6 +115,17 @@ git config --global --unset-all include.path "$Env:XDG_CONFIG_HOME\delta\catppuc
 
 The first line shows your includes; the second removes DotForge's. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before you set delta up. Your existing delta settings aren't changed.
 
+When it sets gnupg up and git has no `gpg.program`, it sets that to the GPG it set up, so that git can sign with your keys. A value of yours is never changed. When an update moves GPG, DotForge corrects its own value. To see the value and where it is set, or to remove it:
+
+<!-- system -->
+
+```powershell
+git config --show-origin --get gpg.program
+git config --global --unset gpg.program
+```
+
+Once you remove it, only `Install-DFTool gnupg -Redo` adds it again.
+
 ## Programs DotForge runs
 
 While a shell loads, for tools that are set up:
@@ -122,7 +133,7 @@ While a shell loads, for tools that are set up:
 - each tool's own shell-setup command: `carapace _carapace powershell`, `zoxide init`, `starship init`, `oh-my-posh init`, `direnv hook pwsh`, `fnm env`, `mdcat --completions`, `scoop-search --hook`, `vivid generate`, `is init` (inshellisense mode). Their output is run in your session with `Invoke-Expression`, the way these tools document. Most of these outputs are cached and reused until the tool is upgraded.
 - a background thread that pre-loads PowerShell modules being registered, to speed up startup. It's removed when registration finishes.
 
-When you run `Install-DFTool`: `git config --global` (delta's setup, once), and the setup commands the plan lists.
+When you run `Install-DFTool`: `git config --get` and `git config --global` (delta's and gnupg's setup), and the setup commands the plan lists.
 
 When you use them: package managers (`Install-DFTool`, picker actions), `gsudo` (`please`, `sudo`, Chocolatey pickers), `pipx list` (`trifle`'s installed check), `gh` (`trifle -GitInfo`), and whatever command a picker's preview runs. `trifle` refreshes stale catalog data on background threads in the same PowerShell process.
 
@@ -159,7 +170,7 @@ DotForge sends nothing while importing the module or registering tools, and has 
 ## Undo everything
 
 1. Remove the DotForge lines from your profile and open a new shell. Every session-only change is gone.
-2. Remove the delta include from your global git config, if it was added (command above).
+2. Remove the delta include and `gpg.program` from your global git config, if DotForge added them (commands above).
 3. Delete `$XDG_CACHE_HOME\dotforge`, `$XDG_STATE_HOME\dotforge` and `$XDG_DATA_HOME\dotforge`.
 4. Move relocated tool data back, or keep using the new locations by setting the variables yourself.
 5. `Uninstall-PSResource DotForge`.

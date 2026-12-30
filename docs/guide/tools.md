@@ -253,7 +253,9 @@ Install them with winget, DotForge's first choice for both. Scoop's packages set
 
 - DotForge never opens your keys. If they are in GPG's usual folder, `%APPDATA%\gnupg`, DotForge links to them where they are.
 - Scoop's `gpg` package always uses its own folder. DotForge leaves it that way and doesn't set `GNUPGHOME`.
-- Git comes with its own, older GPG, which can't use a Windows folder. It doesn't count as installed. Git uses it until you set `gpg.program`, and can't find the keys in `GNUPGHOME` then: `git config --global gpg.program "C:/Program Files/GnuPG/bin/gpg.exe"`.
+- Git comes with its own, older GPG, which can't use a Windows folder. It doesn't count as installed. When it comes first on `PATH`, DotForge puts the other copy's folder before it, in your shells.
+- If git has no `gpg.program`, setup sets it to the GPG it set up, in your global git config. Otherwise git would use its own, which can't find the keys. A value of yours is never changed. When an update moves GPG, DotForge corrects the value it wrote. It never turns signing on or picks the kind of signature.
+- Not checked: a `gpg.program` in a file that git includes only for some repositories (`includeIf`). DotForge's value can win over that one. `SkipSetup = @('gnupg')` keeps DotForge out of your git config.
 
 ### fnm and zoxide
 

@@ -17,11 +17,7 @@ $_deployedPath = Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig
 
 $_existing = git config --global --get-all include.path 2>$null
 if ($_existing -notcontains $_deployedPath) {
-    # The file git writes to: GIT_CONFIG_GLOBAL, else ~\.gitconfig, unless only the XDG one exists.
-    $_xdgFile = Join-Path (Get-DFXdgPath Config) 'git' 'config'
-    $_homeFile = Join-Path $HOME '.gitconfig'
-    Protect-DFSetupPath -Path $(if ($Env:GIT_CONFIG_GLOBAL) { $Env:GIT_CONFIG_GLOBAL }
-        elseif ((Test-Path -LiteralPath $_xdgFile) -and -not (Test-Path -LiteralPath $_homeFile)) { $_xdgFile } else { $_homeFile })
+    Protect-DFSetupPath -Path (Get-DFGitConfigFile)
     git config --global --add include.path $_deployedPath
     if ($LASTEXITCODE -ne 0) { throw "git couldn't add the include line to your global config (exit code $LASTEXITCODE)" }
     Write-Host "DotForge: added catppuccin theme include to your global git config — remove with: git config --global --unset-all include.path `"$_deployedPath`"" -ForegroundColor Green
