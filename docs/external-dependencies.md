@@ -253,6 +253,15 @@ Two categories, and the difference matters:
 | **Why** | Setup unpacks the resources once; the companion refreshes them when `version.txt` differs from the npm package's `package.json` (beside `is.cmd`), read from the files so no Node starts at load. The bridge is added, and a session started, only when they are current. |
 | **If it changes** | If the folder or `version.txt` moves, setup warns at each load and the bridge is never added: only the fallback completions are lost. If the package isn't beside `is.cmd` (another package manager's layout), the version is unknown and unpacked resources count as current. If `ISTERM` is renamed, `init.ps1` still has its own check. |
 
+### 26. Package managers: what an update does to things beside the program
+
+| | |
+|---|---|
+| **What** | scoop puts each version in a new folder: files and links beside the program are lost unless the package persists that folder (btop's and bat's `themes`), and the package's `env_set` variables are removed and set again on every update. winget replaces the archive's own subfolder (bat, btop4win: everything in it is lost) but keeps extra files, links and folders when the program sits directly in the package folder (bw, fnm, uv), or came from an MSI (starship). choco keeps extra files and removes links in `lib\<package>`; a versioned subfolder (bat) is new each time. npm replaces the package's folder. uv, cargo and uv's own updater replace only the program. The PowerShell Gallery adds a folder for the new version. None but scoop touched variables, and none touched a Path folder it didn't add. Every one gave the program, or its launcher, a new date. Verified 2026-12-30 with 20 updates in Windows Sandbox; Claude Code's updater wasn't. |
+| **Where** | `Private/DFToolPiece.ps1` (`Get-DFProgramStamp`, `Get-DFUpdateDamage`), `Setup/DFSetupRedo.ps1` |
+| **Why** | A missing piece counts as the update's doing when the program's date or size changed since the last check; no code depends on a manager's habits. |
+| **If it changes** | If an update left the date and size alone, its damage would look like the user's own change: it would be named in the status, never repaired without `-Redo`. |
+
 ## Documented but load-bearing
 
 These are public API. They are listed because DotForge visibly misbehaves if they change.

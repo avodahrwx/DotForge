@@ -108,7 +108,7 @@ numbers stay the same.
 | [D36](#d36-where-a-load-gets-a-tools-folders) | Where a load gets a tool's folders | Proposed | From the record |
 | [D39](#d39-telling-an-updates-damage-from-your-own-change) | Telling an update's damage from your own change | Proposed | Compare with what the record last saw |
 | [D40](#d40-how-the-pickers-check) | How the pickers check | Proposed | Check every tool once |
-| [D42](#d42-how-the-managers-differ) | How the managers differ | Proposed | Each manager's files say what its updates do |
+| [D42](#d42-how-the-managers-differ) | How the managers differ | Settled (2026-12-30) | Write the facts down; compare before and after |
 
 ### Needs your answer
 
@@ -602,10 +602,12 @@ scoop, winget and choco each treat files and variables differently during an upd
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Each manager's own files say what its updates do** (proposed) | The rest of DotForge never names a manager. A new manager brings its own facts | The facts must be tried for real, and can change with a manager's new version |
-| B. Treat them all the same, and check everything | Nothing to describe | A message can't say why something changed. scoop's variables look like yours |
+| **C. Write the facts down, and compare before and after** (selected) | No code depends on a manager's habits, so a new version of one can't make DotForge wrong. A new manager works right away | A message can say what changed, but not that "scoop always does this" |
+| A. Each manager's own files say what its updates do | A message can say why something changed | The facts depend on the package too (winget, choco), so one answer per manager would be wrong. They can change with a new version |
 
-**Why A:** it's DotForge's plugin rule, applied to updates. It also lets DotForge tell a variable that scoop set from one you set.
+**Why C:** I first proposed A. After the updates were tried for real (2026-12-30) I proposed C, and you agreed. Comparing what was there before with what is there now (D39)
+gave the right answer for every manager. The facts are in `docs/external-dependencies.md`. If a message ever needs one, it goes in
+that manager's own files, never in the core.
 
 ## Design
 

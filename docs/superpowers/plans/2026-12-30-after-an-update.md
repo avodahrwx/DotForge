@@ -41,17 +41,33 @@ a piece and another app updates the tool before DotForge's next check, the piece
 
 DotForge assumed they all update the same way. They don't:
 
+Tried for real on 2026-12-30: 20 updates in Windows Sandbox.
+
 | | scoop | winget | choco |
 |---|---|---|---|
-| **What an update does** | Makes a new folder for each version, and points `current` at it | Runs the program's own installer, so it differs per program | Updates one folder, then runs the package's script |
-| **Files DotForge put beside the program** | Lost, unless the package lists the folder to keep | Depends on the program. Not checked yet | Should stay: only choco's own unchanged files are removed |
-| **Folder variables** | Removed and set again on **every** update | Up to the installer | Up to the package's script |
+| **What an update does** | Makes a new folder for each version, and points `current` at it | Replaces the download's files, or runs the program's own installer | Updates the package's folder, or runs the program's own installer |
+| **Files beside the program** | Lost, unless the package keeps that folder | Lost when the download has its own subfolder (bat, btop). Kept otherwise (bw, fnm, uv, starship) | Kept, unless the subfolder is named after the version (bat) |
+| **Links beside the program** | Lost | Same as files | Lost. Kept with the program's own installer (starship) |
+| **Folder variables** | Removed and set again on **every** update | Left alone | Left alone |
+| **DotForge's Path folder** | Kept | Kept | Kept |
+| **The program's date** | Changes | Changes | Changes: choco makes a new launcher each time |
 | **Needs administrator rights** | no | for some programs | usually |
+
+When a link was lost, the data it pointed to was always safe.
+
+| | npm | uv | cargo | PowerShell Gallery | uv's own script |
+|---|---|---|---|---|---|
+| **Files and links beside the program** | Lost: the package's folder is replaced | Kept | Kept | Left in the old version's folder, which stays | Kept |
+| **Variables and Path** | Left alone | Left alone | Left alone | Left alone | Left alone |
+| **The program's date** | Changes | Changes | Changes | A new folder | Changes |
+
+**Not tested:** Claude Code's own updater. It couldn't check for updates in the sandbox.
 
 Ten of DotForge's tools set variables in their scoop package. For eight of them (bun, fnm, oh-my-posh, pnpm, rustup, tealdeer,
 tlrc and uv), one is a variable DotForge sets too. You have none of those eight from scoop.
 
-These facts belong with each manager (D42), so the rest of DotForge can ask "what does this manager do?" without knowing its name.
+DotForge doesn't need to know any of this to repair a tool: it compares what was there before with what is there now (D39). So the
+facts are written down, not built in (D42).
 
 ## The two rules still hold
 
@@ -65,7 +81,7 @@ Each chunk is merged and tried on its own. None changes what loads, and none bre
 | Chunk | What you get |
 |---|---|
 | 1 | `Get-DFToolStatus` says what is broken and how to fix it |
-| 2 | DotForge knows how each manager updates |
+| 2 | We know how each manager updates, from real updates |
 | 3 | `Update-DFTool` repairs what an update broke |
 | 4 | The update pickers do the same |
 | 5 | So do updates made by another app, such as UniGetUI |
@@ -93,12 +109,15 @@ Today the status covers a link whose target is gone, and settings for desktop ap
 
 **You'll notice:** nothing yet. This chunk replaces guesses with facts, because the next three depend on them.
 
-- [ ] Update real packages with scoop, winget and choco in a throwaway Windows (Windows Sandbox), never on your PC. For each, note
+- [x] Update real packages with scoop, winget and choco in a throwaway Windows (Windows Sandbox), never on your PC. For each, note
       what happens to extra files, links, variables, Path folders and the program's date
-- [ ] Do the same for the other sources DotForge installs from: npm, uv, cargo, the PowerShell Gallery and vendors' own scripts
-- [ ] Record the results with each manager (D42), and check them against the table above
-- [ ] Look for DotForge tools that put files beside the program, and move those files where an update can't reach, when the tool allows it
-- [ ] Review this plan with you if a result changes it, then merge
+- [x] Do the same for the other sources DotForge installs from: npm, uv, cargo, the PowerShell Gallery and vendors' own scripts
+      (Claude Code's updater couldn't be tried)
+- [x] Record the results (D42, `docs/external-dependencies.md`), and check them against the table above
+- [x] Look for DotForge tools that put files beside the program, and move those files where an update can't reach, when the tool allows it.
+      Only btop does, and it can't look anywhere else. Its themes survive a scoop update but not a winget one, so chunk 3 puts them back
+- [x] Found on the way: removing a winget package failed where winget's terms were never accepted. Fixed
+- [x] Review this plan with you if a result changes it, then merge. D42 changed: the facts are written down, not built in
 
 ## Chunk 3: `Update-DFTool`
 
@@ -173,9 +192,9 @@ On 2026-12-30, on this PC and in the code. Nothing was changed.
 - **scoop** (its own code, on this PC): each update removes the package's variables and sets them again. It keeps btop's themes,
   because the package asks for that.
 - **winget** ([documentation](https://learn.microsoft.com/windows/package-manager/winget/upgrade)): what happens to the old
-  version depends on each package and its installer.
+  version depends on each package and its installer. Chunk 2 has since tried it.
 - **choco** ([documentation](https://docs.chocolatey.org/en-us/why/)): only files it installed, and that haven't changed, are removed.
-  You don't have choco, so nothing was tried.
+  You don't have choco; chunk 2 tried it in a sandbox.
 - **UniGetUI** can run a command after an update, but only after you unlock that setting as administrator.
-- **Reading the date of 64 program files takes 2 to 4 ms.** Whether that date changes with every manager's updates isn't checked: chunk 2 does.
+- **Reading the date of 64 program files takes 2 to 4 ms.** That date changed in every update chunk 2 tried.
 - **`Update-DFTool` checks nothing after an update today,** and neither do the pickers.
