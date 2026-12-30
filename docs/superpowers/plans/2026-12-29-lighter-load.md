@@ -88,7 +88,7 @@ WARNING: DotForge: 3 tools aren't set up, so they weren't loaded: bat, delta, fz
 - [x] Take the setup work out of the load, and stop carapace and delta from copying files on every load
 - [x] Test that a load writes nothing but its caches, and that a tool that isn't loaded leaves nothing in the shell
 - [x] Check that the load isn't slower. If it is, this chunk doesn't merge
-- [ ] Merge, then compare the tools that load on your PC before and after
+- [x] Merge, then compare the tools that load on your PC before and after
 
 **Result:** a load takes 1.88 s instead of 2.09 s with 46 tools. `Resolve-DFToolConflict` and `Invoke-DFToolSetup` went
 in this chunk, not in chunk 5: they only worked with the code this chunk removed.

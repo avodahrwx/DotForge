@@ -26,9 +26,10 @@ Specs, plans, messages and help all use these words, and only these, for these t
   time a shell opens, and changes nothing on the PC.
 - **Fail:** a step didn't work, and DotForge couldn't correct it. A failure always leads to backing out.
 - **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
-- **Redo:** run a setup step again after it has finished, because you asked.
+- **Redo:** put back what is gone and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
 - **Sync:** make the PC match your config: add what is missing and offer to remove what you deleted from it.
-- **Repair:** put back DotForge's own pieces when something else has broken them. It never touches yours.
+- **Repair:** DotForge puts back its own pieces by itself after an update broke them. It never touches yours, and it isn't a
+  command. Not built yet.
 - **Remove:** uninstall a tool and take it out of the record.
 
 ### The state a tool is in

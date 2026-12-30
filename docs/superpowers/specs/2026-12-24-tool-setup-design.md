@@ -2,8 +2,9 @@
 
 **Status:** design agreed 2026-12-26 (drafted 2026-12-24), slices 1 to 3 built. Revised on 2026-12-29 with
 two rules from you: a failed setup backs out (D16), and a load doesn't check or repair (D8, D30). You answered
-D31 and D32 on 2026-12-30. The words are in the [glossary](../../glossary.md). Builds on the analysis
-(`2026-11-06-install-session-separation-analysis.md`). Every choice is in
+D31 and D32 on 2026-12-30. D41, for
+slice 4, needs your answer. The words are in the
+[glossary](../../glossary.md). Builds on the analysis (`2026-11-06-install-session-separation-analysis.md`). Every choice is in
 [Decisions](#decisions).
 
 ## Why
@@ -67,11 +68,14 @@ numbers stay the same.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
+| [D41](#d41-noticing-an-update-another-app-made) | Noticing an update another app made | **Needs your answer** before chunk 5 | Recommended: a quick look at load, repair after the prompt |
+| [D37](#d37-a-repair-command) | A repair command | Settled (2026-12-30) | None, `-Redo` does it |
+| [D38](#d38-a-desktop-setting-an-update-changes) | A desktop setting an update changes | Settled (2026-12-30) | Put DotForge's value back |
 | [D31](#d31-repeating-a-finished-step) | Repeating a finished step | Settled (2026-12-30) | `Install-DFTool <tool> -Redo` |
 | [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | Settled (2026-12-30) | Only what DotForge installed |
 | [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Settled (2026-12-29) | Back out completely, and explain |
 | [D30](#d30-what-a-load-may-check) | What a load may check | Settled (2026-12-29) | Nothing, except what is listed |
-| [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled (2026-12-29) | Not at load |
+| [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled (2026-12-29), reopened by D41 | Not at load |
 | [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | Settled (2026-12-29) | A command writes it, never a load |
 | [D35](#d35-tools-that-are-already-set-up) | Tools that are already set up | Settled (2026-12-29) | You run `-Pending` once |
 | [D25](#d25-what-you-asked-for-and-what-you-have) | What you asked for and what you have | Settled (2026-12-26) | Config and record, with a reason per tool |
@@ -102,8 +106,54 @@ numbers stay the same.
 | [D33](#d33-register-dftool-with-a-tool-that-isnt-set-up) | `Register-DFTool` with a tool that isn't set up | Proposed | It names the command to run |
 | [D34](#d34-remove-dfdesktopenv) | `Remove-DFDesktopEnv` | Proposed | Keep it |
 | [D36](#d36-where-a-load-gets-a-tools-folders) | Where a load gets a tool's folders | Proposed | From the record |
+| [D39](#d39-telling-an-updates-damage-from-your-own-change) | Telling an update's damage from your own change | Proposed | Compare with what the record last saw |
+| [D40](#d40-how-the-pickers-check) | How the pickers check | Proposed | Check every tool once |
+| [D42](#d42-how-the-managers-differ) | How the managers differ | Proposed | Each manager's files say what its updates do |
+
+### Needs your answer
+
+#### D41. Noticing an update another app made
+
+On 2026-12-30 you asked for this: UniGetUI, for example, updates tools without DotForge. It reopens D8. Setup records the
+date of each program's file, so a change is easy to see.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. A quick look at each load, then check only the changed tools after the prompt appears** (recommended) | Works for any app. Costs 2 to 4 ms at load. Repairs by itself | A new exception to D30. Something may change shortly after your shell opens |
+| B. The same quick look, but only say so | Nothing changes unless you act | A line to act on after many updates, and the tool looks in the wrong folder until then |
+| C. A command that UniGetUI runs after each update | No work at load. Fixed at once | Only for UniGetUI, and you must unlock that setting as administrator |
+| D. Only when you ask for the status, as now | A load stays as it is | You find out when something already doesn't work |
+
+**Why A (my reasoning):** it's the only one that both covers every app and fixes the problem. The slow part happens only after a real
+update, and never holds up the prompt.
 
 ### Settled
+
+#### D37. A repair command
+
+This spec planned `Repair-DFTool`, before `Install-DFTool -Redo` existed (D31). The two now overlap.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. None: use `Install-DFTool <tool> -Redo`** (selected) | One command and one word less to learn. It shows a plan and asks first | It also runs the setup script again, which can be slow (television downloads its channels). You name the tools |
+| B. Add `Repair-DFTool` | Puts back only DotForge's pieces. Without a name, it checks every tool | A third way to put something back, next to `-Pending` and `-Redo` |
+| C. Have `-Pending` do it for every tool | One command finds everything | It would bring back things you deleted on purpose |
+
+**Why A (my reasoning; you agreed on 2026-12-30):** after an update the repair happens by itself, so a command is only for the rare rest.
+`Get-DFToolStatus` names the tool and the command.
+
+#### D38. A desktop setting an update changes
+
+Some packages set the tool's own folder variable: scoop's bat, fnm and uv do. This spec said to report that and touch
+nothing.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Put it back if it was DotForge's, else only report** (selected) | The tool keeps finding its data. Your own values are never touched | Such a package sets it again at each update, so DotForge corrects it each time |
+| B. Only report, as this spec said | DotForge never argues with a package manager | Until you act, the tool looks in an empty folder, so your Node versions seem to be gone |
+
+**Why A (my reasoning; you agreed on 2026-12-30):** a value DotForge wrote and recorded is its own piece, like a link or a file. Leaving it changed is the
+kind of inconsistent state you asked to avoid.
 
 #### D31. Repeating a finished step
 
@@ -300,7 +350,7 @@ Changed on 2026-12-29. On 2026-11-06 you chose A.
 | Option | Pros | Cons |
 |---|---|---|
 | A. Detect at load and repair | Catches a plain `scoop update` | A file check per tool on every load. A load may write |
-| **B. Only in `Update-DFTool`, the pickers and `Repair-DFTool`** (selected) | A load checks and writes nothing | If an update made another way breaks a tool's setup, no load notices |
+| **B. Only in `Update-DFTool`, the pickers and `Repair-DFTool`** (selected; without `Repair-DFTool` since D37) | A load checks and writes nothing | If an update made another way breaks a tool's setup, no load notices |
 
 **Why B:** it follows D30. `Get-DFToolStatus` shows what is broken when you ask.
 
@@ -526,6 +576,37 @@ D3 names three commands to remove, and this isn't one of them.
 
 **Why A:** it's one lookup, and it matches what setup did. A variable you set yourself still wins.
 
+#### D39. Telling an update's damage from your own change
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Compare with the record: what was in place at the last check, and the program's date** (proposed) | Works no matter who ran the update. Exact when DotForge runs it, because it then checks just before too | Two checks per update that DotForge runs, about 0.2 s each. After an update made elsewhere, a piece you had deleted since the last check comes back |
+| D. Look only just before and just after | Exact | Can't work for another app's update: there is no "before" |
+| B. Look only after, and put back whatever is missing | One check | Brings back things you deleted on purpose |
+| C. Look only after, and ask | Nothing happens by surprise | A question after an update that you may not be able to answer |
+
+**Why A:** it's the only one that also covers updates made elsewhere (D41). It never needs to ask.
+
+#### D40. How the pickers check
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Check every tool DotForge set up, once per picker** (proposed) | Works for "update all", which doesn't say what it touched. The pickers' own commands stay as they are | Checks tools that weren't updated, about 0.2 s |
+| B. Send every picker command through DotForge's own update step | One place runs every update | Much more to change, and "update all" still names no tools |
+
+**Why A:** it's the smaller change, and it covers more.
+
+#### D42. How the managers differ
+
+scoop, winget and choco each treat files and variables differently during an update. The plan for slice 4 has the comparison.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Each manager's own files say what its updates do** (proposed) | The rest of DotForge never names a manager. A new manager brings its own facts | The facts must be tried for real, and can change with a manager's new version |
+| B. Treat them all the same, and check everything | Nothing to describe | A message can't say why something changed. scoop's variables look like yours |
+
+**Why A:** it's DotForge's plugin rule, applied to updates. It also lets DotForge tell a variable that scoop set from one you set.
+
 ## Design
 
 ### The record
@@ -680,7 +761,6 @@ Intent lives in the config, so it travels with your dotfiles:
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
 | `Install-DFTool <name> -Redo` | makes what is gone again, and runs the setup script again (D31) |
 | `Sync-DFTool` | makes this PC match the config (D28). Refuses when the config file can't be read, and removes nothing when `Tools` is empty or names something unknown |
-| `Repair-DFTool [<name>]` | re-verifies now, and puts back DotForge's own pieces |
 | `Remove-DFTool` | undoes the artifacts, then removes the entry. If the tool is still in `Tools`, says that `Sync-DFTool` would bring it back |
 | `Get-DFToolStatus` | also shows where the config and the record differ |
 
@@ -716,19 +796,19 @@ module imports and the opt-in banner. Each gets a line in `docs/guide/safety.md`
 
 ### After an update
 
-`Update-DFTool`, the package pickers and `Repair-DFTool` run one shared check of the tool. A load doesn't (D8).
+`Update-DFTool` and the update pickers check the tools against the record (D39, D40). For an update made elsewhere, this follows the
+recommendation for D41: a load only looks at the programs' dates, and a changed tool is checked after the prompt appears.
 
-- **Repair silently** what is DotForge's: a link that disappeared, a deployed file whose hash is
-  still DotForge's, stale caches.
-- **Report, never touch,** what is yours: an edited deployed file, a seed, a variable a manager
-  rewrote.
+- **Repair, without asking,** what is DotForge's and was there before the update: a link, a file it copied, a desktop setting it
+  wrote. One line says what was put back.
+- **Report, never touch,** what is yours: an edited copy of DotForge's file, a default config file, a variable you or a
+  manager set.
+- **Leave alone** what is gone although the program hasn't changed: you may have deleted it.
 
-A repair that fails leaves the tool ready and loaded, with a note in its status.
+A repair that fails is backed out (D16) and explained. The tool stays ready and loaded, and `Get-DFToolStatus` keeps naming what is
+missing and the command that fixes it, `Install-DFTool <tool> -Redo`.
 
-This means the pickers' manager calls go through `Invoke-DFManagerCommand`.
-
-A manager plugin may define a function that lists the variables a package sets (scoop: `env_set` in
-the installed `manifest.json`). Core uses it for D10 and to explain a rewritten variable.
+Cached startup scripts need no repair: a load already makes a new one when the program is newer (D30).
 
 ### Relocate
 
@@ -798,7 +878,7 @@ Each slice is releasable alone.
 | 1 | `tools.json`: read, write, migrate; typed artifacts. Today's code uses it in place of the three files | no |
 | 2 | The setup step in `Install-DFTool`, with `Fresh`, `Follow`, `Skip`, `KeepXdg`, `-Pending`, `verify` with `needs-action`, and desktop config; `requestedBy`, with `manual` tools loading in every shell. Delivered in two parts | no |
 | 3 | Backing out (D16); the lighter load, driven by the record (D26, D30); `Sync-DFTool`; `Get-DFToolLocation`; the old commands go. In five chunks | **yes** |
-| 4 | Updates: `Repair-DFTool`, and the same check after `Update-DFTool` and the pickers | no |
+| 4 | Updates: `Update-DFTool` and the update pickers put back what an update broke; the status names it (D37 to D42). It also covers updates made by other apps. In five chunks | no |
 | 5 | Relocate | no |
 
 Slice 3 must follow slice 2: until setup is explicit and covers existing data, a lighter load would
