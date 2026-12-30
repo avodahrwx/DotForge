@@ -92,7 +92,7 @@ function Set-DFEntrySeen {
     if (-not $program) { return }
     $missing = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry)
     if (@(Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $missing)) { return }
-    $Entry['seen'] = [ordered]@{ program = $program; missing = @($missing | ForEach-Object Key) }
+    $Entry['seen'] = [ordered]@{ program = $program; file = Get-DFProgramFile -Tool $Tool; missing = @($missing | ForEach-Object Key) }
 }
 
 function Save-DFReadyTool {

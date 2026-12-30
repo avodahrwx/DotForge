@@ -15,7 +15,7 @@ function Start-DFUpdateCheck {
     .PARAMETER Unsure
         Some of them may not be updated at all (a picker's "update all" doesn't say).
     .OUTPUTS
-        pscustomobject: Tool, Unsure, Programs (Get-DFProgramStamp per tool, with -Unsure), NeedsAction (names),
+        pscustomobject: Lock (Open-DFRepairLock), Tool, Unsure, Programs (Get-DFProgramStamp per tool, with -Unsure), NeedsAction (names),
         Variables (your user environment) and Files (Get-DFOwnFileState per tool), for Complete-DFUpdateCheck. Nothing, with a warning, when the machine record can't be used.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Update-DFTool stops before this with -WhatIf.')]
@@ -26,13 +26,15 @@ function Start-DFUpdateCheck {
         try { if ($Tool) { Update-DFSeenProgram -Tool $Tool } } catch { $_.Exception.Message }
     }
     if ($why) { Write-Warning "DotForge: $why. The tools are updated, but what the update did to their setup wasn't checked."; return }
+    # A shell that opens now leaves the repair to this one.
+    $lock = Open-DFRepairLock -TimeoutMilliseconds 5000
     $files = @{}; $programs = @{}
     foreach ($item in $Tool) {
         $files[$item.name] = Get-DFOwnFileState -Entry (Get-DFSetupEntry -Name $item.name)
         if ($Unsure) { $programs[$item.name] = Get-DFProgramStamp -Tool $item }
     }
     $needsAction = @($Tool | Where-Object { (Get-DFSetupEntry -Name $_.name)['state'] -eq 'needs-action' } | ForEach-Object { $_.name })
-    [pscustomobject]@{ Tool = $Tool; Unsure = [bool]$Unsure; Programs = $programs; NeedsAction = $needsAction; Variables = Get-DFUserVariable; Files = $files }
+    [pscustomobject]@{ Lock = $lock; Tool = $Tool; Unsure = [bool]$Unsure; Programs = $programs; NeedsAction = $needsAction; Variables = Get-DFUserVariable; Files = $files }
 }
 
 function Start-DFPickerCheck {
@@ -93,9 +95,60 @@ function Complete-DFUpdateCheck {
         try { if ($whole) { Update-DFSeenProgram -Tool $whole } } catch { Write-Warning "DotForge: couldn't record the updated programs ($($_.Exception.Message))." }
         Write-DFUpdateNeed -Tool $tools -Known @($Check.NeedsAction | Where-Object { $_ -notin $updated })
         Write-DFSetupFailure
-    } finally { Stop-DFSetupRun }
+    } finally { Stop-DFSetupRun; if ($Check.Lock) { $Check.Lock.Dispose() } }
     $ownFiles = @(foreach ($item in $tools | Where-Object name -in $updated) { Get-DFOwnFileNote -Name $item.name -Before $Check.Files[$item.name] -After $after })
     foreach ($line in $ownFiles + @(Get-DFOwnVariableNote -Before $Check.Variables)) { if ($line) { Write-Host $line } }
+}
+
+function Repair-DFOutsideUpdate {
+    <#
+    .SYNOPSIS
+        Puts back what updates made outside DotForge broke, and says so. Does nothing while another shell repairs or updates.
+    .DESCRIPTION
+        There was no look right before the update, so the record's last one
+        counts. A state that can't be settled (a repair that failed, a program
+        that is gone) is marked as checked, so that the next shell doesn't
+        check and report it again.
+    .PARAMETER Name
+        The tools (Get-DFOutsideUpdate).
+    .PARAMETER ToolsPath
+        The folder of a record that has none of its own.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Name, [string]$ToolsPath)
+    $ConfirmPreference = 'None'
+    $lock = Open-DFRepairLock
+    if (-not $lock) { return }
+    try {
+        # Another shell may have done it since this one loaded.
+        $names = @(Get-DFOutsideUpdate | Where-Object { $_.Name -in $Name -and -not $_.Checked } | ForEach-Object { $_.Name })
+        if (-not $names) { return }
+        $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+        $db = Import-DFToolDb -Name $names @pathArgs 3>$null
+        $tools = @($names | Where-Object { $db[$_] -and (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $_)) } | Sort-Object | ForEach-Object { $db[$_] })
+        Start-DFSetupRun
+        try {
+            $whole = @(foreach ($item in $tools) {
+                $entry = Get-DFSetupEntry -Name $item.name
+                $damage = @(Get-DFUpdateDamage -Tool $item -Entry $entry)
+                if ($damage) { Repair-DFUpdatedTool -Tool $item -Damage $damage -Start "DotForge: $($item.name) was updated outside DotForge. The update" -ToolsPath $ToolsPath }
+                # The same program at another path (npm's differs per shell) is no news.
+                elseif (-not $entry['seen']['file'] -or (Get-DFProgramStamp -Tool $item) -ne $entry['seen']['program']) { $item }
+            })
+            if ($whole) { Update-DFSeenProgram -Tool $whole }
+            if ($tools) { Write-DFUpdateNeed -Tool $tools -Known @($tools | Where-Object { (Get-DFSetupEntry -Name $_.name)['state'] -eq 'needs-action' } | ForEach-Object { $_.name }) }
+            Write-DFSetupFailure
+        } finally { Stop-DFSetupRun }
+        $open = @(Get-DFOutsideUpdate | Where-Object { $_.Name -in $names })
+        if ($open) {
+            Update-DFMachineRecord {
+                param([hashtable]$Tools)
+                foreach ($item in $open) { if ($Tools[$item.Name] -and $Tools[$item.Name]['seen']) { $Tools[$item.Name]['seen']['checked'] = $item.Now } }
+            }
+        }
+    } finally { $lock.Dispose() }
 }
 
 function Update-DFSeenProgram {

@@ -262,6 +262,15 @@ Two categories, and the difference matters:
 | **Why** | A missing piece counts as the update's doing when the program's date or size changed since the last check; no code depends on a manager's habits. |
 | **If it changes** | If an update left the date and size alone, its damage would look like the user's own change: it would be named in the status, never repaired without `-Redo`. `Update-DFTool` doesn't depend on it: it looks right before and right after. |
 
+### 27. PSReadLine: idle events only on an empty line, and redrawing the prompt
+
+| | |
+|---|---|
+| **What** | PSReadLine raises `PowerShell.OnIdle` about every 0.3 s while the prompt waits, but not while there is text on the line (tried with 2.4.5). The event passes no `-MessageData` on. `InvokePrompt($null, <row>)` draws the prompt on that row; without the row it draws over the text just printed. |
+| **Where** | `Private/DFOutsideUpdate.ps1` (`Register-DFIdleRepair`, `Update-DFPromptLine`) |
+| **Why** | What an update made by another app broke is repaired after the prompt appears, without delaying it or interrupting typing. |
+| **If it changes** | Without the event nothing is repaired by itself: `Get-DFToolStatus` still names it. If it came while there is text on the line, the text is drawn again under the message. |
+
 ## Documented but load-bearing
 
 These are public API. They are listed because DotForge visibly misbehaves if they change.

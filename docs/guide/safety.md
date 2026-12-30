@@ -66,6 +66,7 @@ A few things still happen on every load, each for a reason:
 | Checks that each tool is still installed | Otherwise a tool you uninstalled would leave aliases that don't work |
 | Checks whether a cached startup script is older than its program | Otherwise an updated program would run an old script |
 | For a tool that needs action, checks whether the missing part is there now | So that the message goes away by itself |
+| Compares the date and size of a tool's program with the last time, for tools whose files, links or desktop settings an update could break | So that an update made by another app doesn't leave the tool broken. `RepairAtStart = $false` turns it off |
 | Creates the five XDG folders if one is gone | Programs expect them to exist |
 | Looks up `btop`, `gsudo`, `sudo` and `scoop-search` on `PATH` | What DotForge defines depends on which one is installed |
 | Runs `fnm env`, `oh-my-posh init` and `mise activate`, and starts inshellisense when it owns Tab | Their output is different for each shell, so it can't be cached |
@@ -85,7 +86,7 @@ A few things still happen on every load, each for a reason:
 | `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | `Install-DFTool` | once, only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | `Install-DFTool` | once, only if missing |
-| `$XDG_STATE_HOME\dotforge\tools.json` (and an empty `tools.lock`) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, the update pickers and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
+| `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
@@ -96,7 +97,7 @@ A few things still happen on every load, each for a reason:
 | PowerShell's help files | `Update-DFModule -UpdateHelp` | only when you run it |
 | a `dotforge-preview-<pid>` folder in your temp folder | `ftrifle <query>` | removed when the picker closes |
 
-`Update-DFTool` and the update pickers also put back the files, links and desktop settings in this list that an update removed or changed, if DotForge made them and they were there right before the update. They say so each time.
+`Update-DFTool` and the update pickers also put back the files, links and desktop settings in this list that an update removed or changed, if DotForge made them and they were there right before the update. So does a new shell, after its prompt appears, when another app updated the tool (`RepairAtStart = $false` turns that off). They say so each time.
 
 Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's rebuilt as needed.
 

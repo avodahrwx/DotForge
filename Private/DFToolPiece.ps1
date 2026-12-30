@@ -3,6 +3,38 @@
 # The pieces DotForge made for a tool (links, files it copied, desktop settings) that aren't as it left them.
 # A load never calls these; Get-DFToolStatus and Install-DFTool do.
 
+function Get-DFProgramFile {
+    <#
+    .SYNOPSIS
+        The full path of a tool's program: the one a shim or link starts.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.String; empty when there is no such program.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if ($program) { Resolve-DFExecutableTarget -Path $program } else { '' }
+}
+
+function Get-DFFileStamp {
+    <#
+    .SYNOPSIS
+        A file's date and size as one text (Get-DFOutsideUpdate builds the same).
+    .PARAMETER Path
+        A full path.
+    .OUTPUTS
+        System.String; empty when there is no such file.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    $file = [IO.FileInfo]::new($Path)
+    if ($file.Exists) { "$($file.LastWriteTimeUtc.ToString('o')) $($file.Length)" } else { '' }
+}
+
 function Get-DFProgramStamp {
     <#
     .SYNOPSIS
@@ -18,11 +50,8 @@ function Get-DFProgramStamp {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
-    $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
-    if (-not $program) { return '' }
-    $file = [IO.FileInfo]::new((Resolve-DFExecutableTarget -Path $program))
-    if (-not $file.Exists) { return '' }
-    "$($file.LastWriteTimeUtc.ToString('o')) $($file.Length)"
+    $file = Get-DFProgramFile -Tool $Tool
+    if ($file) { Get-DFFileStamp -Path $file } else { '' }
 }
 
 function Test-DFPathGone {

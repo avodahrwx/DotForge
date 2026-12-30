@@ -28,7 +28,7 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
 - **Redo:** put back what is gone, or what an update changed, and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
 - **Sync:** make the PC match your config: add what is missing and offer to remove what you deleted from it.
-- **Repair:** DotForge puts back its own pieces by itself after an update broke them (`Update-DFTool` and the update pickers). It never touches yours, and
+- **Repair:** DotForge puts back its own pieces by itself after an update broke them (`Update-DFTool`, the update pickers, or a new shell after another app's update). It never touches yours, and
   it isn't a command.
 - **Remove:** uninstall a tool and take it out of the record.
 

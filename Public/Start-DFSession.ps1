@@ -101,6 +101,7 @@ function Start-DFSession {
         }
     }
 
+    Start-DFOutsideRepair @pathArgs
     $shown = $false
     try {
         $null = Invoke-DFSessionActivation -Request $request @pathArgs
@@ -120,4 +121,5 @@ function Start-DFSession {
     }
     Write-DFSessionNotice
     if (-not $ToolsPath) { Write-DFSetupVersionNotice }   # the version is the shipped tools'
+    Register-DFIdleRepair
 }

@@ -6,17 +6,16 @@
 **Goal:** when an update breaks something DotForge made, DotForge notices, puts it back, and says so in one line. In the end that
 works no matter who ran the update: DotForge, a picker, or another app such as UniGetUI.
 
-**Status:** draft, 2026-12-30, revised the same day. You answered D37 (no `Repair-DFTool`) and D38 (put DotForge's desktop
-settings back), and added updates made outside DotForge. D41 needs your answer, but only before chunk 5.
+**Status:** done, 2026-12-30: all five chunks. You answered D37 (no `Repair-DFTool`), D38 (put DotForge's desktop settings back) and
+D41 (a quick look when a shell opens, with an option to turn it off).
 
 The words are in the [glossary](../../glossary.md). Every decision, with its options, is in the
 [spec](../specs/2026-12-24-tool-setup-design.md#decisions).
 
-## One question for you, before chunk 5
+## The question before chunk 5, answered
 
-**How may DotForge notice an update that another app made?** (D41) I recommend one quick look when a shell opens: did a
-program's file change since the last time? That takes 2 to 4 ms for all your tools. Only a tool that did change is checked, after your
-prompt appears. It would be a new exception to "a load doesn't check", so it's your decision.
+**How may DotForge notice an update that another app made?** (D41) You chose the quick look when a shell opens, and asked for an option
+to turn it off: `RepairAtStart = $false`.
 
 ## What can break
 
@@ -155,23 +154,22 @@ left out. On your PC that leaves 16 of 47, about 0.25 s before the update and 0.
 **You'll notice:** after UniGetUI, or a plain `scoop update`, changes a tool, your next shell says something like:
 
 ```text
-DotForge: fnm was updated outside DotForge, which changed FNM_DIR. It's ~\.local\share\fnm again.
+DotForge: fnm was updated outside DotForge. The update changed FNM_DIR for desktop apps; it's ~\.local\share\fnm again.
 ```
 
-This follows my recommendation for D41, and changes if you choose otherwise.
-
-- [ ] Measure the quick look on your PC. If opening a shell gets noticeably slower, this chunk doesn't merge
-- [ ] Check only the tools whose program changed, after the prompt appears, and repair them as in chunk 3
-- [ ] Make this shell right too: it started with the variable the update changed. Tell DotForge's old value from one you set yourself
-- [ ] When several shells open at once, let only one of them do the repair
-- [ ] Test it with updates made the way UniGetUI makes them. It runs scoop without your profile, so DotForge isn't loaded then
-- [ ] List the new check and its reason in the spec (D30) and in the safety guide
-- [ ] Merge. Then close T-91, and move relocating to its own item for after 1.0 (D4)
+- [x] Measure the quick look on your PC. If opening a shell gets noticeably slower, this chunk doesn't merge. It takes about 1 ms; loads with and without it took the same time
+- [x] Check only the tools whose program changed, after the prompt appears, and repair them as in chunk 3
+- [x] Make this shell right too: it started with the variable the update changed. Tell DotForge's old value from one you set yourself
+- [x] When several shells open at once, let only one of them do the repair
+- [x] Add the option to turn it off, `RepairAtStart`
+- [x] Test it with updates made the way UniGetUI makes them. It runs scoop without your profile, so DotForge isn't loaded then
+- [x] List the new check and its reason in the spec (D30) and in the safety guide
+- [x] Merge. T-91 is closed, and relocating is T-104, for after 1.0 (D4)
 
 ## What this doesn't cover
 
-- **Until chunk 5,** nothing notices an update made outside DotForge by itself. From chunk 1 on, the status shows it when you ask, and
-  `-Redo` fixes it.
+- **A tool installed again somewhere else** while its old program is still there: a new shell doesn't notice. The status shows it when you
+  ask, and `-Redo` fixes it.
 - **Desktop apps,** between an update made elsewhere and your next shell: they can see the changed variable until then.
 - **Moving your data** into the XDG folders (Relocate): slice 5, after 1.0.
 

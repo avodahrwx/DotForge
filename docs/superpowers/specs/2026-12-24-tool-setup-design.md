@@ -68,7 +68,7 @@ numbers stay the same.
 
 | # | Decision | Status | Choice |
 |---|---|---|---|
-| [D41](#d41-noticing-an-update-another-app-made) | Noticing an update another app made | **Needs your answer** before chunk 5 | Recommended: a quick look at load, repair after the prompt |
+| [D41](#d41-noticing-an-update-another-app-made) | Noticing an update another app made | Settled (2026-12-30) | A quick look at load, repair after the prompt, and a setting to turn it off |
 | [D37](#d37-a-repair-command) | A repair command | Settled (2026-12-30) | None, `-Redo` does it |
 | [D38](#d38-a-desktop-setting-an-update-changes) | A desktop setting an update changes | Settled (2026-12-30) | Put DotForge's value back |
 | [D31](#d31-repeating-a-finished-step) | Repeating a finished step | Settled (2026-12-30) | `Install-DFTool <tool> -Redo` |
@@ -119,10 +119,12 @@ date of each program's file, so a change is easy to see.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. A quick look at each load, then check only the changed tools after the prompt appears** (recommended) | Works for any app. Costs 2 to 4 ms at load. Repairs by itself | A new exception to D30. Something may change shortly after your shell opens |
+| **A. A quick look at each load, then check only the changed tools after the prompt appears** (selected) | Works for any app. Costs about 1 ms, 11 ms with the time to compile it; loads with and without it take the same time. Repairs by itself | A new exception to D30. Something may change shortly after your shell opens |
 | B. The same quick look, but only say so | Nothing changes unless you act | A line to act on after many updates, and the tool looks in the wrong folder until then |
 | C. A command that UniGetUI runs after each update | No work at load. Fixed at once | Only for UniGetUI, and you must unlock that setting as administrator |
 | D. Only when you ask for the status, as now | A load stays as it is | You find out when something already doesn't work |
+
+You selected A on 2026-12-30, and asked for an option to turn it off: `RepairAtStart = $false`.
 
 **Why A (my reasoning):** it's the only one that both covers every app and fixes the problem. The slow part happens only after a real
 update, and never holds up the prompt.
@@ -210,6 +212,7 @@ Your guide, 2026-12-29: normal startup rarely scans or checks. The slow work hap
 | Do the paths of a `needs-action` tool exist now? | 0.3 ms | Stays: the message goes away by itself |
 | Do the five XDG folders exist? | under 1 ms | Stays: programs expect them |
 | Which btop, gsudo, `sudo` and `scoop-search` are on `PATH`? | 12 ms | Stays: what DotForge defines depends on it |
+| Did another app update a tool whose setup an update can break? One file's date and size per tool | about 1 ms | Added (D41): the repair itself waits for the prompt. `RepairAtStart = $false` turns it off |
 | Is git there, for scoop? | 2 ms | Gone |
 | Where is your existing data? | 88 ms | Moved to setup |
 | Folders in `xdg.dirs` | 27 ms | Moved to setup |
@@ -800,8 +803,8 @@ module imports and the opt-in banner. Each gets a line in `docs/guide/safety.md`
 
 ### After an update
 
-`Update-DFTool` and the update pickers check the tools against the record (D39, D40). For an update made elsewhere, this follows the
-recommendation for D41: a load only looks at the programs' dates, and a changed tool is checked after the prompt appears.
+`Update-DFTool` and the update pickers check the tools against the record (D39, D40). For an update made elsewhere (D41), a load only
+looks at the programs' dates and sizes, and a changed tool is checked after the prompt appears.
 
 - **Repair, without asking,** what is DotForge's and was there before the update: a link, a file it copied, a desktop setting it
   wrote. One line says what was put back.
@@ -816,6 +819,14 @@ When the record can't be read, `Update-DFTool` still updates and says once that 
 update broke: setup steps that are new in this version of DotForge wait for `Install-DFTool` (`Setup/DFSetupRepair.ps1`).
 
 A picker doesn't say what it updated, so a tool counts as updated only when its program changed. A repair of any other says "an update".
+
+After an update made elsewhere (`Private/DFOutsideUpdate.ps1`):
+
+- A shell that started with a folder variable the update wrote gets DotForge's value before its tools load. A third value is yours and stays.
+- The repair runs when the prompt waits for input and the line is empty. One shell at a time repairs (`repair.lock`), and none does while
+  `Update-DFTool` or a picker runs. A program only seconds old waits for the next shell: its update may still be running.
+- What can't be settled, such as a repair that failed, is reported once. `Get-DFToolStatus` keeps naming it.
+- **Not noticed:** a tool that was installed again somewhere else while its old program is still there. `Get-DFToolStatus` shows it.
 
 Cached startup scripts need no repair: a load already makes a new one when the program is newer (D30).
 

@@ -67,6 +67,7 @@ each one is self-contained; the same keys go in your file.
 | `DotenvSafeMode` | bool | `$true` | ps-dotenv loads only `.env` files in approved folders. `$false` loads every one. |
 | `DotenvApprovedDirs` | string[] | none | Folders whose `.env` files (recursively) ps-dotenv may load. `~` works. |
 | `IgnoreConflicts` | string[] | none | Commands left out of the coreutils warning. See [Coreutils conflicts](coreutils-conflicts.md). |
+| `RepairAtStart` | bool | `$true` | `$false` stops new shells from repairing what an update made by another app broke. |
 | `SkipConflictCheck` | bool | `$false` | `$true` turns the coreutils check off. |
 | `ShowBanner` | bool | `$false` | Show the startup banner. See [Startup banner](#startup-banner). |
 | `BannerLineDelay` | int | `8` | Milliseconds between banner lines; `0` prints at once. |
@@ -376,7 +377,7 @@ KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
 
 Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back unless you ask, with `-Redo`.
 
-Some packages set a tool's folder variable themselves each time they're updated, which would send desktop apps to another folder. `Update-DFTool` and the update pickers put DotForge's value back after such an update. When a tool was updated another way, `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` puts DotForge's value back. A value you changed yourself is kept.
+Some packages set a tool's folder variable themselves each time they're updated, which would send desktop apps to another folder. `Update-DFTool` and the update pickers put DotForge's value back after such an update. When a tool was updated another way, your next shell does, just after its prompt appears. A value you changed yourself is kept.
 
 To have `Install-DFTool` leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
 
@@ -386,6 +387,16 @@ To have `Install-DFTool` leave the Windows user environment alone, set `DesktopC
 @{
     Tools         = @('komorebi', 'fnm')
     DesktopConfig = $false
+}
+```
+
+To stop new shells from repairing what an update made outside DotForge broke, set `RepairAtStart`. Shells then don't look for such updates at all; `Update-DFTool` and the update pickers still repair:
+
+<!-- fragment -->
+
+```powershell
+@{
+    RepairAtStart = $false
 }
 ```
 

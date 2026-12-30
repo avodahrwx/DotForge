@@ -320,4 +320,141 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             $script:Said | Should -BeNullOrEmpty
         }
     }
+
+    Context 'an update by another app, seen when a shell opens' {
+        BeforeEach {
+            # A real program file: the look at load reads its date and size.
+            $script:Exe = ConvertTo-DFPath (Join-Path $TestDrive 'bin/piece.exe')
+            function Set-TestProgram([string]$Text) { New-TestFile $script:Exe $Text; [IO.File]::SetCreationTimeUtc($script:Exe, [DateTime]::UtcNow.AddHours(-1)) }
+            Set-TestProgram 'version 1'
+            Mock Get-DFProgramFile { if ([IO.File]::Exists($script:Exe)) { $script:Exe } else { '' } }
+            Mock Get-DFProgramStamp { Get-DFFileStamp -Path $script:Exe }
+            Mock Get-DFToolNames { 'piece', 'scoop' }
+            Mock Test-DFToolAvailable { $true }
+            Mock Register-EngineEvent {}
+            Mock Update-DFPromptLine {}
+            # Into the real stream: Invoke-DFIdleRepair collects it, then prints it above the prompt.
+            Mock Write-Host { Write-Information -MessageData ([System.Management.Automation.HostInformationMessage]@{ Message = "$Object" }) -InformationAction Continue }
+            function Invoke-TestIdle { $script:Said = @(Invoke-DFIdleRepair 6>&1 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ }) }
+            # A new shell, up to its prompt; Invoke-DFIdleRepair is what runs once it waits for input.
+            function Start-TestShell([hashtable]$Config = @{}) {
+                Reset-DFTestSession
+                Start-DFSession -Config (@{ Tools = @('piece'); SkipConflictCheck = $true } + $Config) 3>$null 6>$null
+            }
+        }
+
+        It 'records which file to look at' {
+            Initialize-TestTool
+            (Get-TestEntry)['seen']['file'] | Should -Be $script:Exe
+        }
+        It 'only looks at the file''s date when nothing changed' {
+            Initialize-TestTool
+            Mock Get-DFMissingPiece { throw 'checked' }; Mock Get-DFProgramStamp { throw 'checked' }; Mock Get-DFSetupFile { throw 'loaded' }
+            Remove-Item $script:Themes -Recurse   # your doing
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 0 -Exactly
+            Invoke-TestIdle
+            $script:Said | Should -BeNullOrEmpty
+        }
+        It 'repairs after the prompt, not during the load' {
+            Initialize-TestTool
+            Remove-Item $script:Themes -Recurse; Set-TestProgram 'version 2, longer'
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly
+            $script:Themes | Should -Not -Exist
+            Invoke-TestIdle
+            "$script:Themes/one.theme" | Should -Exist
+            $script:Said | Should -Be "DotForge: piece was updated outside DotForge. The update removed 2 files DotForge made; they're back."
+            Should -Invoke Update-DFPromptLine -Times 1 -Exactly
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly   # not again
+        }
+        It 'says nothing when the update broke nothing, and doesn''t look again' {
+            Initialize-TestTool
+            Set-TestProgram 'version 2, longer'
+            Start-TestShell; Invoke-TestIdle
+            $script:Said | Should -BeNullOrEmpty
+            Should -Invoke Update-DFPromptLine -Times 0 -Exactly
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly
+        }
+        It 'gives this shell DotForge''s folder at once, when it started with the one the update set' {
+            Initialize-TestTool
+            Set-DFDesktopEnvValue -Name PIECE_DIR -Value $script:Theirs; Set-TestProgram 'version 2, longer'
+            $Env:PIECE_DIR = $script:Theirs
+            Start-TestShell
+            $Env:PIECE_DIR | Should -Be $script:Data
+            Get-DFDesktopEnvValue -Name PIECE_DIR | Should -Be $script:Theirs   # the load changes only this shell
+            Invoke-TestIdle
+            Get-DFDesktopEnvValue -Name PIECE_DIR | Should -Be $script:Data
+        }
+        It 'keeps a folder you set yourself in your profile' {
+            Initialize-TestTool
+            Set-DFDesktopEnvValue -Name PIECE_DIR -Value $script:Theirs; Set-TestProgram 'version 2, longer'
+            $Env:PIECE_DIR = 'C:\mine'
+            Start-TestShell; Invoke-TestIdle
+            $Env:PIECE_DIR | Should -Be 'C:\mine'
+            Get-DFDesktopEnvValue -Name PIECE_DIR | Should -Be $script:Theirs
+        }
+        It 'does nothing with RepairAtStart = $false' {
+            Initialize-TestTool
+            Remove-Item $script:Themes -Recurse; Set-TestProgram 'version 2, longer'
+            Mock Get-DFOutsideUpdate { throw 'looked' }
+            Start-TestShell @{ RepairAtStart = $false }
+            Invoke-TestIdle
+            Should -Invoke Register-EngineEvent -Times 0 -Exactly
+            $script:Themes | Should -Not -Exist
+        }
+        It 'lets only one shell repair at a time' {
+            Initialize-TestTool
+            Remove-Item $script:Themes -Recurse; Set-TestProgram 'version 2, longer'
+            Start-TestShell
+            $other = Open-DFRepairLock
+            try { Invoke-TestIdle; $script:Themes | Should -Not -Exist } finally { $other.Dispose() }
+            Start-TestShell; Invoke-TestIdle
+            "$script:Themes/one.theme" | Should -Exist
+        }
+        It 'waits for the next shell when the program is seconds old: its update may still be running' {
+            Initialize-TestTool
+            Remove-Item $script:Themes -Recurse; Set-TestProgram 'version 2, longer'
+            [IO.File]::SetCreationTimeUtc($script:Exe, [DateTime]::UtcNow)
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 0 -Exactly
+            [IO.File]::SetCreationTimeUtc($script:Exe, [DateTime]::UtcNow.AddMinutes(-5))
+            Start-TestShell
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly
+        }
+        It 'explains a repair that fails once, not in every shell, and Update-DFTool still tries again' {
+            Initialize-TestTool
+            $script:Locked = $true
+            Mock Copy-Item { if ($script:Locked) { throw 'access denied' }; [IO.File]::Copy($LiteralPath, $Destination, $true) }
+            Mock Start-Sleep {}
+            Remove-Item $script:Themes -Recurse; Set-TestProgram 'version 2, longer'
+            Start-TestShell; Invoke-TestIdle
+            ($script:Said -join "`n") | Should -Match 'access denied'
+            Start-TestShell; Invoke-TestIdle
+            $script:Said | Should -BeNullOrEmpty
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly
+            $script:Locked = $false
+            Invoke-TestUpdate
+            "$script:Themes/one.theme" | Should -Exist
+        }
+        It 'checks once, not in every shell, a program that is gone or has another path in each shell, as npm does' {
+            Initialize-TestTool
+            Remove-Item $script:Exe
+            Start-TestShell; Invoke-TestIdle; Start-TestShell; Invoke-TestIdle
+            Should -Invoke Register-EngineEvent -Times 1 -Exactly
+            Set-TestProgram 'version 2, longer'
+            Remove-Item $script:Themes -Recurse
+            Start-TestShell; Invoke-TestIdle
+            "$script:Themes/one.theme" | Should -Exist
+        }
+        It 'never stops a load, or shows an error in the prompt, when the check itself fails' {
+            Initialize-TestTool
+            Set-TestProgram 'version 2, longer'
+            Mock Get-DFUpdateDamage { throw 'broken check' }
+            { Start-TestShell; Invoke-TestIdle } | Should -Not -Throw
+            (Get-DFToolStatus piece).State | Should -Be 'Active'
+        }
+    }
 }
