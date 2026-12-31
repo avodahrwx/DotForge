@@ -24,8 +24,8 @@ $DFConfig = @{
     # names before PowerShell resolves them, so DotForge aliases sharing a name
     # (cat, touch, env) never run. Register-DFTool warns once; see
     # `Get-DFCommandConflict` and the Coreutils Conflicts section of the README.
-    # List commands here to keep coreutils' version and silence the warning:
-    #   IgnoreConflicts = @('cat')
+    # Say here who gets a name: a tool, 'powershell' or 'dotforge'. whence shows who has it.
+    #   Commands = @{ cat = 'coreutils'; sort = 'powershell' }
     # Or turn the check off entirely:
     #   SkipConflictCheck = $true
 

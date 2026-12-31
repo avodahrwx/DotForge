@@ -7,6 +7,7 @@
     "text"
   ],
   "executable": "coreutils-manager.exe",
+  "commandSwitch": { "status": ["status"], "on": ["enable"], "off": ["disable"] },
   "packages": {
     "winget": "Microsoft.Coreutils"
   },

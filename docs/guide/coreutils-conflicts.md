@@ -27,7 +27,56 @@ Each name goes to the first of these that you have:
 | `cp`, `echo`, `mkdir`, `mv`, `pwd`, `rm`, `rmdir`, `sleep`, `sort`, `tee` | | its own | PowerShell's |
 | `find` | | Microsoft's, or findutils' | Windows' `find`, which searches text |
 
-An alias or function that you defined under one of these names always stays.
+### Choose who gets a name
+
+`Commands` in your config changes that for the names you list. Everything else keeps the order above:
+
+```powershell
+Import-Module DotForge
+Start-DFSession -Config @{
+    Tools    = @('+core')
+    Commands = @{ sort = 'powershell'; rm = 'powershell' }
+}
+```
+
+Each name takes one of these:
+
+| Value | Who gets the name |
+| --- | --- |
+| a tool in `Tools` | `cat = 'coreutils'`, `ls = 'lsd'`. A tool that lost its role can still have single names |
+| `powershell` | PowerShell's own command, or else a program on `PATH`: `find = 'powershell'` is Windows' `find` |
+| `dotforge` | DotForge's own: `touch`, `env`, `la`, `ll`, `top` |
+
+- Each name stands alone: `ls = 'powershell'` leaves `ll` and `la` with eza.
+- A line that can't work leaves the name as it was, and a warning says who could have it.
+- An alias or function you defined above DotForge in your profile gives way to a line in `Commands`, and to bat's and eza's names in the table. One you define below DotForge always wins.
+- `Defaults` picks the tool for a whole job. `Commands` wins over it for one name.
+
+### See who has a name
+
+`whence` says what runs when you type a name. It has the flags of zsh's `whence`, and they can be combined (`whence -ca cat`):
+
+| You type | You get |
+| --- | --- |
+| `whence cat` | what `cat` runs: `bat -pp` |
+| `whence -v cat` | a sentence, the reason, and who else has a `cat` |
+| `whence -a cat` | everything called `cat`, in the order the shell looks |
+| `whence -p cat` | only the program on `PATH` |
+| `whence -w cat` | one word: `alias`, `function`, `builtin`, `command` or `none` |
+| `whence -f mkdir` | the text of a function |
+| `whence -m 'mux*'` | the names that match |
+| `whence -s git` | where a link leads |
+| `whence` | the names that more than one tool wants, and who has them |
+
+`which` is `whence -c`, as in zsh. For a program it prints only the path, so `& (which git)` works; for an alias or function it says what runs: `cat: runs bat -pp`.
+
+In a script, use `Get-DFCommandChoice`. It returns objects:
+
+<!-- output: varies -->
+```powershell
+Import-Module DotForge
+Get-DFCommandChoice sort | Format-Table Command, Runs, Why
+```
 
 ### What changes when you type `rm` or `sort`
 
@@ -43,7 +92,7 @@ Quotes work as on Linux: `rm '*.txt'` means a file with that name, and `rm *.txt
 
 Coreutils for Windows adds a hook to your PowerShell profile that rewrites some command names to `<name>.cmd` *before PowerShell looks them up*. No alias or function can win against that, because the name is changed before resolution starts. The confusing part: `Get-Command cat` still reports DotForge's version, so everything looks right while typing `cat` actually runs coreutils.
 
-The commands that usually collide are `cat` (bat) and `ls`/`la` (eza or lsd). When `Install-DFTool coreutils` installs it, DotForge turns those off in coreutils for you, if you have the other tool. It never changes a coreutils that was there already.
+The commands that usually collide are `cat` (bat) and `ls`/`la` (eza or lsd). When `Install-DFTool coreutils` installs it, DotForge turns those off in coreutils for you, if you have the other tool. In a coreutils that was there already, it changes only the names in `Commands`.
 
 `Register-DFTool` detects this and warns once per session, listing the affected commands and the fix.
 
@@ -70,37 +119,23 @@ The hook is loaded only by the console host's profile, so in hosts that don't lo
 
 ### Pick a side
 
-Resolving a conflict needs administrator rights and is your choice to make, so for a coreutils that DotForge didn't install, it only prints the command.
-
-#### Keep bat's and eza's
-
-Run this once in an elevated shell. It persists across coreutils upgrades, because the installer regenerates its profile block from this list:
-
-<!-- system -->
+Say in `Commands` who should have the name:
 
 ```powershell
-coreutils-manager disable cat ls
-```
-
-Check the result with `coreutils-manager status` (no elevation needed). Undo it with `coreutils-manager enable cat ls`.
-
-#### Keep coreutils' versions
-
-List the commands in `IgnoreConflicts` to accept coreutils' version and silence the warning for them:
-
-```powershell
-$DFConfig = @{ IgnoreConflicts = @('cat', 'ls') }
 Import-Module DotForge
-Start-DFSession -Config (@{ Tools = @('+core'); IgnoreConflicts = @('cat', 'ls') })
-Get-DFCommandConflict -IncludeIgnored | Format-Table Command, Ignored
+Start-DFSession -Config @{ Tools = @('+core'); Commands = @{ cat = 'bat'; ls = 'coreutils' } }
 ```
 
-`-IncludeIgnored` shows ignored conflicts too, marked `Ignored = True`; without it they're left out.
+- **For `coreutils`**, that's all: its version stays, and the warning goes.
+- **For anything else**, coreutils has to give the name up. Run `Install-DFTool coreutils`: its plan shows which names it turns off, and it asks Windows for administrator rights. A new shell then has the change. It holds for every user of the PC, and through updates of coreutils.
+
+Delete the line and run `Install-DFTool coreutils` again, and the name goes back to what it was. `la` can't be turned off alone: it goes with `ls`.
+
+You can also do it yourself, in a shell with administrator rights: `coreutils-manager disable cat`, `coreutils-manager enable cat`, and `coreutils-manager status` for the list.
 
 #### Turn the check off
 
 ```powershell
-$DFConfig = @{ SkipConflictCheck = $true }
 Import-Module DotForge
 Start-DFSession -Config (@{ Tools = @('+core'); SkipConflictCheck = $true })
 ```
@@ -110,7 +145,7 @@ The check is cheap: it reads the same list the coreutils hook uses, and costs no
 ## Things to avoid
 
 - Don't hand-edit the `DO NOT MODIFY -- coreutils` block in your profile. The coreutils installer regenerates it on every upgrade.
-- Don't rely on `Get-Command` to check which version runs; it can't see the rewrite.
+- Don't rely on `Get-Command` to check which version runs; it can't see the rewrite. `whence` can.
 
 ## Troubleshooting
 
@@ -118,7 +153,7 @@ The check is cheap: it reads the same list the coreutils hook uses, and costs no
 | --- | --- | --- |
 | `rm: unexpected argument '-R' found` | you typed PowerShell's options, and `rm` is coreutils' | `rm -r`, or `Remove-Item -Recurse` |
 | uutils' commands print nothing | Microsoft's C++ runtime is missing; scoop doesn't bring it | `winget install Microsoft.VCRedist.2015+.x64` |
-| `cat` prints plain text, without bat's colors | coreutils' `cat` wins | `coreutils-manager disable cat` (elevated), or accept it with `IgnoreConflicts`. |
+| `cat` prints plain text, without bat's colors | coreutils' `cat` wins | `Commands = @{ cat = 'bat' }`, then `Install-DFTool coreutils` |
 | `coreutils-manager disable la` fails | there is no `la` utility | Disable `ls`; that removes `la` too. |
 | The warning appears again after a coreutils upgrade | a new utility now collides | Run `Get-DFCommandConflict` and handle the new name. |
 | The check stopped reporting anything after a coreutils upgrade | coreutils changed the internals DotForge reads | Nothing else breaks; see [external dependencies](../external-dependencies.md). |

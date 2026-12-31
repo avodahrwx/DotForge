@@ -296,6 +296,8 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
+    $v = $Tool.PSObject.Properties['commandSwitch']?.Value
+    if ($null -ne $v -and @('status', 'on', 'off' | Where-Object { $part = $v.PSObject.Properties[$_]?.Value; -not $part -or $part -isnot [array] -or @($part | Where-Object { $_ -isnot [string] }).Count }).Count) { 'commandSwitch needs status, on and off, each a list of arguments' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
@@ -684,7 +686,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'

@@ -383,15 +383,14 @@ function Write-DFConflictNotice {
     param([AllowEmptyCollection()][object[]]$Tools = @())
     $conflicts = @(Get-DFCommandConflict -Tools $Tools -ErrorAction Ignore)
     if (-not $conflicts) { return }
-    $names = ($conflicts.Command | Sort-Object) -join ' '
-    # DisableWith, not Command: 'la' is not a coreutils utility and the manager
-    # rejects it; disabling 'ls' is what removes it.
-    $disable = ($conflicts.DisableWith | Sort-Object -Unique) -join ' '
+    $names = @($conflicts.Command | Sort-Object)
+    $offers = @(Get-DFCommandOffer)
+    $line = { param($Owner) "Commands = @{ $(@($names | ForEach-Object { "$_ = '$(& $Owner $_)'" }) -join '; ') }" }
+    $theirs = & $line { $script:DFShadowTool }
+    $ours = & $line { param($Name) ($offers | Where-Object { $_.Name -eq $Name -and $_.Owner -ne $script:DFShadowTool } | Select-Object -First 1)?.Owner ?? $script:DFOwnOwner }
     Write-Warning @"
-DotForge: coreutils shadows $($conflicts.Count) DotForge command(s) before PowerShell resolves them: $names
-  These will not reach DotForge's version at the prompt, even though Get-Command reports otherwise.
-  Keep DotForge's:  coreutils-manager disable $disable   (run elevated, once)
-  Keep coreutils':  add IgnoreConflicts = @($(($conflicts.Command | Sort-Object | ForEach-Object { "'$_'" }) -join ', ')) to your Start-DFSession -Config
-  Silence entirely: add SkipConflictCheck = `$true to your Start-DFSession -Config
+DotForge: $($script:DFShadowTool)' code in your profile takes $($names -join ', ') before your other tools get them. Say in your config who should have them:
+  your other tools:  $ours   then run Install-DFTool $($script:DFShadowTool)
+  $($script:DFShadowTool):         $theirs
 "@
 }

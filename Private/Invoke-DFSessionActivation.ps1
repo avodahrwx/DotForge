@@ -124,6 +124,8 @@ function Invoke-DFSessionActivation {
     # A role nothing in the session fills may name a fallback (pager: more).
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
     Add-DFRoleOutcomeStatus -RoleWinners $winners
+    # Last: your choice of who gets a name beats whatever the tools took.
+    Invoke-DFCommandChoice
 
     Update-DFToolCheckStatus -Recorded
 
@@ -475,6 +477,7 @@ function Write-DFSessionNotice {
         Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
     }
     Write-DFGitRoleNotice
+    Write-DFCommandNotice
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {
         $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }

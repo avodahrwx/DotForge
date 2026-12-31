@@ -128,15 +128,15 @@ Describe 'Get-DFCommandConflict' {
         ($c | Where-Object Command -eq 'la').Fix | Should -Not -BeLike '*disable la*'
     }
 
-    It 'suppresses conflicts listed in $DFConfig.IgnoreConflicts' {
+    It 'leaves out a name that Commands settles' {
         Mock Get-DFCoreutilsShadowSet { [string[]]@('cat') }
-        Set-DFTestConfig @{ IgnoreConflicts = @('cat') }
+        Set-DFTestConfig @{ Commands = @{ cat = 'coreutils' } }
         Get-DFCommandConflict -ToolsPath $script:TmpTools | Should -BeNullOrEmpty
     }
 
     It 'still reports ignored conflicts with -IncludeIgnored, flagged as Ignored' {
         Mock Get-DFCoreutilsShadowSet { [string[]]@('cat') }
-        Set-DFTestConfig @{ IgnoreConflicts = @('cat') }
+        Set-DFTestConfig @{ Commands = @{ cat = 'coreutils' } }
         $c = @(Get-DFCommandConflict -ToolsPath $script:TmpTools -IncludeIgnored)
         $c.Command | Should -Contain 'cat'
         ($c | Where-Object Command -eq 'cat').Ignored | Should -BeTrue

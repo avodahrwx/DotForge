@@ -66,6 +66,11 @@ function Reset-DFTestSession {
     $script:DFToolNotes = @{}
     $script:DFToolAliasesMade = $null
     $script:DFToolAliasMaker = $null
+    $script:DFToolAliasLine = $null
+    $script:DFPickerMaker = $null
+    $script:DFCommandChosen = $null
+    $script:DFCommandWarned = $null
+    $script:DFCommandSwitched = $false
     $script:DFTypedCommands = $null
     $script:DFTypedPattern = $null
     $script:DFToolLinks = $null

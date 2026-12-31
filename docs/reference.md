@@ -16,12 +16,14 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Add-DFToPath](#add-dftopath) |  | Adds a directory to $Env:Path with normalization and deduplication. |
 | [Complete-DFToolSetup](#complete-dftoolsetup) |  | Records that a tool's one-time setup has completed successfully. |
 | [Find-DFTool](#find-dftool) |  | Searches the DotForge tool registry by wildcard pattern across name, description, and tags. |
+| [Get-DFCommandChoice](#get-dfcommandchoice) |  | Shows which tool has a command name such as cat, ls or rm, why, and who else could have it. |
 | [Get-DFCommandConflict](#get-dfcommandconflict) |  | Reports DotForge commands that another tool shadows before PowerShell can resolve them. |
 | [Get-DFConfig](#get-dfconfig) |  | Reads one setting of the current DotForge session, or returns -Default when it isn't set. |
 | [Get-DFRole](#get-dfrole) |  | Lists DotForge's tool roles, which tools fill each, and which one is active. |
 | [Get-DFTool](#get-dftool) |  | Queries the DotForge tool registry. |
 | [Get-DFToolGroup](#get-dftoolgroup) |  | Lists DotForge's predefined tool groups and their members. |
 | [Get-DFToolStatus](#get-dftoolstatus) |  | Shows what this session's Start-DFSession decided for each requested tool. |
+| [Get-DFWhich](#get-dfwhich) | `which` | Says what runs when you type a command name: a program's path, or what the alias stands for. |
 | [Install-DFNerdFont](#install-dfnerdfont) |  | Installs a Nerd Font for the current user, so tools can draw their icons. |
 | [Install-DFTool](#install-dftool) |  | Installs tools and sets them up: the named ones, everything the session reported missing (-Missing), or everything not fully set up (-Pending). |
 | [Invoke-DFPicker](#invoke-dfpicker) |  | Generalized fzf picker. Handles list -&gt; fzf -&gt; parse -&gt; action skeleton. |
@@ -33,6 +35,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Remove-DFDesktopEnv](#remove-dfdesktopenv) |  | Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Install-DFTool), for some tools or all. |
 | [Remove-DFTool](#remove-dftool) |  | Removes tools through the package manager each one came from, then lists what DotForge left behind. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
+| [Show-DFCommand](#show-dfcommand) | `whence` | Says what runs when you type a command name, with the flags of zsh's whence. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
 | [Sync-DFTool](#sync-dftool) |  | Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it. |
 | [Update-DFModule](#update-dfmodule) |  | Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files. |
@@ -65,7 +68,6 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | Command | Alias | Summary |
 | --- | --- | --- |
 | [Get-DFAllItem](#get-dfallitem) | `la` | Lists a folder with its hidden files (la). |
-| [Get-DFWhich](#get-dfwhich) | `which` | Returns the full path of an executable on the PATH (which equivalent). |
 | [Move-DFItemToRecycleBin](#move-dfitemtorecyclebin) | `trash` | Moves files and folders to the Windows Recycle Bin, where you can restore them. |
 | [New-DFFile](#new-dffile) | `touch` | Creates a file or updates its timestamp if it already exists (touch equivalent). |
 | [Open-DFItem](#open-dfitem) | `open` | Opens a file or URL using the system default application (open equivalent). |
@@ -294,6 +296,43 @@ Lists every tool that can be the pager.
 
 **See also:** [tools](guide/tools.md)
 
+### Get-DFCommandChoice
+
+Shows which tool has a command name such as cat, ls or rm, why, and who else could have it.
+
+```text
+Get-DFCommandChoice [[-Name] <string[]>] [-All] [<CommonParameters>]
+```
+
+Several tools want the same names. DotForge gives each to the first you have: a better tool (bat, eza, lsd), then your coreutils, then PowerShell or DotForge. Commands in your config changes that for one name: Commands = @{ cat = 'coreutils'; sort = 'powershell' }.
+
+Without a name, this lists the names that more than one tool wants, and those in Commands. whence is the quick way to ask about one name.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string[] |  |  | value | The command names to show. Any command works, also one DotForge has nothing to do with. |
+| `-All` | switch |  |  |  | Every name DotForge can give out, not only the disputed ones. |
+
+**Outputs:** DotForge.CommandChoice: Command; Runs (a tool, powershell, dotforge, you or program); Why; Others; Definition (the program, or what an alias stands for).
+
+**Example 1**
+
+```powershell
+Get-DFCommandChoice
+```
+
+Lists the names that more than one tool wants.
+
+**Example 2**
+
+```powershell
+Get-DFCommandChoice cat
+```
+
+Shows what cat runs, why, and which other tools have a cat.
+
+**See also:** [coreutils-conflicts](guide/coreutils-conflicts.md)
+
 ### Get-DFCommandConflict
 
 Reports DotForge commands that another tool shadows before PowerShell can resolve them.
@@ -308,13 +347,13 @@ This function compares the command names DotForge creates (its own helper aliase
 
 The check is host-accurate: the coreutils hook is injected only into the ConsoleHost profile, so hosts that never load it (such as the VS Code integrated terminal) correctly report no conflicts. Nothing is spawned and no registry is read. When coreutils is not installed, or its hook is not loaded in this host, this returns nothing.
 
-Resolving a conflict requires elevation and is a policy choice, so DotForge never applies it: keep the coreutils utility, or disable it and let DotForge's version through. The Fix property carries the exact command.
+Resolving a conflict requires elevation and is a policy choice, so DotForge never applies it by itself: keep the coreutils utility, or disable it and let DotForge's version through. The Fix property carries the exact command.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
 | `-ToolsPath` | string |  |  |  | Directory of tool JSON records to read alias names from. Defaults to the module's own Tools directory. |
 | `-Tools` | object[] |  |  |  | Tool records to check instead of every known tool. Start-DFSession passes the tools it activated. |
-| `-IncludeIgnored` | switch |  |  |  | Also return conflicts listed in the session config's IgnoreConflicts, which are suppressed by default. |
+| `-IncludeIgnored` | switch |  |  |  | Also return conflicts settled by Commands in the session config, which are suppressed by default. |
 
 **Outputs:** [PSCustomObject] with Command, ShadowedBy, WouldResolveTo, Ignored, DisableWith, and Fix properties. Returns nothing when no conflict exists.
 
@@ -337,7 +376,7 @@ Produces the argument list for 'coreutils-manager disable'. Use DisableWith rath
 **Example 3**
 
 ```powershell
-Start-DFSession -Config @{ Tools = @('bat'); IgnoreConflicts = @('cat') }
+Start-DFSession -Config @{ Tools = @('bat'); Commands = @{ cat = 'coreutils' } }
 Get-DFCommandConflict
 ```
 
@@ -580,6 +619,46 @@ Get-DFToolStatus -NotSetUp
 ```
 
 Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
+
+### Get-DFWhich
+
+Alias: `which`
+
+Says what runs when you type a command name: a program's path, or what the alias stands for.
+
+```text
+Get-DFWhich
+```
+
+The same as whence -c, as in zsh, and takes the same flags (see Show-DFCommand). For a program it prints only the path, so & (which git) works. For an alias or a function it says what that runs. which -p looks only for programs on PATH, and which -a lists everything that has the name.
+
+**Outputs:** System.String.
+
+**Example 1**
+
+```powershell
+which git
+```
+
+Prints the path of git.
+
+**Example 2**
+
+```powershell
+which cat
+```
+
+Prints cat: aliased to bat when cat runs bat.
+
+**Example 3**
+
+```powershell
+which -a python
+```
+
+Lists every python, in the order the shell looks.
+
+**See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
 ### Install-DFNerdFont
 
@@ -1116,6 +1195,65 @@ Switches bat's BAT_THEME.
 
 **See also:** [configuration](guide/configuration.md)
 
+### Show-DFCommand
+
+Alias: `whence`
+
+Says what runs when you type a command name, with the flags of zsh's whence.
+
+```text
+Show-DFCommand
+```
+
+Looks where the shell looks: names that a coreutils takes in the line you type, aliases, functions, PowerShell's commands, and programs on PATH. Without a flag it prints the program's path, or what the alias stands for. Without a name it lists the names that more than one tool wants, and who has them (Get-DFCommandChoice).
+
+Flags can be combined, as in zsh: whence -ca cat.
+
+```text
+  -v  a sentence for each name, with the reason, and who else has the name
+  -c  which's form: cat: aliased to bat. Prints the text of a function
+  -a  everything that has the name, in order, not only the first
+  -p  only programs on PATH
+  -w  one word for each: alias, function, builtin (a PowerShell command), command (a program) or none
+  -f  the text of a function, instead of its name
+  -m  the names are patterns: whence -m 'mux*'
+  -s  where a link leads: path -> target
+```
+
+A name that doesn't exist prints nothing, except with -v, -c and -w. The words "not found" go to the screen only, never into a variable or pipeline.
+
+**Outputs:** System.String. Without a name, DotForge.CommandChoice.
+
+**Example 1**
+
+```powershell
+whence cat
+```
+
+Prints bat when cat runs bat.
+
+**Example 2**
+
+```powershell
+whence -v cat
+```
+
+Prints a sentence: what cat is, why, and which other tools have a cat.
+
+**Example 3**
+
+```powershell
+whence -ca cat
+```
+
+Lists every cat, in the order the shell looks.
+
+**See also:** [coreutils-conflicts.md
+
+No param block: PowerShell would refuse zsh's combined flags (-ca).](guide/coreutils-conflicts.md
+
+No param block: PowerShell would refuse zsh's combined flags (-ca).)
+
 ### Start-DFSession
 
 Configures the tools you request for this PowerShell session. Call it once, from your profile.
@@ -1158,7 +1296,7 @@ Config keys (see docs/guide/configuration.md for all of them):
     Theme              Shared theme name.
     SkipSetup          Tools whose one-time setup never runs.
     SkipConflictCheck  $true skips the coreutils shadowing check.
-    IgnoreConflicts    Command names left out of that check.
+    Commands           Command name -> the tool that gets it, 'powershell' or 'dotforge'.
 ```
 
 | Parameter | Type | Default | Required | Pipeline | Description |
@@ -1880,43 +2018,6 @@ la $HOME
 ```
 
 Lists your home folder, using the la alias.
-
-**See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
-
-### Get-DFWhich
-
-Alias: `which`
-
-Returns the full path of an executable on the PATH (which equivalent).
-
-```text
-Get-DFWhich [-Name] <string> [-All] [<CommonParameters>]
-```
-
-Finds an executable on PATH, as Get-Command -CommandType Application does, and returns only its full path. Without -All it returns the first match in PATH order, which is the one that runs when you type the name. Use -All to list every match, including shadowed copies, to diagnose PATH ordering. Matches any extension in PATHEXT (.exe, .cmd, .bat, ...). Aliases and functions are not considered; use Get-Command for those. Returns nothing when there is no match.
-
-| Parameter | Type | Default | Required | Pipeline | Description |
-| --- | --- | --- | --- | --- | --- |
-| `-Name` | string |  | yes | value | Name of the executable to locate. |
-| `-All` | switch |  |  |  | Return every matching executable on PATH, in PATH order, instead of just the first. |
-
-**Outputs:** System.String — the full path of the matching executable(s).
-
-**Example 1**
-
-```powershell
-Get-DFWhich git
-```
-
-Returns the full path of the git executable found first on PATH.
-
-**Example 2**
-
-```powershell
-which python -All
-```
-
-Returns all python executables on PATH using the which alias, useful for diagnosing which interpreter would be used.
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 

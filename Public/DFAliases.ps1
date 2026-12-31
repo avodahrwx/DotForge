@@ -18,6 +18,7 @@ Set-Alias -Name env -Value Get-DFEnv
 Set-Alias -Name reload -Value Invoke-DFProfileReload
 Set-Alias -Name touch -Value New-DFFile
 Set-Alias -Name which -Value Get-DFWhich
+Set-Alias -Name whence -Value Show-DFCommand
 # Where you have no eza, lsd or coreutils. One you defined yourself stays.
 if (-not (Test-Path function:global:la) -and -not (Test-Path alias:la)) { Set-Alias -Name la -Value Get-DFAllItem }
 if (-not (Test-Path function:global:ll) -and -not (Test-Path alias:ll)) { Set-Alias -Name ll -Value Get-ChildItem }

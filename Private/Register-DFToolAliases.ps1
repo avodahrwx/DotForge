@@ -57,6 +57,7 @@ function Register-DFToolAliases {
 
     if ($script:DFToolAliasMaker -isnot [hashtable]) { $script:DFToolAliasMaker = @{} }
 
+    if ($script:DFToolAliasLine -isnot [hashtable]) { $script:DFToolAliasLine = @{} }
     $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object Name)
     $taken = @()
     if ($ifFree) {
@@ -93,6 +94,7 @@ function Register-DFToolAliases {
 
         $null = $script:DFToolAliasesMade.Add($aliasName)
         $script:DFToolAliasMaker[$aliasName] = $Tool.name
+        $script:DFToolAliasLine[$aliasName] = (@($aliasCmd) + @($aliasArgs)) -join ' '   # for whence
         if ($aliasArgs.Count -eq 0) {
             Set-Alias -Name $aliasName -Value $aliasCmd -Scope Global -Force
         } else {

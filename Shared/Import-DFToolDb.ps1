@@ -600,6 +600,21 @@ function ConvertTo-DFWrapperBlock {
     [pscustomobject]@{ args = [object[]]@($groups); custom = [bool](Get-DFToolRecordProperty $RawWrapper 'custom' $false) }
 }
 
+function ConvertTo-DFCommandSwitch {
+    <#
+    .SYNOPSIS
+        Normalizes a tool's commandSwitch: the arguments that make its program list its commands and turn them on and off.
+    .PARAMETER Value
+        The parsed block, or $null.
+    .OUTPUTS
+        pscustomobject: status; on; off (each string[]), or $null.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][object]$Value)
+    if (-not $Value) { return $null }
+    [pscustomobject]@{ status = [string[]]@($Value.status); on = [string[]]@($Value.on); off = [string[]]@($Value.off) }
+}
+
 function ConvertTo-DFDesktopPathBlock {
     <#
     .SYNOPSIS
@@ -658,6 +673,7 @@ function ConvertTo-DFToolRecord {
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
             programFolders @() (path templates), notBeside @() (file names),
+            commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
@@ -727,6 +743,7 @@ function ConvertTo-DFToolRecord {
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
+        commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker

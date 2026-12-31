@@ -24,7 +24,7 @@ C:\Program Files\PowerShell\7\pwsh.exe
 1. `mkcd` creates a folder (and any missing parents) and moves into it.
 2. `touch` creates an empty file, or updates the time stamp of an existing one.
 3. `up 2` moves up two folders.
-4. `which` prints the path of the program that runs when you type a name.
+4. `which` prints what runs when you type a name: a program's path, or what the alias stands for.
 
 ## Fuzzy pickers
 
@@ -67,7 +67,8 @@ To use [skim](https://github.com/skim-rs/skim) or another fzf-compatible program
 | `New-DFDirectoryAndSet` | `mkcd` | Creates a folder and moves into it. |
 | `Get-DFAllItem` | `la` | Lists a folder with its hidden files. `ll` is `Get-ChildItem`. With eza, lsd or a coreutils, both are theirs. |
 | `New-DFFile` | `touch` | Creates empty files, or updates their time stamps. |
-| `Get-DFWhich` | `which` | Prints the first matching program on `PATH`; `-All` lists every match in `PATH` order. |
+| `Show-DFCommand` | `whence` | Says what runs when you type a name, with [zsh's flags](coreutils-conflicts.md#see-who-has-a-name). |
+| `Get-DFWhich` | `which` | The same as `whence -c`: a program's path, or what the alias or function runs. |
 | `Open-DFItem` | `open` | Opens files, folders or URLs with their default program. |
 | `Move-DFItemToRecycleBin` | `trash` | Moves files and folders to the Recycle Bin (`trash draft.md, *.bak`). What can't be recycled, such as a file on a network drive, stays put with an error. Same refusals as `rmrf`. |
 | `Remove-DFItemRecurseForce` | `rmrf` | Deletes files and folders permanently, without asking (`rmrf dist, *.log`); `-WhatIf` shows what would go. Refuses a drive root, your home folder, the current folder and their parents. |

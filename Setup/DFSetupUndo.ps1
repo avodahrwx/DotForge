@@ -373,7 +373,7 @@ function Test-DFSetupStepMade {
         'aside' { return Test-Path -LiteralPath $Step['to'] }
         'unlink' { return -not (Get-DFToolLinkTarget -Path $path) }
         'link' { return (Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target']) }
-        'gitRole' { return $false }   # only DotForge's record, not worth counting
+        { $_ -in 'gitRole', 'commandSwitch' } { return $false }   # not files or folders, which the report counts
         'folder' { return [bool]@($Step['folders'] | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) }
     }
     $backup = $Step['backup']
@@ -438,6 +438,7 @@ function Undo-DFSetupStep {
                 $entry['gitRoles'] = $Step['gitRoles']
             }
         }
+        'commandSwitch' { Undo-DFCommandSwitch -Step $Step }
         'unlink' { Restore-DFSetupLink -Path $path -Target $Step['target'] }
         'link' {
             if ((Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target'])) { Remove-DFToolLink -Path $path }

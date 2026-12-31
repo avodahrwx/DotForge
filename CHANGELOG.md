@@ -13,6 +13,11 @@ All notable changes to DotForge are documented here.
 - **The Unix commands: `coreutils` (Microsoft's), `uutils` and `findutils`.** One coreutils wins, and gets each name that no better tool has:
   `cat` is bat's and `ls`, `la` and `ll` are eza's or lsd's when you have them. `rm`, `cp`, `sort` and the other PowerShell names change only in
   the lines you type, never in scripts. See [The Unix commands](docs/guide/coreutils-conflicts.md).
+- **Choose who gets a command name:** `Commands = @{ cat = 'coreutils'; sort = 'powershell' }` in your config. Each name takes a tool,
+  `powershell` or `dotforge`; the others keep DotForge's order. When Microsoft's coreutils has the name through your profile,
+  `Install-DFTool coreutils` turns it off there (it needs administrator rights), and back on when you delete the line.
+- **`whence` says what runs when you type a name**, why, and who else has it, with the flags of zsh's `whence`. `Get-DFCommandChoice` returns the
+  same as objects.
 - `la` and `ll` work without any of these tools.
 - **Small everyday tools:** `sd`, `sed`, `yq`, `hexyl`, `hyperfine`, `difftastic` and `diffutils`. difftastic can show git's diffs
   when you choose it with `Defaults = @{ diff = 'difftastic' }`.
@@ -119,6 +124,9 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **`which` says what really runs.** It used to look only for programs, so `which cat` gave a path even when `cat` ran bat. Now it's
+  `whence -c`, as in zsh: a program's path, or `cat: runs bat -pp`. `& (which git)` works as before; `which -p` looks only for programs.
+- **`IgnoreConflicts` is gone; use `Commands`.** An old config still loads, and a warning gives the new line.
 - **`paste` is now `put`** (`Get-DFFromClipboard`), the pair of `yank`. `paste` is a Unix command that joins files side by side,
   and coreutils keeps that name.
 - **A new shell only loads tools that are set up.** Loading a shell no longer sets anything up: it makes no

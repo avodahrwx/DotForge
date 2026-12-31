@@ -26,7 +26,7 @@ function Get-DFCommandConflict {
         loaded in this host, this returns nothing.
 
         Resolving a conflict requires elevation and is a policy choice, so DotForge
-        never applies it: keep the coreutils utility, or disable it and let
+        never applies it by itself: keep the coreutils utility, or disable it and let
         DotForge's version through. The Fix property carries the exact command.
 
     .PARAMETER ToolsPath
@@ -37,7 +37,7 @@ function Get-DFCommandConflict {
         Tool records to check instead of every known tool. Start-DFSession passes
         the tools it activated.
     .PARAMETER IncludeIgnored
-        Also return conflicts listed in the session config's IgnoreConflicts, which are
+        Also return conflicts settled by Commands in the session config, which are
         suppressed by default.
 
     .EXAMPLE
@@ -53,7 +53,7 @@ function Get-DFCommandConflict {
         it, so it maps to 'ls'.
 
     .EXAMPLE
-        Start-DFSession -Config @{ Tools = @('bat'); IgnoreConflicts = @('cat') }
+        Start-DFSession -Config @{ Tools = @('bat'); Commands = @{ cat = 'coreutils' } }
         Get-DFCommandConflict
 
         Reports conflicts while accepting coreutils' cat over DotForge's bat alias.
@@ -129,12 +129,14 @@ function Get-DFCommandConflict {
         }
     }
 
-    $ignored = [string[]]@(Get-DFConfig IgnoreConflicts)
+    # A name in Commands is settled: by coreutils itself, or by the step Install-DFTool plans.
+    # la comes with coreutils' ls.
+    $choices = Get-DFCommandChoiceSetting
 
     foreach ($name in ($owned | Sort-Object -Unique)) {
         if ($shadowed -notcontains $name) { continue }
 
-        $isIgnored = $ignored -contains $name
+        $isIgnored = $choices.ContainsKey($name) -or $choices[(Get-DFShadowSwitchName -Name $name)] -eq $script:DFShadowTool
         if ($isIgnored -and -not $IncludeIgnored) { continue }
 
         # The alias/function still resolves — the hook intercepts above resolution —
@@ -146,7 +148,7 @@ function Get-DFCommandConflict {
         # coreutils-manager has no 'la' utility and rejects it: there is no la.cmd, and
         # the installer synthesizes 'la' into the hook only while 'ls' is enabled. So
         # 'ls' is what you disable, and doing so removes 'la' with it.
-        $disableWith = if ($name -eq 'la') { 'ls' } else { $name }
+        $disableWith = Get-DFShadowSwitchName -Name $name
 
         [PSCustomObject]@{
             Command        = $name

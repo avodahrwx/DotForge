@@ -64,51 +64,7 @@ function Get-DFAllItem {
     param([Parameter(Position = 0, ValueFromRemainingArguments)][string[]]$Path = '.')
     Get-ChildItem -Path $Path -Force
 }
-function Get-DFWhich {
-    <#
-    .SYNOPSIS
-        Returns the full path of an executable on the PATH (which equivalent).
-    .PARAMETER Name
-        Name of the executable to locate.
-    .PARAMETER All
-        Return every matching executable on PATH, in PATH order, instead of just
-        the first.
-    .DESCRIPTION
-        Finds an executable on PATH, as Get-Command -CommandType Application does,
-        and returns only its full path. Without -All it returns the first match in
-        PATH order, which is the one that runs when you type the name. Use -All to
-        list every match, including shadowed copies, to diagnose PATH ordering.
-        Matches any extension in PATHEXT (.exe, .cmd, .bat, ...). Aliases and
-        functions are not considered; use Get-Command for those. Returns nothing
-        when there is no match.
-    .EXAMPLE
-        Get-DFWhich git
 
-        Returns the full path of the git executable found first on PATH.
-    .EXAMPLE
-        which python -All
-
-        Returns all python executables on PATH using the which alias, useful for
-        diagnosing which interpreter would be used.
-    .OUTPUTS
-        System.String — the full path of the matching executable(s).
-    .LINK
-        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory, Position = 0, ValueFromPipeline)]
-        [string]$Name,
-        [switch]$All
-    )
-    process {
-        # Get-Command -CommandType Application already returns every PATH match,
-        # in PATH order, with or without -All, so take the first one ourselves.
-        $found = Get-Command -Name $Name -CommandType Application -ErrorAction Ignore |
-            Select-Object -ExpandProperty Source
-        if ($All) { $found } else { $found | Select-Object -First 1 }
-    }
-}
 function Open-DFItem {
     <#
     .SYNOPSIS

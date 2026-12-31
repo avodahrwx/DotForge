@@ -32,7 +32,10 @@
         'Update-DFModule',
         'Remove-DFTool',
         'New-DFShim',
+        'Get-DFCommandChoice'
         'Get-DFCommandConflict'
+        'Get-DFWhich'
+        'Show-DFCommand'
         # The general helpers and the package catalog are the on-demand modules
         # Modules/DotForge.Helpers and Modules/DotForge.Catalog; their aliases are exported here.
     )
@@ -42,7 +45,7 @@
         'pg',
         'hm', 'clh', 'clhp', 'fcmd', 'fverb', 'fmod', 'fh',
         'up', 'cdr', 'pwr', 'mkcd', 'fcd',
-        'touch', 'la', 'll', 'which', 'open', 'rmrf', 'trash',
+        'touch', 'la', 'll', 'which', 'whence', 'open', 'rmrf', 'trash',
         'fps', 'top',
         'env', 'path', 'fenv', 'ep', 'reload',
         'yank', 'put',

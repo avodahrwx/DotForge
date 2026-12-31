@@ -44,7 +44,7 @@ function Start-DFSession {
             Theme              Shared theme name.
             SkipSetup          Tools whose one-time setup never runs.
             SkipConflictCheck  $true skips the coreutils shadowing check.
-            IgnoreConflicts    Command names left out of that check.
+            Commands           Command name -> the tool that gets it, 'powershell' or 'dotforge'.
     .PARAMETER Config
         The session configuration hashtable. Optional: without it, the config
         file is read. When given, the config file is not read at all.

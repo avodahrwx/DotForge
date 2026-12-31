@@ -84,5 +84,7 @@ function Set-DFPickerFunction {
     Set-Item -Path "function:global:$($picker.function)" -Value $fn
     if ($picker.alias) {
         Set-Alias -Name $picker.alias -Value $picker.function -Scope Global -Force
+        if ($script:DFPickerMaker -isnot [hashtable]) { $script:DFPickerMaker = @{} }
+        $script:DFPickerMaker[$picker.alias] = $picker.function
     }
 }

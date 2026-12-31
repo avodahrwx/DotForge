@@ -260,6 +260,10 @@ Each `Tools/*.json` must have at minimum:
   (`Private/DFTypedCommand.ps1`: coreutils' `rm`, `sort`, `cat`). Never make these aliases: scripts and modules use the short names. Quoted wildcards must stay quoted.
 - `programFolders` (optional): folders an installer uses without adding them to `PATH` (`${PROGRAMFILES}/7-Zip`). `Install-DFTool` looks there
   and records the folder as `programFolder` (`Save-DFUnlistedProgramFolder`); a load only adds the recorded one (`Add-DFRecordedProgramFolder`).
+- `commandSwitch` (optional): `{ status, on, off }`, the arguments that make a program list its commands and turn them on and off, for a tool whose own code in
+  the profile takes names (Microsoft's coreutils). `Commands` in the config says who gets a name: `Private/DFCommandChoice.ps1` applies it once, after all
+  tools are loaded, and `Setup/DFSetupCommandSwitch.ps1` turns the names on or off, recording what they were (`commands` in the tool's entry). `whence` and `which` read
+  `Private/DFCommandMeaning.ps1` (`docs/superpowers/specs/2026-12-31-command-choice-design.md`).
 - `notBeside` (optional): `["psmux.exe"]` in tmux's record: a copy of the program beside one of these files belongs to another tool
   (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
 - `env` (optional): a top-level map of environment variable → value for **non-XDG** session

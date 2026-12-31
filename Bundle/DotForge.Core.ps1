@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 35ef9072b68f848a34a36af19359cb72bb53e3c7ccf708cbf4530a8bd3cf10f9
+# sources-sha256: b007ad01088ba85cca434d40b0813b9795f86bb464b99ba961f8ddb91c333be7
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3216,6 +3216,21 @@ function ConvertTo-DFWrapperBlock {
     [pscustomobject]@{ args = [object[]]@($groups); custom = [bool](Get-DFToolRecordProperty $RawWrapper 'custom' $false) }
 }
 
+function ConvertTo-DFCommandSwitch {
+    <#
+    .SYNOPSIS
+        Normalizes a tool's commandSwitch: the arguments that make its program list its commands and turn them on and off.
+    .PARAMETER Value
+        The parsed block, or $null.
+    .OUTPUTS
+        pscustomobject: status; on; off (each string[]), or $null.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][object]$Value)
+    if (-not $Value) { return $null }
+    [pscustomobject]@{ status = [string[]]@($Value.status); on = [string[]]@($Value.on); off = [string[]]@($Value.off) }
+}
+
 function ConvertTo-DFDesktopPathBlock {
     <#
     .SYNOPSIS
@@ -3274,6 +3289,7 @@ function ConvertTo-DFToolRecord {
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
             programFolders @() (path templates), notBeside @() (file names),
+            commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
@@ -3343,6 +3359,7 @@ function ConvertTo-DFToolRecord {
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
+        commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker
@@ -3952,6 +3969,8 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
+    $v = $Tool.PSObject.Properties['commandSwitch']?.Value
+    if ($null -ne $v -and @('status', 'on', 'off' | Where-Object { $part = $v.PSObject.Properties[$_]?.Value; -not $part -or $part -isnot [array] -or @($part | Where-Object { $_ -isnot [string] }).Count }).Count) { 'commandSwitch needs status, on and off, each a list of arguments' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
@@ -4340,7 +4359,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -5307,6 +5326,513 @@ function Invoke-DFCdFileCommand {
     }
 }
 
+# ---- Private/DFCommandChoice.ps1
+#Requires -Version 7.2
+
+# Commands in the config: which tool gets a name. Applied once, after every tool is loaded in DotForge's normal order, so nothing here
+# runs without the setting. Design: docs/superpowers/specs/2026-12-31-command-choice-design.md.
+
+# The tool whose own code in the profile takes names before PowerShell sees them (Get-DFCoreutilsShadowSet).
+$script:DFShadowTool = 'coreutils'
+# The two words Commands takes besides a tool's name.
+$script:DFNativeOwner = 'powershell'
+$script:DFOwnOwner = 'dotforge'
+
+function Get-DFShadowSwitchName {
+    <#
+    .SYNOPSIS
+        The name that turns a command on or off in Microsoft's coreutils: la exists only while ls is on.
+    .PARAMETER Name
+        The command.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name)
+    if ($Name -eq 'la') { 'ls' } else { $Name }
+}
+
+function Get-DFOwnAlias {
+    <#
+    .SYNOPSIS
+        DotForge's own aliases (touch, env, la, ...) and what each runs.
+    .DESCRIPTION
+        Read from Public/DFAliases.ps1: once a tool has taken a name, the alias itself may be gone.
+    .OUTPUTS
+        System.Collections.Hashtable.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+    if ($script:DFOwnAliases -isnot [hashtable]) {
+        $script:DFOwnAliases = @{}
+        $file = Join-Path $PSScriptRoot '../Public/DFAliases.ps1'
+        if ([IO.File]::Exists($file)) {
+            foreach ($match in [regex]::Matches([IO.File]::ReadAllText($file), 'Set-Alias -Name (\S+) -Value ([\w-]+)')) { $script:DFOwnAliases[$match.Groups[1].Value] = $match.Groups[2].Value }
+        }
+    }
+    $script:DFOwnAliases
+}
+
+function Get-DFPowerShellCommand {
+    <#
+    .SYNOPSIS
+        The alias or function PowerShell itself starts with under a name (cat, mkdir), whatever has the name now.
+    .PARAMETER Name
+        The name.
+    .OUTPUTS
+        A SessionStateAliasEntry or SessionStateFunctionEntry, or nothing.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    if (-not $script:DFPowerShellStart) { $script:DFPowerShellStart = [initialsessionstate]::CreateDefault2() }
+    $script:DFPowerShellStart.Commands[$Name] |
+        Where-Object { $_ -is [System.Management.Automation.Runspaces.SessionStateAliasEntry] -or $_ -is [System.Management.Automation.Runspaces.SessionStateFunctionEntry] } |
+        Select-Object -First 1
+}
+
+function Get-DFCommandOffer {
+    <#
+    .SYNOPSIS
+        Every command name the session's active tools and DotForge itself can take, best first.
+    .PARAMETER Tool
+        Tool records to look at instead of the active ones.
+    .OUTPUTS
+        pscustomobject: Name; Owner (a tool, or dotforge); Kind (Alias, Typed, Picker or Own); Entry (the record's entry); Role; Rank.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Tool)
+    $records = if ($PSBoundParameters.ContainsKey('Tool')) { $Tool } else { @($script:DFSessionToolDb.Values | Where-Object { $_ -and (Test-DFToolActive $_.name) }) }
+    $offer = { param($Name, $Owner, $Kind, $Entry, $Role, $Rank, $Order = 0) [pscustomobject]@{ Name = $Name; Owner = $Owner; Kind = $Kind; Entry = $Entry; Role = $Role; Rank = $Rank; Order = $Order } }
+    $roleDb = Get-DFRoleDb
+    $found = @(
+        foreach ($tool in $records) {
+            foreach ($entry in @(${tool}.aliases?.PSObject.Properties)) { if ($entry) { & $offer $entry.Name $tool.name Alias $entry.Value '' 0 } }
+            foreach ($entry in @(${tool}.typed?.PSObject.Properties)) { if ($entry) { & $offer $entry.Name $tool.name Typed $entry.Value '' 0 } }
+            foreach ($picker in @($tool.picker)) { if ($picker -is [pscustomobject] -and $picker.alias) { & $offer $picker.alias $tool.name Picker $picker '' 0 } }
+            foreach ($role in $tool.roles.PSObject.Properties) {
+                $block = $role.Value
+                # The role's winner first, then by priority.
+                $order = if (${script:DFSessionRoleWinners}?[$role.Name]?.Winner -eq $tool.name) { [int]::MinValue } else { -[int]$block.priority }
+                $behaviors = $roleDb[$role.Name]?.behaviors
+                if ($behaviors -and $block.flags -and -not $block.legacy) {
+                    foreach ($name in $behaviors.aliases.Keys) { & $offer $name $tool.name Alias $null $role.Name 0 $order }
+                    foreach ($picker in @($behaviors.pickers)) { if ($picker.alias) { & $offer $picker.alias $tool.name Picker $null $role.Name 0 $order } }
+                    continue
+                }
+                foreach ($entry in @(${block}.aliases?.PSObject.Properties)) { if ($entry) { & $offer $entry.Name $tool.name Alias $entry.Value $role.Name 1 $order } }
+                foreach ($entry in @(${block}.typed?.PSObject.Properties)) { if ($entry) { & $offer $entry.Name $tool.name Typed $entry.Value $role.Name 1 $order } }
+            }
+        }
+        $own = Get-DFOwnAlias
+        foreach ($name in $own.Keys) { & $offer $name $script:DFOwnOwner Own $own[$name] '' 2 }
+    )
+    $found | Sort-Object -Property Name, Rank, Order, Owner
+}
+
+function Get-DFCommandChoiceSetting {
+    <#
+    .SYNOPSIS
+        Commands from the config, or an empty table.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> tool, powershell or dotforge.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+    $setting = Get-DFConfig Commands
+    $choices = @{}
+    if ($setting -is [System.Collections.IDictionary]) { foreach ($name in $setting.Keys) { $choices["$name"] = "$($setting[$name])" } }
+    $choices
+}
+
+function Get-DFCommandChoiceProblem {
+    <#
+    .SYNOPSIS
+        Why a line in Commands can't work, or nothing.
+    .PARAMETER Name
+        The command name.
+    .PARAMETER Owner
+        What Commands gives it to.
+    .PARAMETER Offer
+        Get-DFCommandOffer's results for that name.
+    .PARAMETER Choice
+        All of Commands.
+    .PARAMETER Shadowed
+        The names Microsoft's code takes.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$Name, [AllowEmptyString()][string]$Owner, [AllowEmptyCollection()][object[]]$Offer = @(),
+        [Parameter(Mandatory)][hashtable]$Choice, [AllowEmptyCollection()][string[]]$Shadowed = @()
+    )
+    $other = Get-DFShadowSwitchName -Name $Name
+    if ($Owner -ne $script:DFShadowTool -and $Name -in $Shadowed -and $other -ne $Name -and $Choice[$other] -eq $script:DFShadowTool) {
+        return "$Name can't go to $Owner while $other is $($script:DFShadowTool)': it comes with it"
+    }
+    $native = (Get-DFPowerShellCommand -Name $Name) -or (Get-Command -Name $Name -CommandType Cmdlet, Application, ExternalScript -ErrorAction Ignore)
+    if ($Owner -in $Offer.Owner -or ($Owner -eq $script:DFShadowTool -and $Name -in $Shadowed)) { return }
+    # Without a command of its own, PowerShell would load DotForge again to find the name, and bring DotForge's back.
+    if ($Owner -eq $script:DFNativeOwner -and $native) { return }
+    $able = @(@($Offer.Owner) + @(if ($native) { $script:DFNativeOwner }) | Where-Object { $_ } | Select-Object -Unique)
+    if (-not $able) { return "Commands names '$Name', and neither PowerShell nor any tool in Tools has that command" }
+    $state = if ($script:DFSessionStatus -and $script:DFSessionStatus.Contains($Owner)) { $script:DFSessionStatus[$Owner].State }
+    $why = if ($Owner -in $script:DFNativeOwner, $script:DFOwnOwner -or $state -eq 'Active') { "which doesn't have it" }
+    elseif (-not $state) { "which isn't in Tools" }
+    elseif ($state -eq 'Missing') { "which isn't installed" }
+    else { "which isn't loaded" }
+    "Commands gives '$Name' to '$Owner', $why. It could go to: $($able -join ', ')"
+}
+
+function Restore-DFPowerShellCommand {
+    <#
+    .SYNOPSIS
+        Gives a name back to PowerShell: its own alias or function, or nothing, so that a program on PATH runs.
+    .PARAMETER Name
+        The name.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    if ($script:DFTypedCommands -is [hashtable]) { $script:DFTypedCommands.Remove($Name) }
+    if ($script:DFToolAliasMaker -is [hashtable]) { $script:DFToolAliasMaker.Remove($Name) }
+    $start = Get-DFPowerShellCommand -Name $Name
+    $alias = Get-Alias -Name $Name -Scope Global -ErrorAction Ignore
+    if ($start -is [System.Management.Automation.Runspaces.SessionStateAliasEntry]) {
+        if (-not $alias -or $alias.Definition -ne $start.Definition) { Set-Alias -Name $Name -Value $start.Definition -Scope Global -Force }
+        # An alias wins over a function, but whence -a would still list what a tool left there.
+        if (Test-Path -LiteralPath "function:global:$Name") { Remove-Item -LiteralPath "function:$Name" -Force }
+        return
+    }
+    if ($alias) { Remove-Alias -Name $Name -Scope Global -Force }
+    if ($start) { Set-Item -LiteralPath "function:global:$Name" -Value ([scriptblock]::Create($start.Definition)) }
+    elseif (Test-Path -LiteralPath "function:global:$Name") { Remove-Item -LiteralPath "function:$Name" -Force }
+}
+
+function Set-DFCommandOwner {
+    <#
+    .SYNOPSIS
+        Gives a name to a tool, to DotForge or to PowerShell, whoever has it now.
+    .PARAMETER Name
+        The name.
+    .PARAMETER Offer
+        The Get-DFCommandOffer result to use; none gives the name to PowerShell.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only this session.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [AllowNull()][pscustomobject]$Offer)
+    Restore-DFPowerShellCommand -Name $Name
+    if (-not $Offer) { return }
+    if ($Offer.Kind -eq 'Own') { Set-Alias -Name $Name -Value $Offer.Entry -Scope Global -Force; return }
+    $tool = $script:DFSessionToolDb[$Offer.Owner]
+    $entry = $Offer.Entry
+    $role = @{}
+    if (-not $entry) { $role = @{ RoleDefinition = (Get-DFRoleDb)[$Offer.Role]; Block = $tool.roles.($Offer.Role); Tool = $tool } }
+    switch ($Offer.Kind) {
+        'Alias' {
+            if (-not $entry) { $entry = (Get-DFRoleBehaviorAlias @role).$Name }
+            # Without its ifFree: you asked for it.
+            Register-DFToolAliases -Tool $tool -Aliases ([pscustomobject]@{ $Name = [pscustomobject]@{ command = $entry.command; args = $entry.args } })
+        }
+        'Typed' {
+            # Microsoft's own code runs its commands where it is loaded.
+            if ($tool.commandSwitch -and @(Get-DFCoreutilsShadowSet).Count) { return }
+            Add-DFTypedCommand -Tool $tool -Typed ([pscustomobject]@{ $Name = $entry })
+        }
+        'Picker' { Set-DFPickerFunction -Picker ($entry ?? (Get-DFRolePicker @role | Where-Object alias -eq $Name)) }
+    }
+}
+
+function Invoke-DFCommandChoice {
+    <#
+    .SYNOPSIS
+        Applies Commands from the config. A line that can't work leaves the name as it is, and warns once per session.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    $script:DFCommandChosen = @{}
+    if (-not (Get-DFConfig Commands)) { return }
+    $choices = Get-DFCommandChoiceSetting
+    $offers = @(Get-DFCommandOffer)
+    $shadowed = [string[]]@(Get-DFCoreutilsShadowSet)
+    foreach ($name in $choices.Keys | Sort-Object) {
+        $mine = @($offers | Where-Object Name -eq $name)
+        $problem = Get-DFCommandChoiceProblem -Name $name -Owner $choices[$name] -Offer $mine -Choice $choices -Shadowed $shadowed
+        if ($problem) { Write-DFCommandWarning -Text $problem; continue }
+        $script:DFCommandChosen[$name] = $choices[$name]
+        $chosen = $mine | Where-Object Owner -eq $choices[$name] | Select-Object -First 1
+        # Not in Tools, but its own code in the profile already runs it.
+        if (-not $chosen -and $choices[$name] -eq $script:DFShadowTool) { continue }
+        Set-DFCommandOwner -Name $name -Offer $chosen
+    }
+}
+
+function Write-DFCommandWarning {
+    <#
+    .SYNOPSIS
+        Warns about Commands, once per session for the same text.
+    .PARAMETER Text
+        What is wrong.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Text)
+    if ($script:DFCommandWarned -isnot [System.Collections.Generic.HashSet[string]]) { $script:DFCommandWarned = [System.Collections.Generic.HashSet[string]]::new() }
+    if ($script:DFCommandWarned.Add($Text)) { Write-Warning "DotForge: $Text." }
+}
+
+function Get-DFCommandPending {
+    <#
+    .SYNOPSIS
+        The names where Commands and Microsoft's code in your profile disagree, until Install-DFTool has turned them on or off.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    $recorded = (Get-DFMachineRecordState).Tools?[$script:DFShadowTool]?['commands']
+    $chosen = $script:DFCommandChosen
+    if ((-not $chosen -or -not $chosen.Count) -and -not $recorded) { return }
+    # Just done in this shell, which still has the old code: a new one is right.
+    if ($script:DFCommandSwitched -or $script:DFShadowTool -in @(Get-DFConfig SkipSetup)) { return }
+    $shadowed = @(Get-DFCoreutilsShadowSet)
+    if ($shadowed) {
+        foreach ($name in @(if ($chosen) { $chosen.Keys })) {
+            $taken = $name -in $shadowed
+            if ($chosen[$name] -ne $script:DFShadowTool) { if ($taken) { $name } }
+            elseif (-not $taken -and $recorded -and $recorded.Contains($name)) { $name }
+        }
+    }
+    # Deleted from Commands: it goes back to what it was.
+    foreach ($name in @(if ($recorded) { $recorded.Keys })) { if (-not $chosen -or -not @($chosen.Keys | Where-Object { (Get-DFShadowSwitchName -Name $_) -eq $name })) { $name } }
+}
+
+function Write-DFCommandNotice {
+    <#
+    .SYNOPSIS
+        Warns, at the end of a load, that a name in Commands waits for Install-DFTool.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    $names = @(Get-DFCommandPending | Sort-Object -Unique)
+    if ($names) { Write-DFCommandWarning -Text "Commands in your config and $($script:DFShadowTool)' code in your profile disagree about $($names -join ', '). Run Install-DFTool $($script:DFShadowTool) to settle it (needs administrator rights)" }
+}
+
+# ---- Private/DFCommandMeaning.ps1
+#Requires -Version 7.2
+
+# What a command name runs, for whence, which and Get-DFCommandChoice.
+
+function Get-DFCommandMeaning {
+    <#
+    .SYNOPSIS
+        Everything a name could run, in the order the shell looks: the first is what runs when you type it.
+    .PARAMETER Name
+        The command name.
+    .PARAMETER ProgramOnly
+        Only programs on PATH.
+    .OUTPUTS
+        pscustomobject: Name; Type (alias, function, builtin or command); Runs (what it stands for, or the path); Path; Owner; Typed (only in the
+        line you type); Body (a function's text).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [switch]$ProgramOnly)
+    $meaning = { param($Type, $Runs, $Path, $Owner, $Typed = $false, $Body = '') [pscustomobject]@{ Name = $Name; Type = $Type; Runs = $Runs; Path = $Path; Owner = $Owner; Typed = $Typed; Body = $Body } }
+    $escaped = [System.Management.Automation.WildcardPattern]::Escape($Name)
+    if (-not $ProgramOnly) {
+        # Only where the code is really loaded, unlike the set a load reads from the profile file.
+        if ($Name -in @((Get-Variable -Name '__COREUTILS__' -Scope Global -ErrorAction Ignore).Value)) {
+            $path = Get-DFShadowProgram -Name $Name
+            & $meaning command ($path ? $path : $Name) $path $script:DFShadowTool $true
+        }
+        $typed = if ($script:DFTypedCommands -is [hashtable] -and (Test-DFTypedLine)) { Get-DFTypedProgram -Name $Name }
+        if ($typed) { & $meaning command $typed.Path $typed.Path $script:DFTypedCommands[$Name].Tool.name $true }
+        $alias = Get-Alias -Name $escaped -Scope Global -ErrorAction Ignore | Select-Object -First 1
+        if ($alias) {
+            $target = Get-Command -Name $alias.Definition -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+            & $meaning alias $alias.Definition "$($target.Source)" (Get-DFCommandOwner -Name $Name -Definition $alias.Definition)
+        }
+        if (Test-Path -LiteralPath "function:global:$Name") {
+            $function = Get-Item -LiteralPath "function:$Name"
+            $made = if ($function.Definition.Contains('$capturedCmd')) { ${script:DFToolAliasLine}?[$Name] }
+            & $meaning function ($made ?? $Name) '' (Get-DFCommandOwner -Name $Name -Function $function) $false $function.Definition
+        }
+        foreach ($cmdlet in @(Get-Command -Name $escaped -CommandType Cmdlet -All -ErrorAction Ignore)) {
+            & $meaning builtin $cmdlet.Name '' $(if ("$($cmdlet.Source)" -like 'Microsoft.PowerShell.*') { $script:DFNativeOwner } else { "$($cmdlet.Source)" })
+        }
+    }
+    $programs = @(Get-Command -Name $escaped -CommandType Application, ExternalScript -All -ErrorAction Ignore)
+    foreach ($program in $programs) { & $meaning command $program.Source $program.Source '' }
+}
+
+function Get-DFShadowProgram {
+    <#
+    .SYNOPSIS
+        The program that Microsoft's code runs for a name.
+    .DESCRIPTION
+        That code starts a .cmd file outside PATH, which starts this program.
+    .PARAMETER Name
+        The command name.
+    .OUTPUTS
+        System.String: its path, or an empty text.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name)
+    $tool = (Import-DFToolDb -Name $script:DFShadowTool)[$script:DFShadowTool]
+    $program = if ($tool) { Resolve-DFToolExecutable -Tool $tool }
+    $path = if ($program) { Join-Path (Split-Path $program) "$(Get-DFShadowSwitchName -Name $Name).exe" }
+    if ($path -and [IO.File]::Exists($path)) { $path } else { '' }
+}
+
+function Test-DFTypedLine {
+    <#
+    .SYNOPSIS
+        Whether typed lines pass through DotForge in this shell (Enable-DFTypedLine).
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+    $reader = Get-Command -Name PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore | Select-Object -First 1
+    [bool]($reader -and $reader.Definition.Contains('$dfConvertLine'))
+}
+
+function Get-DFCommandOwner {
+    <#
+    .SYNOPSIS
+        Who made an alias or function: a tool, dotforge, powershell, a module, or you.
+    .PARAMETER Name
+        Its name.
+    .PARAMETER Definition
+        What the alias stands for.
+    .PARAMETER Function
+        The function.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name, [string]$Definition, [AllowNull()][System.Management.Automation.FunctionInfo]$Function)
+    $maker = ${script:DFToolAliasMaker}?[$Name]
+    $start = Get-DFPowerShellCommand -Name $Name
+    if ($start -and $start.Definition.Trim() -eq $(if ($Function) { $Function.Definition.Trim() } else { $Definition })) { return $script:DFNativeOwner }
+    if ($Function) {
+        if ($maker -and $Function.Definition.Contains('$capturedCmd')) { return $maker }
+        if ("$($Function.Source)" -like 'DotForge*') { return $script:DFOwnOwner }
+        if ($Function.Source) { return $Function.Source }
+    } else {
+        if ($maker -and ${script:DFToolAliasLine}?[$Name] -eq $Definition) { return $maker }
+        $picker = ${script:DFPickerMaker}?[$Name]
+        if ($picker -eq $Definition -or (Get-DFOwnAlias)[$Name] -eq $Definition) { return $script:DFOwnOwner }
+        $module = (Get-Alias -Name $Name -Scope Global -ErrorAction Ignore).Source
+        if ($module -like 'DotForge*') { return $script:DFOwnOwner }
+        if ($module) { return $module }
+    }
+    'you'
+}
+
+function Get-DFCommandReason {
+    <#
+    .SYNOPSIS
+        Why a name runs what it does, in a few words.
+    .PARAMETER Meaning
+        Get-DFCommandMeaning's first result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Meaning)
+    $chosen = ${script:DFCommandChosen}?[$Meaning.Name]
+    $hooked = $Meaning.Typed -and $Meaning.Owner -eq $script:DFShadowTool -and $Meaning.Name -in @((Get-Variable -Name '__COREUTILS__' -Scope Global -ErrorAction Ignore).Value)
+    if ($chosen -and ($chosen -eq $Meaning.Owner -or ($chosen -eq $script:DFNativeOwner -and -not $Meaning.Owner))) { return 'Commands' }
+    if ($hooked) { return "its code in your profile$(if ($chosen) { if ($script:DFCommandSwitched) { "; a new shell gives it to $chosen" } else { "; run Install-DFTool $($script:DFShadowTool) to give it to $chosen" } })" }
+    if (-not $Meaning.Owner) { return 'first on PATH' }
+    $words = @{ you = 'you defined it'; $script:DFOwnOwner = "DotForge's own"; $script:DFNativeOwner = "PowerShell's own" }
+    if ($words[$Meaning.Owner]) { return $words[$Meaning.Owner] }
+    if (${script:DFSessionToolDb}?[$Meaning.Owner]) { "DotForge's order" } else { "the module $($Meaning.Owner)" }
+}
+
+function Find-DFCommandName {
+    <#
+    .SYNOPSIS
+        The command names that match patterns, for whence -m.
+    .PARAMETER Pattern
+        Wildcard patterns.
+    .PARAMETER ProgramOnly
+        Only programs on PATH.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string[]]$Pattern, [switch]$ProgramOnly)
+    $types = if ($ProgramOnly) { 'Application, ExternalScript' } else { 'Alias, Function, Cmdlet, Application, ExternalScript' }
+    $names = foreach ($one in $Pattern) {
+        # DotForge's private functions are visible here, and only here.
+        Get-Command -Name $one -CommandType $types -ErrorAction Ignore | Where-Object { $_.CommandType -ne 'Function' -or $_.Source -ne 'DotForge' -or (Test-Path -LiteralPath "function:global:$($_.Name)") } |
+            ForEach-Object { if ($_.CommandType -eq 'Application') { [IO.Path]::GetFileNameWithoutExtension($_.Name) } else { $_.Name } }
+        if (-not $ProgramOnly -and $script:DFTypedCommands -is [hashtable]) { $script:DFTypedCommands.Keys | Where-Object { $_ -like $one } }
+    }
+    $names | Sort-Object -Unique
+}
+
+function Format-DFCommandMeaning {
+    <#
+    .SYNOPSIS
+        One meaning of a name as whence prints it.
+    .PARAMETER Meaning
+        A Get-DFCommandMeaning result.
+    .PARAMETER Flag
+        whence's flags, as letters.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Meaning, [AllowEmptyString()][string]$Flag = '')
+    $name = $Meaning.Name
+    if ($Flag.Contains('w')) { return "${name}: $($Meaning.Type)" }
+    $where = $Meaning.Path
+    if ($Flag.Contains('s') -and $where) {
+        $target = [IO.File]::ResolveLinkTarget($where, $true)
+        if ($target) { $where = "$where -> $($target.FullName)" }
+    }
+    $made = $Meaning.Type -eq 'function' -and $Meaning.Runs -ne $name
+    $body = "function $name {$($Meaning.Body)}"
+    if ($Flag.Contains('v')) {
+        $what = switch ($Meaning.Type) {
+            'alias' { "an alias for $($Meaning.Runs)$(if ($where) { " ($where)" })" }
+            'function' { if ($made) { "a function that runs $($Meaning.Runs)" } else { 'a function' } }
+            'builtin' { 'a PowerShell command' }
+            default { "$where$(if ($Meaning.Typed) { ', in the line you type; scripts get PowerShell''s' })" }
+        }
+        return "$name is $what"
+    }
+    switch ($Meaning.Type) {
+        'command' { return $where ? $where : $Meaning.Runs }
+        'function' { if ($Flag.Contains('f') -or ($Flag.Contains('c') -and -not $made)) { return $body } }
+        'builtin' { if ($Flag.Contains('c')) { return "${name}: PowerShell command" } }
+    }
+    if (-not $Flag.Contains('c')) { return $Meaning.Runs }
+    if ($made) { "${name}: runs $($Meaning.Runs)" } else { "${name}: aliased to $($Meaning.Runs)" }
+}
+
 # ---- Private/DFDirectoryJump.ps1
 #Requires -Version 7.2
 
@@ -6165,7 +6691,7 @@ $script:DFConfigKeys = [ordered]@{
     DesktopConfig      = 'Whether Install-DFTool writes the variables and Path folders desktop apps need to the Windows user environment (default $true)'
     RepairAtStart      = 'Whether a new shell puts back what an update made outside DotForge broke, after the prompt appears (default $true)'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
-    IgnoreConflicts    = 'Command names left out of the shadowing check'
+    Commands           = 'Command name -> the tool that gets it, powershell or dotforge'
     ShimsPath          = 'Folder New-DFShim writes to'
     InstallVia          = 'Tool -> source to install it from (beats everything, including IncludeSources and ExcludeSources)'
     InstallOrder        = 'Preferred source order for Install-DFTool (ordering only)'
@@ -6214,10 +6740,11 @@ $script:DFConfigKeys = [ordered]@{
     DotenvApprovedDirs = 'Folders ps-dotenv may load .env files from'
 }
 
-# Keys that existed before and what replaced them.
+# Keys that existed before and what replaced them: a text, or a script that makes one from the old value.
 $script:DFRemovedConfigKeys = @{
     PackageManagerOrder = 'use InstallOrder (sources, ordering only) and ExcludeSources'
     SkipTools      = 'list the tools you want in Tools, and unwanted members of a +group in ExcludeTools'
+    IgnoreConflicts = { param($Value) "use Commands = @{ $(@($Value | ForEach-Object { "$_ = 'coreutils'" }) -join '; ') }" }
     CompletionMode = "set Defaults['tab-completion'] = 'inshellisense' to use inshellisense"
 }
 
@@ -6243,7 +6770,9 @@ function Set-DFSessionConfig {
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
         if ($script:DFRemovedConfigKeys.ContainsKey($key)) {
-            Write-Warning "DotForge: config key '$key' was removed — $($script:DFRemovedConfigKeys[$key])."
+            $instead = $script:DFRemovedConfigKeys[$key]
+            if ($instead -is [scriptblock]) { $instead = & $instead $Config[$key] }
+            Write-Warning "DotForge: config key '$key' was removed — $instead."
             continue
         }
         $suggestion = Get-DFFieldSuggestion -Name $key -Known $known
@@ -11131,6 +11660,8 @@ function Invoke-DFSessionActivation {
     # A role nothing in the session fills may name a fallback (pager: more).
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
     Add-DFRoleOutcomeStatus -RoleWinners $winners
+    # Last: your choice of who gets a name beats whatever the tools took.
+    Invoke-DFCommandChoice
 
     Update-DFToolCheckStatus -Recorded
 
@@ -11482,6 +12013,7 @@ function Write-DFSessionNotice {
         Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
     }
     Write-DFGitRoleNotice
+    Write-DFCommandNotice
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {
         $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }
@@ -12175,6 +12707,8 @@ function Set-DFPickerFunction {
     Set-Item -Path "function:global:$($picker.function)" -Value $fn
     if ($picker.alias) {
         Set-Alias -Name $picker.alias -Value $picker.function -Scope Global -Force
+        if ($script:DFPickerMaker -isnot [hashtable]) { $script:DFPickerMaker = @{} }
+        $script:DFPickerMaker[$picker.alias] = $picker.function
     }
 }
 
@@ -12866,6 +13400,7 @@ function Register-DFToolAliases {
 
     if ($script:DFToolAliasMaker -isnot [hashtable]) { $script:DFToolAliasMaker = @{} }
 
+    if ($script:DFToolAliasLine -isnot [hashtable]) { $script:DFToolAliasLine = @{} }
     $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object Name)
     $taken = @()
     if ($ifFree) {
@@ -12902,6 +13437,7 @@ function Register-DFToolAliases {
 
         $null = $script:DFToolAliasesMade.Add($aliasName)
         $script:DFToolAliasMaker[$aliasName] = $Tool.name
+        $script:DFToolAliasLine[$aliasName] = (@($aliasCmd) + @($aliasArgs)) -join ' '   # for whence
         if ($aliasArgs.Count -eq 0) {
             Set-Alias -Name $aliasName -Value $aliasCmd -Scope Global -Force
         } else {
@@ -13310,16 +13846,15 @@ function Write-DFConflictNotice {
     param([AllowEmptyCollection()][object[]]$Tools = @())
     $conflicts = @(Get-DFCommandConflict -Tools $Tools -ErrorAction Ignore)
     if (-not $conflicts) { return }
-    $names = ($conflicts.Command | Sort-Object) -join ' '
-    # DisableWith, not Command: 'la' is not a coreutils utility and the manager
-    # rejects it; disabling 'ls' is what removes it.
-    $disable = ($conflicts.DisableWith | Sort-Object -Unique) -join ' '
+    $names = @($conflicts.Command | Sort-Object)
+    $offers = @(Get-DFCommandOffer)
+    $line = { param($Owner) "Commands = @{ $(@($names | ForEach-Object { "$_ = '$(& $Owner $_)'" }) -join '; ') }" }
+    $theirs = & $line { $script:DFShadowTool }
+    $ours = & $line { param($Name) ($offers | Where-Object { $_.Name -eq $Name -and $_.Owner -ne $script:DFShadowTool } | Select-Object -First 1)?.Owner ?? $script:DFOwnOwner }
     Write-Warning @"
-DotForge: coreutils shadows $($conflicts.Count) DotForge command(s) before PowerShell resolves them: $names
-  These will not reach DotForge's version at the prompt, even though Get-Command reports otherwise.
-  Keep DotForge's:  coreutils-manager disable $disable   (run elevated, once)
-  Keep coreutils':  add IgnoreConflicts = @($(($conflicts.Command | Sort-Object | ForEach-Object { "'$_'" }) -join ', ')) to your Start-DFSession -Config
-  Silence entirely: add SkipConflictCheck = `$true to your Start-DFSession -Config
+DotForge: $($script:DFShadowTool)' code in your profile takes $($names -join ', ') before your other tools get them. Say in your config who should have them:
+  your other tools:  $ours   then run Install-DFTool $($script:DFShadowTool)
+  $($script:DFShadowTool):         $theirs
 "@
 }
 
@@ -14661,6 +15196,7 @@ Set-Alias -Name env -Value Get-DFEnv
 Set-Alias -Name reload -Value Invoke-DFProfileReload
 Set-Alias -Name touch -Value New-DFFile
 Set-Alias -Name which -Value Get-DFWhich
+Set-Alias -Name whence -Value Show-DFCommand
 # Where you have no eza, lsd or coreutils. One you defined yourself stays.
 if (-not (Test-Path function:global:la) -and -not (Test-Path alias:la)) { Set-Alias -Name la -Value Get-DFAllItem }
 if (-not (Test-Path function:global:ll) -and -not (Test-Path alias:ll)) { Set-Alias -Name ll -Value Get-ChildItem }
@@ -14821,6 +15357,73 @@ function Find-DFTool {
     }
 }
 
+# ---- Public/Get-DFCommandChoice.ps1
+#Requires -Version 7.2
+
+function Get-DFCommandChoice {
+    <#
+    .SYNOPSIS
+        Shows which tool has a command name such as cat, ls or rm, why, and who else could have it.
+    .DESCRIPTION
+        Several tools want the same names. DotForge gives each to the first you have: a better tool (bat, eza, lsd), then your
+        coreutils, then PowerShell or DotForge. Commands in your config changes that for one name:
+        Commands = @{ cat = 'coreutils'; sort = 'powershell' }.
+
+        Without a name, this lists the names that more than one tool wants, and those in Commands. whence is the quick way to ask
+        about one name.
+    .PARAMETER Name
+        The command names to show. Any command works, also one DotForge has nothing to do with.
+    .PARAMETER All
+        Every name DotForge can give out, not only the disputed ones.
+    .EXAMPLE
+        Get-DFCommandChoice
+
+        Lists the names that more than one tool wants.
+    .EXAMPLE
+        Get-DFCommandChoice cat
+
+        Shows what cat runs, why, and which other tools have a cat.
+    .OUTPUTS
+        DotForge.CommandChoice: Command; Runs (a tool, powershell, dotforge, you or program); Why; Others; Definition (the program, or what an alias
+        stands for).
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/coreutils-conflicts.md
+    #>
+    [CmdletBinding()]
+    [OutputType('DotForge.CommandChoice')]
+    param([Parameter(Position = 0, ValueFromPipeline)][string[]]$Name, [switch]$All)
+    begin { $rows = [System.Collections.Generic.List[object]]::new() }
+    process {
+        $offers = @(Get-DFCommandOffer)
+        $native = { param($Command) [bool]((Get-DFPowerShellCommand -Name $Command) -or (Get-Command -Name $Command -CommandType Cmdlet, Application, ExternalScript -ErrorAction Ignore)) }
+        $names = if ($Name) { $Name } else {
+            @(@($offers | Group-Object Name | Where-Object {
+                $tools = @($_.Group | Where-Object Kind -ne 'Own')
+                $All -or @($_.Group.Owner | Select-Object -Unique).Count -gt 1 -or ($tools -and (Get-DFPowerShellCommand -Name $_.Name))
+            } | ForEach-Object Name) + @((Get-DFCommandChoiceSetting).Keys)) | Sort-Object -Unique
+        }
+        foreach ($command in $names) {
+            $first = Get-DFCommandMeaning -Name $command | Select-Object -First 1
+            $able = @(@($offers | Where-Object Name -eq $command | ForEach-Object Owner) + @(if (& $native $command) { $script:DFNativeOwner }) | Select-Object -Unique)
+            if (-not $first -and -not $able) { continue }
+            $runs = if (-not $first) { 'nothing' } elseif ($first.Owner) { $first.Owner } else { 'program' }
+            $choice = [pscustomobject]@{
+                PSTypeName = 'DotForge.CommandChoice'
+                Command    = $command
+                Runs       = $runs
+                Why        = if ($first) { Get-DFCommandReason -Meaning $first } else { 'Commands' }
+                # A program on PATH is what PowerShell would run.
+                Others     = @($able | Where-Object { $_ -ne $runs -and -not ($runs -eq 'program' -and $_ -eq $script:DFNativeOwner) }) -join ', '
+                Definition = "$(if ($first) { $first.Path ? $first.Path : $first.Runs })"
+            }
+            $display = [System.Management.Automation.PSPropertySet]::new('DefaultDisplayPropertySet', [string[]]@('Command', 'Runs', 'Why', 'Others'))
+            $choice | Add-Member -MemberType MemberSet -Name PSStandardMembers -Value ([System.Management.Automation.PSMemberInfo[]]@($display))
+            $rows.Add($choice)
+        }
+    }
+    end { $rows }   # together, so that the table fits its columns to all of them
+}
+
 # ---- Public/Get-DFCommandConflict.ps1
 #Requires -Version 7.2
 
@@ -14850,7 +15453,7 @@ function Get-DFCommandConflict {
         loaded in this host, this returns nothing.
 
         Resolving a conflict requires elevation and is a policy choice, so DotForge
-        never applies it: keep the coreutils utility, or disable it and let
+        never applies it by itself: keep the coreutils utility, or disable it and let
         DotForge's version through. The Fix property carries the exact command.
 
     .PARAMETER ToolsPath
@@ -14861,7 +15464,7 @@ function Get-DFCommandConflict {
         Tool records to check instead of every known tool. Start-DFSession passes
         the tools it activated.
     .PARAMETER IncludeIgnored
-        Also return conflicts listed in the session config's IgnoreConflicts, which are
+        Also return conflicts settled by Commands in the session config, which are
         suppressed by default.
 
     .EXAMPLE
@@ -14877,7 +15480,7 @@ function Get-DFCommandConflict {
         it, so it maps to 'ls'.
 
     .EXAMPLE
-        Start-DFSession -Config @{ Tools = @('bat'); IgnoreConflicts = @('cat') }
+        Start-DFSession -Config @{ Tools = @('bat'); Commands = @{ cat = 'coreutils' } }
         Get-DFCommandConflict
 
         Reports conflicts while accepting coreutils' cat over DotForge's bat alias.
@@ -14953,12 +15556,14 @@ function Get-DFCommandConflict {
         }
     }
 
-    $ignored = [string[]]@(Get-DFConfig IgnoreConflicts)
+    # A name in Commands is settled: by coreutils itself, or by the step Install-DFTool plans.
+    # la comes with coreutils' ls.
+    $choices = Get-DFCommandChoiceSetting
 
     foreach ($name in ($owned | Sort-Object -Unique)) {
         if ($shadowed -notcontains $name) { continue }
 
-        $isIgnored = $ignored -contains $name
+        $isIgnored = $choices.ContainsKey($name) -or $choices[(Get-DFShadowSwitchName -Name $name)] -eq $script:DFShadowTool
         if ($isIgnored -and -not $IncludeIgnored) { continue }
 
         # The alias/function still resolves — the hook intercepts above resolution —
@@ -14970,7 +15575,7 @@ function Get-DFCommandConflict {
         # coreutils-manager has no 'la' utility and rejects it: there is no la.cmd, and
         # the installer synthesizes 'la' into the hook only while 'ls' is enabled. So
         # 'ls' is what you disable, and doing so removes 'la' with it.
-        $disableWith = if ($name -eq 'la') { 'ls' } else { $name }
+        $disableWith = Get-DFShadowSwitchName -Name $name
 
         [PSCustomObject]@{
             Command        = $name
@@ -16127,6 +16732,109 @@ function Set-DFToolTheme {
     $resolved
 }
 
+# ---- Public/Show-DFCommand.ps1
+#Requires -Version 7.2
+
+function Show-DFCommand {
+    <#
+    .SYNOPSIS
+        Says what runs when you type a command name, with the flags of zsh's whence.
+    .DESCRIPTION
+        Looks where the shell looks: names that a coreutils takes in the line you type, aliases, functions, PowerShell's commands,
+        and programs on PATH. Without a flag it prints the program's path, or what the alias stands for. Without a name it lists the
+        names that more than one tool wants, and who has them (Get-DFCommandChoice).
+
+        Flags can be combined, as in zsh: whence -ca cat.
+
+          -v  a sentence for each name, with the reason, and who else has the name
+          -c  which's form: cat: aliased to bat. Prints the text of a function
+          -a  everything that has the name, in order, not only the first
+          -p  only programs on PATH
+          -w  one word for each: alias, function, builtin (a PowerShell command), command (a program) or none
+          -f  the text of a function, instead of its name
+          -m  the names are patterns: whence -m 'mux*'
+          -s  where a link leads: path -> target
+
+        A name that doesn't exist prints nothing, except with -v, -c and -w. The words "not found" go to the screen only, never into a
+        variable or pipeline.
+    .EXAMPLE
+        whence cat
+
+        Prints bat when cat runs bat.
+    .EXAMPLE
+        whence -v cat
+
+        Prints a sentence: what cat is, why, and which other tools have a cat.
+    .EXAMPLE
+        whence -ca cat
+
+        Lists every cat, in the order the shell looks.
+    .OUTPUTS
+        System.String. Without a name, DotForge.CommandChoice.
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/coreutils-conflicts.md
+    #>
+    # No param block: PowerShell would refuse zsh's combined flags (-ca).
+    $flags = [System.Collections.Generic.HashSet[char]]::new()
+    $names = [System.Collections.Generic.List[string]]::new()
+    foreach ($word in @($args) + @($input)) {
+        if ("$word" -cnotmatch '^-(\w+):?$') { foreach ($name in $word) { $names.Add("$name") }; continue }
+        $letters = $Matches[1]
+        if ($letters -eq 'All') { $letters = 'a' }   # which's old switch
+        foreach ($letter in $letters.ToCharArray()) {
+            if ('vcapwfms'.IndexOf($letter) -lt 0) { Write-Error "whence doesn't know -$letter. It knows -v, -c, -a, -p, -w, -f, -m and -s."; return }
+            $null = $flags.Add($letter)
+        }
+    }
+    if (-not $names.Count) { Get-DFCommandChoice; return }
+    if ($flags.Contains('m')) { $names = @(Find-DFCommandName -Pattern $names -ProgramOnly:$flags.Contains('p')) }
+    foreach ($name in $names) {
+        $found = @(Get-DFCommandMeaning -Name $name -ProgramOnly:$flags.Contains('p'))
+        if (-not $found) {
+            if ($flags.Contains('w')) { "${name}: none" }
+            elseif ($flags.Contains('v') -or $flags.Contains('c')) { Write-Host "$name not found" }
+            continue
+        }
+        if (-not $flags.Contains('a')) { $found = @($found[0]) }
+        foreach ($meaning in $found) { Format-DFCommandMeaning -Meaning $meaning -Flag ([string]::new(@($flags))) }
+        if ($flags.Contains('v') -and -not $flags.Contains('a') -and -not $flags.Contains('w')) {
+            "  why: $(Get-DFCommandReason -Meaning $found[0])"
+            $others = (Get-DFCommandChoice -Name $name).Others
+            if ($others) { "  also: $others" }
+        }
+    }
+}
+
+function Get-DFWhich {
+    <#
+    .SYNOPSIS
+        Says what runs when you type a command name: a program's path, or what the alias stands for.
+    .DESCRIPTION
+        The same as whence -c, as in zsh, and takes the same flags (see Show-DFCommand). For a program it prints only the path, so
+        & (which git) works. For an alias or a function it says what that runs. which -p looks only for programs on PATH, and which -a
+        lists everything that has the name.
+    .EXAMPLE
+        which git
+
+        Prints the path of git.
+    .EXAMPLE
+        which cat
+
+        Prints cat: aliased to bat when cat runs bat.
+    .EXAMPLE
+        which -a python
+
+        Lists every python, in the order the shell looks.
+    .OUTPUTS
+        System.String.
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+    #>
+    $names = @($input)
+    if (-not $args.Count -and -not $names) { Write-Error 'which needs a command name.'; return }
+    Show-DFCommand -c @args @names
+}
+
 # ---- Public/Start-DFSession.ps1
 #Requires -Version 7.2
 
@@ -16174,7 +16882,7 @@ function Start-DFSession {
             Theme              Shared theme name.
             SkipSetup          Tools whose one-time setup never runs.
             SkipConflictCheck  $true skips the coreutils shadowing check.
-            IgnoreConflicts    Command names left out of that check.
+            Commands           Command name -> the tool that gets it, 'powershell' or 'dotforge'.
     .PARAMETER Config
         The session configuration hashtable. Optional: without it, the config
         file is read. When given, the config file is not read at all.

@@ -67,7 +67,7 @@ each one is self-contained; the same keys go in your file.
 | `ShimsPath` | string | `$HOME\.local\bin` | Folder `New-DFShim` writes shims to. |
 | `DotenvSafeMode` | bool | `$true` | ps-dotenv loads only `.env` files in approved folders. `$false` loads every one. |
 | `DotenvApprovedDirs` | string[] | none | Folders whose `.env` files (recursively) ps-dotenv may load. `~` works. |
-| `IgnoreConflicts` | string[] | none | Commands left out of the coreutils warning. See [Coreutils conflicts](coreutils-conflicts.md). |
+| `Commands` | hashtable | `@{}` | Who gets a command name: `@{ cat = 'coreutils'; sort = 'powershell' }`. See [Choose who gets a name](coreutils-conflicts.md#choose-who-gets-a-name). |
 | `RepairAtStart` | bool | `$true` | `$false` stops new shells from repairing what an update made by another app broke. |
 | `SkipConflictCheck` | bool | `$false` | `$true` turns the coreutils check off. |
 | `ShowBanner` | bool | `$false` | Show the startup banner. See [Startup banner](#startup-banner). |

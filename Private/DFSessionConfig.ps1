@@ -19,7 +19,7 @@ $script:DFConfigKeys = [ordered]@{
     DesktopConfig      = 'Whether Install-DFTool writes the variables and Path folders desktop apps need to the Windows user environment (default $true)'
     RepairAtStart      = 'Whether a new shell puts back what an update made outside DotForge broke, after the prompt appears (default $true)'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
-    IgnoreConflicts    = 'Command names left out of the shadowing check'
+    Commands           = 'Command name -> the tool that gets it, powershell or dotforge'
     ShimsPath          = 'Folder New-DFShim writes to'
     InstallVia          = 'Tool -> source to install it from (beats everything, including IncludeSources and ExcludeSources)'
     InstallOrder        = 'Preferred source order for Install-DFTool (ordering only)'
@@ -68,10 +68,11 @@ $script:DFConfigKeys = [ordered]@{
     DotenvApprovedDirs = 'Folders ps-dotenv may load .env files from'
 }
 
-# Keys that existed before and what replaced them.
+# Keys that existed before and what replaced them: a text, or a script that makes one from the old value.
 $script:DFRemovedConfigKeys = @{
     PackageManagerOrder = 'use InstallOrder (sources, ordering only) and ExcludeSources'
     SkipTools      = 'list the tools you want in Tools, and unwanted members of a +group in ExcludeTools'
+    IgnoreConflicts = { param($Value) "use Commands = @{ $(@($Value | ForEach-Object { "$_ = 'coreutils'" }) -join '; ') }" }
     CompletionMode = "set Defaults['tab-completion'] = 'inshellisense' to use inshellisense"
 }
 
@@ -97,7 +98,9 @@ function Set-DFSessionConfig {
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
         if ($script:DFRemovedConfigKeys.ContainsKey($key)) {
-            Write-Warning "DotForge: config key '$key' was removed — $($script:DFRemovedConfigKeys[$key])."
+            $instead = $script:DFRemovedConfigKeys[$key]
+            if ($instead -is [scriptblock]) { $instead = & $instead $Config[$key] }
+            Write-Warning "DotForge: config key '$key' was removed — $instead."
             continue
         }
         $suggestion = Get-DFFieldSuggestion -Name $key -Known $known
