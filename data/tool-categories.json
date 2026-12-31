@@ -41,7 +41,8 @@
       "dotfiles-management",
       "language-runtime",
       "window-management",
-      "coding-agent"
+      "coding-agent",
+      "media"
     ],
     "worksWith": [
       "text",
@@ -68,7 +69,8 @@
       "binaries",
       "network-ports",
       "uuid",
-      "terminal-sessions"
+      "terminal-sessions",
+      "video"
     ]
   },
   "tools": {
@@ -286,6 +288,24 @@
       "interface": "cli",
       "relatedTo": [
         "rustup"
+      ],
+      "popularity": 2
+    },
+    "chafa": {
+      "function": [
+        "file-viewing",
+        "media"
+      ],
+      "worksWith": [
+        "images"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "hpjansson.Chafa",
+        "scoop": "chafa"
+      },
+      "relatedTo": [
+        "imagemagick"
       ],
       "popularity": 2
     },
@@ -555,6 +575,25 @@
       ],
       "popularity": 1
     },
+    "exiftool": {
+      "function": [
+        "media"
+      ],
+      "worksWith": [
+        "images",
+        "video"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "OliverBetz.ExifTool",
+        "scoop": "exiftool",
+        "choco": "exiftool"
+      },
+      "relatedTo": [
+        "imagemagick"
+      ],
+      "popularity": 2
+    },
     "eza": {
       "function": [
         "file-management"
@@ -619,6 +658,40 @@
         "fzf"
       ],
       "popularity": 3
+    },
+    "ffmpeg": {
+      "function": [
+        "media"
+      ],
+      "worksWith": [
+        "video"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "Gyan.FFmpeg",
+        "scoop": "ffmpeg",
+        "choco": "ffmpeg"
+      },
+      "relatedTo": [
+        "imagemagick"
+      ],
+      "popularity": 3
+    },
+    "file": {
+      "function": [
+        "file-management"
+      ],
+      "worksWith": [
+        "filesystem",
+        "binaries"
+      ],
+      "interface": "cli",
+      "ids": {
+        "scoop": "file",
+        "choco": "file"
+      },
+      "relatedTo": [],
+      "popularity": 2
     },
     "findutils": {
       "function": [
@@ -957,6 +1030,24 @@
       ],
       "interface": "cli",
       "popularity": 2
+    },
+    "imagemagick": {
+      "function": [
+        "media"
+      ],
+      "worksWith": [
+        "images"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "ImageMagick.ImageMagick",
+        "scoop": "imagemagick",
+        "choco": "imagemagick.app"
+      },
+      "relatedTo": [
+        "ffmpeg"
+      ],
+      "popularity": 3
     },
     "inshellisense": {
       "function": [
@@ -1451,6 +1542,23 @@
         "npm",
         "bun"
       ],
+      "popularity": 2
+    },
+    "poppler": {
+      "function": [
+        "media",
+        "text-processing"
+      ],
+      "worksWith": [
+        "pdf"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "oschwartz10612.Poppler",
+        "scoop": "poppler",
+        "choco": "poppler"
+      },
+      "relatedTo": [],
       "popularity": 2
     },
     "posh-git": {

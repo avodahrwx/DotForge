@@ -54,6 +54,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Text and data | sd, sed, yq, jq, hexyl, glow, mdcat, mdv |
 | Comparing | difftastic, diffutils, delta (delta becomes git's pager; see below) |
 | Measuring | hyperfine |
+| Pictures, video and PDF | chafa, ffmpeg, imagemagick, poppler, exiftool, file (see below) |
 | Help pages | tealdeer, tlrc (one is active; see below) |
 | System | fastfetch, gsudo, smartmontools |
 | Processes | procs, btop, bottom, glances, ntop, pstop (the `process-viewer` category) |
@@ -189,6 +190,23 @@ diffutils gives you the Unix `diff`, `cmp`, `diff3` and `sdiff`. `diff` replaces
 - sd, hexyl, hyperfine and difftastic need Microsoft's C++ runtime. winget brings it along for all of them but hexyl; scoop doesn't. If it's missing, `Install-DFTool` and `Get-DFToolStatus` say how to get it.
 - Chocolatey's `sd` is another program, so DotForge doesn't use it.
 - winget's diffutils has one command, `diffutils`, instead of `diff` and `cmp`, so DotForge doesn't use it.
+
+### Pictures, video and PDF
+
+File managers and previews use these programs, and each is useful by itself:
+
+| Tool | Command | What for |
+| --- | --- | --- |
+| file | `file` | Says what kind of file something is |
+| chafa | `chafa` | Shows a picture in the terminal |
+| ffmpeg | `ffmpeg`, `ffprobe`, `ffplay` | Video and sound |
+| imagemagick | `magick` | Converts and edits pictures |
+| poppler | `pdftotext`, `pdftoppm`, `pdfinfo` | Text and pages from PDF files |
+| exiftool | `exiftool` | Details stored in photos and other files |
+
+- ImageMagick looks for its settings in `$XDG_CONFIG_HOME\ImageMagick` and then ignores `%LOCALAPPDATA%\ImageMagick`. If you have settings there, `Install-DFTool` links to them.
+- winget only has a `file` from 2009, so DotForge takes it from scoop or Chocolatey.
+- Chocolatey's exiftool leaves a broken `exiftool` command behind when you remove it, so DotForge uses it only when you name it (`-Via choco`).
 
 ### Per-folder environments: mise, ps-dotenv, direnv
 

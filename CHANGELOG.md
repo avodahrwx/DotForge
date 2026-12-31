@@ -12,6 +12,7 @@ All notable changes to DotForge are documented here.
 - `la` and `ll` work without any of these tools.
 - **Small everyday tools:** `sd`, `sed`, `yq`, `hexyl`, `hyperfine`, `difftastic` and `diffutils`. difftastic can show git's diffs
   when you choose it with `Defaults = @{ diff = 'difftastic' }`.
+- **Programs that file previews use:** `file`, `chafa`, `ffmpeg`, `imagemagick`, `poppler` and `exiftool`.
 - `Update-DFTool` and `Remove-DFTool` work for the packages that winget can't find by their own id, such as yq and ffmpeg.
 - **git and PowerShell** (`git`, `powershell`) can be installed and updated. lazygit, posh-git and gitsign now ask for git, which they
   can't work without, and `+git` includes it. `Install-DFTool <tool>` also plans the missing tools that one needs. DotForge never updates or removes the PowerShell it runs in: it shows the command to run in `cmd`.

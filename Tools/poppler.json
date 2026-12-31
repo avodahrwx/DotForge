@@ -1,0 +1,23 @@
+{
+  "name": "poppler",
+  "description": "Read PDF files: text, pictures and pages (pdftotext, pdftoppm, pdfinfo and more)",
+  "tags": [
+    "pdf",
+    "text",
+    "images",
+    "preview"
+  ],
+  "executable": "pdftoppm.exe",
+  "packages": {
+    "winget": "oschwartz10612.Poppler",
+    "scoop": "poppler",
+    "choco": "poppler"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "The poppler programs have no config file (verified 26.09)."
+  },
+  "aliases": {},
+  "picker": null
+}

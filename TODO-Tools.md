@@ -29,9 +29,9 @@ The table of results goes in the tool's plan, as in [gnupg's](docs/superpowers/p
 
 ### Now: core tools
 
-What every command line needs (asked for 2026-12-30), before the batches below. Plan: [core tools](docs/superpowers/plans/2026-12-30-core-tools.md):
-the programs that file previews use. Done: 7zip, ouch, git, PowerShell, coreutils (Microsoft's and uutils'), findutils,
-sd, sed, yq, hexyl, hyperfine, difftastic, diffutils.
+What every command line needs (asked for 2026-12-30), before the batches below. Plan: [core tools](docs/superpowers/plans/2026-12-30-core-tools.md).
+Built, not yet tried on the user's PC: 7zip, ouch, git, PowerShell, coreutils (Microsoft's and uutils'), findutils,
+sd, sed, yq, hexyl, hyperfine, difftastic, diffutils, file, chafa, ffmpeg, imagemagick, poppler, exiftool.
 
 ### 1. gnupg (full)
 

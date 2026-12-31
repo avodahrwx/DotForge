@@ -1,0 +1,28 @@
+{
+  "name": "exiftool",
+  "description": "Read and change the details stored in photos and other files",
+  "tags": [
+    "metadata",
+    "images",
+    "files",
+    "preview"
+  ],
+  "executable": "exiftool.exe",
+  "packages": {
+    "winget": "OliverBetz.ExifTool",
+    "scoop": "exiftool",
+    "choco": "exiftool"
+  },
+  "install": {
+    "avoid": {
+      "choco": "removing Chocolatey's package leaves an exiftool command behind that no longer works."
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "ExifTool reads .ExifTool_config in your home folder, or in the folder EXIFTOOL_HOME names (verified 13.72). Few people have one, so DotForge leaves it there."
+  },
+  "aliases": {},
+  "picker": null
+}

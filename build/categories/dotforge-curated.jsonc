@@ -30,6 +30,36 @@
     "ids": { "scoop": "diffutils", "choco": "diffutils" },
     "relatedTo": ["difftastic", "delta"], "popularity": 2
   },
+  "file": {
+    "function": ["file-management"], "worksWith": ["filesystem", "binaries"], "interface": "cli",
+    "ids": { "scoop": "file", "choco": "file" },
+    "relatedTo": [], "popularity": 2
+  },
+  "chafa": {
+    "function": ["file-viewing", "media"], "worksWith": ["images"], "interface": "cli",
+    "ids": { "winget": "hpjansson.Chafa", "scoop": "chafa" },
+    "relatedTo": ["imagemagick"], "popularity": 2
+  },
+  "ffmpeg": {
+    "function": ["media"], "worksWith": ["video"], "interface": "cli",
+    "ids": { "winget": "Gyan.FFmpeg", "scoop": "ffmpeg", "choco": "ffmpeg" },
+    "relatedTo": ["imagemagick"], "popularity": 3
+  },
+  "imagemagick": {
+    "function": ["media"], "worksWith": ["images"], "interface": "cli",
+    "ids": { "winget": "ImageMagick.ImageMagick", "scoop": "imagemagick", "choco": "imagemagick.app" },
+    "relatedTo": ["ffmpeg"], "popularity": 3
+  },
+  "poppler": {
+    "function": ["media", "text-processing"], "worksWith": ["pdf"], "interface": "cli",
+    "ids": { "winget": "oschwartz10612.Poppler", "scoop": "poppler", "choco": "poppler" },
+    "relatedTo": [], "popularity": 2
+  },
+  "exiftool": {
+    "function": ["media"], "worksWith": ["images", "video"], "interface": "cli",
+    "ids": { "winget": "OliverBetz.ExifTool", "scoop": "exiftool", "choco": "exiftool" },
+    "relatedTo": ["imagemagick"], "popularity": 2
+  },
   "PSFzf": {
     "function": ["fuzzy-finder"], "worksWith": ["text"], "interface": "cli",
     "ids": { "psgallery": "PSFzf", "scoop": "psfzf" },

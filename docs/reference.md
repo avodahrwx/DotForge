@@ -109,7 +109,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [difftastic](#difftastic-tool) · [diffutils](#diffutils-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [hexyl](#hexyl-tool) · [hyperfine](#hyperfine-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [sd](#sd-tool) · [sed](#sed-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [yq](#yq-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chafa](#chafa-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [difftastic](#difftastic-tool) · [diffutils](#diffutils-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [exiftool](#exiftool-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [ffmpeg](#ffmpeg-tool) · [file](#file-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [hexyl](#hexyl-tool) · [hyperfine](#hyperfine-tool) · [imagemagick](#imagemagick-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [poppler](#poppler-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [sd](#sd-tool) · [sed](#sed-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [yq](#yq-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
@@ -3210,6 +3210,17 @@ Rust package manager (installs crates from crates.io)
 | Requires | `rustup` |
 | Roles | [`rust-package-manager`](#rust-package-manager-role) |
 
+### chafa tool
+
+Show pictures in the terminal
+
+| | |
+| --- | --- |
+| Detected by | `chafa.exe` |
+| Tags | `images`, `preview`, `terminal` |
+| Install ids | winget: `hpjansson.Chafa`<br>scoop: `chafa` |
+| XDG method | `default` |
+
 ### chezmoi tool
 
 Manage your dotfiles across multiple diverse machines
@@ -3387,6 +3398,17 @@ Shows which folders use the most disk space, as a tree
 | XDG method | `default` |
 | Roles | [`disk-usage`](#disk-usage-role) |
 
+### exiftool tool
+
+Read and change the details stored in photos and other files
+
+| | |
+| --- | --- |
+| Detected by | `exiftool.exe` |
+| Tags | `metadata`, `images`, `files`, `preview` |
+| Install ids | winget: `OliverBetz.ExifTool`<br>scoop: `exiftool`<br>choco: `exiftool` |
+| XDG method | `default` |
+
 ### eza tool
 
 Modern ls replacement with icons, Git integration, and color
@@ -3430,6 +3452,28 @@ Fast and user-friendly alternative to find
 | XDG method | `default` |
 | Picker | `ffd` (Select-FdResult): lists `fd --color=always`; Enter outputs the selection |
 | Roles | [`file-search`](#file-search-role) |
+
+### ffmpeg tool
+
+Convert, cut and inspect video and sound
+
+| | |
+| --- | --- |
+| Detected by | `ffmpeg.exe` |
+| Tags | `video`, `audio`, `convert`, `preview` |
+| Install ids | winget: `Gyan.FFmpeg`<br>scoop: `ffmpeg`<br>choco: `ffmpeg` |
+| XDG method | `default` |
+
+### file tool
+
+Say what kind of file something is, from its contents
+
+| | |
+| --- | --- |
+| Detected by | `file.exe` |
+| Tags | `files`, `mime`, `detection`, `preview` |
+| Install ids | scoop: `file`<br>choco: `file` |
+| XDG method | `default` |
 
 ### findutils tool
 
@@ -3658,6 +3702,17 @@ Measure how long commands take, and compare them
 | Install ids | winget: `sharkdp.hyperfine`<br>scoop: `hyperfine`<br>choco: `hyperfine`<br>crates: `hyperfine` |
 | XDG method | `default` |
 | Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+
+### imagemagick tool
+
+Convert and edit pictures (the command is magick)
+
+| | |
+| --- | --- |
+| Detected by | `magick.exe` |
+| Tags | `images`, `convert`, `preview` |
+| Install ids | winget: `ImageMagick.ImageMagick`<br>scoop: `imagemagick`<br>choco: `imagemagick.app` |
+| XDG method | `default` |
 
 ### inshellisense tool
 
@@ -3999,6 +4054,17 @@ Fast, disk-efficient JavaScript package manager
 | Requires | `role:js-runtime` |
 | Roles | [`js-package-manager`](#js-package-manager-role) |
 | Companion | `Tools/pnpm.ps1` |
+
+### poppler tool
+
+Read PDF files: text, pictures and pages (pdftotext, pdftoppm, pdfinfo and more)
+
+| | |
+| --- | --- |
+| Detected by | `pdftoppm.exe` |
+| Tags | `pdf`, `text`, `images`, `preview` |
+| Install ids | winget: `oschwartz10612.Poppler`<br>scoop: `poppler`<br>choco: `poppler` |
+| XDG method | `default` |
 
 ### posh-git tool
 

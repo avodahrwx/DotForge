@@ -1,0 +1,78 @@
+# Carapace spec for chafa (pictures in the terminal).
+#
+# carapace has no completer for it, and its Windows packages install none.
+# DotForge deploys this to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from `chafa --help` (chafa 1.18.3), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: chafa
+description: Show pictures in the terminal
+flags:
+  --files=: Read the list of files from this file, or - for stdin
+  --files0=: The same, with NUL between the names
+  -h, --help: Show help
+  --probe=: Ask the terminal what it can do
+  --version: Show version
+  -v, --verbose: Say more
+  -f, --format=: Output format
+  -O, --optimize=: Compress the output (0-9)
+  --relative=: Relative cursor positioning
+  --passthrough=: Pass graphics through tmux or screen
+  --polite=: Leave the terminal's settings alone
+  --align=: Alignment, such as top,left
+  --clear: Clear the screen before each file
+  --exact-size=: Try to match the picture's size
+  --fit-width: Fit to the width, even if it gets higher than the view
+  --font-ratio=: Width to height of the font
+  --grid=: Columns and rows of pictures per screen
+  -g: The same as --grid auto
+  --label=: File names below the pictures
+  -l: The same as --label on
+  --link=: Make the labels links
+  --margin-bottom=: Rows to keep free
+  --margin-right=: Columns to keep free
+  --scale=: Scale the picture
+  -s, --size=: Largest size in columns and rows
+  --stretch: Fill the size, ignoring the proportions
+  --view-size=: Size of the view in columns and rows
+  --animate=: Play animations
+  -d, --duration=: Seconds to show each file
+  --speed=: Animation speed
+  --watch: Show the file again when it changes
+  --bg=: Background colour of the terminal
+  -c, --colors=: Number of colours
+  --color-extractor=: How to choose a colour for an area
+  --color-space=: Colour space
+  --dither=: Dither mode
+  --dither-grain=: Dither grain size
+  --dither-intensity=: Dither strength
+  --fg=: Foreground colour of the terminal
+  --invert: Swap foreground and background
+  -p, --preprocess=: Improve the picture first
+  -t, --threshold=: From where on something is transparent (0-1)
+  --threads=: Threads to use
+  -w, --work=: How hard to work (1-9)
+  --fg-only: Leave the background colour alone
+  --fill=: Symbols for filling
+  --glyph-file=: Load glyphs from this file
+  --symbols=: Symbols to use
+completion:
+  flag:
+    files: ["$files"]
+    files0: ["$files"]
+    glyph-file: ["$files"]
+    probe: [auto, "on", "off"]
+    format: [iterm, kitty, sixels, symbols]
+    relative: ["on", "off"]
+    passthrough: [auto, none, screen, tmux]
+    polite: ["on", "off"]
+    exact-size: [auto, "on", "off"]
+    label: ["on", "off"]
+    link: [auto, "on", "off"]
+    animate: ["on", "off"]
+    colors: [none, "2", "8", 16/8, "16", "240", "256", full]
+    color-extractor: [average, median]
+    color-space: [rgb, din99d]
+    dither: [none, ordered, diffusion, noise]
+    preprocess: ["on", "off"]
+  positionalany: ["$files"]

@@ -71,6 +71,13 @@
       },
       "linkedVia": "curated"
     },
+    "chafa": {
+      "packages": {
+        "winget": "hpjansson.Chafa",
+        "scoop": "chafa"
+      },
+      "linkedVia": "curated"
+    },
     "chezmoi": {
       "packages": {
         "scoop": "chezmoi",
@@ -154,6 +161,14 @@
       "linkedVia": "repo",
       "repo": "https://github.com/bootandy/dust"
     },
+    "exiftool": {
+      "packages": {
+        "winget": "OliverBetz.ExifTool",
+        "scoop": "exiftool",
+        "choco": "exiftool"
+      },
+      "linkedVia": "curated"
+    },
     "eza": {
       "packages": {
         "scoop": "eza",
@@ -179,6 +194,21 @@
       },
       "linkedVia": "repo",
       "repo": "https://github.com/sharkdp/fd"
+    },
+    "ffmpeg": {
+      "packages": {
+        "winget": "Gyan.FFmpeg",
+        "scoop": "ffmpeg",
+        "choco": "ffmpeg"
+      },
+      "linkedVia": "curated"
+    },
+    "file": {
+      "packages": {
+        "scoop": "file",
+        "choco": "file"
+      },
+      "linkedVia": "curated"
     },
     "findutils": {
       "packages": {
@@ -309,6 +339,14 @@
         "scoop": "hyperfine",
         "choco": "hyperfine",
         "crates": "hyperfine"
+      },
+      "linkedVia": "curated"
+    },
+    "imagemagick": {
+      "packages": {
+        "winget": "ImageMagick.ImageMagick",
+        "scoop": "imagemagick",
+        "choco": "imagemagick.app"
       },
       "linkedVia": "curated"
     },
@@ -471,6 +509,14 @@
         "scoop": "pnpm",
         "winget": "pnpm.pnpm",
         "npm": "pnpm"
+      },
+      "linkedVia": "curated"
+    },
+    "poppler": {
+      "packages": {
+        "winget": "oschwartz10612.Poppler",
+        "scoop": "poppler",
+        "choco": "poppler"
       },
       "linkedVia": "curated"
     },

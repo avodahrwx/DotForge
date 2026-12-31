@@ -20,6 +20,14 @@ On 2026-12-30, in the virtual machine with a fresh Windows 11.
 | Coreutils | winget `Microsoft.Coreutils` | 78 commands, with `find`, `xargs` and `grep`. **Adds code to your PowerShell profile.** Removing it takes that code out again |
 | Coreutils | winget `uutils.coreutils`, scoop `uutils-coreutils` | The same commands without `find`, `xargs` and `grep`. Doesn't touch your profile |
 | findutils | scoop `uutils-findutils` | `xargs` works. Its `find` is hidden by Windows' own, which does something else |
+| sd, sed, yq, hexyl, hyperfine, difftastic, diffutils | every source in their records | Work, and are removed completely (2026-12-31). sd, hexyl, hyperfine and difftastic need Microsoft's C++ runtime, which scoop doesn't bring |
+| sd | Chocolatey | Another program with the same name. Left out |
+| diffutils | winget `uutils.diffutils` | One command, `diffutils`, instead of `diff` and `cmp`. Left out |
+| yq, ffmpeg | winget | winget can't find them by their own id, so it couldn't update or remove them. DotForge now has a second way for that |
+| file, chafa, ffmpeg, imagemagick, poppler, exiftool | every source in their records | Work, and are removed completely (2026-12-31) |
+| imagemagick | scoop | Works only in shells you open after the install. The install plan says so |
+| file | winget `GnuWin32.File` | From 2009, and not on `PATH`. Left out |
+| exiftool | Chocolatey | Removing it leaves a broken command behind. Used only when you name it |
 
 **What Microsoft's code in the profile does:** when you type a command such as `ls`, `cat`, `rm` or `sort`, it runs the Unix one, whatever alias or
 function has that name. So bat, eza and PowerShell's own `rm` and `sort` lose. It works only on what you type, never inside scripts. Its own
@@ -35,6 +43,8 @@ function has that name. So bat, eza and PowerShell's own `rm` and `sort` lose. I
 | [C4](#c4-7-zip-from-winget) | 7-Zip from winget | Proposed | DotForge puts its folder on `PATH` |
 | [C5](#c5-git-and-powershell) | git and PowerShell | Proposed | Install and update only |
 | [C6](#c6-the-core-group) | The `+core` group | Proposed | Leave it as it is for now |
+| [C7](#c7-difftastic-and-git) | difftastic and git | Proposed | Only when you name it in `Defaults` |
+| [C8](#c8-packages-winget-cant-find) | Packages winget can't find | Proposed | A second command in winget's record |
 
 ### C1. Who gets a name
 
@@ -145,6 +155,25 @@ tool that can't work without another.
 
 Groups can be decided later, all together.
 
+### C7. difftastic and git
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Only when `Defaults` names it** (proposed) | `git diff` stays usable for patches until you decide otherwise | One more line in your config |
+| B. Whenever you have difftastic and not delta | No config needed | `git diff > my.patch` silently stops giving a patch, also in scripts |
+
+The reasoning is mine: difftastic's output is for reading only.
+
+### C8. Packages winget can't find
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. A second command in winget's record** (proposed) | Updating and removing work. Any manager can use it | It depends on how winget names its own entries, which Microsoft doesn't document |
+| B. Say that it failed | Nothing to maintain | yq and ffmpeg could never be updated or removed, and a failed setup couldn't be backed out |
+| C. Offer them from scoop only | Avoids the fault | Many people only have winget, and other packages may have the same fault |
+
+Seen with winget 1.11.510 and 1.30.320.
+
 ## Chunks
 
 Each is built, tested and pushed before the next. All real installs happen in the virtual machine. **Nothing touches this PC's SSH, network,
@@ -176,7 +205,7 @@ firewall or programs, and nothing needs a restart, until you're back.**
 
 ### Chunk 5: programs that file previews use
 
-- [ ] `file`, `chafa`, `ffmpeg`, `imagemagick`, `poppler`, `exiftool`. They prepare for yazi, the next big one
+- [x] `file`, `chafa`, `ffmpeg`, `imagemagick`, `poppler`, `exiftool`. They prepare for yazi, the next big one
 
 ### When you're back
 

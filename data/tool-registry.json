@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "5616f125517c7769",
+  "setupVersion": "7291f8a6e092a23e",
   "tools": {
     "7zip": {
       "sha256": "918ae87542ab2c1803903cb68e31a3f810267a2d3033465efc05f8c9a5c5f32f",
@@ -997,6 +997,60 @@
             "feeds": null
           }
         ],
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "chafa": {
+      "sha256": "22534c00a80e059d973a8468409c763ffb109af90f49c567fad742a8f8a91a4d",
+      "record": {
+        "name": "chafa",
+        "executable": "chafa.exe",
+        "type": "exe",
+        "description": "Show pictures in the terminal",
+        "tags": [
+          "images",
+          "preview",
+          "terminal"
+        ],
+        "packages": {
+          "winget": "hpjansson.Chafa",
+          "scoop": "chafa"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "chafa keeps no files and reads no config (verified 1.18.3).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
         "install": {
           "prefer": [],
           "avoid": {}
@@ -2232,6 +2286,64 @@
         "source": null
       }
     },
+    "exiftool": {
+      "sha256": "47a9715bd90e5372f45b20c5ce6f8a726d15addd97623edaf0d0a59bde17a2a2",
+      "record": {
+        "name": "exiftool",
+        "executable": "exiftool.exe",
+        "type": "exe",
+        "description": "Read and change the details stored in photos and other files",
+        "tags": [
+          "metadata",
+          "images",
+          "files",
+          "preview"
+        ],
+        "packages": {
+          "winget": "OliverBetz.ExifTool",
+          "scoop": "exiftool",
+          "choco": "exiftool"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "ExifTool reads .ExifTool_config in your home folder, or in the folder EXIFTOOL_HOME names (verified 13.72). Few people have one, so DotForge leaves it there.",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {
+            "choco": "removing Chocolatey's package leaves an exiftool command behind that no longer works."
+          }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "eza": {
       "sha256": "9a6eaeb6fde286c5e3e4ae7f36fff1b66a12a880e56d228d86d58990784be4d1",
       "record": {
@@ -2538,6 +2650,117 @@
             "legacy": false
           }
         },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "ffmpeg": {
+      "sha256": "0a35d0ecea88e90c1d2d9a85e4574c5b79ceb42c8c111d591b708e74b9a0301e",
+      "record": {
+        "name": "ffmpeg",
+        "executable": "ffmpeg.exe",
+        "type": "exe",
+        "description": "Convert, cut and inspect video and sound",
+        "tags": [
+          "video",
+          "audio",
+          "convert",
+          "preview"
+        ],
+        "packages": {
+          "winget": "Gyan.FFmpeg",
+          "scoop": "ffmpeg",
+          "choco": "ffmpeg"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "ffmpeg has no config file (verified 9.1). Your own presets go in ~/.ffmpeg or the folder FFMPEG_DATADIR names.",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "file": {
+      "sha256": "3adee7f8c68749b87e2be7c822cb90dbd1db51d316f6878a7976a69fa2ccbd63",
+      "record": {
+        "name": "file",
+        "executable": "file.exe",
+        "type": "exe",
+        "description": "Say what kind of file something is, from its contents",
+        "tags": [
+          "files",
+          "mime",
+          "detection",
+          "preview"
+        ],
+        "packages": {
+          "scoop": "file",
+          "choco": "file"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "file keeps no files and reads no config (verified 5.45).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
         "themeMap": null,
         "theme": null,
         "wrapper": null,
@@ -4134,6 +4357,73 @@
           "avoid": {
             "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it hyperfine doesn't start."
           }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "imagemagick": {
+      "sha256": "0c76828d3017e13e6c8ea12b2bfe807d28a0f206e2ef9573bd94da1ef946abd0",
+      "record": {
+        "name": "imagemagick",
+        "executable": "magick.exe",
+        "type": "exe",
+        "description": "Convert and edit pictures (the command is magick)",
+        "tags": [
+          "images",
+          "convert",
+          "preview"
+        ],
+        "packages": {
+          "winget": "ImageMagick.ImageMagick",
+          "scoop": {
+            "id": "imagemagick",
+            "note": "magick works only in shells you open after the install"
+          },
+          "choco": "imagemagick.app"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "ImageMagick looks in $XDG_CONFIG_HOME/ImageMagick by itself, and then no longer in %LOCALAPPDATA%\\ImageMagick (verified 7.1.2-39).",
+          "compliance": "full",
+          "native": {
+            "${XDG_CONFIG_HOME}/ImageMagick": {
+              "paths": [
+                "${LOCALAPPDATA}/ImageMagick"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            }
+          },
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
         },
         "folder": null,
         "source": null
@@ -6563,6 +6853,62 @@
           "avoid": {
             "scoop": "scoop's post-install saves its own store, cache and state folders in pnpm's config, so PNPM_HOME alone doesn't move them."
           }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "poppler": {
+      "sha256": "9e4333ce5debf562bd5415f4588ea6b9b997c8f161f1a3a5bb9ac96f24f20c6b",
+      "record": {
+        "name": "poppler",
+        "executable": "pdftoppm.exe",
+        "type": "exe",
+        "description": "Read PDF files: text, pictures and pages (pdftotext, pdftoppm, pdfinfo and more)",
+        "tags": [
+          "pdf",
+          "text",
+          "images",
+          "preview"
+        ],
+        "packages": {
+          "winget": "oschwartz10612.Poppler",
+          "scoop": "poppler",
+          "choco": "poppler"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "The poppler programs have no config file (verified 26.09).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
         },
         "folder": null,
         "source": null

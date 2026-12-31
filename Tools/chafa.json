@@ -1,0 +1,21 @@
+{
+  "name": "chafa",
+  "description": "Show pictures in the terminal",
+  "tags": [
+    "images",
+    "preview",
+    "terminal"
+  ],
+  "executable": "chafa.exe",
+  "packages": {
+    "winget": "hpjansson.Chafa",
+    "scoop": "chafa"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "chafa keeps no files and reads no config (verified 1.18.3)."
+  },
+  "aliases": {},
+  "picker": null
+}

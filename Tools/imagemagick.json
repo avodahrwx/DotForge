@@ -1,0 +1,27 @@
+{
+  "name": "imagemagick",
+  "description": "Convert and edit pictures (the command is magick)",
+  "tags": [
+    "images",
+    "convert",
+    "preview"
+  ],
+  "executable": "magick.exe",
+  "packages": {
+    "winget": "ImageMagick.ImageMagick",
+    "scoop": { "id": "imagemagick", "note": "magick works only in shells you open after the install" },
+    "choco": "imagemagick.app"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "native": {
+      "${XDG_CONFIG_HOME}/ImageMagick": [
+        "${LOCALAPPDATA}/ImageMagick"
+      ]
+    },
+    "instructions": "ImageMagick looks in $XDG_CONFIG_HOME/ImageMagick by itself, and then no longer in %LOCALAPPDATA%\\ImageMagick (verified 7.1.2-39)."
+  },
+  "aliases": {},
+  "picker": null
+}

@@ -1,0 +1,98 @@
+# Carapace spec for exiftool (details stored in photos and other files).
+#
+# carapace has no completer for it, and its Windows packages install none.
+# DotForge deploys this to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from the list that `exiftool` prints (exiftool 13.72), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: exiftool
+description: Read and change the details stored in photos and other files
+flags:
+  -tagsFromFile=: Copy values from this file
+  -x=: Leave this tag out
+  -args: Print as exiftool arguments
+  -b: Print the value as it is stored
+  -c=: Format of GPS coordinates
+  -charset=: Encoding of special characters
+  -csv: Print or read CSV
+  -csvDelim=: Separator for CSV
+  -d=: Format of dates and times
+  -D: Show tag numbers
+  -f: Print tags without a value too
+  -g: Group the output
+  -G: Print the group of each tag
+  -h: Print HTML
+  -H: Show tag numbers in hexadecimal
+  -htmlDump: Print an HTML dump of the bytes
+  -j: Print or read JSON
+  -l: Two lines per tag
+  -lang=: Language of the output
+  -listItem=: One item from a list
+  -n: Print numbers as they are stored
+  -p=: Print in this format
+  -php: Print a PHP array
+  -plot: Draw the values as SVG
+  -s: Tag names instead of descriptions
+  -S: Shorter still
+  -sep=: Separator between list items
+  -sort: Sort the output
+  -struct: Keep structures together
+  -t: Separate with tabs
+  -T: Print a table
+  -v: Say more
+  -w=: Write a text file for each file, with this extension
+  -W=: Write a file for each tag
+  -Wext=: Only write these kinds of file with -W
+  -X: Print XML
+  -a: Show repeated tags
+  -e: Leave out calculated tags
+  -ee: Look in embedded files too
+  -ext=: Only files with this extension
+  -F: Repair wrong offsets
+  -fast: Read less, faster
+  -fileOrder=: Order the files by this tag
+  -i=: Skip this folder
+  -if=: Only files for which this is true
+  -m: Ignore small errors
+  -o=: Output file or folder
+  -overwrite_original: Don't keep a copy of the original
+  -overwrite_original_in_place: The same, and keep the file itself
+  -P: Keep the file's date
+  -password=: Password of a protected file
+  -progress: Show how far it is
+  -q: Say less
+  -r: Subfolders too
+  -scanForXMP: Search the whole file for XMP
+  -u: Unknown tags too
+  -U: Unknown binary tags too
+  -wm=: What to write (w, c, g)
+  -z: Compressed data too
+  -@=: Read arguments from this file
+  -list: List the tags it knows
+  -listw: List the tags it can write
+  -listf: List the file types it knows
+  -listx: List the tags as XML
+  -ver: Show version
+  -diff=: Compare with this file
+  -geotag=: Add positions from this GPS log
+  -globalTimeShift=: Move all dates and times
+  -use=: Load a plug-in
+  -delete_original: Delete the kept copies
+  -restore_original: Put the kept copies back
+  -api=: Set an option of its library
+  -common_args: Arguments for all commands
+  -config=: Use this config file
+  -echo=: Print this text
+  -execute: Run another command on the same line
+  -list_dir: List folders instead of their contents
+  -srcfile=: Use another source file
+  -stay_open=: Keep reading arguments
+  -userParam=: Set a parameter
+completion:
+  flag:
+    tagsFromFile: ["$files"]
+    diff: ["$files"]
+    geotag: ["$files"]
+    config: ["$files"]
+    i: ["$directories"]
+  positionalany: ["$files"]

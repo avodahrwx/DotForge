@@ -1,0 +1,23 @@
+{
+  "name": "ffmpeg",
+  "description": "Convert, cut and inspect video and sound",
+  "tags": [
+    "video",
+    "audio",
+    "convert",
+    "preview"
+  ],
+  "executable": "ffmpeg.exe",
+  "packages": {
+    "winget": "Gyan.FFmpeg",
+    "scoop": "ffmpeg",
+    "choco": "ffmpeg"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "ffmpeg has no config file (verified 9.1). Your own presets go in ~/.ffmpeg or the folder FFMPEG_DATADIR names."
+  },
+  "aliases": {},
+  "picker": null
+}

@@ -100,9 +100,9 @@ tcats -Facet worksWith | Select-Object -First 4
 
 ```text
 WorksWith
-  archives (3)
-  binaries (13)
-  clipboard (1)
+  archives (...)
+  binaries (...)
+  clipboard (...)
 ```
 
 Then search a category; installed state and versions still come from the live catalogs:

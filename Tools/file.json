@@ -1,0 +1,22 @@
+{
+  "name": "file",
+  "description": "Say what kind of file something is, from its contents",
+  "tags": [
+    "files",
+    "mime",
+    "detection",
+    "preview"
+  ],
+  "executable": "file.exe",
+  "packages": {
+    "scoop": "file",
+    "choco": "file"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "file keeps no files and reads no config (verified 5.45)."
+  },
+  "aliases": {},
+  "picker": null
+}
