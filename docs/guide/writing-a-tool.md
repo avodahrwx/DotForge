@@ -190,11 +190,13 @@ A manager that installs from more than one source gives `installs` as a list of 
 
 A tool with no `packages` that `requires` another tool is installed by installing that tool: npm comes with node, and pip comes with python.
 
-A package can carry more than its id. `options` are extra arguments for this one package, added to the install command, `note` is a line shown with it in the plan, and `unless` rules the package out while a file is on the PC (`{ "path", "reason" }`; the path may use `%ProgramFiles%` and the like):
+A package can carry more than its id. `options` are extra arguments for this one package, added to the install command, `note` is a line shown with it in the plan, and `unless` rules the package out while a file is on the PC (`{ "path", "reason" }`, or a list of them; the path may use `%ProgramFiles%` and the like). When someone names a source that is ruled out, DotForge stops with the reason. `onlyNamed` keeps a package out unless someone names its source (`-Via` or `InstallVia`), for a preview or a test version:
 
 ```json
-"winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"], "note": "the client only" }
+"winget": { "id": "Microsoft.OpenSSH.Preview", "onlyNamed": true, "options": ["--custom", "ADDLOCAL=Client"], "note": "the client only" }
 ```
+
+Two tools can come from one package: both list the same id for that source. The one whose install brings the other along says so with `with` (sshd: `"with": ["openssh"]`), so asking for both installs the package once. `Remove-DFTool` and `Sync-DFTool` never remove such a package while you use its other tool.
 
 ### `Tools/<manager>.manage.ps1`
 

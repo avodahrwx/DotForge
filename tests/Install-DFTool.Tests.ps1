@@ -145,6 +145,12 @@ Describe 'Install-DFTool' {
         $null = Install-DFTool -Name glow -Via scoop -UseDefaults -ToolsPath $script:Tools 3>$null 6>$null
         $script:Calls | Should -Be @('scoop install glow')
     }
+    It 'says that -Via is not used for a tool that is there already' {
+        $script:Installed += 'glow.exe'
+        $null = Install-DFTool -Name glow -Via winget -UseDefaults -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
+        "$w" | Should -Match "already on this PC, so -Via winget isn't used: glow\. To switch to winget, remove it first \(Remove-DFTool glow\)"
+        $script:Calls | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Start-DFSession install hints' {

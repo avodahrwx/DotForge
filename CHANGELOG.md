@@ -53,7 +53,11 @@ All notable changes to DotForge are documented here.
   until you do.
 - **OpenSSH (`openssh`, `sshd`) and gitsign.** `openssh` is the client, from Windows itself or Microsoft's preview package.
   `sshd` is the server: it starts right away and with Windows, and the plan says who can then connect. A server you
-  already have isn't changed.
+  already have isn't changed. The server can also come from the preview package, only when you ask for it
+  (`Install-DFTool sshd, openssh -Via winget`).
+- **A source you name is the one you get.** If it can't be used on this PC (another copy is in the way), `Install-DFTool`
+  now stops with the reason. It used to take another source. It also says so when
+  `-Via` isn't used because the tool is there already.
 - **Windows' optional features are a new source, `windows`.** They install through DISM, which needs administrator
   rights. Windows Update keeps them up to date.
 - **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers

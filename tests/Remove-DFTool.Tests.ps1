@@ -35,6 +35,49 @@ Describe 'Remove-DFTool' {
         $r.Result | Should -Be 'Removed'
         Should -Invoke Invoke-DFManagerBatch -Times 1 -Exactly -ParameterFilter { $Operation -eq 'remove' -and $Manager.name -eq 'scoop' -and ($Ids -join ',') -eq 'glow' }
     }
+    Context 'two tools from one package' {
+        BeforeEach {
+            $script:Db.client = Rec '{ "name": "client", "executable": "client.exe", "packages": { "scoop": "pair" } }'
+            $script:Db.server = Rec '{ "name": "server", "executable": "server.exe", "packages": { "scoop": "pair" }, "setup": { "service": { "name": "DFTestService", "text": "x" } } }'
+            Mock Get-Service { }
+            Mock Invoke-DFServiceCommand { }
+        }
+        It 'refuses to take away one you use, also with -Force' {
+            Set-DFTestConfig @{ Tools = @('client') }
+            foreach ($force in $false, $true) {
+                $r = Remove-DFTool -Name server -Force:$force -Confirm:$false
+                "$($r.Result): $($r.Detail)" | Should -Be 'Refused: client comes from the same package, and you use it: to remove both, Remove-DFTool server, client'
+            }
+            $script:Removed | Should -BeNullOrEmpty
+        }
+        It "refuses when the record says you installed the other one by name" {
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['client'] = [ordered]@{ state = 'ready'; requestedBy = 'manual' } }
+            (Remove-DFTool -Name server -Confirm:$false).Result | Should -Be 'Refused'
+        }
+        It 'refuses to take away a server that runs' {
+            Mock Get-Service { [pscustomobject]@{ Name = 'DFTestService'; Status = 'Running' } }
+            (Remove-DFTool -Name client -Confirm:$false).Detail | Should -Match '^server comes from the same package'
+        }
+        It 'removes the package once when you name both, and stops the service first' {
+            Set-DFTestConfig @{ Tools = @('client', 'server') }
+            Mock Get-Service { [pscustomobject]@{ Name = 'DFTestService'; Status = 'Running' } }
+            (Remove-DFTool -Name client, server -Confirm:$false).Result | Should -Be @('Removed', 'Removed')
+            $script:Removed | Should -Be 'pair'
+            Should -Invoke Invoke-DFServiceCommand -Times 1 -Exactly -ParameterFilter { $Do -eq 'Stop' -and $Tool.name -eq 'server' }
+        }
+        It 'does not count a tool that is not installed, though its package is here for the other one' {
+            Set-DFTestConfig @{ Tools = @('client', 'server') }
+            Mock Test-DFToolAvailable { $Executable -ne 'server.exe' }
+            $r = Remove-DFTool -Name server -Confirm:$false
+            "$($r.Result): $($r.Detail)" | Should -Be "NotInstalled: it isn't on this PC"
+            $script:Removed | Should -BeNullOrEmpty
+            (Remove-DFTool -Name client -Confirm:$false).Result | Should -Be 'Removed'
+        }
+        It 'removes one when you do not use the other, and the question names both' {
+            (Remove-DFTool -Name server -Confirm:$false).Result | Should -Be 'Removed'
+            $script:Removed | Should -Be 'pair'
+        }
+    }
     It "gives the remove command the tool's variables" {
         $script:DFSessionStatus = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
         $script:DFSessionStatus['glow'] = New-DFToolStatus -Name glow -State Active -RequestedBy Tools

@@ -5040,7 +5040,7 @@
       }
     },
     "openssh": {
-      "sha256": "e6d33c4f3f791cd943425553b636e6a871aed99621bca1fc699b1b0ff6869ab5",
+      "sha256": "9f98cf8808f6f1d4b2848d557d07d74d6834d0d34e610d1a3e92167954399606",
       "record": {
         "name": "openssh",
         "executable": "ssh-keygen.exe",
@@ -5058,6 +5058,7 @@
           },
           "winget": {
             "id": "Microsoft.OpenSSH.Preview",
+            "onlyNamed": true,
             "options": [
               "--custom",
               "ADDLOCAL=Client"
@@ -7136,7 +7137,7 @@
       }
     },
     "sshd": {
-      "sha256": "5ab4dc2982561aa0990a88c873165e0e547cb0417093c3c1eda6086cb25bde61",
+      "sha256": "dd3a8d36d7e14daa1f7c44a2f09bc6eb8f65d45987d2f73bb815c892359264e3",
       "record": {
         "name": "sshd",
         "executable": "sshd.exe",
@@ -7153,8 +7154,26 @@
             "note": "Windows Update downloads it, which can take ten minutes",
             "unless": {
               "path": "%ProgramFiles%/OpenSSH/ssh.exe",
-              "reason": "Microsoft's OpenSSH preview is on this PC, and it can't share its services with Windows' own server. Remove it first (Remove-DFTool openssh)"
+              "reason": "Microsoft's OpenSSH preview is on this PC, and it can't share its services with Windows' own server. Remove it first (Remove-DFTool openssh). Then install Windows' server, or the preview with its server (Install-DFTool sshd -Via winget)"
             }
+          },
+          "winget": {
+            "id": "Microsoft.OpenSSH.Preview",
+            "onlyNamed": true,
+            "with": [
+              "openssh"
+            ],
+            "note": "Microsoft's preview, which it calls not ready for production. It brings its own client (openssh). Windows Update doesn't update it, but Update-DFTool does",
+            "unless": [
+              {
+                "path": "%SystemRoot%/System32/OpenSSH/ssh.exe",
+                "reason": "Windows' own OpenSSH is on this PC, and it can't share its services with the preview. Remove it first (Remove-DFTool openssh)"
+              },
+              {
+                "path": "%ProgramFiles%/OpenSSH/ssh.exe",
+                "reason": "the preview is on this PC without its server. Remove it first (Remove-DFTool openssh), then install both (Install-DFTool sshd, openssh -Via winget)"
+              }
+            ]
           }
         },
         "xdg": {

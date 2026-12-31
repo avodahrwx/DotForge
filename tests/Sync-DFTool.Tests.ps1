@@ -135,6 +135,18 @@ Describe 'Sync-DFTool' {
             @((Sync-Test).Result | Select-Object -Unique) | Should -Be 'NotLoaded'
             $script:Calls | Should -BeNullOrEmpty
         }
+        It 'keeps a package that also holds a tool you use, and removes it once when both go' {
+            foreach ($name in 'client', 'server') { Set-TestRecord $name; $file = Join-Path $script:Tools "$name.json"; (Get-Content $file -Raw).Replace("`"scoop`": `"$name`"", '"scoop": "pair"') | Set-Content $file }
+            $script:Installed += 'client.exe', 'server.exe'; $script:Listed += 'pair'
+            Set-TestEntry @{ client = (New-TestEntry scoop); server = (New-TestEntry scoop) }
+            Set-TestConfigFile "@{ Tools = @('keep', 'client') }"
+            (Sync-Test).Result | Should -Be 'NotLoaded'
+            $script:Calls | Should -BeNullOrEmpty
+            Set-TestEntry @{ server = (New-TestEntry scoop) }
+            Set-TestConfigFile "@{ Tools = @('keep') }"
+            (Sync-Test).Result | Should -Be @('Removed', 'Removed')
+            $script:Calls | Should -Be 'scoop uninstall pair'
+        }
         It 'uninstalls both when both go' {
             $script:Installed += 'needs.exe'; $script:Listed += 'needs'
             Set-TestEntry @{ ours = (New-TestEntry scoop); needs = (New-TestEntry scoop) }

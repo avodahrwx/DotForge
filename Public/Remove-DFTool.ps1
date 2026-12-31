@@ -14,6 +14,10 @@ function Remove-DFTool {
         requires chains and removes the dependents too, dependents first,
         after one confirmation for the whole list.
 
+        Two tools can come from one package (openssh and sshd from Microsoft's
+        OpenSSH preview). It is removed only when you name every one of them
+        that you use; -Force doesn't change that.
+
         A package manager that still has packages installed is always refused
         unless you pass -Force, and the packages it installed are never removed
         with it. So is a version manager (fnm, mise), which can't list what it
@@ -60,6 +64,12 @@ function Remove-DFTool {
     $active = @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name })
     $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
 
+    $cache = @{}
+    # Tool -> the others that its package takes along.
+    $along = @{}
+    # Tools whose package is here for its other tool only.
+    $absent = [System.Collections.Generic.List[string]]::new()
+
     # The removal order: each name after its dependents (with -IncludeDependents).
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
@@ -81,13 +91,30 @@ function Remove-DFTool {
             & $refuse $toolName $detail
             continue
         }
+        $shared = @(foreach ($member in $chain) {
+            if (-not (Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db)) { continue }
+            if (-not (Test-DFToolAvailable -Executable $db[$member].executable -Type $db[$member].type -Force)) { $absent.Add($member); continue }
+            $found = Find-DFToolSource -Tool $db[$member] -ToolDb $db -Cache $cache @pathArgs
+            if (-not $found.Manager) { continue }
+            $along[$member] = @(Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db -Source $found.Source)
+            $along[$member] | Where-Object { $_.name -notin @($Name) + $chain -and (Test-DFSharedPackageInUse -Tool $_) } | ForEach-Object { $_.name }
+        })
+        if ($shared) {
+            & $refuse $toolName "$($shared -join ', ') $(if ($shared.Count -eq 1) { 'comes' } else { 'come' }) from the same package, and you use it: to remove both, Remove-DFTool $(@($toolName) + $shared -join ', ')"
+            continue
+        }
         foreach ($member in $chain) { if (-not $order.Contains($member)) { $order.Add($member) } }
     }
-    if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($order -join ', ', 'Remove (in this order)')) { return }
+    $what = @(foreach ($toolName in $order) {
+        $extra = @($along[$toolName] | Where-Object { $_ -and $_.name -notin $order } | ForEach-Object { $_.name })
+        if ($extra) { "$toolName (with $($extra -join ', '), from the same package)" } else { $toolName }
+    }) -join ', '
+    if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($what, 'Remove (in this order)')) { return }
 
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    $cache = @{}
+    $done = @{}
     foreach ($toolName in $order) {
+        if ($toolName -in $absent) { Undo-DFGitRole -Tool $db[$toolName]; [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = "it isn't on this PC" }; continue }
         $found = Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs
         if (-not $found.Manager) {
             # Uninstalled another way: git may still have its settings.
@@ -95,7 +122,10 @@ function Remove-DFTool {
             [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $found.Detail }
             continue
         }
-        $outcome = @(Invoke-DFManagerOperation -Operation remove -Found $found -Tool $db[$toolName] -Ids @($found.Id) -ToolDb $db)[0]
+        # The package of two tools named together is removed once. Its other tool's service is stopped too.
+        $package = "$($found.Manager.name)|$($found.Id)"
+        if (-not $done[$package]) { $done[$package] = @(Invoke-DFManagerOperation -Operation remove -Found $found -Tool (@($db[$toolName]) + @($along[$toolName] | Where-Object { $_ })) -Ids @($found.Id) -ToolDb $db)[0] }
+        $outcome = $done[$package]
         $result = ConvertTo-DFManagerResult -Tool $toolName -Outcome $outcome -Manager $found.Manager.name -Success 'Removed'
         if ($result.Result -eq 'Removed') {
             Set-DFRemovedToolStatus -Name $toolName

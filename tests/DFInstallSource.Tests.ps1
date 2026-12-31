@@ -139,11 +139,29 @@ Describe 'Resolve-DFInstallSource' {
             (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Source | Should -Be 'winget'
             Set-Content $file 'x'
             (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Source | Should -Be 'scoop'
-            (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All -Via @{ two = 'winget' }).Source | Should -Be 'scoop'
+            # Named, it stops: you'd get something else than you asked for.
+            $named = Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All -Via @{ two = 'winget' }
+            "$($named.Source)|$($named.Gap)" | Should -Be '|other is here'
             $tool.packages.PSObject.Properties.Remove('scoop')
             $left = Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All
             "$($left.Source)|$($left.Gap)" | Should -Be '|other is here'
         } finally { Remove-Item Env:DFTestPlace }
+    }
+    It 'gives the reason of the file that is there, when a package lists several' {
+        $Env:DFTestPlace = "$TestDrive"; Set-Content (Join-Path $TestDrive 'second.exe') 'x'
+        $tool = Rec '{ "name": "two", "executable": "two.exe", "packages": { "winget": { "id": "Two", "unless": [{ "path": "%DFTestPlace%/first.exe", "reason": "first" }, { "path": "%DFTestPlace%/second.exe", "reason": "second" }] } } }'
+        try { (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Gap | Should -Be 'second' } finally { Remove-Item Env:DFTestPlace }
+    }
+    It 'uses a package marked onlyNamed only when you name its source' {
+        $tool = Rec '{ "name": "two", "executable": "two.exe", "packages": { "winget": { "id": "Two", "onlyNamed": true }, "scoop": "two" } }'
+        (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable { param($m) $m.name -eq 'winget' }).Source | Should -BeNullOrEmpty
+        (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All -Via @{ two = 'winget' }).Source | Should -Be 'winget'
+        Set-DFTestConfig @{ InstallVia = @{ two = 'winget' } }
+        (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Source | Should -Be 'winget'
+        Set-DFTestConfig @{ ExcludeSources = @('scoop') }
+        (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Gap | Should -Be 'no source left (only scoop has it, and ExcludeSources removes it; from winget only when you ask for it: Install-DFTool two -Via winget)'
+        $tool.packages.PSObject.Properties.Remove('scoop')
+        (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Gap | Should -Be 'from winget only when you ask for it: Install-DFTool two -Via winget'
     }
     It 'takes the first source whose manager is available' {
         $r = Resolve-DFInstallSource -Tool $script:Db.glow -ToolDb $script:Db -IsAvailable { param($m) $m.name -ne 'winget' }

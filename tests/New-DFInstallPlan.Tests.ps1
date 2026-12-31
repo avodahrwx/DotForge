@@ -49,6 +49,16 @@ Describe 'New-DFInstallPlan' {
         @($p.Stages[0].Batches | ForEach-Object { $_.Items.Tool -join ',' } | Sort-Object) | Should -Be @('glow,fnm', 'opt')
         (Write-DFInstallPlan -Plan $p 6>&1 | Out-String) | Should -Match 'note: opt: it opens a port'
     }
+    It 'installs a package that holds two tools once, whichever you name first' {
+        $script:Db['part'] = Rec '{ "name": "part", "executable": "part.exe", "packages": { "scoop": { "id": "pair", "options": ["--part"] } } }'
+        $script:Db['whole'] = Rec '{ "name": "whole", "executable": "whole.exe", "packages": { "scoop": { "id": "pair", "with": ["part"] } } }'
+        foreach ($names in @('part', 'whole'), @('whole', 'part')) {
+            $p = New-DFInstallPlan -Name $names -ToolDb $script:Db -IsAvailable $script:OnlyScoop
+            @($p.Stages.Batches.Items.Tool) | Should -Be 'whole'
+            ($p.Items | Where-Object Tool -eq part).ProvidedBy | Should -Be 'whole'
+        }
+        @((New-DFInstallPlan -Name part -ToolDb $script:Db -IsAvailable $script:OnlyScoop).Stages.Batches.Items.Tool) | Should -Be 'part'
+    }
     It 'groups one stage''s tools into one batch per manager' {
         $p = New-DFInstallPlan -Name fnm, glow -ToolDb $script:Db -IsAvailable $script:OnlyScoop
         $p.Stages.Count | Should -Be 1

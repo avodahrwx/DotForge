@@ -7,8 +7,16 @@
     "windows": { "id": "OpenSSH.Server~~~~0.0.1.0", "note": "Windows Update downloads it, which can take ten minutes",
       "unless": {
         "path": "%ProgramFiles%/OpenSSH/ssh.exe",
-        "reason": "Microsoft's OpenSSH preview is on this PC, and it can't share its services with Windows' own server. Remove it first (Remove-DFTool openssh)"
-      } }
+        "reason": "Microsoft's OpenSSH preview is on this PC, and it can't share its services with Windows' own server. Remove it first (Remove-DFTool openssh). Then install Windows' server, or the preview with its server (Install-DFTool sshd -Via winget)"
+      } },
+    "winget": { "id": "Microsoft.OpenSSH.Preview", "onlyNamed": true, "with": ["openssh"],
+      "note": "Microsoft's preview, which it calls not ready for production. It brings its own client (openssh). Windows Update doesn't update it, but Update-DFTool does",
+      "unless": [
+        { "path": "%SystemRoot%/System32/OpenSSH/ssh.exe",
+          "reason": "Windows' own OpenSSH is on this PC, and it can't share its services with the preview. Remove it first (Remove-DFTool openssh)" },
+        { "path": "%ProgramFiles%/OpenSSH/ssh.exe",
+          "reason": "the preview is on this PC without its server. Remove it first (Remove-DFTool openssh), then install both (Install-DFTool sshd, openssh -Via winget)" }
+      ] }
   },
   "setup": {
     "service": {

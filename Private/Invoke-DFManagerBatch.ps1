@@ -79,6 +79,8 @@ function Invoke-DFManagerOperation {
     <#
     .SYNOPSIS
         Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them. Stops a tool's service before removing it.
+    .DESCRIPTION
+        An id given twice (two tools from one package) runs once, and both get its result.
     .PARAMETER Operation
         update or remove.
     .PARAMETER Found
@@ -113,7 +115,8 @@ function Invoke-DFManagerOperation {
             if ($why) { Write-Warning "DotForge: couldn't stop the $($record.setup.service.name) service ($why). It may run until Windows restarts." }
         }
     }
-    Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids $Ids -Elevation $elevation -Environment $environment
+    $outcomes = @(Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids ([string[]]@($Ids | Select-Object -Unique)) -Elevation $elevation -Environment $environment)
+    foreach ($id in $Ids) { $outcomes | Where-Object Id -eq $id | Select-Object -First 1 }
 }
 
 function ConvertTo-DFManagerResult {

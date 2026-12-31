@@ -84,6 +84,13 @@ Describe 'Update-DFTool' {
         ($r | Where-Object Tool -eq bat).Result | Should -Be 'Skipped'
         ($r | Where-Object Tool -eq node).Detail | Should -Be 'managed by fnm: update it with fnm'
     }
+    It 'updates a package that holds two tools once' {
+        $script:Db.bat2 = Rec '{ "name": "bat2", "executable": "bat2.exe", "packages": { "winget": "sharkdp.bat" } }'
+        $script:Where.bat2 = 'winget'
+        Mock Get-DFManagerInstalled { [pscustomobject]@{ Id = 'sharkdp.bat'; Installed = '1.0'; Available = '1.1' } }
+        (Update-DFTool -Name bat, bat2 -Confirm:$false).Result | Should -Be @('Updated', 'Updated')
+        Should -Invoke Invoke-DFManagerBatch -Times 1 -Exactly -ParameterFilter { ($Ids -join ',') -eq 'sharkdp.bat' }
+    }
     It 'updates only the named tools with -Name' {
         $null = Update-DFTool -Name fzf, bat -Confirm:$false
         Should -Invoke Invoke-DFManagerBatch -Times 1 -Exactly

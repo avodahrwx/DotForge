@@ -8,7 +8,8 @@ function New-DFInstallPlan {
         For each named tool, picks a source (Resolve-DFInstallSource). A
         manager that is itself one of the named tools counts as planned, so the
         tool waits for it. A tool with no packages that requires a tool in the
-        plan is "provided by" it (npm comes with node). Nothing unnamed is
+        plan is "provided by" it (npm comes with node), and so is one that
+        another tool's package brings along (with). Nothing unnamed is
         added, except a manager the user chose for a gap (-Choice), which
         joins the plan. A tool's stage is one more than the highest stage it
         depends on; within a stage, tools are batched per manager.
@@ -85,6 +86,13 @@ function New-DFInstallPlan {
         $deps = @(@($required) + $(if ($want.Contains($r.Manager.name)) { $r.Manager.name }) + $(if ($needsElevator) { $elevatorPlanned.name }) |
             Where-Object { $_ -and $_ -ne $t.name } | Select-Object -Unique)
         $items[$t.name] = [pscustomobject]@{ Tool = $t.name; Source = $r.Source; Manager = $r.Manager; Block = $r.Block; Ref = $r.Ref; ProvidedBy = $null; DependsOn = [string[]]$deps; Stage = 0; AvoidReason = $r.AvoidReason }
+    }
+
+    # One package can hold two tools: the one that brings the other along is installed, once.
+    foreach ($item in @($items.Values | Where-Object { ${_}?.Ref.With })) {
+        foreach ($part in $item.Ref.With | Where-Object { $items.Contains($_) -and $items[$_].Source -eq $item.Source -and $items[$_].Ref.Id -eq $item.Ref.Id }) {
+            $items[$part] = [pscustomobject]@{ Tool = $part; Source = $null; Manager = $null; Ref = $null; ProvidedBy = $item.Tool; DependsOn = [string[]]@($item.Tool); Stage = 0 }
+        }
     }
 
     # Tools that depend (transitively) on a gap can't be installed either.

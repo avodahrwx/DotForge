@@ -25,7 +25,7 @@
   },
   "packages": {
     "windows": { "id": "OpenSSH.Client~~~~0.0.1.0", "note": "Windows Update downloads it, which can take ten minutes" },
-    "winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"],
+    "winget": { "id": "Microsoft.OpenSSH.Preview", "onlyNamed": true, "options": ["--custom", "ADDLOCAL=Client"],
       "note": "Microsoft's preview, the client only",
       "unless": {
         "path": "%SystemRoot%/System32/OpenSSH/sshd.exe",

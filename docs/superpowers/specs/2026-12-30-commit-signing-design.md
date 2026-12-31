@@ -64,6 +64,7 @@ public ones too. The key agent is turned off. Windows' OpenSSH (9.5) signed a th
 | [S11](#s11-where-openssh-comes-from) | Where OpenSSH comes from | Sources selected (2026-12-30), order proposed | Windows' own first, the preview when you ask for it |
 | [S12](#s12-the-server-is-its-own-tool) | The server is its own tool | Proposed | `openssh` is the client, `sshd` the server |
 | [S13](#s13-one-openssh-at-a-time) | Windows' own and the preview together | Proposed | One at a time |
+| [S14](#s14-the-previews-server) | The preview's server | Selected (2026-12-30), details proposed | Offered, only when you name it |
 
 ### S10. What installing the server opens
 
@@ -202,6 +203,26 @@ Both use the same service names, `sshd` and `ssh-agent`, and the same port.
 
 **Why A:** it keeps the PC in a known state.
 
+### S14. The preview's server
+
+The preview is one package with a client and a server. Windows' server is version 9.5, the preview's 10.4.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Offer it, only when you name it** (selected) | Blocks an address after repeated wrong sign-ins, has newer encryption, and years of fixes. Ready for the day it becomes the full release | Microsoft calls it "non-production ready". Windows Update doesn't update it. DotForge has to know that two tools share a package |
+| B. Windows' server only | Nothing to add. Microsoft recommends it for most users | The older one stays the only choice |
+
+**Why A:** you want DotForge to be ready when the preview becomes a full release.
+
+How it works (proposed):
+
+- `Install-DFTool sshd -Via winget` installs the server and the client, once. Without `-Via` or `InstallVia`, DotForge never takes the preview.
+- If the preview's client is there already, you remove it first and then install both. Adding the server to it works too, but a failed setup would
+  then uninstall the client you were using.
+- Removing one of the two is refused while you use the other. Naming both removes them together.
+- Naming a source that can't be used on this PC stops with the reason. It used to take the next source. If the tool is there already, `-Via` does
+  nothing, and DotForge now says so.
+
 ## What you would do
 
 To switch to SSH, you add `openssh` to `Tools`, name it under `Defaults` for `commit-signing`, and give the path of your public key in `SigningKey`. Then
@@ -233,7 +254,11 @@ In a virtual machine with a fresh Windows 11 (build 26300), 2026-12-30. Each sou
 | No internet | DISM gives only a code. DotForge says that Windows Update can't be reached, and nothing is left behind |
 | The preview, client only | An update keeps it that way, so it can be a source for `openssh` |
 | The preview beside Windows' client | It takes over the key agent, and removing it deletes the agent of Windows' client too. This settles S13 |
-| The preview's server | Can be added later, but only removed together with the client. So `sshd` comes from Windows only |
+| The preview's server | Can be added later, but only removed together with the client |
+| From Windows' server to the preview's | Settings, server keys and allowed keys stay. The same key signs in before and after |
+| Updating the preview while its server runs | Eight seconds, no restart. The server runs again afterwards, with the same settings |
+| Wrong sign-ins, one after another | The preview refused 8 of 12 before they could try, without any setting |
+| Removing the preview while its server runs | Gone at once, with its port and firewall rule |
 | scoop's `openssh` | Not listed. It also puts `sshd.exe` on `PATH` without its service, and its own notes advise Windows' copy |
 | gitsign from winget and scoop | Both work up to the sign-in in the browser. A GPG key left in git doesn't matter |
 | Two git settings files | The new values go to the file git writes to. Both files are exactly as before after switching back |

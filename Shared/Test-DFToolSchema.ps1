@@ -66,8 +66,12 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
                 if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
                 $note = $v.PSObject.Properties['note']?.Value
                 if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
-                $unless = $v.PSObject.Properties['unless']?.Value
-                if ($null -ne $unless -and ($unless -isnot [pscustomobject] -or (Get-DFSchemaProperty $unless 'path') -isnot [string] -or (Get-DFSchemaProperty $unless 'reason') -isnot [string])) { "packages.$($p.Name).unless must be { path, reason }" }
+                $unless = @($v.PSObject.Properties['unless']?.Value | Where-Object { $null -ne $_ })
+                if (@($unless | Where-Object { $_ -isnot [pscustomobject] -or (Get-DFSchemaProperty $_ 'path') -isnot [string] -or (Get-DFSchemaProperty $_ 'reason') -isnot [string] }).Count) { "packages.$($p.Name).unless must be { path, reason }, or a list of them" }
+                $onlyNamed = $v.PSObject.Properties['onlyNamed']?.Value
+                if ($null -ne $onlyNamed -and $onlyNamed -isnot [bool]) { "packages.$($p.Name).onlyNamed must be true or false" }
+                $with = $v.PSObject.Properties['with']?.Value
+                if ($null -ne $with -and ($with -isnot [array] -or @($with | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).with must be a list of tools" }
             }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }

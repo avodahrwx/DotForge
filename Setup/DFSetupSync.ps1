@@ -40,7 +40,8 @@ function Get-DFSyncRemoval {
     .DESCRIPTION
         Uninstall only when the machine record says DotForge installed it, and
         that same source still lists it. A package manager that still has
-        packages is never uninstalled. A tool that one you keep needs stays.
+        packages is never uninstalled. A tool that one you keep needs stays,
+        and so does one whose package also holds a tool you use.
     .PARAMETER Dropped
         Get-DFSyncDropped's result.
     .PARAMETER Wanted
@@ -74,6 +75,8 @@ function Get-DFSyncRemoval {
         # Installed is empty for a source that can't list what it has: then nobody can say whose copy it is.
         if (-not $found.Manager -or $found.Source -ne $source -or -not $found.Installed) { $row.Reason = "it stays installed: DotForge installed it from $source, but can't confirm that this is that copy"; continue }
         if (@(Get-DFManagerPackage -Manager $ToolDb[$name] @pathArgs).Count) { $row.Reason = 'it stays installed: it still has packages of its own'; continue }
+        $shared = @(Get-DFSharedPackageTool -Tool $ToolDb[$name] -ToolDb $ToolDb -Source $source | Where-Object { Test-DFSharedPackageInUse -Tool $_ -Dropped $Dropped } | ForEach-Object { $_.name })
+        if ($shared) { $row.Reason = "it stays installed: $($shared -join ', ') comes from the same package"; continue }
         $row.Action = 'Uninstall'
         $row.Reason = "DotForge installed it from $source"
     })

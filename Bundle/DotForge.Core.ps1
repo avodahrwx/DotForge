@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 74c8b524b17449965e63e6d55eb8430c0690941cb9c4cdf805383c92ad95e560
+# sources-sha256: 6787d201ba619af051eee0de48f19019d0cf5f69f0ebf45c50bdb2140349683d
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1039,7 +1039,8 @@ function Get-DFInstallSourceOrder {
         source the tool has no package for warns and is ignored, so it never
         loosens either list. An IncludeSources entry DotForge doesn't know
         warns. Sources the record avoids (install.avoid) go last, unless -Via
-        or InstallVia names them.
+        or InstallVia names them. A package marked onlyNamed is left out
+        unless one of them does.
     .PARAMETER Tool
         The tool record.
     .PARAMETER ToolDb
@@ -1066,7 +1067,7 @@ function Get-DFInstallSourceOrder {
     $preference = Get-DFToolInstallPreference -Tool $Tool
     $ordered = @(@($pinned) + $preference.Prefer + @(Get-DFConfig InstallOrder) + $known + $have |
         Where-Object { $_ -and $_ -in $have } | Select-Object -Unique)
-    $ordered = @($ordered | Where-Object { $_ -eq $pinned -or (Test-DFSourceAllowed -Source $_) })
+    $ordered = @($ordered | Where-Object { $_ -eq $pinned -or ((Test-DFSourceAllowed -Source $_) -and -not (Get-DFPackageRef $Tool.packages.$_).OnlyNamed) })
     # Sources the record avoids go last, unless the user named one for this tool.
     $avoided = @($preference.Avoid.Keys)
     [string[]]@(@($ordered | Where-Object { $_ -eq $pinned -or $_ -notin $avoided }) + @($ordered | Where-Object { $_ -ne $pinned -and $_ -in $avoided }))
@@ -1081,7 +1082,8 @@ function Resolve-DFInstallSource {
         user's -Choice for that source if given, else the first of
         Get-DFSourceManager that is available or -Planned (an earlier stage
         installs it). A package that can't be beside a file on this PC (unless)
-        is passed over. The first source with a manager wins. Otherwise Gap
+        is passed over; when the user named its source, nothing is installed
+        instead. The first source with a manager wins. Otherwise Gap
         explains why, and Options lists the managers that could serve the
         first source, for the interactive question.
     .PARAMETER Tool
@@ -1121,6 +1123,10 @@ function Resolve-DFInstallSource {
     if (-not $sources) {
         $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties.Name })
         if (-not $have) { $result.Gap = 'no package in any source'; return $result }
+        $onlyNamed = @($have | Where-Object { (Get-DFPackageRef $Tool.packages.$_).OnlyNamed })
+        $have = @($have | Where-Object { $_ -notin $onlyNamed })
+        $named = if ($onlyNamed) { "only when you ask for it: Install-DFTool $($Tool.name) -Via $($onlyNamed[0])" }
+        if (-not $have) { $result.Gap = "from $($onlyNamed[0]) $named"; return $result }
         $one = $have.Count -eq 1
         $them = if ($one) { 'it' } else { 'them' }
         $included = @(Get-DFConfig IncludeSources | Where-Object { $_ })
@@ -1129,18 +1135,22 @@ function Resolve-DFInstallSource {
         $why = if ($byInclude -and $byExclude) { "IncludeSources and ExcludeSources rule $them out" }
                elseif ($byInclude) { "IncludeSources doesn't list $them" }
                else { "ExcludeSources removes $them" }
-        $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why)"
+        $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why$(if ($named) { "; from $($onlyNamed[0]) $named" }))"
         return $result
     }
     $blocked = ''
+    $pinned = $Via[$Tool.name] ?? (Get-DFConfig InstallVia -Default @{})[$Tool.name]
     foreach ($s in $sources) {
-        $unless = (Get-DFPackageRef $Tool.packages.$s).Unless
-        if ($unless -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($unless.path)))) { $blocked = $blocked ? $blocked : $unless.reason; continue }
+        $unless = @((Get-DFPackageRef $Tool.packages.$s).Unless | Where-Object { Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($_.path)) })[0]
+        if ($unless) {
+            if ($s -eq $pinned) { $result.Gap = $unless.reason; return $result }
+            $blocked = $blocked ? $blocked : $unless.reason
+            continue
+        }
         $managers = @(Get-DFSourceManager -Source $s -ToolDb $ToolDb | Where-Object { $CanElevate -or -not (Get-DFInstallBlock -Manager $_ -Source $s).elevate })
         $pick = if ($Choice[$s]) { $managers | Where-Object name -eq $Choice[$s] | Select-Object -First 1 }
                 else { $managers | Where-Object { $_.name -in $Planned -or (& $IsAvailable $_) } | Select-Object -First 1 }
         if ($pick) {
-            $pinned = $Via[$Tool.name] ?? (Get-DFConfig InstallVia -Default @{})[$Tool.name]
             if ($pinned -and $pinned -ne $s -and $pinned -in $sources) {
                 Write-DFInstallWarning "DotForge: InstallVia for $($Tool.name) names '$pinned', whose manager is not installed or requested; installing from $s instead."
             }
@@ -2419,7 +2429,7 @@ function Get-DFFingerprintCache {
 function Get-DFPackageRef {
     <#
     .SYNOPSIS
-        Reads one packages value: a plain id, or { id, feed, options, note, unless }.
+        Reads one packages value: a plain id, or { id, feed, options, note, unless, onlyNamed, with }.
     .DESCRIPTION
         A tool's packages map is keyed by source (a system manager or a
         registry). Each value is the package id in that source's default feed,
@@ -2427,25 +2437,29 @@ function Get-DFPackageRef {
         { "id": "ps-dotenv", "feed": { "name": "insomnia", "url": "https://..." } }.
         options are extra arguments for this package's install command, and note
         is a line the install plan shows when it comes from this source. unless
-        is { path, reason }: with that file on the PC, the package can't be used.
+        is { path, reason }, or a list of them: with that file on the PC, the
+        package can't be used. onlyNamed: used only when you name its source
+        for the tool. with lists the tools the package brings along.
         Every reader of packages goes through this, so a feed object is never
         stringified.
     .PARAMETER Value
         The packages value.
     .OUTPUTS
-        PSCustomObject with Id, Feed ($null, or { name; url }), Options (string[]), Note and Unless; nothing for an empty value.
+        PSCustomObject with Id, Feed ($null, or { name; url }), Options (string[]), Note, Unless (a list), OnlyNamed and With (string[]); nothing for an empty value.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Position = 0)][AllowNull()][AllowEmptyString()][object]$Value)
     if ($null -eq $Value -or ($Value -is [string] -and -not $Value)) { return }
-    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null; Options = [string[]]@(); Note = ''; Unless = $null } }
+    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null; Options = [string[]]@(); Note = ''; Unless = [object[]]@(); OnlyNamed = $false; With = [string[]]@() } }
     [pscustomobject]@{
         Id      = [string]$Value.PSObject.Properties['id']?.Value
         Feed    = $Value.PSObject.Properties['feed']?.Value
         Options = [string[]]@($Value.PSObject.Properties['options']?.Value | Where-Object { $_ })
         Note    = [string]$Value.PSObject.Properties['note']?.Value
-        Unless  = $Value.PSObject.Properties['unless']?.Value
+        Unless  = [object[]]@($Value.PSObject.Properties['unless']?.Value | Where-Object { $_ })
+        OnlyNamed = [bool]$Value.PSObject.Properties['onlyNamed']?.Value
+        With    = [string[]]@($Value.PSObject.Properties['with']?.Value | Where-Object { $_ })
     }
 }
 
@@ -3606,8 +3620,12 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
                 if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
                 $note = $v.PSObject.Properties['note']?.Value
                 if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
-                $unless = $v.PSObject.Properties['unless']?.Value
-                if ($null -ne $unless -and ($unless -isnot [pscustomobject] -or (Get-DFSchemaProperty $unless 'path') -isnot [string] -or (Get-DFSchemaProperty $unless 'reason') -isnot [string])) { "packages.$($p.Name).unless must be { path, reason }" }
+                $unless = @($v.PSObject.Properties['unless']?.Value | Where-Object { $null -ne $_ })
+                if (@($unless | Where-Object { $_ -isnot [pscustomobject] -or (Get-DFSchemaProperty $_ 'path') -isnot [string] -or (Get-DFSchemaProperty $_ 'reason') -isnot [string] }).Count) { "packages.$($p.Name).unless must be { path, reason }, or a list of them" }
+                $onlyNamed = $v.PSObject.Properties['onlyNamed']?.Value
+                if ($null -ne $onlyNamed -and $onlyNamed -isnot [bool]) { "packages.$($p.Name).onlyNamed must be true or false" }
+                $with = $v.PSObject.Properties['with']?.Value
+                if ($null -ne $with -and ($with -isnot [array] -or @($with | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).with must be a list of tools" }
             }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }
@@ -6261,6 +6279,61 @@ function Add-DFSetupNoteDetail {
         $notes = if ($entry) { $entry.PSObject.Properties['notes']?.Value }
         foreach ($text in @($notes)) { if ($text) { Add-DFToolStatusDetail -Status $status -Text "setup note: $text" } }
     }
+}
+
+# ---- Private/DFSharedPackage.ps1
+#Requires -Version 7.2
+
+# Two tools can come from one package: Microsoft's OpenSSH preview holds both the client (openssh) and the server (sshd).
+# Uninstalling it takes both away, so whoever removes one asks here about the other.
+
+function Get-DFSharedPackageTool {
+    <#
+    .SYNOPSIS
+        The other tools that come from the same package as this one.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Source
+        Only this source. Omitted: any source.
+    .OUTPUTS
+        PSCustomObject[]: Tool records.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject[]])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$Source)
+    if (-not $Tool.packages) { return }
+    $own = @{}
+    foreach ($package in $Tool.packages.PSObject.Properties | Where-Object { -not $Source -or $_.Name -eq $Source }) { $own[$package.Name] = (Get-DFPackageRef $package.Value).Id }
+    foreach ($other in $ToolDb.Values) {
+        if ($other.name -eq $Tool.name -or -not $other.packages) { continue }
+        foreach ($name in $own.Keys) {
+            $id = (Get-DFPackageRef $other.packages.PSObject.Properties[$name]?.Value).Id
+            if ($id -and $id -eq $own[$name]) { $other; break }
+        }
+    }
+}
+
+function Test-DFSharedPackageInUse {
+    <#
+    .SYNOPSIS
+        Whether removing a package would take a tool away that you use: it is installed, and your config or DotForge's record asks for it, or its service runs.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Dropped
+        Tools you deleted from your config: the record still asks for them, but you don't.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Dropped = @())
+    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return $false }
+    if ($Tool.setup?.service -and (Get-Service -Name $Tool.setup.service.name -ErrorAction Ignore).Status -eq 'Running') { return $true }
+    if ($Tool.name -in $Dropped) { return $false }
+    if ((Get-DFMachineRecordState).Tools?[$Tool.name]?['requestedBy']) { return $true }
+    $Tool.name -in @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb (Get-DFGroupDb) -KnownTools @($Tool.name) 3>$null | ForEach-Object { $_.Name })
 }
 
 # ---- Private/DFToolCheck.ps1
@@ -9343,6 +9416,8 @@ function Invoke-DFManagerOperation {
     <#
     .SYNOPSIS
         Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them. Stops a tool's service before removing it.
+    .DESCRIPTION
+        An id given twice (two tools from one package) runs once, and both get its result.
     .PARAMETER Operation
         update or remove.
     .PARAMETER Found
@@ -9377,7 +9452,8 @@ function Invoke-DFManagerOperation {
             if ($why) { Write-Warning "DotForge: couldn't stop the $($record.setup.service.name) service ($why). It may run until Windows restarts." }
         }
     }
-    Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids $Ids -Elevation $elevation -Environment $environment
+    $outcomes = @(Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids ([string[]]@($Ids | Select-Object -Unique)) -Elevation $elevation -Environment $environment)
+    foreach ($id in $Ids) { $outcomes | Where-Object Id -eq $id | Select-Object -First 1 }
 }
 
 function ConvertTo-DFManagerResult {
@@ -11362,7 +11438,8 @@ function New-DFInstallPlan {
         For each named tool, picks a source (Resolve-DFInstallSource). A
         manager that is itself one of the named tools counts as planned, so the
         tool waits for it. A tool with no packages that requires a tool in the
-        plan is "provided by" it (npm comes with node). Nothing unnamed is
+        plan is "provided by" it (npm comes with node), and so is one that
+        another tool's package brings along (with). Nothing unnamed is
         added, except a manager the user chose for a gap (-Choice), which
         joins the plan. A tool's stage is one more than the highest stage it
         depends on; within a stage, tools are batched per manager.
@@ -11439,6 +11516,13 @@ function New-DFInstallPlan {
         $deps = @(@($required) + $(if ($want.Contains($r.Manager.name)) { $r.Manager.name }) + $(if ($needsElevator) { $elevatorPlanned.name }) |
             Where-Object { $_ -and $_ -ne $t.name } | Select-Object -Unique)
         $items[$t.name] = [pscustomobject]@{ Tool = $t.name; Source = $r.Source; Manager = $r.Manager; Block = $r.Block; Ref = $r.Ref; ProvidedBy = $null; DependsOn = [string[]]$deps; Stage = 0; AvoidReason = $r.AvoidReason }
+    }
+
+    # One package can hold two tools: the one that brings the other along is installed, once.
+    foreach ($item in @($items.Values | Where-Object { ${_}?.Ref.With })) {
+        foreach ($part in $item.Ref.With | Where-Object { $items.Contains($_) -and $items[$_].Source -eq $item.Source -and $items[$_].Ref.Id -eq $item.Ref.Id }) {
+            $items[$part] = [pscustomobject]@{ Tool = $part; Source = $null; Manager = $null; Ref = $null; ProvidedBy = $item.Tool; DependsOn = [string[]]@($item.Tool); Stage = 0 }
+        }
     }
 
     # Tools that depend (transitively) on a gap can't be installed either.
@@ -15293,6 +15377,10 @@ function Remove-DFTool {
         requires chains and removes the dependents too, dependents first,
         after one confirmation for the whole list.
 
+        Two tools can come from one package (openssh and sshd from Microsoft's
+        OpenSSH preview). It is removed only when you name every one of them
+        that you use; -Force doesn't change that.
+
         A package manager that still has packages installed is always refused
         unless you pass -Force, and the packages it installed are never removed
         with it. So is a version manager (fnm, mise), which can't list what it
@@ -15339,6 +15427,12 @@ function Remove-DFTool {
     $active = @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name })
     $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
 
+    $cache = @{}
+    # Tool -> the others that its package takes along.
+    $along = @{}
+    # Tools whose package is here for its other tool only.
+    $absent = [System.Collections.Generic.List[string]]::new()
+
     # The removal order: each name after its dependents (with -IncludeDependents).
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
@@ -15360,13 +15454,30 @@ function Remove-DFTool {
             & $refuse $toolName $detail
             continue
         }
+        $shared = @(foreach ($member in $chain) {
+            if (-not (Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db)) { continue }
+            if (-not (Test-DFToolAvailable -Executable $db[$member].executable -Type $db[$member].type -Force)) { $absent.Add($member); continue }
+            $found = Find-DFToolSource -Tool $db[$member] -ToolDb $db -Cache $cache @pathArgs
+            if (-not $found.Manager) { continue }
+            $along[$member] = @(Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db -Source $found.Source)
+            $along[$member] | Where-Object { $_.name -notin @($Name) + $chain -and (Test-DFSharedPackageInUse -Tool $_) } | ForEach-Object { $_.name }
+        })
+        if ($shared) {
+            & $refuse $toolName "$($shared -join ', ') $(if ($shared.Count -eq 1) { 'comes' } else { 'come' }) from the same package, and you use it: to remove both, Remove-DFTool $(@($toolName) + $shared -join ', ')"
+            continue
+        }
         foreach ($member in $chain) { if (-not $order.Contains($member)) { $order.Add($member) } }
     }
-    if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($order -join ', ', 'Remove (in this order)')) { return }
+    $what = @(foreach ($toolName in $order) {
+        $extra = @($along[$toolName] | Where-Object { $_ -and $_.name -notin $order } | ForEach-Object { $_.name })
+        if ($extra) { "$toolName (with $($extra -join ', '), from the same package)" } else { $toolName }
+    }) -join ', '
+    if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($what, 'Remove (in this order)')) { return }
 
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    $cache = @{}
+    $done = @{}
     foreach ($toolName in $order) {
+        if ($toolName -in $absent) { Undo-DFGitRole -Tool $db[$toolName]; [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = "it isn't on this PC" }; continue }
         $found = Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs
         if (-not $found.Manager) {
             # Uninstalled another way: git may still have its settings.
@@ -15374,7 +15485,10 @@ function Remove-DFTool {
             [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $found.Detail }
             continue
         }
-        $outcome = @(Invoke-DFManagerOperation -Operation remove -Found $found -Tool $db[$toolName] -Ids @($found.Id) -ToolDb $db)[0]
+        # The package of two tools named together is removed once. Its other tool's service is stopped too.
+        $package = "$($found.Manager.name)|$($found.Id)"
+        if (-not $done[$package]) { $done[$package] = @(Invoke-DFManagerOperation -Operation remove -Found $found -Tool (@($db[$toolName]) + @($along[$toolName] | Where-Object { $_ })) -Ids @($found.Id) -ToolDb $db)[0] }
+        $outcome = $done[$package]
         $result = ConvertTo-DFManagerResult -Tool $toolName -Outcome $outcome -Manager $found.Manager.name -Success 'Removed'
         if ($result.Result -eq 'Removed') {
             Set-DFRemovedToolStatus -Name $toolName

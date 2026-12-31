@@ -1034,6 +1034,8 @@ Each tool's manager is found by asking the managers of its own sources (as Updat
 
 Dependents: a tool that another active tool requires (directly, or as the only active member of a required role) is refused, naming the dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the requires chains and removes the dependents too, dependents first, after one confirmation for the whole list.
 
+Two tools can come from one package (openssh and sshd from Microsoft's OpenSSH preview). It is removed only when you name every one of them that you use; -Force doesn't change that.
+
 A package manager that still has packages installed is always refused unless you pass -Force, and the packages it installed are never removed with it. So is a version manager (fnm, mise), which can't list what it installed.
 
 Afterwards it lists what is left: config files DotForge seeded, the changes a tool's one-time setup recorded, and the tool's entry in your Tools setting (DotForge never edits your profile). The setup record is kept, so a reinstall doesn't run setup again. The tool shows as Missing in Get-DFToolStatus, and one you installed by name is no longer loaded in new shells; its aliases and functions stay until you open a new shell.
@@ -4053,7 +4055,7 @@ SSH server: lets other computers sign in to this one (OpenSSH)
 | --- | --- |
 | Detected by | `sshd.exe` |
 | Tags | `ssh`, `server`, `network` |
-| Install ids | windows: `OpenSSH.Server~~~~0.0.1.0` |
+| Install ids | windows: `OpenSSH.Server~~~~0.0.1.0`<br>winget: `Microsoft.OpenSSH.Preview` |
 | XDG method | `default` |
 
 ### starship tool

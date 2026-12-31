@@ -2,10 +2,11 @@
 
 **Goal:** you name the tool that signs your commits, and `Install-DFTool` sets git up for it. DotForge can also install OpenSSH and its server.
 
-**Design:** [commit signing](../specs/2026-12-30-commit-signing-design.md), with every decision (S1 to S13). The words are in the
+**Design:** [commit signing](../specs/2026-12-30-commit-signing-design.md), with every decision (S1 to S14). The words are in the
 [glossary](../../glossary.md).
 
-**Status:** tasks 1 to 7 are built, 2026-12-30. Still open: a real gitsign sign-in, and task 8.
+**Status:** tasks 1 to 7 are built, 2026-12-30. Task 9 was added on 2026-12-30.
+Still open: a real gitsign sign-in, and task 8, which waits until you're back at the PC.
 
 All of it goes into one release (S9). The tasks are still small, and each is checked before the next one starts. Your own git settings and SSH
 server aren't touched until task 8, and then only by you.
@@ -65,9 +66,23 @@ If a check goes against the design, the spec changes first.
 
 - [x] Guide: choosing how to sign, moving from GPG to SSH, the list of trusted keys (S8), and running an SSH server
 - [x] Changelog, generated files, full suite, and a last run of everything in the virtual machine
+- [x] Merge and push, with GitHub's check green
+
+## Task 9: the preview's server (S14)
+
+Done before task 8, and only in the virtual machine.
+
+- [x] By hand: switch from Windows' server, sign in, update while it runs, add the server to the client, remove it
+- [x] A package that is used only when you name it. Naming a source that can't be used stops, with the reason
+- [x] Two tools from one package: installed once, updated once, and never removed while you use the other
+- [x] `sshd` from the preview, through DotForge itself
+- [x] Guide, changelog and full suite
 - [ ] Merge and push, with GitHub's check green
 
 ## Task 8: try it on your PC
+
+Waits until you're back: it touches the PC you connect to over SSH.
+
 
 - [ ] With no choice made, nothing changes and GPG keeps signing
 - [ ] Make an SSH key and add it to GitHub as a signing key. Both are yours to do. Keep your GPG key there

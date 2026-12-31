@@ -70,7 +70,11 @@ function Invoke-DFInstallCommand {
 
     $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
     $viaMap = @{}
-    if ($Via) { foreach ($tool in $request.Names) { $viaMap[$tool] = $Via } }
+    if ($Via) {
+        foreach ($tool in $request.Names) { $viaMap[$tool] = $Via }
+        $here = @($request.Names | Where-Object { (& $isAvailable $db[$_]) -and (Get-DFSetupEntry -Name $_)['source'] -ne $Via })
+        if ($here) { Write-Warning "DotForge: already on this PC, so -Via $Via isn't used: $($here -join ', '). To switch to $Via, remove it first (Remove-DFTool $($here -join ', '))." }
+    }
     # Planning warnings (an InstallVia that doesn't apply) repeat every round: show each once.
     $script:DFInstallWarned = [System.Collections.Generic.HashSet[string]]::new()
     $run = New-DFInstallRun -Names $request.Names -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `

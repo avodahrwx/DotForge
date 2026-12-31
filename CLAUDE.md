@@ -219,7 +219,7 @@ Each `Tools/*.json` must have at minimum:
 - `executable` (string, required)
 - `packages` (optional): install ids keyed by **source** — a system manager (`scoop`, `winget`,
   `choco`, `windows` for Windows' optional features), a registry (`npm`, `crates`, `psgallery`) or a version manager (`fnm`, `mise`). A value is
-  an id or `{ id, feed: { name, url } }` (a third-party scoop bucket; also `options`, `note` and `unless: { path, reason }`, a file that rules the package out), or for the `script` source
+  an id or `{ id, feed: { name, url } }` (a third-party scoop bucket; also `options`, `note`, `unless: { path, reason }` (or a list), a file that rules the package out, `onlyNamed`, used only with `-Via`/`InstallVia`, and `with`, the tools it brings along; two tools with one id share a package, `Private/DFSharedPackage.ps1`), or for the `script` source
   (a vendor's installer script, T-84: `Tools/script.manage.ps1`) `{ id: <https url>, installed, update,
   remove }`; DotForge runs only that URL and deletes only `remove` paths inside `$HOME`. Read values only through
   `Get-DFPackageRef`. `install.prefer` (optional) is the tool's own source preference; `install.avoid`

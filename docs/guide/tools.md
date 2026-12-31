@@ -312,13 +312,20 @@ git config --global gpg.ssh.allowedSignersFile $trusted
 - Both come from Windows Update, through DISM. That needs administrator rights and the internet, and can take ten minutes.
 - `Remove-DFTool sshd` stops the server and uninstalls it. Its settings and keys in `C:\ProgramData\ssh` stay.
 
-**The preview.** Microsoft also has a newer OpenSSH, as a preview. Only one OpenSSH can be on the PC, because both use the same services, so remove Windows' own first. DotForge installs the preview's client only; for a server, use Windows' own.
+**The preview.** Microsoft also has a newer OpenSSH, as a preview. Only one OpenSSH can be on the PC, because both use the same services, so remove Windows' own first. DotForge uses the preview only when you ask for it with `-Via winget`:
 
 <!-- system -->
 ```powershell
 Remove-DFTool sshd, openssh
-Install-DFTool openssh -Via winget
+Install-DFTool openssh -Via winget         # the client only
+Install-DFTool sshd, openssh -Via winget   # or: the server and the client
 ```
+
+- **What the preview's server adds:** it blocks an address for a while after repeated wrong sign-ins, and it can use encryption that should resist future quantum computers. Windows' own (9.5) does neither.
+- **What it costs:** Microsoft says it isn't ready for production, and Windows Update doesn't update it. `Update-DFTool sshd` does.
+- Your server's settings and keys stay when you switch, because both use `C:\ProgramData\ssh`.
+- The server and the client are one package, so they go together: `Remove-DFTool sshd, openssh`. If you use both, DotForge refuses to remove only one.
+- **Switch while you sit at the PC,** never over SSH. The server is gone between the two commands, so you couldn't get back in.
 
 ### age and rage
 

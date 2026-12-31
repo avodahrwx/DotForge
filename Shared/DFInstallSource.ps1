@@ -96,7 +96,8 @@ function Get-DFInstallSourceOrder {
         source the tool has no package for warns and is ignored, so it never
         loosens either list. An IncludeSources entry DotForge doesn't know
         warns. Sources the record avoids (install.avoid) go last, unless -Via
-        or InstallVia names them.
+        or InstallVia names them. A package marked onlyNamed is left out
+        unless one of them does.
     .PARAMETER Tool
         The tool record.
     .PARAMETER ToolDb
@@ -123,7 +124,7 @@ function Get-DFInstallSourceOrder {
     $preference = Get-DFToolInstallPreference -Tool $Tool
     $ordered = @(@($pinned) + $preference.Prefer + @(Get-DFConfig InstallOrder) + $known + $have |
         Where-Object { $_ -and $_ -in $have } | Select-Object -Unique)
-    $ordered = @($ordered | Where-Object { $_ -eq $pinned -or (Test-DFSourceAllowed -Source $_) })
+    $ordered = @($ordered | Where-Object { $_ -eq $pinned -or ((Test-DFSourceAllowed -Source $_) -and -not (Get-DFPackageRef $Tool.packages.$_).OnlyNamed) })
     # Sources the record avoids go last, unless the user named one for this tool.
     $avoided = @($preference.Avoid.Keys)
     [string[]]@(@($ordered | Where-Object { $_ -eq $pinned -or $_ -notin $avoided }) + @($ordered | Where-Object { $_ -ne $pinned -and $_ -in $avoided }))
@@ -138,7 +139,8 @@ function Resolve-DFInstallSource {
         user's -Choice for that source if given, else the first of
         Get-DFSourceManager that is available or -Planned (an earlier stage
         installs it). A package that can't be beside a file on this PC (unless)
-        is passed over. The first source with a manager wins. Otherwise Gap
+        is passed over; when the user named its source, nothing is installed
+        instead. The first source with a manager wins. Otherwise Gap
         explains why, and Options lists the managers that could serve the
         first source, for the interactive question.
     .PARAMETER Tool
@@ -178,6 +180,10 @@ function Resolve-DFInstallSource {
     if (-not $sources) {
         $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties.Name })
         if (-not $have) { $result.Gap = 'no package in any source'; return $result }
+        $onlyNamed = @($have | Where-Object { (Get-DFPackageRef $Tool.packages.$_).OnlyNamed })
+        $have = @($have | Where-Object { $_ -notin $onlyNamed })
+        $named = if ($onlyNamed) { "only when you ask for it: Install-DFTool $($Tool.name) -Via $($onlyNamed[0])" }
+        if (-not $have) { $result.Gap = "from $($onlyNamed[0]) $named"; return $result }
         $one = $have.Count -eq 1
         $them = if ($one) { 'it' } else { 'them' }
         $included = @(Get-DFConfig IncludeSources | Where-Object { $_ })
@@ -186,18 +192,22 @@ function Resolve-DFInstallSource {
         $why = if ($byInclude -and $byExclude) { "IncludeSources and ExcludeSources rule $them out" }
                elseif ($byInclude) { "IncludeSources doesn't list $them" }
                else { "ExcludeSources removes $them" }
-        $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why)"
+        $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why$(if ($named) { "; from $($onlyNamed[0]) $named" }))"
         return $result
     }
     $blocked = ''
+    $pinned = $Via[$Tool.name] ?? (Get-DFConfig InstallVia -Default @{})[$Tool.name]
     foreach ($s in $sources) {
-        $unless = (Get-DFPackageRef $Tool.packages.$s).Unless
-        if ($unless -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($unless.path)))) { $blocked = $blocked ? $blocked : $unless.reason; continue }
+        $unless = @((Get-DFPackageRef $Tool.packages.$s).Unless | Where-Object { Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($_.path)) })[0]
+        if ($unless) {
+            if ($s -eq $pinned) { $result.Gap = $unless.reason; return $result }
+            $blocked = $blocked ? $blocked : $unless.reason
+            continue
+        }
         $managers = @(Get-DFSourceManager -Source $s -ToolDb $ToolDb | Where-Object { $CanElevate -or -not (Get-DFInstallBlock -Manager $_ -Source $s).elevate })
         $pick = if ($Choice[$s]) { $managers | Where-Object name -eq $Choice[$s] | Select-Object -First 1 }
                 else { $managers | Where-Object { $_.name -in $Planned -or (& $IsAvailable $_) } | Select-Object -First 1 }
         if ($pick) {
-            $pinned = $Via[$Tool.name] ?? (Get-DFConfig InstallVia -Default @{})[$Tool.name]
             if ($pinned -and $pinned -ne $s -and $pinned -in $sources) {
                 Write-DFInstallWarning "DotForge: InstallVia for $($Tool.name) names '$pinned', whose manager is not installed or requested; installing from $s instead."
             }
