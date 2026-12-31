@@ -120,7 +120,8 @@ function New-DFInstallPlan {
 
     $stages = @(foreach ($g in ($items.Values | Group-Object Stage | Sort-Object { [int]$_.Name })) {
         # One batch per manager and source: uv's PyPI tools and its Pythons are separate commands.
-        $batches = @(foreach ($b in ($g.Group | Where-Object Manager | Group-Object { "$($_.Manager.name)|$($_.Source)" })) {
+        # A package with install options of its own gets a command of its own.
+        $batches = @(foreach ($b in ($g.Group | Where-Object Manager | Group-Object { "$($_.Manager.name)|$($_.Source)|$(if ($_.Ref.Options) { $_.Tool })" })) {
             $m = $b.Group[0].Manager
             $blk = $b.Group[0].Block
             [pscustomobject]@{

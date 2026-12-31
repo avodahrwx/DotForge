@@ -68,6 +68,7 @@ A few things still happen on every load, each for a reason:
 | Checks whether a cached startup script is older than its program | Otherwise an updated program would run an old script |
 | For a tool that needs action, checks whether the missing part is there now | So that the message goes away by itself |
 | Compares the date and size of a tool's program with the last time, for tools whose files, links or desktop settings an update could break | So that an update made by another app doesn't leave the tool broken. `RepairAtStart = $false` turns it off |
+| Compares the tool and key you chose for signing commits with the ones git was set up with | So that you hear about a change that isn't in git yet. It reads only DotForge's own record |
 | Creates the five XDG folders if one is gone | Programs expect them to exist |
 | Looks up `btop`, `gsudo`, `sudo` and `scoop-search` on `PATH` | What DotForge defines depends on which one is installed |
 | Runs `fnm env`, `oh-my-posh init` and `mise activate`, and starts inshellisense when it owns Tab | Their output is different for each shell, so it can't be cached |
@@ -126,6 +127,8 @@ git config --global --unset gpg.program
 
 Once you remove it, only `Install-DFTool gnupg -Redo` adds it again.
 
+When you name a tool for `commit-signing`, setup changes the git settings the plan lists, and records the old values. This is the one case where it replaces a git setting of yours. Naming no tool, or removing it, puts them back. See [Signing your commits](tools.md#signing-your-commits).
+
 ## Programs DotForge runs
 
 While a shell loads, for tools that are set up:
@@ -133,7 +136,7 @@ While a shell loads, for tools that are set up:
 - each tool's own shell-setup command: `carapace _carapace powershell`, `zoxide init`, `starship init`, `oh-my-posh init`, `direnv hook pwsh`, `fnm env`, `mdcat --completions`, `scoop-search --hook`, `vivid generate`, `is init` (inshellisense mode). Their output is run in your session with `Invoke-Expression`, the way these tools document. Most of these outputs are cached and reused until the tool is upgraded.
 - a background thread that pre-loads PowerShell modules being registered, to speed up startup. It's removed when registration finishes.
 
-When you run `Install-DFTool`: `git config --get` and `git config --global` (delta's and gnupg's setup), and the setup commands the plan lists.
+When you run `Install-DFTool`: `git config --get` and `git config --global` (for delta, gnupg and the tool that signs your commits), `gpg --list-keys` to check a GPG signing key, and the setup commands the plan lists.
 
 When you use them: package managers (`Install-DFTool`, picker actions), `gsudo` (`please`, `sudo`, Chocolatey pickers), `pipx list` (`trifle`'s installed check), `gh` (`trifle -GitInfo`), and whatever command a picker's preview runs. `trifle` refreshes stale catalog data on background threads in the same PowerShell process.
 

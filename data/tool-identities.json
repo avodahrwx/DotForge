@@ -199,6 +199,13 @@
       },
       "linkedVia": "curated"
     },
+    "gitsign": {
+      "packages": {
+        "winget": "Sigstore.Gitsign",
+        "scoop": "gitsign"
+      },
+      "linkedVia": "curated"
+    },
     "glances": {
       "packages": {
         "pypi": "glances"
@@ -360,6 +367,13 @@
       },
       "linkedVia": "curated"
     },
+    "openssh": {
+      "packages": {
+        "windows": "OpenSSH.Client~~~~0.0.1.0",
+        "winget": "Microsoft.OpenSSH.Preview"
+      },
+      "linkedVia": "curated"
+    },
     "ov": {
       "packages": {
         "scoop": "ov",
@@ -477,6 +491,12 @@
       "packages": {
         "scoop": "smartmontools",
         "winget": "smartmontools.smartmontools"
+      },
+      "linkedVia": "curated"
+    },
+    "sshd": {
+      "packages": {
+        "windows": "OpenSSH.Server~~~~0.0.1.0"
       },
       "linkedVia": "curated"
     },

@@ -180,6 +180,7 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 | `update` / `remove` | How to update or remove a package: an argv like `install`, or `{ "function": ..., "args": { ... } }`. Without one, DotForge says it can't update or remove through this manager. |
 | `list` / `outdated` | Names of functions in `Tools/<manager>.manage.ps1` that report what the manager has installed and what has an update. |
 | `batch` | It can install several ids in one call. |
+| `restartCode` | The exit code that means it worked, but Windows has to restart to finish (3010 for DISM). |
 | `elevate` | It needs administrator rights (choco). Unless the shell is elevated, DotForge runs it through the `elevator` role's tool (gsudo) when one is installed or being installed in the same run, else through Windows' `sudo` when it is on in inline mode, else in a separate administrator window (which reports only an exit code). With no one to answer an admin prompt, it uses the tool's next source. |
 | `reactivate` | Re-run this manager's companion after it installs something, so a new runtime reaches `PATH` in the same shell (fnm, mise). |
 | `feeds` | How to list and add third-party feeds (buckets, marketplaces) and how a feed-qualified id is written. |
@@ -187,6 +188,12 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 A manager that installs from more than one source gives `installs` as a list of blocks, one per `from`. uv installs PyPI tools (`uv tool install`) and Python itself (`uv python install --default`).
 
 A tool with no `packages` that `requires` another tool is installed by installing that tool: npm comes with node, and pip comes with python.
+
+A package can carry more than its id. `options` are extra arguments for this one package, added to the install command, and `note` is a line shown with it in the plan:
+
+```json
+"winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"], "note": "the client only" }
+```
 
 ### `Tools/<manager>.manage.ps1`
 
@@ -334,6 +341,35 @@ A file that already exists is kept. Because seeding is part of setup, a file the
 ```
 
 It's written to the user's global git config once, only when git has no value in any of its settings files. A line the user removes stays removed. When an update moves the program, DotForge corrects the value if it's still the one it wrote.
+
+**Git settings that follow a choice.** A tool in the `commit-signing` role declares the settings in its role block instead. They're written only when `Defaults` names the tool, old values are recorded, and they go back when it no longer does:
+
+<!-- fragment -->
+
+```json
+"roles": { "commit-signing": {
+  "optIn": true,
+  "gitConfig": {
+    "gpg.format": "ssh",
+    "user.signingkey": "${KEY}",
+    "gpg.ssh.program": ["%SystemRoot%/System32/OpenSSH/ssh-keygen.exe"]
+  },
+  "key": { "is": "the path of a public SSH key", "required": true, "file": "^ssh-", "text": "^key::" },
+  "notes": ["add the public key to GitHub as a signing key"]
+} }
+```
+
+- A `gitConfig` value is a text, a list of programs (the first that exists is used; with none, git uses its own), or `{ "value", "default": true }` for what git does anyway, which is written only when git has something else.
+- `${KEY}` is the user's `SigningKey`. `key.is` says what kind it must be, `file` is what a key file starts with, and `text` is what a key given as text starts with. `args` is a command of the tool that fails when it doesn't have the key. With `required`, setup stops without one.
+- `notes` are shown with the plan.
+
+**A Windows service.** `setup.service` starts a service the tool brings, now and with Windows. `text` says in the plan what that means for the user. It happens only when the same run installs the tool; a service that was there already isn't changed:
+
+<!-- fragment -->
+
+```json
+"setup": { "service": { "name": "sshd", "text": "starts the SSH server, now and each time Windows starts" } }
+```
 
 **A setup script.** For a persistent change the user may later undo, such as a line in their global git config, add `Tools/<name>.setup.ps1`. It runs after the seeds:
 

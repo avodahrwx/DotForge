@@ -673,6 +673,24 @@
       ],
       "popularity": 3
     },
+    "gitsign": {
+      "function": [
+        "secrets"
+      ],
+      "worksWith": [
+        "git"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "Sigstore.Gitsign",
+        "scoop": "gitsign"
+      },
+      "relatedTo": [
+        "gnupg",
+        "openssh"
+      ],
+      "popularity": 1
+    },
     "glances": {
       "function": [
         "system-info",
@@ -1183,6 +1201,26 @@
       ],
       "popularity": 3
     },
+    "openssh": {
+      "function": [
+        "network-transfer",
+        "secrets"
+      ],
+      "worksWith": [
+        "git",
+        "credentials"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "Microsoft.OpenSSH.Preview"
+      },
+      "relatedTo": [
+        "sshd",
+        "gnupg",
+        "gitsign"
+      ],
+      "popularity": 3
+    },
     "ov": {
       "function": [
         "file-viewing"
@@ -1586,6 +1624,17 @@
       },
       "popularity": 1
     },
+    "sshd": {
+      "function": [
+        "network-transfer"
+      ],
+      "interface": "cli",
+      "ids": {},
+      "relatedTo": [
+        "openssh"
+      ],
+      "popularity": 2
+    },
     "starship": {
       "function": [
         "prompt"
@@ -1786,6 +1835,14 @@
         "rclone"
       ],
       "popularity": 2
+    },
+    "windows": {
+      "function": [
+        "package-manager"
+      ],
+      "interface": "cli",
+      "ids": {},
+      "popularity": 1
     },
     "winget": {
       "function": [

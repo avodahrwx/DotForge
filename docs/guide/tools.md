@@ -63,8 +63,9 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Editor | micro, nano |
 | Fuzzy finding and navigation | fzf, skim, television, peco, gum, zoxide |
 | Pager | moor, ov, less (one sets `PAGER`; see below) |
-| Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category) |
-| Package managers | choco, npm, scoop, winget |
+| Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category); gnupg, openssh, gitsign sign commits (`commit-signing`; you choose, see below) |
+| Remote access | openssh, sshd |
+| Package managers | choco, npm, scoop, windows (Windows' own optional features), winget |
 | Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, lazygit, rustup, uv, vcpkg |
 | PowerShell modules | posh-git, PSFzf, psreadline, Terminal-Icons |
 
@@ -256,6 +257,52 @@ Install them with winget, DotForge's first choice for both. Scoop's packages set
 - Git comes with its own, older GPG, which can't use a Windows folder. It doesn't count as installed. When it comes first on `PATH`, DotForge puts the other copy's folder before it, in your shells.
 - If git has no `gpg.program`, setup sets it to the GPG it set up, in your global git config. Otherwise git would use its own, which can't find the keys. A value of yours is never changed. When an update moves GPG, DotForge corrects the value it wrote. It never turns signing on or picks the kind of signature.
 - Not checked: a `gpg.program` in a file that git includes only for some repositories (`includeIf`). DotForge's value can win over that one. `SkipSetup = @('gnupg')` keeps DotForge out of your git config.
+
+### Signing your commits
+
+Name the tool that signs, and the key. `Install-DFTool` then sets git up for it:
+
+```powershell
+$DFConfig = @{
+    Tools      = @('openssh')
+    Defaults   = @{ 'commit-signing' = 'openssh' }
+    SigningKey = '~/.ssh/id_ed25519.pub'
+}
+```
+
+| Tool | `SigningKey` | On GitHub |
+| --- | --- | --- |
+| `openssh` | the path of your **public** key, or `key::` and the key itself | Verified, once you add the key there as a **signing** key |
+| `gnupg` | the id of your GPG key | Verified, once you add the key there |
+| `gitsign` | none: you sign in through your browser | Unverified |
+
+- **Nothing changes until you name a tool.** DotForge never picks one, and if the one you name isn't there, no other takes its place.
+- The plan shows each git setting it changes, with the old and the new value: `gpg.format`, `user.signingkey` and the signing program. `Install-DFTool openssh -WhatIf` shows the plan and changes nothing.
+- DotForge records your old values. Name another tool, or none, and the next `Install-DFTool <tool>` or `Sync-DFTool` puts them back. So does `Remove-DFTool`. A value you changed since then is left alone.
+- If the key is missing or the wrong kind, nothing changes and you're told why. DotForge never opens a private key. Leave `SigningKey` out, and the key git already has is kept if it's the right kind.
+- `commit.gpgsign`, which signs every commit, is yours. DotForge only says so when it's off. To turn it on: `git config --global commit.gpgsign true`.
+- After you change the tool or the key in your config, a new shell names the command that updates git.
+
+**From GPG to SSH.** Make a key if you have none (`ssh-keygen -t ed25519`), and add its `.pub` file to GitHub as a signing key. Change your config as above, then run `Install-DFTool openssh`. **Keep your GPG key on GitHub,** or the commits it signed show as unverified.
+
+**Key with a passphrase.** Windows' key agent can remember it. It is off until you turn it on, as administrator:
+
+<!-- system -->
+```powershell
+Set-Service ssh-agent -StartupType Automatic
+Start-Service ssh-agent
+```
+
+Then run `ssh-add` once, in a normal shell. DotForge has git sign with Windows' `ssh-keygen` when it's there, because git's own can't use that agent.
+
+**Checking SSH signatures on your PC.** GitHub needs nothing more, but `git log --show-signature` needs a list of the keys you trust, one line for each: an email address, then the public key. DotForge doesn't make that list. To trust your own key:
+
+<!-- system -->
+```powershell
+$trusted = "$HOME/.ssh/allowed_signers"
+"$(git config user.email) $(Get-Content ~/.ssh/id_ed25519.pub)" | Add-Content $trusted
+git config --global gpg.ssh.allowedSignersFile $trusted
+```
 
 ### age and rage
 

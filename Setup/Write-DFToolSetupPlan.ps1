@@ -63,11 +63,14 @@ function Get-DFSetupPlanLine {
             'Seed'   { & $line 'file' $path }
             'SetupScript' { foreach ($text in $step.Text) { & $line 'change' $text } }
             'GitConfig' { & $line 'change' "sets $path in your global git config to $(if ($step.Target) { Format-DFHomePath $step.Target } else { "$($Plan.Tool)'s program" })" }
+            'GitRole' { & $line 'change' "$($step.Text)" }
+            'Service' { & $line 'service' "$($step.Text)" }
             'DesktopVariable' { & $line 'desktop' "$path = $($step.Target)$(if ($step.Text) { "; $($step.Text)" })" }
             'DesktopPath' { & $line 'desktop' "adds $path to the end of your user Path$(if ($step.Text) { "; $($step.Text)" })" }
         }
     }
     foreach ($note in $Plan.Notes) { & $line 'keeps' $note }
+    foreach ($remark in $Plan.Remarks) { & $line 'note' $remark }
 }
 
 function Format-DFHomePath {

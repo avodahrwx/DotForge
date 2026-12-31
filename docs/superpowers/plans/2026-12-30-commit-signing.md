@@ -5,7 +5,7 @@
 **Design:** [commit signing](../specs/2026-12-30-commit-signing-design.md), with every decision (S1 to S13). The words are in the
 [glossary](../../glossary.md).
 
-**Status:** draft, 2026-12-30. Nothing is built.
+**Status:** in progress, 2026-12-30.
 
 All of it goes into one release (S9). The tasks are still small, and each is checked before the next one starts. Your own git settings and SSH
 server aren't touched until task 8, and then only by you.

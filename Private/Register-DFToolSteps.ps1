@@ -88,6 +88,8 @@ function Select-DFRoleWinner {
         The tool name the user requested in Defaults for this role, or $null.
     .PARAMETER ToolDb
         The tool database (for membership checks of Defaults entries).
+    .PARAMETER OnlyNamed
+        Only Defaults fills this role, so nothing stands in for a wrong name.
     .OUTPUTS
         pscustomobject or $null. Role, Winner, Reason, Candidates, Ranked, Preferred.
     #>
@@ -96,8 +98,10 @@ function Select-DFRoleWinner {
         [Parameter(Mandatory)][string]$Role,
         [AllowEmptyCollection()][object[]]$Candidates = @(),
         [string]$Preferred,
-        [Parameter(Mandatory)][hashtable]$ToolDb
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [switch]$OnlyNamed
     )
+    $instead = if ($OnlyNamed) { 'no other tool takes its place' } else { 'using priority' }
     $winner = $null
     $reason = $null
     $chosen = $Preferred
@@ -105,10 +109,10 @@ function Select-DFRoleWinner {
         $chosenTool = $ToolDb[$chosen]
         if (-not $chosenTool) {
             # A role is only ever filled by a tool the user asked for.
-            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not requested in Tools — using priority. Add '$chosen' to Tools to use it."
+            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not requested in Tools — $instead. Add '$chosen' to Tools to use it."
         } elseif (-not $chosenTool.roles.PSObject.Properties[$Role]) {
             $members = @(Get-DFRoleMember -Role $Role -Tools @($ToolDb.Values) | ForEach-Object name)
-            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not a $Role tool (requested ones: $($members -join ', ')) — using priority."
+            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not a $Role tool (requested ones: $($members -join ', ')) — $instead."
         } else {
             # Report the tool's own spelling, not the user's (names compare case-insensitively).
             foreach ($c in $Candidates) { if ($c.name -eq $chosen) { $winner = $c.name; $reason = 'Defaults'; break } }
@@ -195,7 +199,7 @@ function Get-DFRoleWinners {
     foreach ($roleName in @($RoleDb.Keys)) {
         if ($RoleDb[$roleName].kind -ne 'single') { continue }
         $candidates = if ($candidatesByRole.ContainsKey($roleName)) { $candidatesByRole[$roleName] } else { @() }
-        $winnerObject = Select-DFRoleWinner -Role $roleName -Candidates $candidates -Preferred $defaults[$roleName] -ToolDb $ToolDb
+        $winnerObject = Select-DFRoleWinner -Role $roleName -Candidates $candidates -Preferred $defaults[$roleName] -ToolDb $ToolDb -OnlyNamed:$RoleDb[$roleName].onlyNamed
         if ($winnerObject) {
             $winners[$roleName] = $winnerObject
         }

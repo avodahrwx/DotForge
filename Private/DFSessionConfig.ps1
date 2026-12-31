@@ -12,6 +12,7 @@ $script:DFConfigKeys = [ordered]@{
     Tools              = 'Tools and +groups to configure (Start-DFSession)'
     ExcludeTools       = 'Tools and +groups removed from Tools'
     Defaults           = 'Role -> preferred tool'
+    SigningKey         = 'The key that signs your commits, for the commit-signing role: a GPG key id, or the path of a public SSH key'
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
     ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'

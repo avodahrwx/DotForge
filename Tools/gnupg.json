@@ -7,7 +7,17 @@
     "security"
   ],
   "executable": "gpg.exe",
-  "roles": { "file-encryption": {} },
+  "roles": {
+    "file-encryption": {},
+    "commit-signing": {
+      "optIn": true,
+      "gitConfig": {
+        "gpg.format": { "value": "openpgp", "default": true },
+        "user.signingkey": "${KEY}"
+      },
+      "key": { "is": "the id of a GPG key you have", "args": ["--batch", "--list-keys", "--", "${KEY}"] }
+    }
+  },
   "packages": {
     "winget": "GnuPG.Gpg4win",
     "scoop": { "id": "gpg4win", "feed": { "name": "extras", "url": "https://github.com/ScoopInstaller/Extras" } },

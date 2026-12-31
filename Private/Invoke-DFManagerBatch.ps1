@@ -12,7 +12,8 @@ function Invoke-DFManagerBatch {
         argument that is exactly '{id}' becomes the ids. A manager that batches
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
-        each tool afterwards. A manager that doesn't declare the operation is
+        each tool afterwards. The block's restartCode counts as done, with a
+        warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
         install, update or remove.
@@ -22,6 +23,8 @@ function Invoke-DFManagerBatch {
         The manager's installs block for the source (Get-DFInstallBlock).
     .PARAMETER Ids
         Package ids, already feed-qualified where the manager needs it.
+    .PARAMETER Options
+        Extra arguments for the command, from the package (Get-DFPackageRef). An argv gets them at its end.
     .PARAMETER Elevation
         From Get-DFElevationMethod, for a block that needs administrator rights.
     .PARAMETER Environment
@@ -36,6 +39,7 @@ function Invoke-DFManagerBatch {
         [Parameter(Mandatory)][pscustomobject]$Manager,
         [Parameter(Mandatory)][pscustomobject]$Block,
         [Parameter(Mandatory)][string[]]$Ids,
+        [AllowEmptyCollection()][string[]]$Options = @(),
         [pscustomobject]$Elevation,
         [System.Collections.IDictionary]$Environment
     )
@@ -51,7 +55,7 @@ function Invoke-DFManagerBatch {
     if ($Block.batch) { $groups.Add($Ids) } else { foreach ($id in $Ids) { $groups.Add(@($id)) } }
     foreach ($group in $groups) {
         $r = if ($spec -is [array]) {
-            Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv (Expand-DFInstallArgv -Template $spec -Values @{ ids = $group }) -Elevation $Elevation -Environment $Environment
+            Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv @(@(Expand-DFInstallArgv -Template $spec -Values @{ ids = $group }) + $Options) -Elevation $Elevation -Environment $Environment
         } else {
             $arguments = @{}
             foreach ($p in $spec.args.PSObject.Properties) {
@@ -59,6 +63,10 @@ function Invoke-DFManagerBatch {
                 $arguments[$p.Name] = if ($p.Value -is [string] -and $p.Value -eq '{id}') { [string[]]$group } else { $p.Value }
             }
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
+        }
+        if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
+            Write-Warning "DotForge: restart Windows to finish the $Operation of $($group -join ', ')."
+            $r.ExitCode = 0
         }
         foreach ($id in $group) { [pscustomobject]@{ Id = $id; ExitCode = $r.ExitCode; Output = $r.Output } }
     }

@@ -93,6 +93,7 @@ function ConvertTo-DFRoleRecord {
         exclusive       = [bool]$props['exclusive']?.Value
         hook            = $props['hook']?.Value
         emptyMembership = [bool]$props['emptyMembership']?.Value
+        onlyNamed       = [bool]$props['onlyNamed']?.Value
         reserved        = [pscustomobject]@{
             env     = $reservedEnv
             aliases = $reservedAliases

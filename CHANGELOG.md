@@ -47,6 +47,15 @@ All notable changes to DotForge are documented here.
   update moves GPG. `gpg` in a shell starts that copy too, even when git's comes first on `PATH`.
 - **age and rage encrypt files.** They do the same job and read each other's files, so you need only one. A new
   category, `file-encryption`, lists them with gnupg. DotForge never makes or looks for your keys.
+- **You choose what signs your commits.** Name `openssh`, `gnupg` or `gitsign` under `commit-signing` in `Defaults`, and the
+  key in the new `SigningKey` setting. `Install-DFTool` then sets git up for it, shows each old and new value first, and
+  puts your old values back when you name another tool or none. DotForge never picks one by itself, so nothing changes
+  until you do.
+- **OpenSSH (`openssh`, `sshd`) and gitsign.** `openssh` is the client, from Windows itself or Microsoft's preview package.
+  `sshd` is the server: it starts right away and with Windows, and the plan says who can then connect. A server you
+  already have isn't changed.
+- **Windows' optional features are a new source, `windows`.** They install through DISM, which needs administrator
+  rights. Windows Update keeps them up to date.
 - **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
   to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
   installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and

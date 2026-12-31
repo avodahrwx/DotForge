@@ -1,0 +1,21 @@
+{
+  "name": "windows",
+  "description": "Installs Windows' own optional features (DISM)",
+  "tags": ["package-manager", "windows"],
+  "executable": "dism.exe",
+  "prewarm": false,
+  "packages": {},
+  "installs": {
+    "from": "windows",
+    "install": ["dism.exe", "/Online", "/English", "/NoRestart", "/Add-Capability", "/CapabilityName:{id}"],
+    "remove": ["dism.exe", "/Online", "/English", "/NoRestart", "/Remove-Capability", "/CapabilityName:{id}"],
+    "list": "Get-DFWindowsInstalled",
+    "batch": false,
+    "elevate": true,
+    "restartCode": 3010
+  },
+  "xdg": { "compliance": "none", "method": "default" },
+  "aliases": {},
+  "after": ["gsudo"],
+  "picker": null
+}

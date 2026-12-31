@@ -373,6 +373,7 @@ function Test-DFSetupStepMade {
         'aside' { return Test-Path -LiteralPath $Step['to'] }
         'unlink' { return -not (Get-DFToolLinkTarget -Path $path) }
         'link' { return (Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target']) }
+        'gitRole' { return $false }   # only DotForge's record, not worth counting
         'folder' { return [bool]@($Step['folders'] | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) }
     }
     $backup = $Step['backup']
@@ -427,6 +428,15 @@ function Undo-DFSetupStep {
             if (-not (Test-Path -LiteralPath $Step['to'])) { break }   # never renamed, or renamed back already
             if (Test-Path -LiteralPath $path) { throw "$(Format-DFHomePath $path) is there again, so $(Format-DFHomePath $Step['to']) can't get its name back" }
             Rename-Item -LiteralPath $Step['to'] -NewName (Split-Path $path -Leaf) -ErrorAction Stop
+        }
+        'gitRole' {
+            # Another tool had the role: its record gets its settings back.
+            Update-DFMachineRecord {
+                param([hashtable]$Tools)
+                $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $path
+                $entry['artifacts'] = @($Step['artifacts'])
+                $entry['gitRoles'] = $Step['gitRoles']
+            }
         }
         'unlink' { Restore-DFSetupLink -Path $path -Target $Step['target'] }
         'link' {

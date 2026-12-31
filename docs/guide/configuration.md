@@ -54,8 +54,9 @@ each one is self-contained; the same keys go in your file.
 | `Tools` | string[] | none | Tool names and `+groups` to configure. |
 | `ExcludeTools` | string[] | none | Tools and `+groups` removed from `Tools`; exclusions win. |
 | `ExistingData` | hashtable | ask | What `Install-DFTool` does with data a tool already has: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
-| `SkipSetup` | string[] | none | Tools whose one-time setup script never runs, and whose git settings are never made (`delta`, `gnupg`, `mdv`). See [Safety](safety.md). |
+| `SkipSetup` | string[] | none | Tools whose one-time setup script never runs, and whose git settings are never made (`delta`, `gnupg`, `mdv`, `openssh`, `gitsign`). See [Safety](safety.md). |
 | `Defaults` | hashtable | none | Role → tool: which installed tool fills each role (`prompt`, `pager`, `listing`, …). See [Choose a tool for each role](#choose-a-tool-for-each-role). |
+| `SigningKey` | string | the key git has | The key that signs your commits, for the tool you name in `Defaults` under `commit-signing`: a GPG key id, or the path of a public SSH key. See [Signing your commits](tools.md#signing-your-commits). |
 | `DirectoryJumpDepth` | int | `6` | How many levels below the current folder Alt+C's folder list scans. |
 | `DirectoryJumpMinScore` | number | `3` | Lowest zoxide score a folder needs to appear at the top of Alt+C's list. `0` shows them all. |
 | `DirectoryJumpRanked` | int | `10` | Most zoxide folders at the top of Alt+C's list. |
@@ -235,6 +236,8 @@ A role's variables are `PAGER` and `BAT_PAGER` (pager), `EDITOR` and `VISUAL` (e
 Ctrl+R and Ctrl+T are roles too, `history-search` and `path-insert`: `Defaults = @{ 'history-search' = 'television' }` gives Ctrl+R to television. A Ctrl+R or Ctrl+T binding you make before DotForge loads is kept unless `Defaults` names a tool for it. See [Ctrl+R and Ctrl+T](tools.md#ctrlr-and-ctrlt-psfzf-television-fzf-skim).
 
 Which manager installs from a shared registry is a role too: `Defaults = @{ 'js-package-manager' = 'pnpm' }` makes pnpm, not npm, install npm-registry packages. The same goes for `python-package-manager` (PyPI: uv, then pipx, then pip), `rust-package-manager` (crates) and `powershell-package-manager` (the PowerShell Gallery).
+
+`commit-signing` is the one role DotForge never fills by itself, because it decides which key signs your commits. Only a tool you name in `Defaults` gets it. See [Signing your commits](tools.md#signing-your-commits).
 
 ### Your own environment values win
 

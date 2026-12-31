@@ -134,6 +134,15 @@
     "reserved": { "env": [], "aliases": [], "code": [] },
     "description": "Installs tools. Install-DFTool tries the winner first, then the others by priority."
   },
+  "commit-signing": {
+    "kind": "single",
+    "exclusive": false,
+    "hook": "Initialize-DFRoleCommitSigning",
+    "emptyMembership": true,
+    "onlyNamed": true,
+    "reserved": { "env": [], "aliases": [], "code": [] },
+    "description": "Signs your git commits. Only the tool you name in Defaults: DotForge never picks one."
+  },
   "tab-completion": {
     "kind": "single",
     "exclusive": false,

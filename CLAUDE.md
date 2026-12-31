@@ -290,6 +290,9 @@ Each `Tools/*.json` must have at minimum:
   does too; its folder list comes from role-block declarations (`navigation`: `directories`, `directoriesScored`, `enter`;
   `file-search`: `directoryScan`), read with `Get-DFRoleDeclaration`
   (`docs/superpowers/specs/2026-10-17-directory-jump-design.md`).
+  `commit-signing` is `onlyNamed`: only `Defaults` fills it. Its role blocks declare `gitConfig`, `key` and `notes`; setup replaces the user's git
+  settings with them, records the old values (`was`) and puts them back when `Defaults` names another tool or none (`Setup/DFSetupGitRole.ps1`,
+  `Private/DFGitRole.ps1`; `docs/superpowers/specs/2026-12-30-commit-signing-design.md`). A load only compares the config with the record.
 - `verify` (optional): `[{ path, message, finish? }]`, paths that exist once the tool is usable (fnm's default Node);
   `finish: { tool, source }` is what `Install-DFTool` offers to install when one is missing. Paths only, nothing runs.
   A failing check makes the recorded state `needs-action`: the tool loads, and its status has `NeedsAction`. A load
@@ -299,7 +302,8 @@ Each `Tools/*.json` must have at minimum:
   program's folder; `deployText` says in the plan what they are, `{name}` = the file names; `Setup/DFSetupDeploy.ps1`) and `notes` (`{ text,
   ifFile?, unlessFile? }`, checked before seeding, printed once at the end of the load and kept in `Get-DFToolStatus`;
   a setup script adds one with `Add-DFToolSetupNote`), `gitConfig` (git setting → value or `{ value, same }`; `${EXECUTABLE}` is the program;
-  written once, only when git has no value, corrected when the program moves; `Setup/DFSetupGitConfig.ps1`), and `changes` (one text per thing the setup script
+  written once, only when git has no value, corrected when the program moves; `Setup/DFSetupGitConfig.ps1`),
+  `service` (`{ name, text }`: a Windows service started now and with Windows, only when this run installs the program; `Setup/DFSetupService.ps1`), and `changes` (one text per thing the setup script
   changes, shown before it runs; `[]` for none; required with a script).
 - `requires` (optional): tools (`"fzf"`) or roles (`"role:js-runtime"`) the tool can't work without.
   Read a `requires`/`after` entry only through `ConvertFrom-DFToolReference`, and list a role's members

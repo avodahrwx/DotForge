@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "e84b232cba712634",
+  "setupVersion": "2408d05a2d2d155e",
   "tools": {
     "age": {
       "sha256": "4b1d114cba3688994608805a92b350924aaab70c198049a30e4a814130677c23",
@@ -52,6 +52,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -281,6 +284,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -419,6 +425,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -448,6 +457,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "tells broot its br function is handled, so it never offers to edit your shell profiles"
           ]
@@ -508,6 +518,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -549,6 +562,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": []
         },
         "banner": null,
@@ -632,6 +646,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "js-package-manager": {
@@ -644,6 +661,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -684,6 +704,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -743,6 +764,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "tab-completion": {
@@ -755,6 +779,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -773,6 +800,7 @@
           "deployText": "Tab completions for {name}",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -820,6 +848,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -857,6 +888,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -983,6 +1015,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1023,6 +1058,7 @@
             "batch": true,
             "elevate": true,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -1169,6 +1205,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
           ]
@@ -1241,6 +1278,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1309,6 +1349,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1339,6 +1382,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "adds an include.path line to your global git config, if it isn't there"
           ]
@@ -1397,6 +1441,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1552,6 +1599,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1616,6 +1666,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1720,6 +1773,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1820,6 +1876,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1909,6 +1968,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -1942,6 +2004,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": {
@@ -2025,6 +2088,9 @@
               "--exact-depth",
               "{depth}"
             ],
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2130,6 +2196,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2159,6 +2228,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": true,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -2221,6 +2291,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2241,6 +2314,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -2313,6 +2387,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "history-search": {
@@ -2325,6 +2402,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "path-insert": {
@@ -2337,6 +2417,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "directory-jump": {
@@ -2349,6 +2432,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "fuzzy-finder": {
@@ -2361,6 +2447,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2389,6 +2478,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -2454,6 +2544,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2533,6 +2626,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2634,6 +2730,80 @@
         "source": null
       }
     },
+    "gitsign": {
+      "sha256": "587941a4e3ae8d73242ed07ae9db34793665cd341ad7e966b051644a036a9479",
+      "record": {
+        "name": "gitsign",
+        "executable": "gitsign.exe",
+        "type": "exe",
+        "description": "Signs git commits with your sign-in instead of a key (Sigstore)",
+        "tags": [
+          "signing",
+          "git",
+          "security"
+        ],
+        "packages": {
+          "winget": "Sigstore.Gitsign",
+          "scoop": "gitsign"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": null,
+          "compliance": "none",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "commit-signing": {
+            "priority": 0,
+            "optIn": true,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": {
+              "gpg.format": "x509",
+              "gpg.x509.program": "gitsign"
+            },
+            "key": null,
+            "notes": [
+              "GitHub shows commits signed by gitsign as unverified",
+              "signing opens your browser and needs the internet"
+            ],
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "glances": {
       "sha256": "03e5974d361d593673ce50350a87b59a80e9100727b2225ed623cd191661bf3c",
       "record": {
@@ -2688,6 +2858,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2787,6 +2960,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -2848,7 +3024,7 @@
       }
     },
     "gnupg": {
-      "sha256": "d52a53ee0c0b9be4a94264e1a652181bcd3356dfb2dac2a0215020980c0ebe20",
+      "sha256": "6dc2bd20cc14d78d707abfc1ad8b13c2df0b912ddd393301190e9b522f19729a",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -2922,6 +3098,38 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "legacy": false
+          },
+          "commit-signing": {
+            "priority": 0,
+            "optIn": true,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": {
+              "gpg.format": {
+                "value": "openpgp",
+                "default": true
+              },
+              "user.signingkey": "${KEY}"
+            },
+            "key": {
+              "is": "the id of a GPG key you have",
+              "args": [
+                "--batch",
+                "--list-keys",
+                "--",
+                "${KEY}"
+              ]
+            },
+            "notes": [],
             "legacy": false
           }
         },
@@ -2955,6 +3163,7 @@
               ]
             }
           },
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -3013,6 +3222,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3033,6 +3245,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -3091,6 +3304,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3156,6 +3372,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3243,6 +3462,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "tab-completion": {
@@ -3255,6 +3477,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3273,6 +3498,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
           ]
@@ -3602,6 +3828,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3627,6 +3856,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -3728,6 +3958,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3825,6 +4058,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3924,6 +4160,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -3962,6 +4201,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "writes config.yaml with your theme in mdv's config folder, if there is none"
           ]
@@ -4037,6 +4277,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4113,6 +4356,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "version-manager": {
@@ -4125,6 +4371,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4148,6 +4397,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -4169,6 +4419,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": true,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -4235,6 +4486,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4361,6 +4615,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4381,6 +4638,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -4435,6 +4693,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4547,6 +4808,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4587,6 +4851,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -4642,6 +4907,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4721,6 +4989,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4756,6 +5027,97 @@
         "installs": null,
         "install": {
           "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "openssh": {
+      "sha256": "609b7a5f81bfbbab6327cecc09cdd07c5d5c1f383f7432174dde597f902ba5a0",
+      "record": {
+        "name": "openssh",
+        "executable": "ssh-keygen.exe",
+        "type": "exe",
+        "description": "SSH client and keys (ssh, ssh-keygen); can sign git commits",
+        "tags": [
+          "ssh",
+          "signing",
+          "security"
+        ],
+        "packages": {
+          "windows": "OpenSSH.Client~~~~0.0.1.0",
+          "winget": {
+            "id": "Microsoft.OpenSSH.Preview",
+            "options": [
+              "--custom",
+              "ADDLOCAL=Client"
+            ]
+          }
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": null,
+          "compliance": "none",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "commit-signing": {
+            "priority": 0,
+            "optIn": true,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": {
+              "gpg.format": "ssh",
+              "user.signingkey": "${KEY}",
+              "gpg.ssh.program": [
+                "%SystemRoot%/System32/OpenSSH/ssh-keygen.exe",
+                "%ProgramFiles%/OpenSSH/ssh-keygen.exe"
+              ]
+            },
+            "key": {
+              "is": "the path of a public SSH key, such as ~/.ssh/id_ed25519.pub",
+              "required": true,
+              "file": "^(ssh-|ecdsa-|sk-)",
+              "text": "^(key::|ssh-)"
+            },
+            "notes": [
+              "if your key has a passphrase, Windows' key agent can remember it. To turn that on, as administrator: Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent. Then: ssh-add",
+              "add the public key to GitHub as a signing key, or your commits show as unverified there"
+            ],
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [
+            "windows"
+          ],
           "avoid": {}
         },
         "folder": null,
@@ -4824,6 +5186,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4909,6 +5274,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -4937,6 +5305,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -5016,6 +5385,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5057,6 +5429,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -5128,6 +5501,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5165,6 +5541,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -5236,6 +5613,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5276,6 +5656,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -5395,6 +5776,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5511,6 +5895,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5580,6 +5967,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "tab-completion": {
@@ -5592,6 +5982,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "history-search": {
@@ -5604,6 +5997,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "path-insert": {
@@ -5616,6 +6012,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5694,6 +6093,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5766,6 +6168,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5808,6 +6213,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -5862,6 +6268,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5918,6 +6327,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -5947,6 +6359,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -6020,6 +6433,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6095,6 +6511,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6180,6 +6599,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6198,6 +6620,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -6291,6 +6714,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6354,6 +6780,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6391,6 +6820,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": {
               "list": [
                 "scoop",
@@ -6479,6 +6909,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -6540,6 +6971,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "history-search": {
@@ -6552,6 +6986,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "path-insert": {
@@ -6564,6 +7001,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "directory-jump": {
@@ -6576,6 +7016,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "fuzzy-finder": {
@@ -6588,6 +7031,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6668,6 +7114,68 @@
         "source": null
       }
     },
+    "sshd": {
+      "sha256": "928e4b5bf7bd6cb2eff2d386c3953dfc148026ad433b8739d92cef19ca2aa47a",
+      "record": {
+        "name": "sshd",
+        "executable": "sshd.exe",
+        "type": "exe",
+        "description": "SSH server: lets other computers sign in to this one (OpenSSH)",
+        "tags": [
+          "ssh",
+          "server",
+          "network"
+        ],
+        "packages": {
+          "windows": "OpenSSH.Server~~~~0.0.1.0"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": null,
+          "compliance": "none",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": false,
+        "nerdFont": null,
+        "setup": {
+          "seed": null,
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": {
+            "name": "sshd",
+            "text": "starts the SSH server, now and each time Windows starts. Other computers can then sign in to this PC with your Windows password, or a key you allow"
+          },
+          "changes": null
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "starship": {
       "sha256": "37c794fbcf6aaf98ccbd66d86c7b82a61897c24c9161c6199b9b10049a85d601",
       "record": {
@@ -6726,6 +7234,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6762,6 +7273,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": []
         },
         "banner": null,
@@ -6843,6 +7355,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -6871,6 +7386,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -6979,6 +7495,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "path-insert": {
@@ -6991,6 +7510,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "fuzzy-finder": {
@@ -7003,6 +7525,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -7040,6 +7565,7 @@
             }
           ],
           "gitConfig": null,
+          "service": null,
           "changes": [
             "downloads television's channels into its config folder"
           ]
@@ -7174,6 +7700,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -7202,6 +7731,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -7300,6 +7830,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           },
           "python-package-manager": {
@@ -7312,6 +7845,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -7352,6 +7888,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           },
           {
@@ -7372,6 +7909,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -7510,6 +8048,7 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
@@ -7584,6 +8123,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -7602,10 +8144,91 @@
           "deployText": "",
           "notes": [],
           "gitConfig": null,
+          "service": null,
           "changes": null
         },
         "banner": null,
         "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "windows": {
+      "sha256": "2f015de9a04da5dc54c4eb95d8f8d13d1e5138f0cd9ce527a2bd69f30a554767",
+      "record": {
+        "name": "windows",
+        "executable": "dism.exe",
+        "type": "exe",
+        "description": "Installs Windows' own optional features (DISM)",
+        "tags": [
+          "package-manager",
+          "windows"
+        ],
+        "packages": {},
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": null,
+          "compliance": "none",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [
+          "gsudo"
+        ],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": false,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": [
+          {
+            "from": "windows",
+            "install": [
+              "dism.exe",
+              "/Online",
+              "/English",
+              "/NoRestart",
+              "/Add-Capability",
+              "/CapabilityName:{id}"
+            ],
+            "update": null,
+            "remove": [
+              "dism.exe",
+              "/Online",
+              "/English",
+              "/NoRestart",
+              "/Remove-Capability",
+              "/CapabilityName:{id}"
+            ],
+            "list": "Get-DFWindowsInstalled",
+            "outdated": null,
+            "function": null,
+            "args": null,
+            "batch": false,
+            "elevate": true,
+            "reactivate": false,
+            "restartCode": 3010,
+            "feeds": null
+          }
+        ],
         "install": {
           "prefer": [],
           "avoid": {}
@@ -7654,6 +8277,9 @@
             "directoriesScored": false,
             "enter": null,
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },
@@ -7705,6 +8331,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "restartCode": null,
             "feeds": null
           }
         ],
@@ -7797,6 +8424,9 @@
             "directoriesScored": true,
             "enter": "cd",
             "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
             "legacy": false
           }
         },

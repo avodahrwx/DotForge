@@ -85,10 +85,13 @@ function Remove-DFTool {
     }
     if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($order -join ', ', 'Remove (in this order)')) { return }
 
+    foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $cache = @{}
     foreach ($toolName in $order) {
         $found = Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs
         if (-not $found.Manager) {
+            # Uninstalled another way: git may still have its settings.
+            if (-not (Test-DFToolInstalled -Tool $db[$toolName])) { Undo-DFGitRole -Tool $db[$toolName] }
             [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $found.Detail }
             continue
         }
@@ -97,6 +100,7 @@ function Remove-DFTool {
         if ($result.Result -eq 'Removed') {
             Set-DFRemovedToolStatus -Name $toolName
             Remove-DFToolLinkSet -Name $toolName
+            Undo-DFGitRole -Tool $db[$toolName]
             Clear-DFToolRequest -Name $toolName
             # Like its links, its desktop variables never stop a removal that already happened.
             try {

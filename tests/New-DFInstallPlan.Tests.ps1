@@ -43,6 +43,12 @@ Describe 'New-DFInstallPlan' {
         @($script:Printed | Where-Object { $_ -like '*rup from scoop: scoop puts it in its own folder*' }).Count | Should -Be 1
         @($script:Printed | Where-Object { $_ -like '*glow from*' }).Count | Should -Be 0
     }
+    It 'gives a package with options a command of its own, and prints its note' {
+        $script:Db['opt'] = Rec '{ "name": "opt", "executable": "opt.exe", "packages": { "scoop": { "id": "opt", "options": ["--x"], "note": "it opens a port" } } }'
+        $p = New-DFInstallPlan -Name opt, glow, fnm -ToolDb $script:Db -IsAvailable $script:OnlyScoop
+        @($p.Stages[0].Batches | ForEach-Object { $_.Items.Tool -join ',' } | Sort-Object) | Should -Be @('glow,fnm', 'opt')
+        (Write-DFInstallPlan -Plan $p 6>&1 | Out-String) | Should -Match 'note: opt: it opens a port'
+    }
     It 'groups one stage''s tools into one batch per manager' {
         $p = New-DFInstallPlan -Name fnm, glow -ToolDb $script:Db -IsAvailable $script:OnlyScoop
         $p.Stages.Count | Should -Be 1

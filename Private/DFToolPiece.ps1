@@ -125,7 +125,7 @@ function Get-DFMissingPiece {
                 if ($skipsSetup) { break }
                 $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)
                 if ($setting.Status -eq 'Unset') { 'gone' }
-                elseif ($setting.Value -eq $artifact['value'] -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
+                elseif ($setting.Value -eq $artifact['value'] -and (-not $artifact['role'] -or $key -like '*.program') -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
             }
             'desktopVariable' {
                 if (-not $desktop) { break }

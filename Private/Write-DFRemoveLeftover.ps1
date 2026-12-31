@@ -65,7 +65,7 @@ function Write-DFRemoveLeftover {
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
         if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
-        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
+        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and -not $artifact['role'] -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
             $lines.Add("git setting DotForge made: $($artifact['name']) = $($artifact['value']); remove it with: git config --global --unset $($artifact['name'])")
         }
     }

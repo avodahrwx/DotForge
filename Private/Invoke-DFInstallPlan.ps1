@@ -107,7 +107,7 @@ function Invoke-DFInstallPlan {
             foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
                 Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id })
             }
-            $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
+            $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
                 $it = $ready[$n]; $r = $results[$n]

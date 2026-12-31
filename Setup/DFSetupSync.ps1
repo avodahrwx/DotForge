@@ -114,7 +114,8 @@ function Write-DFSyncRemoval {
     foreach ($row in $Removal) {
         $label = @{ Uninstall = 'uninstall'; Stop = 'stop loading'; Keep = 'keep' }[$row.Action]
         $color = if ($row.Action -eq 'Uninstall') { @{ ForegroundColor = 'Yellow' } } else { @{} }
-        Write-Host ("  {0}  {1,-12} {2}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason) @color
+        $git = if ($row.Action -ne 'Keep' -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
+        Write-Host ("  {0}  {1,-12} {2}{3}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason, $git) @color
     }
 }
 
@@ -132,7 +133,10 @@ function Invoke-DFSyncRemoval {
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Removal = @(), [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $stopped = @($Removal | Where-Object Action -eq 'Stop' | ForEach-Object Tool)
+    $records = if ($stopped) { Import-DFToolDb -Name $stopped @pathArgs } else { @{} }
     foreach ($row in $Removal | Where-Object Action -eq 'Stop') {
+        if ($records[$row.Tool]) { Undo-DFGitRole -Tool $records[$row.Tool] }
         Clear-DFToolRequest -Name $row.Tool
         if ((Get-DFSetupEntry -Name $row.Tool)['requestedBy']) { [pscustomobject]@{ Tool = $row.Tool; Result = 'Failed'; Detail = "couldn't change DotForge's record" }; continue }
         [pscustomobject]@{ Tool = $row.Tool; Result = 'NotLoaded'; Detail = 'new shells no longer load it' }

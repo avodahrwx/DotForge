@@ -34,6 +34,11 @@ Describe 'Invoke-DFManagerBatch' {
         $null = Invoke-DFManagerBatch -Operation update -Manager $script:Mgr -Block $block -Ids a
         Should -Invoke Invoke-DFManagerCommand -Times 1 -ParameterFilter { $Function -eq 'Update-X' -and $Arguments.Name -contains 'a' -and $Arguments.Scope -eq 'CurrentUser' }
     }
+    It 'puts a package''s own options at the end of the command' {
+        $block = [pscustomobject]@{ batch = $false; install = [string[]]@('m', 'i', '{id}', '-y') }
+        $null = Invoke-DFManagerBatch -Operation install -Manager $script:Mgr -Block $block -Ids a -Options '--custom', 'X=1'
+        Should -Invoke Invoke-DFManagerCommand -Times 1 -Exactly -ParameterFilter { ($Argv -join ' ') -eq 'm i a -y --custom X=1' }
+    }
     It 'passes the elevation through' {
         $block = [pscustomobject]@{ batch = $true; update = [string[]]@('m', 'up', '{id}') }
         $null = Invoke-DFManagerBatch -Operation update -Manager $script:Mgr -Block $block -Ids a -Elevation ([pscustomobject]@{ Method = 'RunAs' })

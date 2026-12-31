@@ -27,6 +27,10 @@
     "function": ["coding-agent"], "worksWith": ["code"], "interface": "tui",
     "ids": { "winget": "Anthropic.ClaudeCode", "npm": "@anthropic-ai/claude-code" }, "popularity": 3
   },
+  "windows": {"function": ["package-manager"], "interface": "cli", "ids": {}, "popularity": 1},
+  "openssh": {"function": ["network-transfer", "secrets"], "worksWith": ["git", "credentials"], "interface": "cli", "ids": {"winget": "Microsoft.OpenSSH.Preview"}, "relatedTo": ["sshd", "gnupg", "gitsign"], "popularity": 3},
+  "sshd": {"function": ["network-transfer"], "interface": "cli", "ids": {}, "relatedTo": ["openssh"], "popularity": 2},
+  "gitsign": {"function": ["secrets"], "worksWith": ["git"], "interface": "cli", "ids": {"winget": "Sigstore.Gitsign", "scoop": "gitsign"}, "relatedTo": ["gnupg", "openssh"], "popularity": 1},
   "script": {
     "function": ["package-manager"], "interface": "cli", "ids": {}, "popularity": 1
   },

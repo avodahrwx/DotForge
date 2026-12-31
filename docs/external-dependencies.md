@@ -280,6 +280,23 @@ Two categories, and the difference matters:
 - **Git's side:** git reads `gpg.program` and `gpg.openpgp.program` as one setting (the last one wins). `git config --global` writes to `~\.gitconfig`, or to the file in the XDG folder when only that one
   exists, but reads just one of them, so DotForge asks without `--global` (`Private/DFGitSetting.ps1`). `git config --get` exits with 1 for "no value"; any other failure stops the setup.
 
+### 29. Windows' optional features: DISM and its registry list
+
+- **What:** the `windows` source installs with `dism.exe /Online /Add-Capability` and removes with `/Remove-Capability`. Exit code 3010 means it worked and Windows
+  has to restart. DISM lists features only for an administrator, so `Tools/windows.manage.ps1` reads the undocumented
+  `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing` instead: `CapabilityIndex` names each feature's packages, and a package whose
+  `CurrentState` is 0x60 or higher is installed.
+- **Seen:** 2026-12-30, Windows 11 build 26300.
+- **If it breaks:** the list is empty, so an installed feature isn't recognized as coming from `windows`, and `Remove-DFTool` doesn't uninstall it. Installing doesn't use the list.
+
+### 30. Git's settings for signing
+
+- **What:** `gpg.format` picks the kind of signature, and `gpg.ssh.program` and `gpg.x509.program` the program for two of them. `user.signingkey` is shared by all three, so a
+  GPG key id left there makes every SSH signature fail. `git config --show-origin --null --get-all` tells which file a value comes from. Only Microsoft's
+  `ssh-keygen` can use Windows' key agent.
+- **Seen:** 2026-12-30, Git for Windows 2.56.1, Windows' OpenSSH 9.5p2, gitsign's source.
+- **If it breaks:** setup stops and puts back what it changed. Git's own settings are never read or written when a shell opens.
+
 ## Documented but load-bearing
 
 These are public API. They are listed because DotForge visibly misbehaves if they change.

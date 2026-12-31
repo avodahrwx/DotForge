@@ -1,0 +1,19 @@
+{
+  "name": "sshd",
+  "description": "SSH server: lets other computers sign in to this one (OpenSSH)",
+  "tags": ["ssh", "server", "network"],
+  "executable": "sshd.exe",
+  "packages": {
+    "windows": "OpenSSH.Server~~~~0.0.1.0"
+  },
+  "setup": {
+    "service": {
+      "name": "sshd",
+      "text": "starts the SSH server, now and each time Windows starts. Other computers can then sign in to this PC with your Windows password, or a key you allow"
+    }
+  },
+  "prewarm": false,
+  "xdg": { "compliance": "none", "method": "default" },
+  "aliases": {},
+  "picker": null
+}

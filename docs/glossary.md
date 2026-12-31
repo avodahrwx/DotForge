@@ -32,6 +32,8 @@ Specs, plans, messages and help all use these words, and only these, for these t
   it isn't a command.
 - **Remove:** uninstall a tool and take it out of the record.
 
+- **Put back:** give a git setting the value it had before DotForge changed it, because you chose another tool to sign your commits, or none.
+
 ### The state a tool is in
 
 A tool is always in exactly one of these.

@@ -1,0 +1,34 @@
+{
+  "name": "openssh",
+  "description": "SSH client and keys (ssh, ssh-keygen); can sign git commits",
+  "tags": ["ssh", "signing", "security"],
+  "executable": "ssh-keygen.exe",
+  "roles": {
+    "commit-signing": {
+      "optIn": true,
+      "gitConfig": {
+        "gpg.format": "ssh",
+        "user.signingkey": "${KEY}",
+        "gpg.ssh.program": ["%SystemRoot%/System32/OpenSSH/ssh-keygen.exe", "%ProgramFiles%/OpenSSH/ssh-keygen.exe"]
+      },
+      "key": {
+        "is": "the path of a public SSH key, such as ~/.ssh/id_ed25519.pub",
+        "required": true,
+        "file": "^(ssh-|ecdsa-|sk-)",
+        "text": "^(key::|ssh-)"
+      },
+      "notes": [
+        "if your key has a passphrase, Windows' key agent can remember it. To turn that on, as administrator: Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent. Then: ssh-add",
+        "add the public key to GitHub as a signing key, or your commits show as unverified there"
+      ]
+    }
+  },
+  "packages": {
+    "windows": "OpenSSH.Client~~~~0.0.1.0",
+    "winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"] }
+  },
+  "install": { "prefer": ["windows"] },
+  "xdg": { "compliance": "none", "method": "default" },
+  "aliases": {},
+  "picker": null
+}

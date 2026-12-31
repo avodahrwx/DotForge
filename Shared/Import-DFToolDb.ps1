@@ -347,6 +347,10 @@ function ConvertTo-DFRoleMap {
                 directoriesScored = [bool](Get-DFToolRecordProperty $role.Value 'directoriesScored' $false)
                 enter         = Get-DFToolRecordProperty $role.Value 'enter' $null
                 directoryScan = ConvertTo-DFRoleArgv $role.Value 'directoryScan'
+                # Git's settings for a role only your config fills (commit-signing), written by Setup/DFSetupGitRole.ps1.
+                gitConfig = Get-DFToolRecordProperty $role.Value 'gitConfig' $null
+                key      = Get-DFToolRecordProperty $role.Value 'key' $null
+                notes    = [string[]]@(Get-DFToolRecordProperty $role.Value 'notes' @())
                 legacy   = $false
             }
         }
@@ -357,7 +361,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -436,6 +440,7 @@ function ConvertTo-DFSetupBlock {
         deployText = "$(Get-DFToolRecordProperty $RawSetup 'deployText' '')"
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         gitConfig = $gitConfig
+        service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
     }
 }
@@ -475,6 +480,8 @@ function ConvertTo-DFInstallsBlock {
             batch      = [bool](Get-DFToolRecordProperty $block 'batch' $false)
             elevate    = [bool](Get-DFToolRecordProperty $block 'elevate' $false)
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
+            # The exit code that means: done, but Windows has to restart.
+            restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             feeds      = $feeds
         }
     })

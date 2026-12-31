@@ -65,6 +65,8 @@ function Get-DFSetupRedoEntry {
             }
         })
     }
+    # A role's git settings are looked at from the start again.
+    if (-not $repairing) { $redo.Remove('gitRoles') }
     if ($dataGone -and -not @($redo['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' })) { $redo['choice'] = 'Fresh' }
     if ($restore.Count) { $redo['restore'] = $restore }
     if ($unlink.Count) { $redo['unlink'] = $unlink.ToArray() }
@@ -115,7 +117,7 @@ function Reset-DFSetupEntry {
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
         $redo = Get-DFSetupRedoEntry -Tool $Tool -Entry $entry -Repair $Repair -ToolsPath $ToolsPath
         foreach ($field in 'artifacts', 'choice', 'locations', 'restore') { if ($redo.Contains($field)) { $entry[$field] = $redo[$field] } }
-        if (-not $redo.Contains('setupAt')) { $entry.Remove('setupAt') }
+        foreach ($field in 'setupAt', 'gitRoles') { if (-not $redo.Contains($field)) { $entry.Remove($field) } }
     }
     $restore = (Get-DFSetupEntry -Name $Tool.name)['restore']
     if (-not $restore) { return }

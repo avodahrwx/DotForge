@@ -1,0 +1,20 @@
+{
+  "name": "gitsign",
+  "description": "Signs git commits with your sign-in instead of a key (Sigstore)",
+  "tags": ["signing", "git", "security"],
+  "executable": "gitsign.exe",
+  "roles": {
+    "commit-signing": {
+      "optIn": true,
+      "gitConfig": { "gpg.format": "x509", "gpg.x509.program": "gitsign" },
+      "notes": [
+        "GitHub shows commits signed by gitsign as unverified",
+        "signing opens your browser and needs the internet"
+      ]
+    }
+  },
+  "packages": { "winget": "Sigstore.Gitsign", "scoop": "gitsign" },
+  "xdg": { "compliance": "none", "method": "default" },
+  "aliases": {},
+  "picker": null
+}

@@ -108,11 +108,11 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
+[age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
-[completion](#completion-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
+[commit-signing](#commit-signing-role) · [completion](#completion-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
 
 **Tool companion functions**
 
@@ -2694,6 +2694,15 @@ Shows what would be written without touching disk.
 
 A role is a job several tools can do. For a *single* role, one installed tool wins (`$DFConfig.Defaults`, else the highest priority) and only it sets the role's variables and aliases and installs its hooks. A *category* only groups tools. Run `Get-DFRole` to see the winners on your machine.
 
+### commit-signing role
+
+Signs your git commits. Only the tool you name in Defaults: DotForge never picks one.
+
+| | |
+| --- | --- |
+| Kind | single |
+| Members | [gitsign](#gitsign-tool), [gnupg](#gnupg-tool), [openssh](#openssh-tool) |
+
 ### completion role
 
 Adds or improves Tab completion.
@@ -3397,6 +3406,18 @@ GitHub CLI
 | XDG method | `default` |
 | Pickers | `fpr` (Select-GHPr): lists `gh pr list --json number,title,author | ConvertFrom-Json | ForEach-Object { "$($_.number)'t$($_.title) ($($_.author.login))" }`; Enter runs `gh pr checkout {}`<br>`fgi` (Select-GHIssue): lists `gh issue list --json number,title | ConvertFrom-Json | ForEach-Object { "$($_.number)'t$($_.title)" }`; Enter runs `gh issue view {} --web` |
 
+### gitsign tool
+
+Signs git commits with your sign-in instead of a key (Sigstore)
+
+| | |
+| --- | --- |
+| Detected by | `gitsign.exe` |
+| Tags | `signing`, `git`, `security` |
+| Install ids | winget: `Sigstore.Gitsign`<br>scoop: `gitsign` |
+| XDG method | `default` |
+| Roles | [`commit-signing`](#commit-signing-role) |
+
 ### glances tool
 
 Cross-platform system monitor with a web and API mode
@@ -3441,7 +3462,7 @@ Sign and encrypt with OpenPGP keys (gpg)
 | XDG method | `env` |
 | XDG variables | `GNUPGHOME` = `${XDG_CONFIG_HOME}/gnupg` |
 | Creates | `${XDG_CONFIG_HOME}/gnupg` |
-| Roles | [`file-encryption`](#file-encryption-role) |
+| Roles | [`commit-signing`](#commit-signing-role), [`file-encryption`](#file-encryption-role) |
 
 ### GoogleFonts tool
 
@@ -3723,6 +3744,18 @@ Cross-shell prompt theme engine with hundreds of built-in themes
 | Picker | `` (): lists ``; Enter runs `` |
 | Roles | [`prompt`](#prompt-role) |
 | Companion | [`Tools/oh-my-posh.ps1`](#oh-my-posh-companion) |
+
+### openssh tool
+
+SSH client and keys (ssh, ssh-keygen); can sign git commits
+
+| | |
+| --- | --- |
+| Detected by | `ssh-keygen.exe` |
+| Tags | `ssh`, `signing`, `security` |
+| Install ids | windows: `OpenSSH.Client~~~~0.0.1.0`<br>winget: `Microsoft.OpenSSH.Preview` |
+| XDG method | `default` |
+| Roles | [`commit-signing`](#commit-signing-role) |
 
 ### ov tool
 
@@ -4012,6 +4045,17 @@ Reads drive health (SMART); DotForge's startup banner shows a line per drive
 | Tags | `system`, `disk` |
 | Install ids | scoop: `smartmontools`<br>winget: `smartmontools.smartmontools` |
 
+### sshd tool
+
+SSH server: lets other computers sign in to this one (OpenSSH)
+
+| | |
+| --- | --- |
+| Detected by | `sshd.exe` |
+| Tags | `ssh`, `server`, `network` |
+| Install ids | windows: `OpenSSH.Server~~~~0.0.1.0` |
+| XDG method | `default` |
+
 ### starship tool
 
 Fast, minimal, cross-shell prompt configured with a single TOML file
@@ -4149,6 +4193,17 @@ Non-interactive network downloader
 | Creates | `${XDG_CONFIG_HOME}/wget` |
 | Seeds once | `${XDG_CONFIG_HOME}/wget/wgetrc` |
 | Roles | [`url-fetch`](#url-fetch-role) |
+
+### windows tool
+
+Installs Windows' own optional features (DISM)
+
+| | |
+| --- | --- |
+| Detected by | `dism.exe` |
+| Tags | `package-manager`, `windows` |
+| XDG method | `default` |
+| Registers after | `gsudo` |
 
 ### winget tool
 

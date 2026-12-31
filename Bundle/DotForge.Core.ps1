@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 8dd1aae9b18072ae3f88767e330041143f62217212017a12e42e62647a0cbbad
+# sources-sha256: 746feef457a8f2614b2c8e53d1223ef1fc6feddb50d9e4ddc1e8af7f4e6c4d2c
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2414,27 +2414,31 @@ function Get-DFFingerprintCache {
 function Get-DFPackageRef {
     <#
     .SYNOPSIS
-        Reads one packages value: a plain id, or { id, feed }.
+        Reads one packages value: a plain id, or { id, feed, options, note }.
     .DESCRIPTION
         A tool's packages map is keyed by source (a system manager or a
         registry). Each value is the package id in that source's default feed,
         or an object naming a feed the manager may have to add first:
         { "id": "ps-dotenv", "feed": { "name": "insomnia", "url": "https://..." } }.
+        options are extra arguments for this package's install command, and note
+        is a line the install plan shows when it comes from this source.
         Every reader of packages goes through this, so a feed object is never
         stringified.
     .PARAMETER Value
         The packages value.
     .OUTPUTS
-        PSCustomObject with Id and Feed ($null, or { name; url }); nothing for an empty value.
+        PSCustomObject with Id, Feed ($null, or { name; url }), Options (string[]) and Note; nothing for an empty value.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Position = 0)][AllowNull()][AllowEmptyString()][object]$Value)
     if ($null -eq $Value -or ($Value -is [string] -and -not $Value)) { return }
-    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null } }
+    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null; Options = [string[]]@(); Note = '' } }
     [pscustomobject]@{
-        Id   = [string]$Value.PSObject.Properties['id']?.Value
-        Feed = $Value.PSObject.Properties['feed']?.Value
+        Id      = [string]$Value.PSObject.Properties['id']?.Value
+        Feed    = $Value.PSObject.Properties['feed']?.Value
+        Options = [string[]]@($Value.PSObject.Properties['options']?.Value | Where-Object { $_ })
+        Note    = [string]$Value.PSObject.Properties['note']?.Value
     }
 }
 
@@ -2865,6 +2869,10 @@ function ConvertTo-DFRoleMap {
                 directoriesScored = [bool](Get-DFToolRecordProperty $role.Value 'directoriesScored' $false)
                 enter         = Get-DFToolRecordProperty $role.Value 'enter' $null
                 directoryScan = ConvertTo-DFRoleArgv $role.Value 'directoryScan'
+                # Git's settings for a role only your config fills (commit-signing), written by Setup/DFSetupGitRole.ps1.
+                gitConfig = Get-DFToolRecordProperty $role.Value 'gitConfig' $null
+                key      = Get-DFToolRecordProperty $role.Value 'key' $null
+                notes    = [string[]]@(Get-DFToolRecordProperty $role.Value 'notes' @())
                 legacy   = $false
             }
         }
@@ -2875,7 +2883,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -2954,6 +2962,7 @@ function ConvertTo-DFSetupBlock {
         deployText = "$(Get-DFToolRecordProperty $RawSetup 'deployText' '')"
         notes   = @(Get-DFToolRecordProperty $RawSetup 'notes' @())
         gitConfig = $gitConfig
+        service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
     }
 }
@@ -2993,6 +3002,8 @@ function ConvertTo-DFInstallsBlock {
             batch      = [bool](Get-DFToolRecordProperty $block 'batch' $false)
             elevate    = [bool](Get-DFToolRecordProperty $block 'elevate' $false)
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
+            # The exit code that means: done, but Windows has to restart.
+            restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             feeds      = $feeds
         }
     })
@@ -3582,6 +3593,12 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
             $ok = ($v -is [string]) -or ($v -is [pscustomobject] -and (Get-DFSchemaProperty $v 'id') -is [string] -and (Get-DFSchemaProperty $v 'id') -and
                   ($null -eq $feed -or ((Get-DFSchemaProperty $feed 'name') -and (Get-DFSchemaProperty $feed 'url'))))
             if (-not $ok) { "packages.$($p.Name) must be an id, or { id, feed: { name, url } }" }
+            if ($v -is [pscustomobject]) {
+                $options = $v.PSObject.Properties['options']?.Value
+                if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
+                $note = $v.PSObject.Properties['note']?.Value
+                if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
+            }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }
     }
@@ -3629,9 +3646,32 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                 if ($enter -and ($enter.Value -isnot [string] -or -not $enter.Value)) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
+                Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
     }
+}
+
+function Get-DFGitRoleSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a role block's git settings: gitConfig, key and notes.
+    #>
+    $git = Get-DFSchemaProperty $Block 'gitConfig'
+    if ($null -ne $git -and $git -isnot [pscustomobject]) { "$Path.gitConfig must be an object keyed by git setting" }
+    elseif ($null -ne $git) {
+        foreach ($setting in $git.PSObject.Properties) {
+            $value = $setting.Value
+            $ok = ($value -is [string] -and $value) -or ($value -is [array] -and $value.Count -and -not @($value | Where-Object { $_ -isnot [string] -or -not $_ }).Count) -or
+                ($value -is [pscustomobject] -and (Get-DFSchemaProperty $value 'value') -is [string] -and (Get-DFSchemaProperty $value 'default') -is [bool])
+            if (-not $ok) { "$Path.gitConfig.$($setting.Name) must be a value, a list of programs, or { value, default }" }
+        }
+        if ('${KEY}' -in @($git.PSObject.Properties.Value) -and $null -eq (Get-DFSchemaProperty $Block 'key')) { "$Path.key must say what kind of key `${KEY} is" }
+    }
+    $key = Get-DFSchemaProperty $Block 'key'
+    if ($null -ne $key -and ($key -isnot [pscustomobject] -or (Get-DFSchemaProperty $key 'is') -isnot [string])) { "$Path.key must be an object that says what the key is (is)" }
+    $notes = $Block.PSObject.Properties['notes']?.Value
+    if ($null -ne $notes -and ($notes -isnot [array] -or @($notes | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "$Path.notes must be a list of texts" }
 }
 
 function Get-DFPackageInstallFieldError ([pscustomobject]$Package, [string]$Path) {
@@ -3858,7 +3898,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -3872,6 +3912,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
                 $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
             'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
+        }
+        $service = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['service']?.Value }
+        if ($null -ne $service -and ((Get-DFSchemaProperty $service 'name') -isnot [string] -or (Get-DFSchemaProperty $service 'text') -isnot [string])) {
+            'setup.service must be { name, text }: the Windows service, and what starting it means'
         }
         $deployText = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deployText']?.Value }
         if ($null -ne $deployText -and ($deployText -isnot [string] -or -not $deployText.Contains('{name}') -or -not $deploy)) {
@@ -3952,6 +3996,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
                 $value = $ins.PSObject.Properties[$op]?.Value
                 if ($null -ne $value -and $value -isnot [string]) { "$at.$op must be a function name" }
             }
+            $restart = Get-DFSchemaProperty $ins 'restartCode'
+            if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
         }
     }
     $inst = Get-DFSchemaProperty $Tool 'install'
@@ -4108,13 +4154,13 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))
@@ -5300,6 +5346,67 @@ function Enter-DFDirectory {
     }
 }
 
+# ---- Private/DFGitRole.ps1
+#Requires -Version 7.2
+
+# A role whose chosen tool sets git's settings (commit-signing). Install-DFTool writes them (Setup/DFSetupGitRole.ps1); a load only
+# compares your config with the machine record, both in memory already.
+
+function Get-DFGitRoleHolder {
+    <#
+    .SYNOPSIS
+        The tool whose settings git has for a role, as the machine record says.
+    .PARAMETER Role
+        The role; every role when left out.
+    .OUTPUTS
+        pscustomobject per role: Role; Tool; Key (SigningKey as it was in your config then).
+    #>
+    [CmdletBinding()]
+    param([string]$Role)
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    foreach ($name in $tools.Keys) {
+        $held = $tools[$name]['gitRoles']
+        if (-not $held) { continue }
+        foreach ($item in $held.Keys) {
+            if (-not $Role -or $item -eq $Role) { [pscustomobject]@{ Role = $item; Tool = $name; Key = "$($held[$item]['key'])" } }
+        }
+    }
+}
+
+function Write-DFGitRoleNotice {
+    <#
+    .SYNOPSIS
+        Warns when your config names another tool or key for a role than the ones git was set up with, and names the command that changes it.
+    .DESCRIPTION
+        Doesn't start git or read a file. Says nothing about a tool that isn't
+        loaded: another line does.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    if (-not $script:DFSessionStatus) { return }
+    $defaults = Get-DFConfig Defaults -Default @{}
+    $holders = @(Get-DFGitRoleHolder)
+    if (-not $defaults.Count -and -not $holders) { return }
+    $roleDb = Get-DFRoleDb
+    foreach ($role in @(@($defaults.Keys) + @($holders | ForEach-Object Role) | Where-Object { $_ -and $roleDb[$_]?.onlyNamed } | Select-Object -Unique)) {
+        $holder = $holders | Where-Object Role -eq $role | Select-Object -First 1
+        $chosen = "$($defaults[$role])"
+        $tool = if ($chosen) { $chosen } else { "$($holder.Tool)" }
+        if ($tool -in @(Get-DFConfig SkipSetup)) { continue }
+        $loaded = $script:DFSessionStatus[$tool]?.State -eq 'Active'
+        if (-not $chosen) {
+            Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { "Install-DFTool $tool" } else { 'Sync-DFTool' }) to put your earlier git settings back."
+        } elseif ($loaded -and $holder.Tool -ne $chosen) {
+            Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run Install-DFTool $chosen."
+        } elseif ($loaded -and $holder.Key -ne "$(Get-DFConfig SigningKey)") {
+            Write-Warning "DotForge: your config has another SigningKey than git was set up with. Run Install-DFTool $chosen."
+        }
+    }
+}
+
 # ---- Private/DFGitSetting.ps1
 #Requires -Version 7.2
 
@@ -5774,6 +5881,7 @@ $script:DFConfigKeys = [ordered]@{
     Tools              = 'Tools and +groups to configure (Start-DFSession)'
     ExcludeTools       = 'Tools and +groups removed from Tools'
     Defaults           = 'Role -> preferred tool'
+    SigningKey         = 'The key that signs your commits, for the commit-signing role: a GPG key id, or the path of a public SSH key'
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
     ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'
@@ -6516,7 +6624,7 @@ function Get-DFMissingPiece {
                 if ($skipsSetup) { break }
                 $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)
                 if ($setting.Status -eq 'Unset') { 'gone' }
-                elseif ($setting.Value -eq $artifact['value'] -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
+                elseif ($setting.Value -eq $artifact['value'] -and (-not $artifact['role'] -or $key -like '*.program') -and [IO.Path]::IsPathFullyQualified($setting.Value) -and (Test-DFPathGone $setting.Value)) { 'moved' }
             }
             'desktopVariable' {
                 if (-not $desktop) { break }
@@ -8405,6 +8513,7 @@ function ConvertTo-DFRoleRecord {
         exclusive       = [bool]$props['exclusive']?.Value
         hook            = $props['hook']?.Value
         emptyMembership = [bool]$props['emptyMembership']?.Value
+        onlyNamed       = [bool]$props['onlyNamed']?.Value
         reserved        = [pscustomobject]@{
             env     = $reservedEnv
             aliases = $reservedAliases
@@ -9056,7 +9165,7 @@ function Invoke-DFInstallPlan {
             foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
                 Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id })
             }
-            $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Elevation $batch.Elevation -Environment $environment)
+            $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
                 $it = $ready[$n]; $r = $results[$n]
@@ -9108,7 +9217,8 @@ function Invoke-DFManagerBatch {
         argument that is exactly '{id}' becomes the ids. A manager that batches
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
-        each tool afterwards. A manager that doesn't declare the operation is
+        each tool afterwards. The block's restartCode counts as done, with a
+        warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
         install, update or remove.
@@ -9118,6 +9228,8 @@ function Invoke-DFManagerBatch {
         The manager's installs block for the source (Get-DFInstallBlock).
     .PARAMETER Ids
         Package ids, already feed-qualified where the manager needs it.
+    .PARAMETER Options
+        Extra arguments for the command, from the package (Get-DFPackageRef). An argv gets them at its end.
     .PARAMETER Elevation
         From Get-DFElevationMethod, for a block that needs administrator rights.
     .PARAMETER Environment
@@ -9132,6 +9244,7 @@ function Invoke-DFManagerBatch {
         [Parameter(Mandatory)][pscustomobject]$Manager,
         [Parameter(Mandatory)][pscustomobject]$Block,
         [Parameter(Mandatory)][string[]]$Ids,
+        [AllowEmptyCollection()][string[]]$Options = @(),
         [pscustomobject]$Elevation,
         [System.Collections.IDictionary]$Environment
     )
@@ -9147,7 +9260,7 @@ function Invoke-DFManagerBatch {
     if ($Block.batch) { $groups.Add($Ids) } else { foreach ($id in $Ids) { $groups.Add(@($id)) } }
     foreach ($group in $groups) {
         $r = if ($spec -is [array]) {
-            Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv (Expand-DFInstallArgv -Template $spec -Values @{ ids = $group }) -Elevation $Elevation -Environment $Environment
+            Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv @(@(Expand-DFInstallArgv -Template $spec -Values @{ ids = $group }) + $Options) -Elevation $Elevation -Environment $Environment
         } else {
             $arguments = @{}
             foreach ($p in $spec.args.PSObject.Properties) {
@@ -9155,6 +9268,10 @@ function Invoke-DFManagerBatch {
                 $arguments[$p.Name] = if ($p.Value -is [string] -and $p.Value -eq '{id}') { [string[]]$group } else { $p.Value }
             }
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
+        }
+        if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
+            Write-Warning "DotForge: restart Windows to finish the $Operation of $($group -join ', ')."
+            $r.ExitCode = 0
         }
         foreach ($id in $group) { [pscustomobject]@{ Id = $id; ExitCode = $r.ExitCode; Output = $r.Output } }
     }
@@ -10703,6 +10820,7 @@ function Write-DFSessionNotice {
         $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
         Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
     }
+    Write-DFGitRoleNotice
     $unfinished = @($all | Where-Object NeedsAction)
     if ($unfinished) {
         $what = if ($unfinished.Count -eq 1) { '1 tool is loaded but needs action' } else { "$($unfinished.Count) tools are loaded but need action" }
@@ -11287,7 +11405,8 @@ function New-DFInstallPlan {
 
     $stages = @(foreach ($g in ($items.Values | Group-Object Stage | Sort-Object { [int]$_.Name })) {
         # One batch per manager and source: uv's PyPI tools and its Pythons are separate commands.
-        $batches = @(foreach ($b in ($g.Group | Where-Object Manager | Group-Object { "$($_.Manager.name)|$($_.Source)" })) {
+        # A package with install options of its own gets a command of its own.
+        $batches = @(foreach ($b in ($g.Group | Where-Object Manager | Group-Object { "$($_.Manager.name)|$($_.Source)|$(if ($_.Ref.Options) { $_.Tool })" })) {
             $m = $b.Group[0].Manager
             $blk = $b.Group[0].Block
             [pscustomobject]@{
@@ -12216,6 +12335,8 @@ function Select-DFRoleWinner {
         The tool name the user requested in Defaults for this role, or $null.
     .PARAMETER ToolDb
         The tool database (for membership checks of Defaults entries).
+    .PARAMETER OnlyNamed
+        Only Defaults fills this role, so nothing stands in for a wrong name.
     .OUTPUTS
         pscustomobject or $null. Role, Winner, Reason, Candidates, Ranked, Preferred.
     #>
@@ -12224,8 +12345,10 @@ function Select-DFRoleWinner {
         [Parameter(Mandatory)][string]$Role,
         [AllowEmptyCollection()][object[]]$Candidates = @(),
         [string]$Preferred,
-        [Parameter(Mandatory)][hashtable]$ToolDb
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [switch]$OnlyNamed
     )
+    $instead = if ($OnlyNamed) { 'no other tool takes its place' } else { 'using priority' }
     $winner = $null
     $reason = $null
     $chosen = $Preferred
@@ -12233,10 +12356,10 @@ function Select-DFRoleWinner {
         $chosenTool = $ToolDb[$chosen]
         if (-not $chosenTool) {
             # A role is only ever filled by a tool the user asked for.
-            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not requested in Tools — using priority. Add '$chosen' to Tools to use it."
+            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not requested in Tools — $instead. Add '$chosen' to Tools to use it."
         } elseif (-not $chosenTool.roles.PSObject.Properties[$Role]) {
             $members = @(Get-DFRoleMember -Role $Role -Tools @($ToolDb.Values) | ForEach-Object name)
-            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not a $Role tool (requested ones: $($members -join ', ')) — using priority."
+            Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not a $Role tool (requested ones: $($members -join ', ')) — $instead."
         } else {
             # Report the tool's own spelling, not the user's (names compare case-insensitively).
             foreach ($c in $Candidates) { if ($c.name -eq $chosen) { $winner = $c.name; $reason = 'Defaults'; break } }
@@ -12323,7 +12446,7 @@ function Get-DFRoleWinners {
     foreach ($roleName in @($RoleDb.Keys)) {
         if ($RoleDb[$roleName].kind -ne 'single') { continue }
         $candidates = if ($candidatesByRole.ContainsKey($roleName)) { $candidatesByRole[$roleName] } else { @() }
-        $winnerObject = Select-DFRoleWinner -Role $roleName -Candidates $candidates -Preferred $defaults[$roleName] -ToolDb $ToolDb
+        $winnerObject = Select-DFRoleWinner -Role $roleName -Candidates $candidates -Preferred $defaults[$roleName] -ToolDb $ToolDb -OnlyNamed:$RoleDb[$roleName].onlyNamed
         if ($winnerObject) {
             $winners[$roleName] = $winnerObject
         }
@@ -13451,7 +13574,7 @@ function Write-DFDevBuildNotice {
 function Write-DFInstallPlan {
     <#
     .SYNOPSIS
-        Prints an install plan: stages, manager batches, feeds to add, elevation, sources a record avoids, and gaps.
+        Prints an install plan: stages, manager batches, feeds to add, elevation, sources a record avoids, what to know about a package, and gaps.
     .PARAMETER Plan
         From New-DFInstallPlan.
     .OUTPUTS
@@ -13471,6 +13594,9 @@ function Write-DFInstallPlan {
     # A source the tool's record avoids, used because the user named it or nothing else has the tool.
     foreach ($item in @($Plan.Stages | ForEach-Object { $_.Batches } | ForEach-Object { $_.Items } | Where-Object { $_.AvoidReason })) {
         Write-Host "  note: $($item.Tool) from $($item.Source): $($item.AvoidReason)" -ForegroundColor Yellow
+    }
+    foreach ($item in @($Plan.Stages | ForEach-Object { $_.Batches } | ForEach-Object { $_.Items } | Where-Object { ${_}?.Ref.Note })) {
+        Write-Host "  note: $($item.Tool): $($item.Ref.Note)" -ForegroundColor Yellow
     }
     foreach ($g in $Plan.Gaps) {
         Write-Host "  not installed: $($g.Tool) — $($g.Reason)$(if ($g.Dependents) { "; also waiting: $($g.Dependents -join ', ')" })" -ForegroundColor Yellow
@@ -13598,7 +13724,7 @@ function Write-DFRemoveLeftover {
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
         if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
-        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
+        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and -not $artifact['role'] -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
             $lines.Add("git setting DotForge made: $($artifact['name']) = $($artifact['value']); remove it with: git config --global --unset $($artifact['name'])")
         }
     }
@@ -15169,10 +15295,13 @@ function Remove-DFTool {
     }
     if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($order -join ', ', 'Remove (in this order)')) { return }
 
+    foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $cache = @{}
     foreach ($toolName in $order) {
         $found = Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs
         if (-not $found.Manager) {
+            # Uninstalled another way: git may still have its settings.
+            if (-not (Test-DFToolInstalled -Tool $db[$toolName])) { Undo-DFGitRole -Tool $db[$toolName] }
             [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $found.Detail }
             continue
         }
@@ -15181,6 +15310,7 @@ function Remove-DFTool {
         if ($result.Result -eq 'Removed') {
             Set-DFRemovedToolStatus -Name $toolName
             Remove-DFToolLinkSet -Name $toolName
+            Undo-DFGitRole -Tool $db[$toolName]
             Clear-DFToolRequest -Name $toolName
             # Like its links, its desktop variables never stop a removal that already happened.
             try {

@@ -31,7 +31,7 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); OwnFolder (the folder the program always uses, when it
         ignores the one it is given); Unrecorded (the machine record needs an entry even if
-        nothing else changes); Notes (what of yours is kept); Problem (why it
+        nothing else changes); Notes (what of yours is kept); Remarks (what to know about the change); Problem (why it
         can't be set up); Done; Redo; Repair.
     #>
     [CmdletBinding()]
@@ -46,7 +46,7 @@ function Get-DFToolSetupPlan {
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
-        Unrecorded = $false; Notes = [string[]]@(); Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
+        Unrecorded = $false; Notes = [string[]]@(); Remarks = [string[]]@(); Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -74,11 +74,15 @@ function Get-DFToolSetupPlan {
     $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links -Unset @(if ($plan.OwnFolder) { $Tool.xdg.folderCheck.variable })
     $git = Get-DFSetupGitConfig -Tool $Tool -Entry $entry
     if ($git.Problem) { $plan.Problem = $git.Problem; return $plan }
-    $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) | Where-Object { $_ })
-    $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($desktop.Steps) | Where-Object { $_ })
+    $role = Get-DFSetupGitRole -Tool $Tool -Entry $entry -Repair:($null -ne $Repair)
+    if ($role.Problem) { $plan.Problem = $role.Problem; return $plan }
+    $service = Get-DFSetupService -Tool $Tool -Entry $entry
+    $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) + @($service.Notes) | Where-Object { $_ })
+    $plan.Remarks = $role.Remarks
+    $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }
@@ -104,7 +108,7 @@ function Select-DFRepairStep {
     $kept = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' } | ForEach-Object { $_['path'] })
     $names = @($Repair | Where-Object Type -eq 'deployed' | ForEach-Object { Split-Path $_.Key -Leaf })
     foreach ($item in $Step) {
-        if ($item.Action -in 'Link', 'GitConfig', 'DesktopVariable', 'DesktopPath') { if ($item.Path -in $Repair.Key) { $item } }
+        if ($item.Action -in 'Link', 'GitConfig', 'GitRole', 'DesktopVariable', 'DesktopPath') { if ($item.Path -in $Repair.Key) { $item } }
         elseif ($item.Action -eq 'Deploy' -and $item.Path -notin $kept -and (Split-Path $item.Path -Leaf) -in $names) { $item }
     }
 }
@@ -114,20 +118,20 @@ function New-DFSetupStep {
     .SYNOPSIS
         One step of a setup plan.
     .PARAMETER Action
-        Unlink, Aside, Link, Folder, Deploy, Seed, SetupScript, GitConfig, DesktopVariable or DesktopPath.
+        Unlink, Aside, Link, Folder, Deploy, Seed, SetupScript, GitConfig, GitRole, DesktopVariable, DesktopPath or Service.
     .PARAMETER Path
-        What the step creates, renames or runs; the name of a desktop variable or git setting.
+        What the step creates, renames or runs; the name of a desktop variable, git setting or service.
     .PARAMETER Target
         What a link points to, or pointed to; the value of a desktop variable or git setting.
     .PARAMETER Text
-        What a script changes, one line each; what to know about a desktop setting; what a deployed file is, with {name} for its name.
+        What a script, GitRole or Service step changes, one line each; what to know about a desktop setting; what a deployed file is, with {name} for its name.
     .OUTPUTS
         pscustomobject: Action, Path, Target, Text.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object.')]
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Unlink', 'Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'GitConfig', 'DesktopVariable', 'DesktopPath')][string]$Action,
+        [Parameter(Mandatory)][ValidateSet('Unlink', 'Aside', 'Link', 'Folder', 'Deploy', 'Seed', 'SetupScript', 'GitConfig', 'GitRole', 'DesktopVariable', 'DesktopPath', 'Service')][string]$Action,
         [Parameter(Mandatory)][string]$Path,
         [string]$Target,
         [AllowEmptyCollection()][string[]]$Text = @()

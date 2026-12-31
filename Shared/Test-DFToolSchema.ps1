@@ -61,6 +61,12 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
             $ok = ($v -is [string]) -or ($v -is [pscustomobject] -and (Get-DFSchemaProperty $v 'id') -is [string] -and (Get-DFSchemaProperty $v 'id') -and
                   ($null -eq $feed -or ((Get-DFSchemaProperty $feed 'name') -and (Get-DFSchemaProperty $feed 'url'))))
             if (-not $ok) { "packages.$($p.Name) must be an id, or { id, feed: { name, url } }" }
+            if ($v -is [pscustomobject]) {
+                $options = $v.PSObject.Properties['options']?.Value
+                if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
+                $note = $v.PSObject.Properties['note']?.Value
+                if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
+            }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }
     }
@@ -108,9 +114,32 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                 if ($enter -and ($enter.Value -isnot [string] -or -not $enter.Value)) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
+                Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
     }
+}
+
+function Get-DFGitRoleSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a role block's git settings: gitConfig, key and notes.
+    #>
+    $git = Get-DFSchemaProperty $Block 'gitConfig'
+    if ($null -ne $git -and $git -isnot [pscustomobject]) { "$Path.gitConfig must be an object keyed by git setting" }
+    elseif ($null -ne $git) {
+        foreach ($setting in $git.PSObject.Properties) {
+            $value = $setting.Value
+            $ok = ($value -is [string] -and $value) -or ($value -is [array] -and $value.Count -and -not @($value | Where-Object { $_ -isnot [string] -or -not $_ }).Count) -or
+                ($value -is [pscustomobject] -and (Get-DFSchemaProperty $value 'value') -is [string] -and (Get-DFSchemaProperty $value 'default') -is [bool])
+            if (-not $ok) { "$Path.gitConfig.$($setting.Name) must be a value, a list of programs, or { value, default }" }
+        }
+        if ('${KEY}' -in @($git.PSObject.Properties.Value) -and $null -eq (Get-DFSchemaProperty $Block 'key')) { "$Path.key must say what kind of key `${KEY} is" }
+    }
+    $key = Get-DFSchemaProperty $Block 'key'
+    if ($null -ne $key -and ($key -isnot [pscustomobject] -or (Get-DFSchemaProperty $key 'is') -isnot [string])) { "$Path.key must be an object that says what the key is (is)" }
+    $notes = $Block.PSObject.Properties['notes']?.Value
+    if ($null -ne $notes -and ($notes -isnot [array] -or @($notes | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "$Path.notes must be a list of texts" }
 }
 
 function Get-DFPackageInstallFieldError ([pscustomobject]$Package, [string]$Path) {
@@ -337,7 +366,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service and setup.changes.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -351,6 +380,10 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         if ($null -ne $deploy -and ($deploy -isnot [pscustomobject] -or @($deploy.PSObject.Properties | Where-Object {
                 $_.Value -isnot [string] -or -not $_.Value -or $_.Name -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]' }).Count)) {
             'setup.deploy must map paths starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR} to files or folders under Tools/'
+        }
+        $service = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['service']?.Value }
+        if ($null -ne $service -and ((Get-DFSchemaProperty $service 'name') -isnot [string] -or (Get-DFSchemaProperty $service 'text') -isnot [string])) {
+            'setup.service must be { name, text }: the Windows service, and what starting it means'
         }
         $deployText = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['deployText']?.Value }
         if ($null -ne $deployText -and ($deployText -isnot [string] -or -not $deployText.Contains('{name}') -or -not $deploy)) {
@@ -431,6 +464,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
                 $value = $ins.PSObject.Properties[$op]?.Value
                 if ($null -ne $value -and $value -isnot [string]) { "$at.$op must be a function name" }
             }
+            $restart = Get-DFSchemaProperty $ins 'restartCode'
+            if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
         }
     }
     $inst = Get-DFSchemaProperty $Tool 'install'
@@ -587,13 +622,13 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))

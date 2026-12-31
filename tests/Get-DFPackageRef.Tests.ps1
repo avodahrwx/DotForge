@@ -14,6 +14,12 @@ Describe 'Get-DFPackageRef' {
         $r.Id | Should -Be 'ps-dotenv'
         $r.Feed.name | Should -Be 'insomnia'
     }
+    It 'reads options and a note, empty when there are none' {
+        $r = Get-DFPackageRef ('{ "id": "a", "options": ["--x"], "note": "n" }' | ConvertFrom-Json)
+        $r.Options | Should -Be @('--x')
+        $r.Note | Should -Be 'n'
+        @((Get-DFPackageRef 'a').Options).Count | Should -Be 0
+    }
     It 'returns nothing for an empty value' {
         Get-DFPackageRef '' | Should -BeNullOrEmpty
     }
