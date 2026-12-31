@@ -77,7 +77,7 @@ function Get-DFCommandConflict {
     if (-not $shadowed) { return }
 
     # Names DotForge creates. Two sources, because they are created two different ways:
-    #  1. Helper aliases (touch, env, paste, ...) — created at import by Public/*.ps1
+    #  1. Helper aliases (touch, env, ...) — created at import by Public/*.ps1
     #     and exported by the module manifest (AliasesToExport), so the module owns
     #     them and (Get-Module DotForge).ExportedAliases contains them.
     #  2. Tool aliases and picker aliases (cat, ls, ff, ...) — created by

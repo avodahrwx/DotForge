@@ -45,7 +45,7 @@
         'touch', 'which', 'open', 'rmrf', 'trash',
         'fps', 'top',
         'env', 'path', 'fenv', 'ep', 'reload',
-        'yank', 'paste',
+        'yank', 'put',
         'uuidgen',
         'trifle', 'ftrifle', 'tcats'
     )

@@ -92,7 +92,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | Command | Alias | Summary |
 | --- | --- | --- |
 | [Copy-DFToClipboard](#copy-dftoclipboard) | `yank` | Copies pipeline input to the system clipboard (copy equivalent). |
-| [Get-DFFromClipboard](#get-dffromclipboard) | `paste` | Retrieves the current contents of the system clipboard (paste equivalent). |
+| [Get-DFFromClipboard](#get-dffromclipboard) | `put` | Retrieves the current contents of the system clipboard. |
 | [New-DFUuid](#new-dfuuid) | `uuidgen` | Generates a new random (version 4) UUID with selectable formatting. |
 
 **Package catalog**
@@ -108,11 +108,11 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
-[commit-signing](#commit-signing-role) · [completion](#completion-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
+[archiver](#archiver-role) · [commit-signing](#commit-signing-role) · [completion](#completion-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
 
 **Tool companion functions**
 
@@ -2315,17 +2315,15 @@ Copies a formatted table, as it would appear on screen.
 
 ### Get-DFFromClipboard
 
-Alias: `paste`
+Alias: `put`
 
-Retrieves the current contents of the system clipboard (paste equivalent).
+Retrieves the current contents of the system clipboard.
 
 ```text
 Get-DFFromClipboard [<CommonParameters>]
 ```
 
-Thin wrapper around Get-Clipboard that provides a memorable alias (paste) consistent with the yank/paste pair established by Copy-DFToClipboard. Returns one string per line of clipboard text, or nothing when the clipboard holds no text. Read-only.
-
-If Coreutils for Windows is installed, its own paste can shadow this alias at the prompt; see Get-DFCommandConflict.
+Thin wrapper around Get-Clipboard that adds the alias put, the other half of Copy-DFToClipboard's yank, as in Vim. Not named paste: that is a Unix command that joins files side by side. Returns one string per line of clipboard text, or nothing when the clipboard holds no text. Read-only.
 
 **Outputs:** System.String — the current clipboard text.
 
@@ -2340,10 +2338,10 @@ Outputs the current clipboard contents to the terminal.
 **Example 2**
 
 ```powershell
-paste | Set-Content output.txt
+put | Set-Content output.txt
 ```
 
-Writes clipboard contents to a file using the paste alias.
+Writes clipboard contents to a file using the put alias.
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
@@ -2696,6 +2694,15 @@ Shows what would be written without touching disk.
 
 A role is a job several tools can do. For a *single* role, one installed tool wins (`$DFConfig.Defaults`, else the highest priority) and only it sets the role's variables and aliases and installs its hooks. A *category* only groups tools. Run `Get-DFRole` to see the winners on your machine.
 
+### archiver role
+
+Packs and unpacks archives.
+
+| | |
+| --- | --- |
+| Kind | category |
+| Members | [7zip](#7zip-tool), [ouch](#ouch-tool) |
+
 ### commit-signing role
 
 Signs your git commits. Only the tool you name in Defaults: DotForge never picks one.
@@ -3013,6 +3020,18 @@ Installs and switches language runtime versions.
 ## Tool records
 
 What `Register-DFTool` does for each tool, read from its `Tools/<name>.json` record. A tool is configured only when it is detected: its executable is on `PATH`, or for a module, the module is installed. For the record format, see [Writing a tool record](guide/writing-a-tool.md).
+
+### 7zip tool
+
+Open and make archives: 7z, zip, tar, rar and many more
+
+| | |
+| --- | --- |
+| Detected by | `7z.exe` |
+| Tags | `archive`, `compression`, `files` |
+| Install ids | winget: `7zip.7zip`<br>scoop: `7zip`<br>choco: `7zip.install` |
+| XDG method | `default` |
+| Roles | [`archiver`](#archiver-role) |
 
 ### age tool
 
@@ -3758,6 +3777,19 @@ SSH client and keys (ssh, ssh-keygen); can sign git commits
 | Install ids | windows: `OpenSSH.Client~~~~0.0.1.0`<br>winget: `Microsoft.OpenSSH.Preview` |
 | XDG method | `default` |
 | Roles | [`commit-signing`](#commit-signing-role) |
+
+### ouch tool
+
+Pack and unpack archives with one simple command, whatever their format
+
+| | |
+| --- | --- |
+| Detected by | `ouch.exe` |
+| Tags | `archive`, `compression`, `files` |
+| Install ids | scoop: `ouch`<br>crates: `ouch` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+| Roles | [`archiver`](#archiver-role) |
 
 ### ov tool
 

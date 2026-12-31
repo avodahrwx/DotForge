@@ -1,0 +1,19 @@
+{
+  "name": "ouch",
+  "description": "Pack and unpack archives with one simple command, whatever their format",
+  "tags": ["archive", "compression", "files"],
+  "executable": "ouch.exe",
+  "roles": { "archiver": {} },
+  "packages": { "scoop": "ouch", "crates": "ouch" },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "ouch keeps no files of its own and reads no config (verified 0.8.3)."
+  },
+  "verify": [{
+    "path": "C:/Windows/System32/vcruntime140.dll",
+    "message": "ouch doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'"
+  }],
+  "aliases": {},
+  "picker": null
+}

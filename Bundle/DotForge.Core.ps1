@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 6787d201ba619af051eee0de48f19019d0cf5f69f0ebf45c50bdb2140349683d
+# sources-sha256: cb296d04f60a820faf52747a3eb798109d8b6ddc89b90f192e5700916139adb2
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1974,20 +1974,20 @@ function New-DFToolLink {
 function Get-DFNativeRoot {
     <#
     .SYNOPSIS
-        The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA} or ${SCOOP} template names, or $null when it's unset.
+        The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA}, ${PROGRAMFILES} or ${SCOOP} template names, or $null when it's unset.
     .DESCRIPTION
         The one place those roots are read. The test suite's loader sets the
         script variable DFTestNativeRoot (tests/TestSupport.ps1), so no test
         looks in the developer's real home. It is a script variable, never an
         environment variable, so it can't outlive a test run in a live shell.
     .PARAMETER Name
-        HOME, APPDATA, LOCALAPPDATA or SCOOP (where a manager keeps data beside the program).
+        HOME, APPDATA, LOCALAPPDATA, PROGRAMFILES or SCOOP (where a manager keeps data beside the program).
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP')][string]$Name)
+    param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP')][string]$Name)
     $testRoot = Get-Variable -Name DFTestNativeRoot -Scope Script -ValueOnly -ErrorAction Ignore
     if ($testRoot) { return Join-Path $testRoot $Name }
     # Every root but HOME is the environment variable of that name.
@@ -2007,7 +2007,7 @@ function Expand-DFNativePath {
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Template)
     $path = $Template
-    foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP') {
+    foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP') {
         $token = '${' + $root + '}'
         if (-not $path.Contains($token)) { continue }
         $value = Get-DFNativeRoot -Name $root
@@ -3176,6 +3176,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
+            programFolders @() (path templates),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
@@ -3241,6 +3242,7 @@ function ConvertTo-DFToolRecord {
         env               = Get-DFToolRecordProperty $Tool 'env' $null
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
+        programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker
@@ -3826,6 +3828,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     # Read directly: a function's return would unwrap a one-name list into a string.
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
+    $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
@@ -3884,6 +3887,16 @@ function Get-DFDesktopPathSchemaError ([PSCustomObject]$Tool, $Entries) {
     $relative = @($Entries.path | Where-Object { $_ -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE|CACHE)_HOME\}([\\/]|$)' -and -not [IO.Path]::IsPathFullyQualified($_) })
     if ($relative) {
         'desktopPath path must start with ${XDG_CONFIG_HOME}, ${XDG_DATA_HOME}, ${XDG_STATE_HOME} or ${XDG_CACHE_HOME}, or be a full path: ' + ($relative -join ', ')
+    }
+}
+
+function Get-DFProgramFoldersSchemaError ($Folders) {
+    <#
+    .SYNOPSIS
+        Schema errors in programFolders: a list of folders that start with a root Expand-DFNativePath knows.
+    #>
+    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA)\}/' }).Count) {
+        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA} or ${LOCALAPPDATA}'
     }
 }
 
@@ -4180,7 +4193,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -7247,8 +7260,9 @@ function Find-DFToolSource {
     .SYNOPSIS
         Finds which manager a tool was installed through, by asking the managers of its own sources.
     .DESCRIPTION
-        Asks only the managers of the sources in the tool's packages, in
-        install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
+        Asks only the managers of the sources in the tool's packages: first the
+        one DotForge recorded when it installed the tool (winget also lists what
+        choco installed), then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
         install.prefer, InstallOrder, DotForge's order), then any source that
         order left out (IncludeSources, ExcludeSources), since a tool may have
         been installed through it before. Managers that aren't installed are skipped. The first
@@ -7276,7 +7290,8 @@ function Find-DFToolSource {
         [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools')
     )
     $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties | Where-Object { Get-DFPackageRef $_.Value } | ForEach-Object { $_.Name } })
-    $sources = @(@(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
+    $recorded = @((Get-DFMachineRecordState).Tools?[$Tool.name]?['source'] | Where-Object { $_ -in $have })
+    $sources = @($recorded + @(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
     $asked = [System.Collections.Generic.List[string]]::new()
     $unlisted = $null
     foreach ($source in $sources) {
@@ -9320,7 +9335,7 @@ function Invoke-DFInstallPlan {
         foreach ($it in @($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided)) {
             if (-not $it -or $result[$it.Tool].Result -ne 'Installed') { continue }
             $t = $ToolDb[$it.Tool]
-            if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force)) {
+            if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }
@@ -10584,6 +10599,7 @@ function Invoke-DFSessionActivation {
     if ($null -eq (Get-DFMachineRecordState).Tools) { Write-DFMachineRecordWarning }
     $held = Get-DFHeldTool -Records $records -ToolsPath $toolsDir
     $records = Select-DFLoadableRecord -Records $records -Held $held -RequestedBy $requestedBy
+    Add-DFRecordedProgramFolder -Records $records
     $tools = @(Get-DFActivationOrder -Records $records -ToolDb $toolDb -RequirementEdges $requirements.Edges)
     $roleDb = Get-DFRoleDb
     $winners = Get-DFRoleWinners -ToolDb $toolDb -Tools $tools -RoleDb $roleDb
@@ -10647,6 +10663,31 @@ function Invoke-DFSessionActivation {
     $script:DFSessionToolsPath = $ToolsPath
 
     foreach ($tool in $tools) { if (Test-DFToolActive $tool.name) { $tool } }
+}
+
+function Add-DFRecordedProgramFolder {
+    <#
+    .SYNOPSIS
+        Puts the program folders setup recorded on PATH, before anything asks which tools are installed.
+    .DESCRIPTION
+        First on PATH when another copy has to be passed over
+        (xdg.folderCheck), last when the folder only wasn't on PATH
+        (programFolders). Looks at nothing on disk.
+    .PARAMETER Records
+        The tools being loaded.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Records = @())
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    foreach ($record in $Records) {
+        $entry = $tools[$record.name]
+        if ($entry -and $entry['programFolder'] -and $entry['state'] -in 'ready', 'needs-action') {
+            Add-DFToPath -Dir $entry['programFolder'] -Prepend:([bool]$record.xdg?.folderCheck)
+        }
+    }
 }
 
 function Set-DFExcludedToolStatus {
@@ -13344,7 +13385,6 @@ function Set-DFToolXdgConfig {
             # (profile, system) is kept, one DotForge wrote is updated (Set-DFEnv).
             $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
             $recorded = if ($entry) { $entry['locations'] }
-            if ($entry -and $entry['programFolder']) { Add-DFToPath -Dir $entry['programFolder'] -Prepend }
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }
@@ -13591,8 +13631,8 @@ function Test-DFToolNeedsSetup {
         Whether a tool has anything to set up. One that hasn't loads without an entry in the machine record.
     .DESCRIPTION
         Read from its record: folders to make, files to copy, notes, git and
-        desktop settings, checks, a place where you may already have data, or a setup
-        script. A load asks this only for a tool that has no entry.
+        desktop settings, checks, program folders to look in, a place where you may
+        already have data, or a setup script. A load asks this only for a tool that has no entry.
     .PARAMETER Tool
         A normalized tool record.
     .PARAMETER ToolsPath
@@ -13605,7 +13645,7 @@ function Test-DFToolNeedsSetup {
     param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
     if ($Tool.xdg?.method -eq 'env' -and @($Tool.xdg.dirs | Where-Object { $_ })) { return $true }
     if ($Tool.setup -and ($Tool.setup.seed -or $Tool.setup.deploy -or $Tool.setup.gitConfig -or @($Tool.setup.notes | Where-Object { $_ }))) { return $true }
-    if (@($Tool.desktop).Count -or @($Tool.desktopPath).Count -or @($Tool.verify).Count) { return $true }
+    if (@($Tool.desktop).Count -or @($Tool.desktopPath).Count -or @($Tool.verify).Count -or @($Tool.programFolders).Count) { return $true }
     if (@(Get-DFToolRelocation -Tool $Tool | Where-Object { $_.Native -and @($_.Native.paths | Where-Object { $_ }) })) { return $true }
     $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
     [bool]($folder -and [IO.File]::Exists((Join-Path $folder "$($Tool.name).setup.ps1")))
@@ -14117,14 +14157,14 @@ function Complete-DFToolSetup {
 # Aliases for commands in the on-demand modules (DotForge.Catalog, DotForge.Helpers).
 # They are defined here, in the startup core, so they exist from the first prompt:
 # an alias exported by a module that has not loaded yet loses to a program of the
-# same name on PATH (env, which, touch, paste). Calling one resolves its target
+# same name on PATH (env, which, touch). Calling one resolves its target
 # function, which makes PowerShell load that module.
 
 Set-Alias -Name trifle -Value Find-DFPackage
 Set-Alias -Name tcats -Value Get-DFCategoryList
 Set-Alias -Name ftrifle -Value Select-DFPackage
 Set-Alias -Name yank -Value Copy-DFToClipboard
-Set-Alias -Name paste -Value Get-DFFromClipboard
+Set-Alias -Name put -Value Get-DFFromClipboard
 Set-Alias -Name path -Value Get-DFPath
 Set-Alias -Name fenv -Value Select-DFEnvVar
 Set-Alias -Name ep -Value Edit-DFProfile
@@ -14365,7 +14405,7 @@ function Get-DFCommandConflict {
     if (-not $shadowed) { return }
 
     # Names DotForge creates. Two sources, because they are created two different ways:
-    #  1. Helper aliases (touch, env, paste, ...) — created at import by Public/*.ps1
+    #  1. Helper aliases (touch, env, ...) — created at import by Public/*.ps1
     #     and exported by the module manifest (AliasesToExport), so the module owns
     #     them and (Get-Module DotForge).ExportedAliases contains them.
     #  2. Tool aliases and picker aliases (cat, ls, ff, ...) — created by

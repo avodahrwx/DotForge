@@ -256,6 +256,8 @@ Each `Tools/*.json` must have at minimum:
   whatever is already there (a variable or a `PATH` entry) is the user's and is never recorded or removed. `Get-DFToolStatus` notes only a missing or skipped entry;
   the other-copy check runs only in `Install-DFTool` (it is slow), whose plan names the copy.
   Design: `docs/superpowers/specs/2026-11-03-desktop-path-design.md`.
+- `programFolders` (optional): folders an installer uses without adding them to `PATH` (`${PROGRAMFILES}/7-Zip`). `Install-DFTool` looks there
+  and records the folder as `programFolder` (`Save-DFUnlistedProgramFolder`); a load only adds the recorded one (`Add-DFRecordedProgramFolder`).
 - `env` (optional): a top-level map of environment variable → value for **non-XDG** session
   settings a tool takes only from a variable (`FZF_DEFAULT_COMMAND`, …); a setting the tool's config
   file can hold goes in a seeded file instead (policy, T-79: fzf's `fzfrc`, less's `lesskey`,

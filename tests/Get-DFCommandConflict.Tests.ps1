@@ -143,10 +143,10 @@ Describe 'Get-DFCommandConflict' {
     }
 
     It 'reports the module helper aliases from the manifest, not just tool aliases' {
-        # touch/env/paste are created at import by Public/*.ps1 with -Scope Global, so
+        # touch/env are created at import by Public/*.ps1 with -Scope Global, so
         # the module never owns them and ExportedAliases is empty — AliasesToExport in
         # the manifest is the only maintained list of them.
-        Mock Get-DFCoreutilsShadowSet { [string[]]@('touch', 'env', 'paste') }
+        Mock Get-DFCoreutilsShadowSet { [string[]]@('touch', 'env') }
         $c = @(Get-DFCommandConflict -ToolsPath $script:TmpTools)
         $c.Command | Should -Contain 'touch'
         $c.Command | Should -Contain 'env'

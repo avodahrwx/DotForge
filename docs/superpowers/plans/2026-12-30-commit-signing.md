@@ -77,7 +77,7 @@ Done before task 8, and only in the virtual machine.
 - [x] Two tools from one package: installed once, updated once, and never removed while you use the other
 - [x] `sshd` from the preview, through DotForge itself
 - [x] Guide, changelog and full suite
-- [ ] Merge and push, with GitHub's check green
+- [x] Merge and push, with GitHub's check green
 
 ## Task 8: try it on your PC
 

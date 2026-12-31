@@ -3,14 +3,14 @@
 # Aliases for commands in the on-demand modules (DotForge.Catalog, DotForge.Helpers).
 # They are defined here, in the startup core, so they exist from the first prompt:
 # an alias exported by a module that has not loaded yet loses to a program of the
-# same name on PATH (env, which, touch, paste). Calling one resolves its target
+# same name on PATH (env, which, touch). Calling one resolves its target
 # function, which makes PowerShell load that module.
 
 Set-Alias -Name trifle -Value Find-DFPackage
 Set-Alias -Name tcats -Value Get-DFCategoryList
 Set-Alias -Name ftrifle -Value Select-DFPackage
 Set-Alias -Name yank -Value Copy-DFToClipboard
-Set-Alias -Name paste -Value Get-DFFromClipboard
+Set-Alias -Name put -Value Get-DFFromClipboard
 Set-Alias -Name path -Value Get-DFPath
 Set-Alias -Name fenv -Value Select-DFEnvVar
 Set-Alias -Name ep -Value Edit-DFProfile

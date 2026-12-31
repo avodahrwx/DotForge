@@ -83,7 +83,7 @@ function Get-DFToolSetupPlan {
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up'
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up' -or [bool](Find-DFUnlistedProgramFolder -Tool $Tool)
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }

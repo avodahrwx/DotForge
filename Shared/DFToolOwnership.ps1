@@ -9,20 +9,20 @@
 function Get-DFNativeRoot {
     <#
     .SYNOPSIS
-        The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA} or ${SCOOP} template names, or $null when it's unset.
+        The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA}, ${PROGRAMFILES} or ${SCOOP} template names, or $null when it's unset.
     .DESCRIPTION
         The one place those roots are read. The test suite's loader sets the
         script variable DFTestNativeRoot (tests/TestSupport.ps1), so no test
         looks in the developer's real home. It is a script variable, never an
         environment variable, so it can't outlive a test run in a live shell.
     .PARAMETER Name
-        HOME, APPDATA, LOCALAPPDATA or SCOOP (where a manager keeps data beside the program).
+        HOME, APPDATA, LOCALAPPDATA, PROGRAMFILES or SCOOP (where a manager keeps data beside the program).
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP')][string]$Name)
+    param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP')][string]$Name)
     $testRoot = Get-Variable -Name DFTestNativeRoot -Scope Script -ValueOnly -ErrorAction Ignore
     if ($testRoot) { return Join-Path $testRoot $Name }
     # Every root but HOME is the environment variable of that name.
@@ -42,7 +42,7 @@ function Expand-DFNativePath {
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Template)
     $path = $Template
-    foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP') {
+    foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP') {
         $token = '${' + $root + '}'
         if (-not $path.Contains($token)) { continue }
         $value = Get-DFNativeRoot -Name $root

@@ -34,6 +34,16 @@ Describe 'Find-DFToolSource' {
         function script:Get-FakeWingetInstalled { param($Manager) [pscustomobject]@{ Id = 'BurntSushi.ripgrep.MSVC'; Installed = '14.0'; Available = $null } }
         (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'winget'
     }
+    It 'asks the source DotForge installed it from first' {
+        Mock Get-DFMachineRecordState { [pscustomobject]@{ Tools = @{ rg = @{ source = 'winget' } } } }
+        function script:Get-FakeWingetInstalled { param($Manager) [pscustomobject]@{ Id = 'BurntSushi.ripgrep.MSVC'; Installed = '14.0'; Available = $null } }
+        (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'winget'
+    }
+    It 'looks further when the recorded source no longer has it' {
+        Mock Get-DFMachineRecordState { [pscustomobject]@{ Tools = @{ rg = @{ source = 'winget' } } } }
+        function script:Get-FakeWingetInstalled { param($Manager) }
+        (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'scoop'
+    }
     It 'matches ids without regard to case' {
         function script:Get-FakeScoopInstalled { param($Manager) [pscustomobject]@{ Id = 'RipGrep'; Installed = '1'; Available = $null } }
         (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'scoop'

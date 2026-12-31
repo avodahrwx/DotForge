@@ -101,7 +101,7 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | --- | --- | --- |
 | `'fzf' is not on PATH` | fzf isn't installed, or `$Env:Picker` names a program that isn't | `Install-DFTool -Name fzf`; check `$Env:Picker`. |
 | A picker opens with an empty list | your `-List` scriptblock uses local variables without `.GetNewClosure()` | Add `.GetNewClosure()`. |
-| `cat`, `ls`, `touch`, `env` or `paste` runs a different program than `Get-Command` says | Coreutils for Windows rewrites the name first | See [Coreutils conflicts](coreutils-conflicts.md). |
+| `cat`, `ls`, `touch` or `env` runs a different program than `Get-Command` says | Coreutils for Windows rewrites the name first | See [Coreutils conflicts](coreutils-conflicts.md). |
 | `coreutils shadows <n> DotForge command(s)` | same | Same page. |
 | `$Env:EDITOR is not set` | `ep` or `frg` needs an editor | `$Env:EDITOR = 'code'`. |
 | `Single-quoted arguments in $Env:Pager are not supported` | single quotes in the pager command | Use double quotes, or `--key=value`: `bat --paging=always`. |

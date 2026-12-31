@@ -46,8 +46,8 @@ Describe 'Get-DFFromClipboard' {
         Should -Invoke Get-Clipboard -Times 1 -Exactly
     }
 
-    It 'is aliased to paste' {
-        (Get-Alias -Name paste -ErrorAction SilentlyContinue).Definition |
+    It 'is aliased to put, and leaves paste to the Unix command' {
+        (Get-Alias -Name put -ErrorAction SilentlyContinue).Definition |
             Should -Be 'Get-DFFromClipboard'
     }
 }

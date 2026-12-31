@@ -39,6 +39,9 @@ uncontested alternative.
 - **Before adding any alias** (general-helper or per-tool), check
   `Get-Alias <name> -ErrorAction SilentlyContinue` and `Get-Command <name>
   -ErrorAction SilentlyContinue` for an existing binding.
+- **Check the core Unix commands too** (`tests/data/coreutils-commands.json`), whether or not they are installed. Never take the name
+  of one that does something else: DotForge's clipboard reader was `paste`, a command that joins files, and is now `put` (2026-12-30).
+  A better version of the same command is fine: bat for `cat`, eza for `ls`.
 - **No collision:** proceed normally.
 - **Collision exists:** prefer a different, uncontested name. Only override a
   builtin when there is a specific, considered reason to — and when you do,

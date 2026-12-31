@@ -50,6 +50,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | --- | --- |
 | Completion | carapace, inshellisense |
 | Files and folders | bat, broot, eza, fd, lsd, ripgrep, vivid |
+| Archives | 7zip, ouch (the `archiver` category; see below) |
 | Text and data | glow, jq, mdcat, mdv |
 | Help pages | tealdeer, tlrc (one is active; see below) |
 | System | fastfetch, gsudo, smartmontools |
@@ -326,6 +327,15 @@ Install-DFTool sshd, openssh -Via winget   # or: the server and the client
 - Your server's settings and keys stay when you switch, because both use `C:\ProgramData\ssh`.
 - The server and the client are one package, so they go together: `Remove-DFTool sshd, openssh`. If you use both, DotForge refuses to remove only one.
 - **Switch while you sit at the PC,** never over SSH. The server is gone between the two commands, so you couldn't get back in.
+
+### 7zip and ouch
+
+7-Zip opens almost every kind of archive, and other programs often need it. ouch does the common kinds with one short command, and also opens and makes `.7z` files without 7-Zip. Having both is fine.
+
+- winget's 7-Zip doesn't put `7z` where the command line finds it. `Install-DFTool 7zip` remembers where it is, and every shell that loads DotForge can then run `7z`. It works the same if you already installed 7-Zip yourself.
+- winget's `7zip.7zr` is a smaller 7-Zip for the command line only. It can't open zip or rar files and its command is `7zr`, so DotForge doesn't use it.
+- winget doesn't have ouch, so it comes from scoop or cargo. It needs Microsoft's C++ runtime, which many programs install. If the runtime is missing, `Install-DFTool` and `Get-DFToolStatus` say how to get it.
+- With carapace set up, Tab completes the options of both.
 
 ### age and rage
 

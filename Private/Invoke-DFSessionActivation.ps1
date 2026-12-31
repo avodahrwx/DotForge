@@ -67,6 +67,7 @@ function Invoke-DFSessionActivation {
     if ($null -eq (Get-DFMachineRecordState).Tools) { Write-DFMachineRecordWarning }
     $held = Get-DFHeldTool -Records $records -ToolsPath $toolsDir
     $records = Select-DFLoadableRecord -Records $records -Held $held -RequestedBy $requestedBy
+    Add-DFRecordedProgramFolder -Records $records
     $tools = @(Get-DFActivationOrder -Records $records -ToolDb $toolDb -RequirementEdges $requirements.Edges)
     $roleDb = Get-DFRoleDb
     $winners = Get-DFRoleWinners -ToolDb $toolDb -Tools $tools -RoleDb $roleDb
@@ -130,6 +131,31 @@ function Invoke-DFSessionActivation {
     $script:DFSessionToolsPath = $ToolsPath
 
     foreach ($tool in $tools) { if (Test-DFToolActive $tool.name) { $tool } }
+}
+
+function Add-DFRecordedProgramFolder {
+    <#
+    .SYNOPSIS
+        Puts the program folders setup recorded on PATH, before anything asks which tools are installed.
+    .DESCRIPTION
+        First on PATH when another copy has to be passed over
+        (xdg.folderCheck), last when the folder only wasn't on PATH
+        (programFolders). Looks at nothing on disk.
+    .PARAMETER Records
+        The tools being loaded.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Records = @())
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    foreach ($record in $Records) {
+        $entry = $tools[$record.name]
+        if ($entry -and $entry['programFolder'] -and $entry['state'] -in 'ready', 'needs-action') {
+            Add-DFToPath -Dir $entry['programFolder'] -Prepend:([bool]$record.xdg?.folderCheck)
+        }
+    }
 }
 
 function Set-DFExcludedToolStatus {

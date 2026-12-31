@@ -45,23 +45,21 @@ function Copy-DFToClipboard {
 function Get-DFFromClipboard {
     <#
     .SYNOPSIS
-        Retrieves the current contents of the system clipboard (paste equivalent).
+        Retrieves the current contents of the system clipboard.
     .DESCRIPTION
-        Thin wrapper around Get-Clipboard that provides a memorable alias (paste)
-        consistent with the yank/paste pair established by Copy-DFToClipboard.
+        Thin wrapper around Get-Clipboard that adds the alias put, the other half of
+        Copy-DFToClipboard's yank, as in Vim. Not named paste: that is a Unix
+        command that joins files side by side.
         Returns one string per line of clipboard text, or nothing when the
         clipboard holds no text. Read-only.
-
-        If Coreutils for Windows is installed, its own paste can shadow this
-        alias at the prompt; see Get-DFCommandConflict.
     .EXAMPLE
         Get-DFFromClipboard
 
         Outputs the current clipboard contents to the terminal.
     .EXAMPLE
-        paste | Set-Content output.txt
+        put | Set-Content output.txt
 
-        Writes clipboard contents to a file using the paste alias.
+        Writes clipboard contents to a file using the put alias.
     .OUTPUTS
         System.String — the current clipboard text.
     .LINK

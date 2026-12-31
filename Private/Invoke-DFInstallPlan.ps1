@@ -130,7 +130,7 @@ function Invoke-DFInstallPlan {
         foreach ($it in @($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided)) {
             if (-not $it -or $result[$it.Tool].Result -ne 'Installed') { continue }
             $t = $ToolDb[$it.Tool]
-            if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force)) {
+            if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }

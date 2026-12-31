@@ -1,0 +1,16 @@
+{
+  "name": "7zip",
+  "description": "Open and make archives: 7z, zip, tar, rar and many more",
+  "tags": ["archive", "compression", "files"],
+  "executable": "7z.exe",
+  "roles": { "archiver": {} },
+  "packages": { "winget": "7zip.7zip", "scoop": "7zip", "choco": "7zip.install" },
+  "programFolders": ["${PROGRAMFILES}/7-Zip"],
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "7z keeps no files of its own. Its window, 7-Zip File Manager, keeps its settings in the registry."
+  },
+  "aliases": {},
+  "picker": null
+}

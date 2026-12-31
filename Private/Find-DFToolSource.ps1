@@ -79,8 +79,9 @@ function Find-DFToolSource {
     .SYNOPSIS
         Finds which manager a tool was installed through, by asking the managers of its own sources.
     .DESCRIPTION
-        Asks only the managers of the sources in the tool's packages, in
-        install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
+        Asks only the managers of the sources in the tool's packages: first the
+        one DotForge recorded when it installed the tool (winget also lists what
+        choco installed), then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
         install.prefer, InstallOrder, DotForge's order), then any source that
         order left out (IncludeSources, ExcludeSources), since a tool may have
         been installed through it before. Managers that aren't installed are skipped. The first
@@ -108,7 +109,8 @@ function Find-DFToolSource {
         [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools')
     )
     $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties | Where-Object { Get-DFPackageRef $_.Value } | ForEach-Object { $_.Name } })
-    $sources = @(@(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
+    $recorded = @((Get-DFMachineRecordState).Tools?[$Tool.name]?['source'] | Where-Object { $_ -in $have })
+    $sources = @($recorded + @(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
     $asked = [System.Collections.Generic.List[string]]::new()
     $unlisted = $null
     foreach ($source in $sources) {

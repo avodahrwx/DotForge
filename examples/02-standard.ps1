@@ -22,7 +22,7 @@ $DFConfig = @{
 
     # If Coreutils for Windows is installed, its readline hook rewrites command
     # names before PowerShell resolves them, so DotForge aliases sharing a name
-    # (cat, touch, env, paste) never run. Register-DFTool warns once; see
+    # (cat, touch, env) never run. Register-DFTool warns once; see
     # `Get-DFCommandConflict` and the Coreutils Conflicts section of the README.
     # List commands here to keep coreutils' version and silence the warning:
     #   IgnoreConflicts = @('cat')

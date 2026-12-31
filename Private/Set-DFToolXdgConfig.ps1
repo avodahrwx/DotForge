@@ -36,7 +36,6 @@ function Set-DFToolXdgConfig {
             # (profile, system) is kept, one DotForge wrote is updated (Set-DFEnv).
             $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
             $recorded = if ($entry) { $entry['locations'] }
-            if ($entry -and $entry['programFolder']) { Add-DFToPath -Dir $entry['programFolder'] -Prepend }
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }

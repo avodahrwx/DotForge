@@ -6,6 +6,10 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **7-Zip and ouch**, in a new `archiver` category. `7z` works from every source, also when winget installed it, or you did,
+  in a folder that isn't on `PATH`.
+- `Update-DFTool` and `Remove-DFTool` first ask the package manager that DotForge installed the tool with. winget also lists
+  what Chocolatey installed, so it used to remove Chocolatey's packages.
 - **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every
   link, folder, config file and one-time change in the same plan as the packages, and asks once. Each
   package is set up before the next stage installs, so fnm's folder is in place before Node goes into it.
@@ -101,6 +105,8 @@ All notable changes to DotForge are documented here.
 
 ### Changed
 
+- **`paste` is now `put`** (`Get-DFFromClipboard`), the pair of `yank`. `paste` is a Unix command that joins files side by side,
+  and coreutils keeps that name.
 - **A new shell only loads tools that are set up.** Loading a shell no longer sets anything up: it makes no
   links, folders or config files, runs no setup scripts, and doesn't look for data you already have. It is also
   about 10% faster. **After updating, run `Install-DFTool -Pending` once**: until then, tools that need setup

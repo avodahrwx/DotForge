@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "updated": "2026-10-27",
   "tools": {
+    "7zip": {
+      "packages": {
+        "winget": "7zip.7zip",
+        "scoop": "7zip",
+        "choco": "7zip.install"
+      },
+      "linkedVia": "curated"
+    },
     "age": {
       "packages": {
         "winget": "FiloSottile.age",
@@ -371,6 +379,13 @@
       "packages": {
         "windows": "OpenSSH.Client~~~~0.0.1.0",
         "winget": "Microsoft.OpenSSH.Preview"
+      },
+      "linkedVia": "curated"
+    },
+    "ouch": {
+      "packages": {
+        "scoop": "ouch",
+        "crates": "ouch"
       },
       "linkedVia": "curated"
     },

@@ -115,10 +115,30 @@ function Get-DFProgramFolderProblem {
     }
 }
 
+function Find-DFUnlistedProgramFolder {
+    <#
+    .SYNOPSIS
+        The folder that holds a tool's program when it isn't on PATH: some installers don't put it there.
+    .PARAMETER Tool
+        A normalized tool record; its programFolders say where to look.
+    .OUTPUTS
+        System.String; empty when the program is on PATH, or in none of those folders.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if (-not $Tool.programFolders -or (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return '' }
+    foreach ($template in $Tool.programFolders) {
+        $folder = Expand-DFNativePath $template
+        if ($folder -and (Test-Path -LiteralPath (Join-Path $folder $Tool.executable) -PathType Leaf)) { return $folder }
+    }
+    ''
+}
+
 function Test-DFToolInstalled {
     <#
     .SYNOPSIS
-        Whether a tool is installed, looked up again: a copy that can't use a Windows folder doesn't count.
+        Whether a tool is installed, looked up again: also in a folder that isn't on PATH, and not when it can't use a Windows folder.
     .PARAMETER Tool
         A normalized tool record.
     .OUTPUTS
@@ -127,7 +147,7 @@ function Test-DFToolInstalled {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
-    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return $false }
+    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
     -not $Tool.xdg?.folderCheck -or (Get-DFProgramFolder -Tool $Tool).Status -ne 'Unusable'
 }
 
@@ -170,10 +190,10 @@ function Get-DFSetupProgram {
 function Set-DFSetupProgramFirst {
     <#
     .SYNOPSIS
-        Makes shells start the copy that was set up, when one that can't be used comes first on PATH.
+        Makes shells find the program that was set up: when its folder isn't on PATH, or a copy that can't be used comes first.
     .DESCRIPTION
         Records the program's folder (programFolder), which a load then puts
-        first on PATH. A folder recorded before stays while the program is
+        on PATH (Add-DFRecordedProgramFolder). A folder recorded before stays while the program is
         there: it's the reason this shell finds the right copy.
     .PARAMETER Tool
         A normalized tool record.
@@ -183,6 +203,7 @@ function Set-DFSetupProgramFirst {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.programFolders) { Save-DFUnlistedProgramFolder -Tool $Tool; return }
     if (-not $Tool.xdg?.folderCheck) { return }
     $program = Get-DFSetupProgram -Tool $Tool
     if (-not $program) { return }
@@ -195,5 +216,31 @@ function Set-DFSetupProgramFirst {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
         if ($first) { $entry['programFolder'] = $folder } else { $entry.Remove('programFolder') }
+    }
+}
+
+function Save-DFUnlistedProgramFolder {
+    <#
+    .SYNOPSIS
+        Puts the folder of a program that isn't on PATH there for this shell, and records it for new ones.
+    .DESCRIPTION
+        A folder recorded before stays while it is what makes this shell find
+        the program. It is forgotten once the program is gone from it.
+    .PARAMETER Tool
+        A normalized tool record with programFolders.
+    .OUTPUTS
+        None. Throws when the machine record can't be changed.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $recorded = "$((Get-DFSetupEntry -Name $Tool.name)['programFolder'])"
+    $folder = Find-DFUnlistedProgramFolder -Tool $Tool
+    if ($folder) { Add-DFToPath -Dir $folder }
+    elseif ($recorded -and (Test-Path -LiteralPath (Join-Path $recorded $Tool.executable) -PathType Leaf)) { return }
+    if ($recorded -eq $folder) { return }
+    Update-DFMachineRecord {
+        param([hashtable]$Tools)
+        $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
+        if ($folder) { $entry['programFolder'] = $folder } else { $entry.Remove('programFolder') }
     }
 }

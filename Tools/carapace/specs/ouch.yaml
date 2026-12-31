@@ -1,0 +1,76 @@
+# Carapace spec for ouch (archives).
+#
+# carapace has no completer for ouch, and its Windows packages install none.
+# DotForge deploys this to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from `ouch --help` (ouch 0.8.3), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: ouch
+description: Pack and unpack archives with one simple command
+flags:
+  -h, --help: Show help
+  -V, --version: Show version
+commands:
+  - name: compress
+    aliases: [c]
+    description: Pack files into an archive
+    flags:
+      -l, --level=: Compression level
+      --fast: Fastest compression
+      --slow: Slowest and best compression
+      -S, --follow-symlinks: Read the files that symlinks point at
+      -y, --yes: Answer yes to every question
+      -n, --no: Answer no to every question
+      -A, --accessible: Less visual noise
+      -H, --hidden: Ignore hidden files
+      -q, --quiet: Silence output
+      -g, --gitignore: Ignore files matched by git's ignore files
+      -f, --format=: The archive's format
+      -p, --password=: Decompress or list with this password
+      -c, --threads=: Concurrent working threads
+      -h, --help: Show help
+    completion:
+      flag:
+        format: [tar, zip, 7z, rar, gz, xz, lzma, lz, bz2, bz3, lz4, sz, zst, br, tar.gz, tar.xz, tar.zst, tar.bz2]
+      positionalany: ["$files"]
+  - name: decompress
+    aliases: [d]
+    description: Unpack archives
+    flags:
+      -d, --dir=: Unpack inside this folder
+      --here: Unpack straight into the current folder
+      -r, --remove: Remove the archive afterwards
+      -y, --yes: Answer yes to every question
+      -n, --no: Answer no to every question
+      -A, --accessible: Less visual noise
+      -H, --hidden: Ignore hidden files
+      -q, --quiet: Silence output
+      -g, --gitignore: Ignore files matched by git's ignore files
+      -f, --format=: The archive's format
+      -p, --password=: Decompress or list with this password
+      -c, --threads=: Concurrent working threads
+      -h, --help: Show help
+    completion:
+      flag:
+        dir: ["$directories"]
+        format: [tar, zip, 7z, rar, gz, xz, lzma, lz, bz2, bz3, lz4, sz, zst, br, tar.gz, tar.xz, tar.zst, tar.bz2]
+      positionalany: ["$files"]
+  - name: list
+    aliases: [l, ls]
+    description: List what is in an archive
+    flags:
+      -t, --tree: Show the contents as a tree
+      -y, --yes: Answer yes to every question
+      -n, --no: Answer no to every question
+      -A, --accessible: Less visual noise
+      -H, --hidden: Ignore hidden files
+      -q, --quiet: Silence output
+      -g, --gitignore: Ignore files matched by git's ignore files
+      -f, --format=: The archive's format
+      -p, --password=: Decompress or list with this password
+      -c, --threads=: Concurrent working threads
+      -h, --help: Show help
+    completion:
+      flag:
+        format: [tar, zip, 7z, rar, gz, xz, lzma, lz, bz2, bz3, lz4, sz, zst, br, tar.gz, tar.xz, tar.zst, tar.bz2]
+      positionalany: ["$files"]

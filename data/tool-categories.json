@@ -72,6 +72,28 @@
     ]
   },
   "tools": {
+    "7zip": {
+      "function": [
+        "archive"
+      ],
+      "worksWith": [
+        "archives",
+        "filesystem"
+      ],
+      "interface": "cli",
+      "aliases": [
+        "7z"
+      ],
+      "ids": {
+        "scoop": "7zip",
+        "winget": "7zip.7zip",
+        "choco": "7zip.install"
+      },
+      "relatedTo": [
+        "ouch"
+      ],
+      "popularity": 3
+    },
     "age": {
       "function": [
         "secrets"
@@ -1220,6 +1242,24 @@
         "gitsign"
       ],
       "popularity": 3
+    },
+    "ouch": {
+      "function": [
+        "archive"
+      ],
+      "worksWith": [
+        "archives",
+        "filesystem"
+      ],
+      "interface": "cli",
+      "ids": {
+        "scoop": "ouch",
+        "crates": "ouch"
+      },
+      "relatedTo": [
+        "7zip"
+      ],
+      "popularity": 1
     },
     "ov": {
       "function": [

@@ -18,7 +18,6 @@ BeforeAll {
         'la'    = 'The listing role winner aliases la. Not a coreutils utility itself; the installer synthesizes it while ls is enabled.'
         'touch' = 'DFHelpers.FileSystem.ps1 aliases touch -> New-DFFile.'
         'env'   = 'DFHelpers.Environment.ps1 aliases env -> Get-DFEnv.'
-        'paste' = 'DFHelpers.Clipboard.ps1 aliases paste -> Get-DFFromClipboard.'
     }
 
     # Every command name DotForge creates, from the two places it creates them:

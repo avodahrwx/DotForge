@@ -272,6 +272,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     # Read directly: a function's return would unwrap a one-name list into a string.
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
+    $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
@@ -330,6 +331,16 @@ function Get-DFDesktopPathSchemaError ([PSCustomObject]$Tool, $Entries) {
     $relative = @($Entries.path | Where-Object { $_ -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE|CACHE)_HOME\}([\\/]|$)' -and -not [IO.Path]::IsPathFullyQualified($_) })
     if ($relative) {
         'desktopPath path must start with ${XDG_CONFIG_HOME}, ${XDG_DATA_HOME}, ${XDG_STATE_HOME} or ${XDG_CACHE_HOME}, or be a full path: ' + ($relative -join ', ')
+    }
+}
+
+function Get-DFProgramFoldersSchemaError ($Folders) {
+    <#
+    .SYNOPSIS
+        Schema errors in programFolders: a list of folders that start with a root Expand-DFNativePath knows.
+    #>
+    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA)\}/' }).Count) {
+        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA} or ${LOCALAPPDATA}'
     }
 }
 
@@ -626,7 +637,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'verify'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'

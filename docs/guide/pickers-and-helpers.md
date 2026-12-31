@@ -248,7 +248,7 @@ Many modules have no downloadable help, so a warning that some help files were n
 | --- | --- | --- |
 | `Get-DFTopProcess` | `top` | The top 20 processes by CPU (or `-By Memory`), once. |
 | `Copy-DFToClipboard` | `yank` | Copies piped text to the clipboard. |
-| `Get-DFFromClipboard` | `paste` | Outputs the clipboard text. |
+| `Get-DFFromClipboard` | `put` | Outputs the clipboard text. |
 | `New-DFUuid` | `uuidgen` | Prints a new random UUID; `-UpperCase`, `-NoHyphens`, `-Braces` change the format. |
 | `Invoke-DFWithPager` | `pg` | Pipes output through `$Env:Pager`, or prints it when unset. |
 
@@ -262,14 +262,14 @@ uuidgen -UpperCase -Braces
 {5A37689B-0A3E-433F-9EA5-DC24EDA4C42B}
 ```
 
-`yank` and `paste` use the real clipboard:
+`yank` and `put` use the real clipboard:
 
 <!-- system -->
 
 ```powershell
 Import-Module DotForge
 git log --oneline -5 | yank
-paste
+put
 ```
 
 `yank` is named that way because `copy` is PowerShell's built-in alias for `Copy-Item`, and DotForge never replaces built-in commands.
@@ -320,6 +320,6 @@ Preview commands (`-Preview 'type {}'`) run in `cmd.exe`, so use commands that w
 | A picker opens with an empty list | the list scriptblock uses local variables without `.GetNewClosure()` | Add `.GetNewClosure()` to the scriptblock. |
 | `ep` warns `$Env:EDITOR is not set` | no editor configured | `$Env:EDITOR = 'code'` in your profile. |
 | `Single-quoted arguments in $Env:Pager are not supported` | the pager command contains single quotes | Use double quotes, or `--key=value` form: `bat --paging=always`. |
-| `touch`, `env` or `paste` runs a different program | Coreutils for Windows intercepts the name | See [Coreutils conflicts](coreutils-conflicts.md). |
+| `touch` or `env` runs a different program | Coreutils for Windows intercepts the name | See [Coreutils conflicts](coreutils-conflicts.md). |
 
 More on the [troubleshooting page](troubleshooting.md).
