@@ -99,6 +99,41 @@ Then, from the same subject (agreed 2026-12-30):
 - **psresource:** no picker for installed modules.
 - **markdown-viewer:** make it a single role once something uses the winner.
 
+## Still in the user's profile
+
+What the user's own PowerShell profile does because DotForge can't, or doesn't here yet (checked line by line 2026-12-31). When one is
+done, remove it here and in the profile.
+
+**DotForge has it; only the switch is left:**
+
+- `GNUPGHOME`, and reading `config.psd1` in the profile: both go after the next release.
+- `BUN_INSTALL`, `KOMOREBI_CONFIG_HOME`: bun and komorebi have records. Add them to `Tools`, run `Install-DFTool`, then remove the lines.
+- `touch`, `env` and `paste` from coreutils: add `coreutils` to `Tools`, once a version that has it is installed.
+
+**Should be built (already in a batch above or in `TODO.md`):**
+
+- **yazi** (batch 2): `YAZI_CONFIG_HOME`, `YAZI_FILE_ONE`, and `y`, which ends in the folder yazi was in.
+- **Editors** (batch 3): `EDITOR` and `VISUAL` as `zed --wait`, and another editor for git (`GIT_EDITOR`), so the role needs a way to
+  name one for git.
+- **Weekly module updates** (T-48): the profile runs `Update-DFModule -All -Prune -UpdateHelp` on Fridays.
+- **ssh** (T-47): `ssh-copy-id`, which Windows' OpenSSH doesn't have. The profile's always sends `id_rsa.pub`; DotForge's should let
+  the user pick the key.
+- **Chocolatey's completions** (T-47): Chocolatey adds its own module to the profile. Load it at the first Tab instead, as uv's.
+- **Terminal marks** (T-94): Intelligent Terminal adds its script to the profile.
+
+**Could be built (small, no ID yet):**
+
+- **moor:** a setting for its other options; the profile adds `-no-linenumbers` to `MOOR`.
+- **gh:** a `theme` block that sets `GLAMOUR_STYLE`, which gh uses for Markdown.
+- **python:** `PYTHONUTF8=1`. Check first which Python versions still need it.
+- **Microsoft.WinGet.CommandNotFound** (simple): suggests a package for a command that isn't installed. T-40 has its load time.
+- **Public IP:** a command. The startup banner already looks it up.
+- **starship:** a transient prompt and a layout that follows the window's width, as in the user's p9cat preset.
+- **sfsu** (simple): a faster search for scoop. It has no completions.
+- **mosquitto** (simple): its config is in `~/.mosquitto`, not an XDG folder.
+
+**Better left in the profile:** transcripts, `cc` and `oc`, removing the alias `r`, filling in `TERM_PROGRAM`, and the profile's own messages.
+
 ## Later
 
 - [ ] **T-67 atuin and mcfly in `history-search`** — history navigators that fill only Ctrl+R; join the `history-search` role from the
