@@ -1,0 +1,11 @@
+# Carapace spec for psmux.
+#
+# psmux takes tmux's commands and options, so this hands the line to carapace's own tmux completer.
+# Without it, `psmux <TAB>` has nothing. DotForge deploys this to
+# $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1); catalogued in docs/external-dependencies.md.
+name: psmux
+description: Terminal multiplexer made for PowerShell
+parsing: disabled
+completion:
+  positionalany: ["$carapace.bridge.CarapaceBin([tmux])"]
+

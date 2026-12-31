@@ -297,6 +297,15 @@ Two categories, and the difference matters:
 - **Seen:** 2026-12-30, Git for Windows 2.56.1, Windows' OpenSSH 9.5p2, gitsign's source.
 - **If it breaks:** setup stops and puts back what it changed. Git's own settings are never read or written when a shell opens.
 
+### 32. Terminal multiplexers: what their lists look like, and the variables in their panes
+
+| | |
+| --- | --- |
+| **Where** | `Tools/psmux.json`, `tmux.json`, `zellij.json`, `herdr.json` (`roles.multiplexer.sessions`); `Shared/DFToolSession.ps1`; `Tools/carapace/specs/psmux.yaml` |
+| **What** | zellij's `list-sessions --no-formatting` lines (`name [Created 5s ago] (EXITED …)`) and the order of the fields in herdr's `session list --json`; the errors psmux, tmux and zellij give without sessions; `PSMUX_SESSION`, `TMUX` (psmux's starts with `/tmp/psmux-`), `ZELLIJ` and `HERDR_ENV` in their panes; that psmux takes tmux's commands, for its completions |
+| **Breaks when** | one of them changes its output or a variable |
+| **Degrades** | `muxl` leaves the sessions out, or warns with the program's own text; `mux` still opens a session by name. Inside a session, `mux` could start a second multiplexer. Checked with psmux 3.4.0, tmux preview 2026-12-28, zellij 0.46.2 and herdr 0.9.5 |
+
 ## Documented but load-bearing
 
 These are public API. They are listed because DotForge visibly misbehaves if they change.

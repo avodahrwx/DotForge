@@ -63,7 +63,7 @@ each one is self-contained; the same keys go in your file.
 | `NerdFont` | bool | detected | `$true` turns Nerd Font icons on, `$false` off. Unset, icons follow whether a Nerd Font is installed (Windows). See [Fonts and icons](fonts.md). |
 | `PSReadLineEditMode` | string | `Emacs` | `Emacs` or `Windows` key bindings for the command line. |
 | `Theme` | string | `catppuccin-mocha` | Shared theme for every themed tool. Must be a family name, see [Themes](#themes). |
-| `BatTheme`, `BottomTheme`, `BrootTheme`, `BtopTheme`, `ClaudeTheme`, `DeltaTheme`, `DufTheme`, `EzaTheme`, `FzfTheme`, `GlowTheme`, `GumTheme`, `LsdTheme`, `MdcatTheme`, `MdvTheme`, `MoorTheme`, `OhMyPoshTheme`, `OvTheme`, `PecoTheme`, `ProcsTheme`, `PSReadLineTheme`, `SkimTheme`, `StarshipTheme`, `TealdeerTheme`, `TelevisionTheme`, `TlrcTheme`, `VividTheme` | string | `Theme` | Theme for one tool, overriding `Theme`. |
+| `BatTheme`, `BottomTheme`, `BrootTheme`, `BtopTheme`, `ClaudeTheme`, `DeltaTheme`, `DufTheme`, `EzaTheme`, `FzfTheme`, `GlowTheme`, `GumTheme`, `HerdrTheme`, `LsdTheme`, `MdcatTheme`, `MdvTheme`, `MoorTheme`, `OhMyPoshTheme`, `OvTheme`, `PecoTheme`, `ProcsTheme`, `PsmuxTheme`, `PSReadLineTheme`, `SkimTheme`, `StarshipTheme`, `TealdeerTheme`, `TelevisionTheme`, `TlrcTheme`, `TmuxTheme`, `VividTheme`, `ZellijTheme` | string | `Theme` | Theme for one tool, overriding `Theme`. |
 | `ShimsPath` | string | `$HOME\.local\bin` | Folder `New-DFShim` writes shims to. |
 | `DotenvSafeMode` | bool | `$true` | ps-dotenv loads only `.env` files in approved folders. `$false` loads every one. |
 | `DotenvApprovedDirs` | string[] | none | Folders whose `.env` files (recursively) ps-dotenv may load. `~` works. |
@@ -144,6 +144,7 @@ mdcat: dracula
 | tealdeer | `TealdeerTheme` | the four catppuccin flavors; seeded once into `$XDG_CONFIG_HOME\tealdeer\config.toml` | warning; nothing seeded |
 | tlrc | `TlrcTheme` | the four catppuccin flavors; seeded once into `$XDG_CONFIG_HOME\tlrc\config.toml` | warning; nothing seeded |
 | gum | `GumTheme` | the four catppuccin flavors, or `$XDG_CONFIG_HOME\gum\themes\<name>.json`; sets `GUM_*` colors | warning; gum's own colors |
+| psmux, tmux, zellij, herdr | `PsmuxTheme`, `TmuxTheme`, `ZellijTheme`, `HerdrTheme` | the four catppuccin flavors; seeded once into the tool's config, so change it there later | warning; nothing seeded |
 | vivid (`LS_COLORS`) | `VividTheme` | any `vivid themes` name | warning; `LS_COLORS` unchanged |
 
 To switch a tool's theme for the rest of the session, use `Set-DFToolTheme`:

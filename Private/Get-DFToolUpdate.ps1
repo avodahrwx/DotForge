@@ -73,15 +73,17 @@ function Get-DFToolUpdate {
             New-DFToolUpdate -Tool $toolName -Found $found -State Runtime -Update "managed by $($manager): update it with $manager"
             continue
         }
-        if (-not $found.Block.outdated -and (Test-DFRunningProgram -Tool $tool)) {
-            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update (Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)
+        if (-not $found.Block.outdated) {
+            $inUse = Get-DFInUseReason -Tool $tool -Found $found -Operation update
+            if ($inUse) { New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update $inUse }
+            else { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown' }
             continue
         }
-        if (-not $found.Block.outdated) { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown'; continue }
         $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
-        if ($row -and (Test-DFRunningProgram -Tool $tool)) {
-            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $(Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)"
+        $inUse = if ($row) { Get-DFInUseReason -Tool $tool -Found $found -Operation update }
+        if ($inUse) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $inUse"
         } elseif ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
         else { New-DFToolUpdate -Tool $toolName -Found $found -State UpToDate -Update 'up to date' }
     }

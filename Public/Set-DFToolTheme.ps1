@@ -39,9 +39,9 @@ function Set-DFToolTheme {
         [Parameter(Mandatory, Position = 0)]
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
-            foreach ($toolName in @($script:DFSessionToolDb.Keys | Sort-Object)) {
-                if ($toolName -like "$wordToComplete*" -and $script:DFSessionToolDb[$toolName].theme -and (Test-DFToolActive $toolName)) { $toolName }
-            }
+            # Runs outside the module: exported commands only.
+            $active = @(Get-DFToolStatus 3>$null | Where-Object { $_.State -eq 'Active' -and $_.Name -like "$wordToComplete*" } | ForEach-Object { $_.Name } | Sort-Object)
+            $active | Where-Object { (Get-DFTool -Name $_).theme }
         })]
         [string]$Name,
         [Parameter(Mandatory, Position = 1)][string]$Theme

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "7291f8a6e092a23e",
+  "setupVersion": "801b68911fa7ac8d",
   "tools": {
     "7zip": {
       "sha256": "918ae87542ab2c1803903cb68e31a3f810267a2d3033465efc05f8c9a5c5f32f",
@@ -34,6 +34,7 @@
         "programFolders": [
           "${PROGRAMFILES}/7-Zip"
         ],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -55,6 +56,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -111,6 +113,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -132,6 +135,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -197,6 +201,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {
@@ -287,6 +292,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -350,6 +356,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -371,6 +378,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -494,6 +502,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -515,6 +524,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -588,6 +598,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -611,6 +622,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -719,6 +731,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -742,6 +755,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "js-package-manager": {
@@ -758,6 +772,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -841,6 +856,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -866,6 +882,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "tab-completion": {
@@ -882,6 +899,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -931,6 +949,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -954,6 +973,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1034,6 +1054,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1089,6 +1110,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {
@@ -1159,6 +1181,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1182,6 +1205,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1298,6 +1322,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {
@@ -1418,6 +1443,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1517,6 +1543,7 @@
                 "args": []
               }
             },
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1589,6 +1616,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1610,6 +1638,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1661,6 +1690,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1684,6 +1714,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1761,6 +1792,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -1790,6 +1822,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1841,6 +1874,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": {
           "diff": {
             "replaces": "Compare-Object",
@@ -1900,6 +1934,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -1921,6 +1956,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -1982,6 +2018,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2063,6 +2100,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2084,6 +2122,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2133,6 +2172,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2154,6 +2194,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2243,6 +2284,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2264,6 +2306,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2316,6 +2359,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2373,6 +2417,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2428,6 +2473,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2502,6 +2548,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2523,6 +2570,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2605,6 +2653,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2646,6 +2695,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -2698,6 +2748,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2753,6 +2804,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -2808,6 +2860,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": {
           "find": {
             "replaces": "",
@@ -2896,6 +2949,7 @@
           }
         ],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -2928,6 +2982,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3007,6 +3062,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3028,6 +3084,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3104,6 +3161,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3127,6 +3185,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "history-search": {
@@ -3143,6 +3202,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "path-insert": {
@@ -3159,6 +3219,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "directory-jump": {
@@ -3175,6 +3236,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -3191,6 +3253,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3270,6 +3333,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3291,6 +3355,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3353,6 +3418,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3376,6 +3442,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3427,6 +3494,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3509,6 +3577,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3563,6 +3632,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3592,6 +3662,7 @@
               "signing opens your browser and needs the internet"
             ],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3650,6 +3721,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3673,6 +3745,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3757,6 +3830,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3778,6 +3852,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -3898,6 +3973,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -3919,6 +3995,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "commit-signing": {
@@ -3949,6 +4026,7 @@
             },
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4026,6 +4104,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4047,6 +4126,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4111,6 +4191,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4132,6 +4213,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4182,6 +4264,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4203,6 +4286,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4224,6 +4308,150 @@
         "prewarm": true,
         "nerdFont": null,
         "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "herdr": {
+      "sha256": "35edcbf07a7d4ba979e797fa4bda3bc695228d9a1d76ca4e67e741c668b0e9e8",
+      "record": {
+        "name": "herdr",
+        "executable": "herdr.exe",
+        "type": "exe",
+        "description": "Terminal multiplexer for working with several AI coding agents",
+        "tags": [
+          "multiplexer",
+          "sessions",
+          "ssh",
+          "ai",
+          "rust"
+        ],
+        "packages": {
+          "scoop": "herdr",
+          "winget": "Herdr.Herdr",
+          "choco": "herdr",
+          "script": {
+            "id": "https://herdr.dev/install.ps1",
+            "installed": "${HOME}/.herdr/packages/standalone/current/herdr.exe",
+            "update": [
+              "herdr",
+              "update"
+            ],
+            "remove": [
+              "${HOME}/AppData/Local/Programs/Herdr/bin",
+              "${HOME}/.herdr/packages"
+            ]
+          }
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [
+            "${XDG_CONFIG_HOME}/herdr"
+          ],
+          "instructions": null,
+          "compliance": "full",
+          "native": {
+            "${XDG_CONFIG_HOME}/herdr/config.toml": {
+              "paths": [
+                "${APPDATA}/herdr/config.toml"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            }
+          },
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "notBeside": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "multiplexer": {
+            "priority": 10,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": null,
+            "sessions": {
+              "inside": {
+                "HERDR_ENV": "."
+              },
+              "leave": "Ctrl+B, then Q",
+              "list": [
+                "session",
+                "list",
+                "--json"
+              ],
+              "match": "(?!\"default\":true,\"name\":\"default\",\"running\":false)\"default\":(?:true|false),\"name\":\"(?<name>[^\"]+)\",\"running\":(?:true|(?<stopped>false))",
+              "open": [
+                "--session",
+                "{name}"
+              ],
+              "stop": [
+                "session",
+                "stop",
+                "{name}"
+              ],
+              "forget": [
+                "session",
+                "delete",
+                "{name}"
+              ]
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": {
+          "key": "HerdrTheme",
+          "default": "catppuccin-mocha",
+          "map": null,
+          "files": "herdr",
+          "valid": [],
+          "fallback": null,
+          "env": null,
+          "command": null,
+          "apply": null
+        },
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": {
+            "${XDG_CONFIG_HOME}/herdr/config.toml": "{theme}/config.toml"
+          },
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": null,
+          "changes": null
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -4266,6 +4494,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -4328,6 +4557,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -4403,6 +4633,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4465,6 +4696,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4490,6 +4722,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "tab-completion": {
@@ -4506,6 +4739,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4569,6 +4803,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4663,6 +4898,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": null,
@@ -4736,6 +4972,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {
@@ -4833,6 +5070,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -4868,6 +5106,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -4946,6 +5185,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5001,6 +5241,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5083,6 +5324,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5104,6 +5346,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5188,6 +5431,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5209,6 +5453,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5305,6 +5550,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5329,6 +5575,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5387,6 +5634,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5411,6 +5659,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "version-manager": {
@@ -5427,6 +5676,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5513,6 +5763,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5547,6 +5798,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5607,6 +5859,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5660,6 +5913,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5681,6 +5935,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5739,6 +5994,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5762,6 +6018,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5847,6 +6104,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {
@@ -5880,6 +6138,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -5963,6 +6222,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -5984,6 +6244,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6048,6 +6309,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6069,6 +6331,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6154,6 +6417,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6190,6 +6454,7 @@
               "add the public key to GitHub as a signing key, or your commits show as unverified there"
             ],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6242,6 +6507,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -6269,6 +6535,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6318,6 +6585,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6358,6 +6626,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6428,6 +6697,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6449,6 +6719,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6540,6 +6811,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6563,6 +6835,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6661,6 +6934,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6684,6 +6958,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6778,6 +7053,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6801,6 +7077,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -6888,6 +7165,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6942,6 +7220,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -6999,6 +7278,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7063,6 +7343,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7084,6 +7365,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7185,6 +7467,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7206,6 +7489,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7256,6 +7540,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7281,6 +7566,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "tab-completion": {
@@ -7297,6 +7583,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "history-search": {
@@ -7313,6 +7600,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "path-insert": {
@@ -7329,6 +7617,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7346,6 +7635,159 @@
           "prefer": [
             "psgallery"
           ],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "psmux": {
+      "sha256": "e1e037526e060ac1cc65971be01559c51bc9b3915eba86fc587fee022e828a12",
+      "record": {
+        "name": "psmux",
+        "executable": "psmux.exe",
+        "type": "exe",
+        "description": "Terminal multiplexer made for PowerShell, with tmux's commands and keys",
+        "tags": [
+          "multiplexer",
+          "sessions",
+          "ssh"
+        ],
+        "packages": {
+          "scoop": "psmux",
+          "winget": "marlocarlo.psmux",
+          "choco": "psmux",
+          "crates": "psmux"
+        },
+        "xdg": {
+          "method": "env",
+          "vars": {
+            "PSMUX_CONFIG_FILE": "${XDG_CONFIG_HOME}/psmux/psmux.conf"
+          },
+          "dirs": [
+            "${XDG_CONFIG_HOME}/psmux"
+          ],
+          "instructions": "psmux keeps its running sessions in ~/.psmux, which can't be moved.",
+          "compliance": "partial",
+          "native": {
+            "PSMUX_CONFIG_FILE": {
+              "paths": [
+                "${HOME}/.psmux.conf",
+                "${HOME}/.psmuxrc",
+                "${HOME}/.config/psmux/psmux.conf"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            },
+            "${XDG_CONFIG_HOME}/psmux/psmux.conf": {
+              "paths": [
+                "${HOME}/.psmux.conf",
+                "${HOME}/.psmuxrc"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            }
+          },
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "notBeside": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "multiplexer": {
+            "priority": 40,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": null,
+            "sessions": {
+              "inside": {
+                "PSMUX_SESSION": "."
+              },
+              "leave": "Ctrl+B, then D",
+              "list": [
+                "list-sessions",
+                "-F",
+                "#{session_name}\t#{session_windows}\t#{session_attached}"
+              ],
+              "match": "(?m)^(?<name>[^\\t\\r\\n]+)\\t(?<windows>\\d+)\\t(?<attached>\\d+)",
+              "none": "no server running",
+              "open": [
+                "new-session",
+                "-A",
+                "-s",
+                "{name}"
+              ],
+              "create": [
+                "new-session",
+                "-d",
+                "-s",
+                "{name}"
+              ],
+              "switch": [
+                "switch-client",
+                "-t",
+                "={name}"
+              ],
+              "stop": [
+                "kill-session",
+                "-t",
+                "={name}"
+              ]
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": {
+          "key": "PsmuxTheme",
+          "default": "catppuccin-mocha",
+          "map": null,
+          "files": "psmux",
+          "valid": [],
+          "fallback": null,
+          "env": null,
+          "command": null,
+          "apply": "Invoke-DFApplyPsmuxTheme"
+        },
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": {
+            "${XDG_CONFIG_HOME}/psmux/psmux.conf": "{theme}/psmux.conf"
+          },
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": null,
+          "changes": null
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
           "avoid": {}
         },
         "folder": null,
@@ -7392,6 +7834,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7413,6 +7856,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7470,6 +7914,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7491,6 +7936,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7575,6 +8021,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7596,6 +8043,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7637,6 +8085,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7658,6 +8107,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7746,6 +8196,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7769,6 +8220,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7823,6 +8275,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -7850,6 +8303,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -7920,6 +8374,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -7941,6 +8396,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8024,6 +8480,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8059,6 +8516,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8107,6 +8565,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8128,6 +8587,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8217,6 +8677,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8303,6 +8764,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -8366,6 +8828,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8424,6 +8887,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8447,6 +8911,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "history-search": {
@@ -8463,6 +8928,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "path-insert": {
@@ -8479,6 +8945,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "directory-jump": {
@@ -8495,6 +8962,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -8511,6 +8979,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8562,6 +9031,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8646,6 +9116,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8725,6 +9196,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8746,6 +9218,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8845,6 +9318,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -8870,6 +9344,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -8992,6 +9467,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9013,6 +9489,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "path-insert": {
@@ -9029,6 +9506,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -9045,6 +9523,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -9125,6 +9604,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9200,6 +9680,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9225,6 +9706,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -9270,6 +9752,177 @@
         "source": null
       }
     },
+    "tmux": {
+      "sha256": "4d3ec6e9293ea8c3190d4c63228187cd7a05fbb0838b627bdc9d27e3e7d76396",
+      "record": {
+        "name": "tmux",
+        "executable": "tmux.exe",
+        "type": "exe",
+        "description": "The original terminal multiplexer, built for Windows",
+        "tags": [
+          "multiplexer",
+          "sessions",
+          "ssh"
+        ],
+        "packages": {
+          "scoop": {
+            "id": "tmux-preview",
+            "feed": {
+              "name": "versions",
+              "url": "https://github.com/ScoopInstaller/Versions"
+            }
+          },
+          "script": {
+            "id": "https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1",
+            "installed": "${HOME}/AppData/Local/Programs/tmux/tmux.exe",
+            "update": [
+              "pwsh",
+              "-NoProfile",
+              "-Command",
+              "irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 | iex"
+            ],
+            "remove": [
+              "${HOME}/AppData/Local/Programs/tmux"
+            ]
+          },
+          "winget": {
+            "id": "arndawg.tmux-windows",
+            "onlyNamed": true,
+            "note": "an older build by someone else (3.6a)",
+            "unless": {
+              "path": "%LOCALAPPDATA%/Microsoft/WinGet/Links/psmux.exe",
+              "reason": "winget's psmux already has the name tmux there"
+            }
+          }
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [
+            "${XDG_CONFIG_HOME}/tmux"
+          ],
+          "instructions": null,
+          "compliance": "full",
+          "native": {
+            "${XDG_CONFIG_HOME}/tmux/tmux.conf": {
+              "paths": [
+                "${HOME}/.tmux.conf"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            }
+          },
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [
+          "${LOCALAPPDATA}/Programs/tmux",
+          "${SCOOP}/apps/tmux-preview/current",
+          "${HOME}/scoop/apps/tmux-preview/current"
+        ],
+        "notBeside": [
+          "psmux.exe"
+        ],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "multiplexer": {
+            "priority": 20,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": null,
+            "sessions": {
+              "inside": {
+                "TMUX": "^(?!/tmp/psmux-)."
+              },
+              "leave": "Ctrl+B, then D",
+              "list": [
+                "list-sessions",
+                "-F",
+                "#{session_name}\t#{session_windows}\t#{session_attached}"
+              ],
+              "match": "(?m)^(?<name>[^\\t\\r\\n]+)\\t(?<windows>\\d+)\\t(?<attached>\\d+)",
+              "none": "no server running|No such file",
+              "open": [
+                "new-session",
+                "-A",
+                "-s",
+                "{name}"
+              ],
+              "create": [
+                "new-session",
+                "-d",
+                "-s",
+                "{name}"
+              ],
+              "switch": [
+                "switch-client",
+                "-t",
+                "={name}"
+              ],
+              "stop": [
+                "kill-session",
+                "-t",
+                "={name}"
+              ]
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": {
+          "key": "TmuxTheme",
+          "default": "catppuccin-mocha",
+          "map": null,
+          "files": "tmux",
+          "valid": [],
+          "fallback": null,
+          "env": null,
+          "command": null,
+          "apply": "Invoke-DFApplyTmuxTheme"
+        },
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": {
+            "${XDG_CONFIG_HOME}/tmux/tmux.conf": "{theme}/tmux.conf"
+          },
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": null,
+          "changes": null
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "uutils": {
       "sha256": "b3795bfe17eda52ddc61c2cfa750fe695b1d13c22fb89fc9b3bf221673f2569b",
       "record": {
@@ -9301,6 +9954,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [
           {
@@ -9406,6 +10060,7 @@
                 "args": []
               }
             },
+            "sessions": null,
             "legacy": false
           }
         },
@@ -9507,6 +10162,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9528,6 +10184,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           },
           "python-package-manager": {
@@ -9544,6 +10201,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -9657,6 +10315,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9720,6 +10379,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9812,6 +10472,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9833,6 +10494,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -9889,6 +10551,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -9979,6 +10642,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -10000,6 +10664,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },
@@ -10116,6 +10781,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -10131,6 +10797,147 @@
         "prewarm": true,
         "nerdFont": null,
         "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "zellij": {
+      "sha256": "c874b3bc17333b1886fe62c6b4e97fbbb5d33e0330f1c618d91911c33f1dc00d",
+      "record": {
+        "name": "zellij",
+        "executable": "zellij.exe",
+        "type": "exe",
+        "description": "Terminal multiplexer that shows its keys on the screen",
+        "tags": [
+          "multiplexer",
+          "sessions",
+          "ssh",
+          "rust"
+        ],
+        "packages": {
+          "scoop": "zellij",
+          "winget": "Zellij.Zellij",
+          "choco": "zellij.portable",
+          "crates": "zellij"
+        },
+        "xdg": {
+          "method": "env",
+          "vars": {
+            "ZELLIJ_CONFIG_DIR": "${XDG_CONFIG_HOME}/zellij"
+          },
+          "dirs": [
+            "${XDG_CONFIG_HOME}/zellij"
+          ],
+          "instructions": "zellij keeps its data in %APPDATA%\\Zellij and its cache in %LOCALAPPDATA%\\Zellij, which can't be moved.",
+          "compliance": "partial",
+          "native": {
+            "ZELLIJ_CONFIG_DIR": {
+              "paths": [
+                "${APPDATA}/Zellij/config"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            },
+            "${XDG_CONFIG_HOME}/zellij/config.kdl": {
+              "paths": [
+                "${APPDATA}/Zellij/config/config.kdl"
+              ],
+              "guide": null,
+              "setting": null,
+              "ignore": []
+            }
+          },
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "notBeside": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "multiplexer": {
+            "priority": 30,
+            "optIn": false,
+            "aliases": null,
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": null,
+            "sessions": {
+              "inside": {
+                "ZELLIJ": "."
+              },
+              "leave": "Ctrl+G, then O, then D",
+              "list": [
+                "list-sessions",
+                "--no-formatting"
+              ],
+              "match": "(?m)^(?<name>.+?) \\[Created [^\\]]+\\](?<stopped> \\(EXITED[^)]*\\))?",
+              "none": "No active zellij sessions",
+              "open": [
+                "attach",
+                "--create",
+                "{name}"
+              ],
+              "stop": [
+                "kill-session",
+                "{name}"
+              ],
+              "forget": [
+                "delete-session",
+                "{name}"
+              ]
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": {
+          "key": "ZellijTheme",
+          "default": "catppuccin-mocha",
+          "map": null,
+          "files": "zellij",
+          "valid": [],
+          "fallback": null,
+          "env": null,
+          "command": null,
+          "apply": null
+        },
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": {
+            "${XDG_CONFIG_HOME}/zellij/config.kdl": "{theme}/config.kdl"
+          },
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": null,
+          "changes": null
+        },
         "banner": null,
         "installs": null,
         "install": {
@@ -10185,6 +10992,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "notBeside": [],
         "typed": null,
         "verify": [],
         "aliases": {},
@@ -10228,6 +11036,7 @@
             "key": null,
             "notes": [],
             "typed": null,
+            "sessions": null,
             "legacy": false
           }
         },

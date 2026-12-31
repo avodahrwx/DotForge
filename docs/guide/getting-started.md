@@ -281,7 +281,7 @@ Some managers need administrator rights (choco). In an elevated shell the comman
 ## Next steps
 
 - [Configuration](configuration.md): every configuration key, themes, and choosing which tool fills each role.
-- [Tools](tools.md): the 43 tools DotForge configures, and the commands each one adds.
+- [Tools](tools.md): the tools DotForge configures, and the commands each one adds.
 - [Fonts and icons](fonts.md): install a Nerd Font and see which icons depend on it.
 - [Pickers and helpers](pickers-and-helpers.md): the fuzzy pickers and general commands you get from importing the module.
 - [Package catalog](package-catalog.md): `trifle`, which searches every package catalog at once.

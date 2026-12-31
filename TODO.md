@@ -2,7 +2,7 @@
 
 Open work only. Each item has an ID (`T-12`): name it in the commit that resolves the item
 (`Closes T-12`), and delete the item in that same commit. Finished work lives in `CHANGELOG.md` and
-git history, not here. IDs are never reused; the next free one is **T-109**.
+git history, not here. IDs are never reused; the next free one is **T-110**.
 
 ## Unclassified
 
@@ -84,6 +84,9 @@ winget-pkgs clone, `universe.db`) lives in `$XDG_CACHE_HOME/dotforge/package-uni
 
 - [ ] **T-55 Make trifle fast first** — before any feature below: measure a cold and a warm `trifle <query>`, set a
       time budget, and meet it. Speed is the reason this is frozen.
+- [ ] **T-109 `trifle -Source <Tab>` lists files** — the completers of `Find-DFPackage`, `Select-DFPackage` and `Update-DFPackageCache` call
+      `Get-DFCatalogName`, which is private, and PowerShell runs a completer outside the module. Then drop the exception in
+      `tests/ModuleSplit.Tests.ps1`.
 - [ ] **T-17 trifle `-Readme`: gate the npm tier on a repo match** — a name collision shows the wrong readme (`trifle ripgrep -Readme` shows the npm `ripgrep` wrapper's). Use the npm readme only when no GitHub repo resolves, or when its `RepositoryUrl` matches.
 - [ ] **T-18 trifle qualified winget ids: better sibling search** — `trifle winget:BurntSushi.ripgrep.MSVC` searches other catalogs with the full dotted id. Use the matched index row's `Name` instead.
 - [ ] **T-22 Finish one package-identity vocabulary** — `build/categories/dotforge-curated.jsonc` copies 47 package ids and `data/tool-identities.json` copies the ids in `Tools/*.json`. The identity guide should ship only what tool records can't say; categories should reference tools by name. `ConvertTo-DFCatalogSource` only lowercases and can be deleted.

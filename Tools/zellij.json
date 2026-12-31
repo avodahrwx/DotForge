@@ -1,0 +1,78 @@
+{
+  "name": "zellij",
+  "description": "Terminal multiplexer that shows its keys on the screen",
+  "tags": [
+    "multiplexer",
+    "sessions",
+    "ssh",
+    "rust"
+  ],
+  "executable": "zellij.exe",
+  "packages": {
+    "scoop": "zellij",
+    "winget": "Zellij.Zellij",
+    "choco": "zellij.portable",
+    "crates": "zellij"
+  },
+  "roles": {
+    "multiplexer": {
+      "priority": 30,
+      "sessions": {
+        "inside": {
+          "ZELLIJ": "."
+        },
+        "leave": "Ctrl+G, then O, then D",
+        "list": [
+          "list-sessions",
+          "--no-formatting"
+        ],
+        "match": "(?m)^(?<name>.+?) \\[Created [^\\]]+\\](?<stopped> \\(EXITED[^)]*\\))?",
+        "none": "No active zellij sessions",
+        "open": [
+          "attach",
+          "--create",
+          "{name}"
+        ],
+        "stop": [
+          "kill-session",
+          "{name}"
+        ],
+        "forget": [
+          "delete-session",
+          "{name}"
+        ]
+      }
+    }
+  },
+  "xdg": {
+    "compliance": "partial",
+    "method": "env",
+    "vars": {
+      "ZELLIJ_CONFIG_DIR": "${XDG_CONFIG_HOME}/zellij"
+    },
+    "native": {
+      "ZELLIJ_CONFIG_DIR": [
+        "${APPDATA}/Zellij/config"
+      ],
+      "${XDG_CONFIG_HOME}/zellij/config.kdl": [
+        "${APPDATA}/Zellij/config/config.kdl"
+      ]
+    },
+    "dirs": [
+      "${XDG_CONFIG_HOME}/zellij"
+    ],
+    "instructions": "zellij keeps its data in %APPDATA%\\Zellij and its cache in %LOCALAPPDATA%\\Zellij, which can't be moved."
+  },
+  "theme": {
+    "key": "ZellijTheme",
+    "default": "catppuccin-mocha",
+    "files": "zellij"
+  },
+  "setup": {
+    "seed": {
+      "${XDG_CONFIG_HOME}/zellij/config.kdl": "{theme}/config.kdl"
+    }
+  },
+  "aliases": {},
+  "picker": null
+}

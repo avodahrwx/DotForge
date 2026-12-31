@@ -260,6 +260,8 @@ Each `Tools/*.json` must have at minimum:
   (`Private/DFTypedCommand.ps1`: coreutils' `rm`, `sort`, `cat`). Never make these aliases: scripts and modules use the short names. Quoted wildcards must stay quoted.
 - `programFolders` (optional): folders an installer uses without adding them to `PATH` (`${PROGRAMFILES}/7-Zip`). `Install-DFTool` looks there
   and records the folder as `programFolder` (`Save-DFUnlistedProgramFolder`); a load only adds the recorded one (`Add-DFRecordedProgramFolder`).
+- `notBeside` (optional): `["psmux.exe"]` in tmux's record: a copy of the program beside one of these files belongs to another tool
+  (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
 - `env` (optional): a top-level map of environment variable → value for **non-XDG** session
   settings a tool takes only from a variable (`FZF_DEFAULT_COMMAND`, …); a setting the tool's config
   file can hold goes in a seeded file instead (policy, T-79: fzf's `fzfrc`, less's `lesskey`,
@@ -295,6 +297,8 @@ Each `Tools/*.json` must have at minimum:
   does too; its folder list comes from role-block declarations (`navigation`: `directories`, `directoriesScored`, `enter`;
   `file-search`: `directoryScan`), read with `Get-DFRoleDeclaration`
   (`docs/superpowers/specs/2026-10-17-directory-jump-design.md`).
+  `multiplexer` blocks declare `sessions` (how the program lists, opens and ends them), read by `mux`, `muxl`, `fmux` and `muxk`, and by the update and
+  remove checks, only through `Shared/DFToolSession.ps1` (`docs/superpowers/specs/2026-12-31-multiplexers-design.md`).
   `commit-signing` is `onlyNamed`: only `Defaults` fills it. Its role blocks declare `gitConfig`, `key` and `notes`; setup replaces the user's git
   settings with them, records the old values (`was`) and puts them back when `Defaults` names another tool or none (`Setup/DFSetupGitRole.ps1`,
   `Private/DFGitRole.ps1`; `docs/superpowers/specs/2026-12-30-commit-signing-design.md`). A load only compares the config with the record.

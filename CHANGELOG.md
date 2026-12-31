@@ -6,6 +6,10 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **Terminal multiplexers: `psmux`, `tmux`, `zellij` and `herdr`**, side by side, each with a base config in Catppuccin colors. Their sessions
+  keep running when the window closes or an SSH connection drops. `mux` opens your session, `muxl` lists the sessions of all four, `fmux`
+  picks one, and `muxk` ends one. `tmux` starts the real tmux when you have it, not psmux's copy. See
+  [Terminal multiplexers](docs/guide/multiplexers.md).
 - **The Unix commands: `coreutils` (Microsoft's), `uutils` and `findutils`.** One coreutils wins, and gets each name that no better tool has:
   `cat` is bat's and `ls`, `la` and `ll` are eza's or lsd's when you have them. `rm`, `cp`, `sort` and the other PowerShell names change only in
   the lines you type, never in scripts. See [The Unix commands](docs/guide/coreutils-conflicts.md).
@@ -351,6 +355,7 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **`Set-DFToolTheme <Tab>` lists your tools again**, not the files in the folder.
 - **Removing a winget package works on a new PC.** Where winget's terms had never been accepted,
   `winget uninstall` asked about them, got no answer and failed.
 - **Node installs through fnm.** DotForge ran `fnm install lts`, which fnm rejects, so a new PC got no

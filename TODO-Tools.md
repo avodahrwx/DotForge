@@ -67,14 +67,13 @@ Then, from the same subject (agreed 2026-12-30):
 ### 5. Small ones (mostly simple)
 
 - **diff role:** livediff, winmerge, meld, kdiff3.
-- **Terminal multiplexers:** zellij, psmux (it also installs `tmux`).
 
 ### 6. AI tools
 
 - **Antigravity CLI** (`agy`): install with Google's own installer, `irm https://antigravity.google/cli/install.ps1 | iex` (the user's
   choice, 2026-12-28), into `%LOCALAPPDATA%\agy\bin`; `agy install` sets up the PATH. Also winget `Google.AntigravityCLI`. Its data is in
   `~\.gemini\antigravity-cli`. Once the record is released, delete its line in the dotfiles' `packages.yaml`.
-- Codex, OpenCode, Pi. Later: Oh-my-pi, Hermes, Herdr.
+- Codex, OpenCode, Pi. Later: Oh-my-pi, Hermes.
 
 ### 7. Linters and formatters (simple)
 

@@ -324,6 +324,14 @@
       },
       "linkedVia": "curated"
     },
+    "herdr": {
+      "packages": {
+        "scoop": "herdr",
+        "winget": "Herdr.Herdr",
+        "choco": "herdr"
+      },
+      "linkedVia": "curated"
+    },
     "hexyl": {
       "packages": {
         "winget": "sharkdp.hexyl",
@@ -556,6 +564,15 @@
       },
       "linkedVia": "curated"
     },
+    "psmux": {
+      "packages": {
+        "scoop": "psmux",
+        "winget": "marlocarlo.psmux",
+        "choco": "psmux",
+        "crates": "psmux"
+      },
+      "linkedVia": "curated"
+    },
     "pstop": {
       "packages": {
         "winget": "marlocarlo.pstop"
@@ -680,6 +697,13 @@
       "linkedVia": "repo",
       "repo": "https://github.com/tldr-pages/tlrc"
     },
+    "tmux": {
+      "packages": {
+        "scoop": "versions/tmux-preview",
+        "winget": "arndawg.tmux-windows"
+      },
+      "linkedVia": "curated"
+    },
     "uutils": {
       "packages": {
         "winget": "uutils.coreutils",
@@ -721,6 +745,15 @@
         "winget": "MikeFarah.yq",
         "scoop": "yq",
         "choco": "yq"
+      },
+      "linkedVia": "curated"
+    },
+    "zellij": {
+      "packages": {
+        "scoop": "zellij",
+        "winget": "Zellij.Zellij",
+        "choco": "zellij.portable",
+        "crates": "zellij"
       },
       "linkedVia": "curated"
     },

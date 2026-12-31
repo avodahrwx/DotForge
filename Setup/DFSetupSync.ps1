@@ -78,6 +78,8 @@ function Get-DFSyncRemoval {
         if (@(Get-DFManagerPackage -Manager $ToolDb[$name] @pathArgs).Count) { $row.Reason = 'it stays installed: it still has packages of its own'; continue }
         $shared = @(Get-DFSharedPackageTool -Tool $ToolDb[$name] -ToolDb $ToolDb -Source $source | Where-Object { Test-DFSharedPackageInUse -Tool $_ -Dropped $Dropped } | ForEach-Object { $_.name })
         if ($shared) { $row.Reason = "it stays installed: $($shared -join ', ') comes from the same package"; continue }
+        $inUse = Get-DFInUseReason -Tool $ToolDb[$name] -Found $found -Operation remove
+        if ($inUse) { $row.Reason = "it stays installed: $inUse"; continue }
         $row.Action = 'Uninstall'
         $row.Reason = "DotForge installed it from $source"
     })

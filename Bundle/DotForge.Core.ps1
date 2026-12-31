@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 9aabc2b28d46977f98bf44683d838908d98b3b88255cc14e3fd61d7bef854475
+# sources-sha256: d317b2196d363f5d383928d6542870cb350dd8d63130b51566157c5e14dc56fc
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2266,6 +2266,79 @@ function Get-DFRoleMember {
     @($Tools | Where-Object { $_ -and $_.roles -and $_.roles.PSObject.Properties[$Role] }) | Sort-Object name
 }
 
+# ---- Shared/DFToolSession.ps1
+#Requires -Version 7.2
+
+# The sessions of terminal multiplexers. Each record says how its program lists, opens and ends them
+# (roles.multiplexer.sessions), so nothing here names a tool.
+
+function Get-DFSessionBlock {
+    <#
+    .SYNOPSIS
+        A tool's roles.multiplexer.sessions block; nothing for a tool that has none.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        pscustomobject, or nothing.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.roles) { $Tool.roles.PSObject.Properties['multiplexer']?.Value?.sessions }
+}
+
+function Expand-DFSessionArgument {
+    <#
+    .SYNOPSIS
+        The arguments of one of a multiplexer's session commands, with the session's name filled in.
+    .PARAMETER Block
+        The sessions block.
+    .PARAMETER Command
+        list, open, create, switch, stop or forget.
+    .PARAMETER Name
+        The session's name.
+    .OUTPUTS
+        System.String[]; empty when the block has no such command.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][pscustomobject]$Block, [Parameter(Mandatory)][string]$Command, [string]$Name)
+    $template = $Block.PSObject.Properties[$Command]?.Value
+    , [string[]]@(foreach ($part in @($template)) { if ($null -ne $part) { "$part".Replace('{name}', $Name) } })
+}
+
+function Get-DFToolSession {
+    <#
+    .SYNOPSIS
+        Lists one multiplexer's sessions by asking its program.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        DotForge.MuxSession: Name, Multiplexer, State (Attached, Running or Stopped), Windows. Throws when the program fails or takes too long.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $block = Get-DFSessionBlock -Tool $Tool
+    $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if (-not $block -or -not $program) { return }
+    $answer = Invoke-DFBoundedProcess -FilePath $program -ArgumentList (Expand-DFSessionArgument -Block $block -Command list) -TimeoutSeconds 10 -IncludeStandardError
+    $text = $answer.Lines -join "`n"
+    if ($answer.ExitCode -ne 0) {
+        $none = $block.PSObject.Properties['none']?.Value
+        if ($none -and $text -match $none) { return }
+        throw "$($Tool.name) couldn't list its sessions: $text"
+    }
+    foreach ($match in [regex]::Matches($text, $block.match)) {
+        $group = $match.Groups
+        [pscustomobject]@{
+            PSTypeName  = 'DotForge.MuxSession'
+            Name        = $group['name'].Value
+            Multiplexer = $Tool.name
+            State       = if ($group['stopped'].Success) { 'Stopped' } elseif ($group['attached'].Success -and $group['attached'].Value -ne '0') { 'Attached' } else { 'Running' }
+            Windows     = if ($group['windows'].Success) { [int]$group['windows'].Value }
+        }
+    }
+}
+
 # ---- Shared/Expand-DFXdgPath.ps1
 #Requires -Version 7.2
 
@@ -2915,6 +2988,8 @@ function ConvertTo-DFRoleMap {
                 key      = Get-DFToolRecordProperty $role.Value 'key' $null
                 notes    = [string[]]@(Get-DFToolRecordProperty $role.Value 'notes' @())
                 typed    = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $role.Value 'typed' $null)
+                # How a multiplexer lists, opens and ends its sessions, read by Shared/DFToolSession.ps1.
+                sessions = Get-DFToolRecordProperty $role.Value 'sessions' $null
                 legacy   = $false
             }
         }
@@ -2925,7 +3000,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; sessions = $null; legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -3198,7 +3273,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
-            programFolders @() (path templates),
+            programFolders @() (path templates), notBeside @() (file names),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
@@ -3266,6 +3341,7 @@ function ConvertTo-DFToolRecord {
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
+        notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
@@ -3701,9 +3777,30 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
                 Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
+                Get-DFSessionSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
     }
+}
+
+function Get-DFSessionSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a role block's sessions: how a multiplexer lists, opens and ends its sessions.
+    #>
+    $sessions = Get-DFSchemaProperty $Block 'sessions'
+    if ($null -eq $sessions) { return }
+    if ($sessions -isnot [pscustomobject]) { return "$Path.sessions must be an object" }
+    foreach ($field in 'list', 'open', 'stop', 'create', 'switch', 'forget') {
+        $argv = $sessions.PSObject.Properties[$field]?.Value
+        if ($null -eq $argv -and $field -notin 'list', 'open', 'stop') { continue }
+        if ($argv -isnot [array] -or -not $argv.Count -or @($argv | Where-Object { $_ -isnot [string] }).Count) { "$Path.sessions.$field must be a non-empty array of strings"; continue }
+        if ($field -ne 'list' -and -not @($argv | Where-Object { $_.Contains('{name}') }).Count) { "$Path.sessions.$field must contain {name}" }
+    }
+    if ([bool]$sessions.PSObject.Properties['create'] -ne [bool]$sessions.PSObject.Properties['switch']) { "$Path.sessions needs both create and switch, or neither" }
+    if ($sessions.PSObject.Properties['inside']?.Value -isnot [pscustomobject]) { "$Path.sessions.inside must map a variable to a regular expression" }
+    $groups = try { [regex]::new("$($sessions.PSObject.Properties['match']?.Value)").GetGroupNames() } catch { @() }
+    if ('name' -cnotin $groups) { "$Path.sessions.match must be a regular expression with a group named name" }
 }
 
 function Get-DFGitRoleSchemaError ([object]$Block, [string]$Path) {
@@ -3853,6 +3950,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
+    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
@@ -3938,8 +4036,8 @@ function Get-DFProgramFoldersSchemaError ($Folders) {
     .SYNOPSIS
         Schema errors in programFolders: a list of folders that start with a root Expand-DFNativePath knows.
     #>
-    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA)\}/' }).Count) {
-        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA} or ${LOCALAPPDATA}'
+    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA|SCOOP)\}/' }).Count) {
+        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA}, ${LOCALAPPDATA} or ${SCOOP}'
     }
 }
 
@@ -4242,7 +4340,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify', 'typed'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -4252,7 +4350,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         wrapper = 'args', 'custom'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))
@@ -6018,6 +6116,33 @@ function Format-DFRunningProgramHint {
     "DotForge runs in it. Close every $($Tool.executable), then in cmd$($admin): $how"
 }
 
+function Get-DFInUseReason {
+    <#
+    .SYNOPSIS
+        Why a tool can't be updated or removed right now: this session runs in it, or it is a multiplexer with sessions. Empty when it can.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Found
+        Find-DFToolSource's result.
+    .PARAMETER Operation
+        update or remove.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][pscustomobject]$Found,
+        [Parameter(Mandatory)][ValidateSet('update', 'remove')][string]$Operation
+    )
+    if (Test-DFRunningProgram -Tool $Tool) { return Format-DFRunningProgramHint -Tool $Tool -Found $Found -Operation $Operation }
+    if (-not (Get-DFSessionBlock -Tool $Tool)) { return '' }
+    try { $sessions = @(Get-DFToolSession -Tool $Tool | Where-Object State -ne 'Stopped') } catch { return "$_. End its sessions first" }
+    if (-not $sessions) { return '' }
+    "it has running sessions ($($sessions.Name -join ', ')). End them first: $(@($sessions | ForEach-Object { "muxk $($_.Name) -With $($Tool.name)" }) -join '; ')"
+}
+
 # ---- Private/DFSessionConfig.ps1
 #Requires -Version 7.2
 
@@ -6056,6 +6181,10 @@ $script:DFConfigKeys = [ordered]@{
     EzaTheme           = 'eza theme (dates, sizes, permissions)'
     FzfTheme           = 'fzf theme'
     GlowTheme          = 'glow theme'
+    HerdrTheme         = 'herdr theme'
+    PsmuxTheme         = 'psmux theme'
+    TmuxTheme          = 'tmux theme'
+    ZellijTheme        = 'zellij theme'
     LsdTheme           = 'lsd theme (dates, sizes, permissions)'
     GumTheme           = 'gum theme (GUM_* colors)'
     MdcatTheme         = 'mdcat theme'
@@ -9521,15 +9650,17 @@ function Get-DFToolUpdate {
             New-DFToolUpdate -Tool $toolName -Found $found -State Runtime -Update "managed by $($manager): update it with $manager"
             continue
         }
-        if (-not $found.Block.outdated -and (Test-DFRunningProgram -Tool $tool)) {
-            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update (Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)
+        if (-not $found.Block.outdated) {
+            $inUse = Get-DFInUseReason -Tool $tool -Found $found -Operation update
+            if ($inUse) { New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update $inUse }
+            else { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown' }
             continue
         }
-        if (-not $found.Block.outdated) { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown'; continue }
         $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
-        if ($row -and (Test-DFRunningProgram -Tool $tool)) {
-            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $(Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)"
+        $inUse = if ($row) { Get-DFInUseReason -Tool $tool -Found $found -Operation update }
+        if ($inUse) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $inUse"
         } elseif ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
         else { New-DFToolUpdate -Tool $toolName -Found $found -State UpToDate -Update 'up to date' }
     }
@@ -9651,7 +9782,7 @@ function Invoke-DFInstallPlan {
                 $it = $ready[$n]; $r = $results[$n]
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
-                $ok = $r.ExitCode -eq 0 -or ($batched -and (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force))
+                $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force }))
                 if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
                 if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
@@ -9668,7 +9799,8 @@ function Invoke-DFInstallPlan {
         foreach ($it in @($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided)) {
             if (-not $it -or $result[$it.Tool].Result -ne 'Installed') { continue }
             $t = $ToolDb[$it.Tool]
-            if (-not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
+            if ($t.notBeside) { if (Get-DFNamedProgram -Tool $t) { continue } }
+            if ($t.notBeside -or -not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }
@@ -11011,7 +11143,7 @@ function Add-DFRecordedProgramFolder {
         Puts the program folders setup recorded on PATH, before anything asks which tools are installed.
     .DESCRIPTION
         First on PATH when another copy has to be passed over
-        (xdg.folderCheck), last when the folder only wasn't on PATH
+        (xdg.folderCheck, notBeside), last when the folder only wasn't on PATH
         (programFolders). Looks at nothing on disk.
     .PARAMETER Records
         The tools being loaded.
@@ -11025,7 +11157,7 @@ function Add-DFRecordedProgramFolder {
     foreach ($record in $Records) {
         $entry = $tools[$record.name]
         if ($entry -and $entry['programFolder'] -and $entry['state'] -in 'ready', 'needs-action') {
-            Add-DFToPath -Dir $entry['programFolder'] -Prepend:([bool]$record.xdg?.folderCheck)
+            Add-DFToPath -Dir $entry['programFolder'] -Prepend:($record.xdg?.folderCheck -or $record.notBeside)
         }
     }
 }
@@ -14546,6 +14678,10 @@ Set-Alias -Name mkcd -Value New-DFDirectoryAndSet
 Set-Alias -Name fcd -Value Select-DFLocation
 Set-Alias -Name fps -Value Select-DFProcess
 Set-Alias -Name top -Value Get-DFTopProcess
+Set-Alias -Name mux -Value Enter-DFMuxSession
+Set-Alias -Name muxl -Value Get-DFMuxSession
+Set-Alias -Name fmux -Value Select-DFMuxSession
+Set-Alias -Name muxk -Value Stop-DFMuxSession
 Set-Alias -Name uuidgen -Value New-DFUuid
 
 # ---- Public/DFHelpers.Pager.ps1
@@ -15836,9 +15972,9 @@ function Remove-DFTool {
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
         if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
-        if (Test-DFRunningProgram -Tool $db[$toolName]) {
-            & $refuse $toolName (Format-DFRunningProgramHint -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove)
-            continue
+        if ((Test-DFRunningProgram -Tool $db[$toolName]) -or (Get-DFSessionBlock -Tool $db[$toolName])) {
+            $inUse = Get-DFInUseReason -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove
+            if ($inUse) { & $refuse $toolName $inUse; continue }
         }
         # Dependents named in this call are removed with it, first.
         $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $active -Transitive)
@@ -15954,9 +16090,9 @@ function Set-DFToolTheme {
         [Parameter(Mandatory, Position = 0)]
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
-            foreach ($toolName in @($script:DFSessionToolDb.Keys | Sort-Object)) {
-                if ($toolName -like "$wordToComplete*" -and $script:DFSessionToolDb[$toolName].theme -and (Test-DFToolActive $toolName)) { $toolName }
-            }
+            # Runs outside the module: exported commands only.
+            $active = @(Get-DFToolStatus 3>$null | Where-Object { $_.State -eq 'Active' -and $_.Name -like "$wordToComplete*" } | ForEach-Object { $_.Name } | Sort-Object)
+            $active | Where-Object { (Get-DFTool -Name $_).theme }
         })]
         [string]$Name,
         [Parameter(Mandatory, Position = 1)][string]$Theme

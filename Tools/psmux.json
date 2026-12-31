@@ -1,0 +1,91 @@
+{
+  "name": "psmux",
+  "description": "Terminal multiplexer made for PowerShell, with tmux's commands and keys",
+  "tags": [
+    "multiplexer",
+    "sessions",
+    "ssh"
+  ],
+  "executable": "psmux.exe",
+  "packages": {
+    "scoop": "psmux",
+    "winget": "marlocarlo.psmux",
+    "choco": "psmux",
+    "crates": "psmux"
+  },
+  "roles": {
+    "multiplexer": {
+      "priority": 40,
+      "sessions": {
+        "inside": {
+          "PSMUX_SESSION": "."
+        },
+        "leave": "Ctrl+B, then D",
+        "list": [
+          "list-sessions",
+          "-F",
+          "#{session_name}\t#{session_windows}\t#{session_attached}"
+        ],
+        "match": "(?m)^(?<name>[^\\t\\r\\n]+)\\t(?<windows>\\d+)\\t(?<attached>\\d+)",
+        "none": "no server running",
+        "open": [
+          "new-session",
+          "-A",
+          "-s",
+          "{name}"
+        ],
+        "create": [
+          "new-session",
+          "-d",
+          "-s",
+          "{name}"
+        ],
+        "switch": [
+          "switch-client",
+          "-t",
+          "={name}"
+        ],
+        "stop": [
+          "kill-session",
+          "-t",
+          "={name}"
+        ]
+      }
+    }
+  },
+  "xdg": {
+    "compliance": "partial",
+    "method": "env",
+    "vars": {
+      "PSMUX_CONFIG_FILE": "${XDG_CONFIG_HOME}/psmux/psmux.conf"
+    },
+    "native": {
+      "PSMUX_CONFIG_FILE": [
+        "${HOME}/.psmux.conf",
+        "${HOME}/.psmuxrc",
+        "${HOME}/.config/psmux/psmux.conf"
+      ],
+      "${XDG_CONFIG_HOME}/psmux/psmux.conf": [
+        "${HOME}/.psmux.conf",
+        "${HOME}/.psmuxrc"
+      ]
+    },
+    "dirs": [
+      "${XDG_CONFIG_HOME}/psmux"
+    ],
+    "instructions": "psmux keeps its running sessions in ~/.psmux, which can't be moved."
+  },
+  "theme": {
+    "key": "PsmuxTheme",
+    "default": "catppuccin-mocha",
+    "files": "psmux",
+    "apply": "Invoke-DFApplyPsmuxTheme"
+  },
+  "setup": {
+    "seed": {
+      "${XDG_CONFIG_HOME}/psmux/psmux.conf": "{theme}/psmux.conf"
+    }
+  },
+  "aliases": {},
+  "picker": null
+}

@@ -983,6 +983,25 @@
       },
       "popularity": 1
     },
+    "herdr": {
+      "function": [
+        "terminal-multiplexer"
+      ],
+      "worksWith": [
+        "terminal-sessions"
+      ],
+      "interface": "tui",
+      "ids": {
+        "scoop": "herdr",
+        "winget": "Herdr.Herdr",
+        "choco": "herdr"
+      },
+      "relatedTo": [
+        "tmux",
+        "zellij"
+      ],
+      "popularity": 1
+    },
     "hexyl": {
       "function": [
         "file-viewing"
@@ -1656,6 +1675,26 @@
       ],
       "popularity": 1
     },
+    "psmux": {
+      "function": [
+        "terminal-multiplexer"
+      ],
+      "worksWith": [
+        "terminal-sessions"
+      ],
+      "interface": "tui",
+      "ids": {
+        "scoop": "psmux",
+        "winget": "marlocarlo.psmux",
+        "choco": "psmux",
+        "crates": "psmux"
+      },
+      "relatedTo": [
+        "tmux",
+        "zellij"
+      ],
+      "popularity": 1
+    },
     "psreadline": {
       "function": [
         "shell-enhancement"
@@ -2025,6 +2064,10 @@
         "terminal-sessions"
       ],
       "interface": "tui",
+      "ids": {
+        "scoop": "versions/tmux-preview",
+        "winget": "arndawg.tmux-windows"
+      },
       "relatedTo": [
         "zellij"
       ],
@@ -2200,6 +2243,12 @@
       "alternativeTo": [
         "tmux"
       ],
+      "ids": {
+        "scoop": "zellij",
+        "winget": "Zellij.Zellij",
+        "choco": "zellij.portable",
+        "crates": "zellij"
+      },
       "relatedTo": [
         "tmux"
       ],

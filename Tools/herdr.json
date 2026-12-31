@@ -1,0 +1,84 @@
+{
+  "name": "herdr",
+  "description": "Terminal multiplexer for working with several AI coding agents",
+  "tags": [
+    "multiplexer",
+    "sessions",
+    "ssh",
+    "ai",
+    "rust"
+  ],
+  "executable": "herdr.exe",
+  "packages": {
+    "scoop": "herdr",
+    "winget": "Herdr.Herdr",
+    "choco": "herdr",
+    "script": {
+      "id": "https://herdr.dev/install.ps1",
+      "installed": "${HOME}/.herdr/packages/standalone/current/herdr.exe",
+      "update": [
+        "herdr",
+        "update"
+      ],
+      "remove": [
+        "${HOME}/AppData/Local/Programs/Herdr/bin",
+        "${HOME}/.herdr/packages"
+      ]
+    }
+  },
+  "roles": {
+    "multiplexer": {
+      "priority": 10,
+      "sessions": {
+        "inside": {
+          "HERDR_ENV": "."
+        },
+        "leave": "Ctrl+B, then Q",
+        "list": [
+          "session",
+          "list",
+          "--json"
+        ],
+        "match": "(?!\"default\":true,\"name\":\"default\",\"running\":false)\"default\":(?:true|false),\"name\":\"(?<name>[^\"]+)\",\"running\":(?:true|(?<stopped>false))",
+        "open": [
+          "--session",
+          "{name}"
+        ],
+        "stop": [
+          "session",
+          "stop",
+          "{name}"
+        ],
+        "forget": [
+          "session",
+          "delete",
+          "{name}"
+        ]
+      }
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "native": {
+      "${XDG_CONFIG_HOME}/herdr/config.toml": [
+        "${APPDATA}/herdr/config.toml"
+      ]
+    },
+    "dirs": [
+      "${XDG_CONFIG_HOME}/herdr"
+    ]
+  },
+  "theme": {
+    "key": "HerdrTheme",
+    "default": "catppuccin-mocha",
+    "files": "herdr"
+  },
+  "setup": {
+    "seed": {
+      "${XDG_CONFIG_HOME}/herdr/config.toml": "{theme}/config.toml"
+    }
+  },
+  "aliases": {},
+  "picker": null
+}

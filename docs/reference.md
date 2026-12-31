@@ -96,6 +96,15 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Get-DFFromClipboard](#get-dffromclipboard) | `put` | Retrieves the current contents of the system clipboard. |
 | [New-DFUuid](#new-dfuuid) | `uuidgen` | Generates a new random (version 4) UUID with selectable formatting. |
 
+**Multiplexer sessions**
+
+| Command | Alias | Summary |
+| --- | --- | --- |
+| [Enter-DFMuxSession](#enter-dfmuxsession) | `mux` | Opens a terminal multiplexer session, or creates it when it doesn't exist. |
+| [Get-DFMuxSession](#get-dfmuxsession) | `muxl` | Lists the sessions of every multiplexer set up in this shell. |
+| [Select-DFMuxSession](#select-dfmuxsession) | `fmux` | Picks a session from all multiplexers in fzf, and opens it. |
+| [Stop-DFMuxSession](#stop-dfmuxsession) | `muxk` | Ends a session and the programs in it, after asking. |
+
 **Package catalog**
 
 | Command | Alias | Summary |
@@ -109,11 +118,11 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chafa](#chafa-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [difftastic](#difftastic-tool) · [diffutils](#diffutils-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [exiftool](#exiftool-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [ffmpeg](#ffmpeg-tool) · [file](#file-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [hexyl](#hexyl-tool) · [hyperfine](#hyperfine-tool) · [imagemagick](#imagemagick-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [poppler](#poppler-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [sd](#sd-tool) · [sed](#sed-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [yq](#yq-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chafa](#chafa-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [difftastic](#difftastic-tool) · [diffutils](#diffutils-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [exiftool](#exiftool-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [ffmpeg](#ffmpeg-tool) · [file](#file-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [herdr](#herdr-tool) · [hexyl](#hexyl-tool) · [hyperfine](#hyperfine-tool) · [imagemagick](#imagemagick-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [poppler](#poppler-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psmux](#psmux-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [sd](#sd-tool) · [sed](#sed-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [tmux](#tmux-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [yq](#yq-tool) · [zellij](#zellij-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
-[archiver](#archiver-role) · [commit-signing](#commit-signing-role) · [completion](#completion-role) · [coreutils](#coreutils-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
+[archiver](#archiver-role) · [commit-signing](#commit-signing-role) · [completion](#completion-role) · [coreutils](#coreutils-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [multiplexer](#multiplexer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
 
 **Tool companion functions**
 
@@ -142,6 +151,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Select-GitLog](#select-gitlog) | `flog` | posh-git | Fuzzy-browses the commit log and shows the selected commit. |
 | [Select-GitStash](#select-gitstash) | `fstash` | posh-git | Fuzzy-picks a stash entry and applies it. |
 | [Select-Process](#select-process) | `fkill` | procs | Fuzzy-picks a running process from procs' colored table and stops it. |
+| [Invoke-DFApplyPsmuxTheme](#invoke-dfapplypsmuxtheme) |  | psmux | Gives psmux's running sessions another Catppuccin flavor. |
 | [Invoke-DFApplyPSReadLineTheme](#invoke-dfapplypsreadlinetheme) |  | psreadline | Applies a PSReadLine syntax-color theme to this session. |
 | [Select-PSReadLineTheme](#select-psreadlinetheme) | `fprl` | psreadline | Fuzzy-picks a PSReadLine color theme and applies it to this session. |
 | [Select-RipgrepResult](#select-ripgrepresult) | `frg` | ripgrep | Searches files with ripgrep, fuzzy-picks a match, and opens its file in $Env:EDITOR. |
@@ -151,6 +161,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Select-ScoopPackage](#select-scooppackage) | `sins` | scoop | Searches scoop buckets, fuzzy-picks an app, and returns or runs its install command. |
 | [Invoke-DFApplySkimTheme](#invoke-dfapplyskimtheme) |  | skim | Applies a skim color theme to this session by appending a --color option to SKIM_DEFAULT_OPTIONS. |
 | [Invoke-DFApplyStarshipTheme](#invoke-dfapplystarshiptheme) |  | starship | Applies a catppuccin palette to starship for this session without editing your starship.toml. |
+| [Invoke-DFApplyTmuxTheme](#invoke-dfapplytmuxtheme) |  | tmux | Gives tmux's running sessions another Catppuccin flavor. |
 | [Select-UvVenv](#select-uvvenv) | `fvenv` | uv | Fuzzy-picks a Python virtual environment below a folder and activates it. |
 | [Invoke-DFApplyLSColorsTheme](#invoke-dfapplylscolorstheme) |  | vivid | Resolves and applies an LS_COLORS value for the named vivid theme. |
 | [Select-LSColorsTheme](#select-lscolorstheme) | `fls` | vivid | Fuzzy-picks a vivid LS_COLORS theme with a live preview and applies it to this session. |
@@ -2453,6 +2464,144 @@ The uuidgen alias always resolves here, yielding Unix-style output.
 
 **See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
 
+## Multiplexer sessions
+
+### Enter-DFMuxSession
+
+Alias: `mux`
+
+Opens a terminal multiplexer session, or creates it when it doesn't exist.
+
+```text
+Enter-DFMuxSession [[-Name] <string>] [-With <string>] [<CommonParameters>]
+```
+
+Uses the multiplexer that fills the multiplexer role; -With names another one, this once. The session keeps running when you leave it, when the window closes and when an SSH connection drops.
+
+In a session already, mux switches to the other session when the same program runs both. Otherwise it says how to leave first, so that one multiplexer doesn't end up inside another.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string | `'main'` |  | by name | The session: letters, digits, - and _. Default: main. |
+| `-With` | string |  |  | by name | The multiplexer to use, e.g. zellij. |
+
+**Outputs:** None
+
+**Example 1**
+
+```powershell
+mux
+```
+
+Opens the session main, or creates it.
+
+**Example 2**
+
+```powershell
+mux work -With zellij
+```
+
+Opens the session work in zellij.
+
+**See also:** [multiplexers](guide/multiplexers.md)
+
+### Get-DFMuxSession
+
+Alias: `muxl`
+
+Lists the sessions of every multiplexer set up in this shell.
+
+```text
+Get-DFMuxSession [[-With] <string>] [<CommonParameters>]
+```
+
+Asks each program. One that gives an error is left out, with a warning. A Stopped session has no running programs, but its layout is kept, and mux opens it again (zellij and herdr).
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-With` | string |  |  |  | Only this multiplexer's sessions. |
+
+**Outputs:** DotForge.MuxSession: Name, Multiplexer, State (Attached, Running or Stopped), Windows (empty when the program doesn't say).
+
+**Example 1**
+
+```powershell
+muxl
+```
+
+Lists all sessions.
+
+**Example 2**
+
+```powershell
+muxl -With tmux
+```
+
+Lists tmux's sessions.
+
+**See also:** [multiplexers](guide/multiplexers.md)
+
+### Select-DFMuxSession
+
+Alias: `fmux`
+
+Picks a session from all multiplexers in fzf, and opens it.
+
+```text
+Select-DFMuxSession [<CommonParameters>]
+```
+
+Shows what muxl lists. Enter opens the session in its own multiplexer; Esc does nothing. Needs fzf.
+
+**Outputs:** None
+
+**Example 1**
+
+```powershell
+fmux
+```
+
+Picks a session and opens it.
+
+**See also:** [multiplexers](guide/multiplexers.md)
+
+### Stop-DFMuxSession
+
+Alias: `muxk`
+
+Ends a session and the programs in it, after asking.
+
+```text
+Stop-DFMuxSession [-Name] <string> [-With <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+When two multiplexers have a session of that name, -With says which. A Stopped session is deleted: its saved layout goes too.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string |  | yes | by name | The session. |
+| `-With` | string |  |  | by name | Its multiplexer. |
+
+**Outputs:** None
+
+**Example 1**
+
+```powershell
+muxk work
+```
+
+Asks, then ends the session work.
+
+**Example 2**
+
+```powershell
+muxl -With zellij | muxk -Confirm:$false
+```
+
+Ends all of zellij's sessions without asking.
+
+**See also:** [multiplexers](guide/multiplexers.md)
+
 ## Package catalog
 
 ### Find-DFPackage
@@ -2907,6 +3056,15 @@ Renders Markdown in the terminal.
 | --- | --- |
 | Kind | category |
 | Members | [glow](#glow-tool), [mdcat](#mdcat-tool), [mdv](#mdv-tool) |
+
+### multiplexer role
+
+Keeps programs running when the window closes or the connection drops. The winner is the one mux opens.
+
+| | |
+| --- | --- |
+| Kind | single |
+| Members | [herdr](#herdr-tool), [psmux](#psmux-tool), [tmux](#tmux-tool), [zellij](#zellij-tool) |
 
 ### navigation role
 
@@ -3679,6 +3837,21 @@ Building blocks for shell scripts: choose, filter, input, confirm, spin
 | Roles | [`fuzzy-finder`](#fuzzy-finder-role) |
 | Companion | [`Tools/gum.ps1`](#gum-companion) |
 
+### herdr tool
+
+Terminal multiplexer for working with several AI coding agents
+
+| | |
+| --- | --- |
+| Detected by | `herdr.exe` |
+| Tags | `multiplexer`, `sessions`, `ssh`, `ai`, `rust` |
+| Install ids | scoop: `herdr`<br>winget: `Herdr.Herdr`<br>choco: `herdr`<br>script: `https://herdr.dev/install.ps1` |
+| XDG method | `default` |
+| Creates | `${XDG_CONFIG_HOME}/herdr` |
+| Theme | key `HerdrTheme`, default `catppuccin-mocha` |
+| Seeds once | `${XDG_CONFIG_HOME}/herdr/config.toml` |
+| Roles | [`multiplexer`](#multiplexer-role) |
+
 ### hexyl tool
 
 Show the bytes of a file, coloured by kind
@@ -4135,6 +4308,23 @@ PowerShell wrapper around fzf with PSReadLine key handler integration
 | Roles | [`completion`](#completion-role), [`history-search`](#history-search-role), [`path-insert`](#path-insert-role), [`tab-completion`](#tab-completion-role) |
 | Companion | `Tools/PSFzf.ps1` |
 
+### psmux tool
+
+Terminal multiplexer made for PowerShell, with tmux's commands and keys
+
+| | |
+| --- | --- |
+| Detected by | `psmux.exe` |
+| Tags | `multiplexer`, `sessions`, `ssh` |
+| Install ids | scoop: `psmux`<br>winget: `marlocarlo.psmux`<br>choco: `psmux`<br>crates: `psmux` |
+| XDG method | `env` |
+| XDG variables | `PSMUX_CONFIG_FILE` = `${XDG_CONFIG_HOME}/psmux/psmux.conf` |
+| Creates | `${XDG_CONFIG_HOME}/psmux` |
+| Theme | key `PsmuxTheme`, default `catppuccin-mocha` |
+| Seeds once | `${XDG_CONFIG_HOME}/psmux/psmux.conf` |
+| Roles | [`multiplexer`](#multiplexer-role) |
+| Companion | [`Tools/psmux.ps1`](#psmux-companion) |
+
 ### psreadline tool
 
 Enhanced command-line editing and syntax highlighting for PowerShell
@@ -4405,6 +4595,22 @@ Official tldr client from the tldr-pages project, written in Rust
 | Roles | [`tldr-client`](#tldr-client-role) |
 | Picker, as the tldr-client tool | `ftldr` (Select-TldrPage): lists `tldr --list-all` |
 
+### tmux tool
+
+The original terminal multiplexer, built for Windows
+
+| | |
+| --- | --- |
+| Detected by | `tmux.exe` |
+| Tags | `multiplexer`, `sessions`, `ssh` |
+| Install ids | scoop: `tmux-preview` (feed `versions`)<br>script: `https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1`<br>winget: `arndawg.tmux-windows` |
+| XDG method | `default` |
+| Creates | `${XDG_CONFIG_HOME}/tmux` |
+| Theme | key `TmuxTheme`, default `catppuccin-mocha` |
+| Seeds once | `${XDG_CONFIG_HOME}/tmux/tmux.conf` |
+| Roles | [`multiplexer`](#multiplexer-role) |
+| Companion | [`Tools/tmux.ps1`](#tmux-companion) |
+
 ### uutils tool
 
 The Unix file and text commands, rewritten in Rust
@@ -4513,6 +4719,22 @@ Read and change YAML, JSON, XML, CSV and TOML, with patterns like jq's
 | Tags | `yaml`, `json`, `data`, `text` |
 | Install ids | winget: `MikeFarah.yq`<br>scoop: `yq`<br>choco: `yq` |
 | XDG method | `default` |
+
+### zellij tool
+
+Terminal multiplexer that shows its keys on the screen
+
+| | |
+| --- | --- |
+| Detected by | `zellij.exe` |
+| Tags | `multiplexer`, `sessions`, `ssh`, `rust` |
+| Install ids | scoop: `zellij`<br>winget: `Zellij.Zellij`<br>choco: `zellij.portable`<br>crates: `zellij` |
+| XDG method | `env` |
+| XDG variables | `ZELLIJ_CONFIG_DIR` = `${XDG_CONFIG_HOME}/zellij` |
+| Creates | `${XDG_CONFIG_HOME}/zellij` |
+| Theme | key `ZellijTheme`, default `catppuccin-mocha` |
+| Seeds once | `${XDG_CONFIG_HOME}/zellij/config.kdl` |
+| Roles | [`multiplexer`](#multiplexer-role) |
 
 ### zoxide tool
 
@@ -5143,6 +5365,28 @@ Opens the process picker; Enter asks to stop the highlighted process.
 
 **See also:** [tools](guide/tools.md)
 
+### psmux companion
+
+#### Invoke-DFApplyPsmuxTheme
+
+Gives psmux's running sessions another Catppuccin flavor.
+
+Set-DFToolTheme psmux calls it. New sessions started later use the colors in your psmux.conf, which isn't changed. With no session running, it says so and does nothing.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string |  | yes |  | The theme's folder, as Set-DFToolTheme resolves it. |
+
+**Outputs:** None.
+
+**Example 1**
+
+```powershell
+Set-DFToolTheme psmux catppuccin-latte
+```
+
+Switches the running sessions to Catppuccin Latte.
+
 ### psreadline companion
 
 #### Invoke-DFApplyPSReadLineTheme
@@ -5400,6 +5644,28 @@ Set-DFToolTheme starship catppuccin-latte
 Switches the prompt to latte colors from the next prompt on.
 
 **See also:** [tools](guide/tools.md)
+
+### tmux companion
+
+#### Invoke-DFApplyTmuxTheme
+
+Gives tmux's running sessions another Catppuccin flavor.
+
+Set-DFToolTheme tmux calls it. New sessions started later use the colors in your tmux.conf, which isn't changed. With no session running, it says so and does nothing.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | string |  | yes |  | The theme's folder, as Set-DFToolTheme resolves it. |
+
+**Outputs:** None.
+
+**Example 1**
+
+```powershell
+Set-DFToolTheme tmux catppuccin-latte
+```
+
+Switches the running sessions to Catppuccin Latte.
 
 ### uv companion
 

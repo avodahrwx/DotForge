@@ -87,3 +87,21 @@ Describe 'Shared/' {
         }
     }
 }
+
+Describe 'Argument completers' {
+    It 'call only exported functions, because PowerShell runs them outside the module' {
+        $manifests = @("$PSScriptRoot/../DotForge.psd1") + @(Get-ChildItem "$PSScriptRoot/../Modules" -Filter '*.psd1' -Recurse | ForEach-Object FullName)
+        $exported = @($manifests | ForEach-Object { (Import-PowerShellDataFile $_).FunctionsToExport })
+        # The catalog's three are T-109: that module is frozen until after 1.0.
+        $private = foreach ($folder in $manifests | Where-Object { $_ -notlike '*DotForge.Catalog*' } | ForEach-Object { Join-Path (Split-Path $_) 'Public' }) {
+            foreach ($file in Get-ChildItem $folder -Filter '*.ps1') {
+                $tree = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                foreach ($attribute in $tree.FindAll({ param($node) $node -is [System.Management.Automation.Language.AttributeAst] -and $node.TypeName.Name -eq 'ArgumentCompleter' }, $true)) {
+                    $attribute.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } |
+                        Where-Object { $_ -like '*-DF*' -and $_ -notin $exported } | ForEach-Object { "$($file.Name): $_" }
+                }
+            }
+        }
+        @($private) | Should -BeNullOrEmpty
+    }
+}

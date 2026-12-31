@@ -74,9 +74,9 @@ function Remove-DFTool {
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
         if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
-        if (Test-DFRunningProgram -Tool $db[$toolName]) {
-            & $refuse $toolName (Format-DFRunningProgramHint -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove)
-            continue
+        if ((Test-DFRunningProgram -Tool $db[$toolName]) -or (Get-DFSessionBlock -Tool $db[$toolName])) {
+            $inUse = Get-DFInUseReason -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove
+            if ($inUse) { & $refuse $toolName $inUse; continue }
         }
         # Dependents named in this call are removed with it, first.
         $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $active -Transitive)

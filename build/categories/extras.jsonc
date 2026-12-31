@@ -53,14 +53,6 @@
     "function": ["http-client"], "worksWith": ["http", "json"], "interface": "cli",
     "alternativeTo": ["curl"], "relatedTo": ["xh", "curl"], "popularity": 2
   },
-  "zellij": {
-    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
-    "alternativeTo": ["tmux"], "relatedTo": ["tmux"], "popularity": 2
-  },
-  "tmux": {
-    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
-    "relatedTo": ["zellij"], "popularity": 2
-  },
   "choose": {
     "function": ["text-processing"], "worksWith": ["text", "csv"], "interface": "cli",
     "alternativeTo": ["cut"], "popularity": 1

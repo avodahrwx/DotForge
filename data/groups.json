@@ -94,6 +94,10 @@
       "gfcli"
     ]
   },
+  "multiplexers": {
+    "description": "Sessions that keep running when the connection drops: psmux, tmux, zellij and herdr",
+    "tools": ["psmux", "tmux", "zellij", "herdr"]
+  },
   "package-managers": {
     "description": "Windows package managers and their fuzzy pickers",
     "tools": [

@@ -1,7 +1,7 @@
 # Tools
 
 **Audience:** DotForge users who want to know what it does to each of their tools.  
-**Topic:** the 43 tools DotForge configures, the commands they add, and tool-specific behavior.  
+**Topic:** the tools DotForge configures, the commands they add, and tool-specific behavior.  
 **Goal:** know what changes when a tool is registered, and use the commands it adds.
 
 `Register-DFTool` configures a tool only if it's installed. For the exact environment variables, aliases and install ids of each tool, see the generated [tool records](../reference.md#tool-records); this page explains the behavior behind them.
@@ -69,6 +69,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Pager | moor, ov, less (one sets `PAGER`; see below) |
 | Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category); gnupg, openssh, gitsign sign commits (`commit-signing`; you choose, see below) |
 | Remote access | openssh, sshd |
+| Terminal multiplexers | psmux, tmux, zellij, herdr; see [Terminal multiplexers](multiplexers.md) |
 | Package managers | choco, npm, scoop, windows (Windows' own optional features), winget |
 | Unix commands | coreutils (Microsoft's), uutils (one gets the names), findutils; see [The Unix commands](coreutils-conflicts.md) |
 | Shell | powershell |

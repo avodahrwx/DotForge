@@ -46,6 +46,7 @@
         'fps', 'top',
         'env', 'path', 'fenv', 'ep', 'reload',
         'yank', 'put',
+        'mux', 'muxl', 'fmux', 'muxk',
         'uuidgen',
         'trifle', 'ftrifle', 'tcats'
     )

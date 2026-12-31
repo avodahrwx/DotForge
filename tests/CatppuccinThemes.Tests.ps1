@@ -6,7 +6,7 @@ Describe 'generated catppuccin theme files' {
         $script:Generated = @(Get-ChildItem $script:Out -Recurse -File | ForEach-Object { [System.IO.Path]::GetRelativePath($script:Out, $_.FullName) })
     }
     It 'writes every file' {
-        $script:Generated.Count | Should -Be 31   # skim/peco/gum/broot: 4 + license each; television: 4 x 2 + license; starship: palettes + license
+        $script:Generated.Count | Should -Be 58   # tmux, psmux: 4 x 2 + license each; zellij: 4; herdr: 4 + license; skim/peco/gum/broot: 4 + license each; television: 4 x 2 + license; starship: palettes + license
     }
     It 'matches the files in Tools (run build/New-DFCatppuccinThemes.ps1 after changing it)' {
         foreach ($rel in $script:Generated) {

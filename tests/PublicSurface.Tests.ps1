@@ -25,6 +25,7 @@ Describe 'Public surface consistency' {
                 'General Helpers — Environment & Profile' { 'Environment and profile' }
                 'General Helpers — Clipboard'          { 'Clipboard, pager and utilities' }
                 'General Helpers — Utility'            { 'Clipboard, pager and utilities' }
+                'General Helpers — Sessions'           { 'Multiplexer sessions' }
                 'Catalog Info (trifle)'                { 'Package catalog' }
                 default                                { throw "Unknown manifest group comment: '$ManifestComment'" }
             }

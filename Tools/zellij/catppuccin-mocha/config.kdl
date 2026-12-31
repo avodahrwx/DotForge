@@ -1,0 +1,25 @@
+// DotForge's base config for zellij. It's yours: DotForge wrote it once and won't change it.
+// zellij reads an edit at once. All settings: zellij setup --dump-config
+
+// Starts locked, so Ctrl+T, Ctrl+P and the others stay with your shell. Ctrl+G unlocks zellij's keys, which are
+// listed at the bottom of the screen. For zellij's own way, change "unlock-first" to "default".
+keybinds preset="unlock-first"
+
+// New panes run PowerShell 7.
+default_shell "pwsh"
+
+// Mouse: click a pane, drag a border, scroll. Selected text is copied.
+mouse_mode true
+copy_on_select true
+scroll_buffer_size 50000
+
+// Closing the terminal window leaves the session running.
+on_force_close "detach"
+
+// No web server, tips or release notes.
+web_server false
+web_sharing "disabled"
+show_startup_tips false
+show_release_notes false
+
+theme "catppuccin-mocha"

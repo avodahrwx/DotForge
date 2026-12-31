@@ -121,9 +121,30 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
                 Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
+                Get-DFSessionSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
     }
+}
+
+function Get-DFSessionSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a role block's sessions: how a multiplexer lists, opens and ends its sessions.
+    #>
+    $sessions = Get-DFSchemaProperty $Block 'sessions'
+    if ($null -eq $sessions) { return }
+    if ($sessions -isnot [pscustomobject]) { return "$Path.sessions must be an object" }
+    foreach ($field in 'list', 'open', 'stop', 'create', 'switch', 'forget') {
+        $argv = $sessions.PSObject.Properties[$field]?.Value
+        if ($null -eq $argv -and $field -notin 'list', 'open', 'stop') { continue }
+        if ($argv -isnot [array] -or -not $argv.Count -or @($argv | Where-Object { $_ -isnot [string] }).Count) { "$Path.sessions.$field must be a non-empty array of strings"; continue }
+        if ($field -ne 'list' -and -not @($argv | Where-Object { $_.Contains('{name}') }).Count) { "$Path.sessions.$field must contain {name}" }
+    }
+    if ([bool]$sessions.PSObject.Properties['create'] -ne [bool]$sessions.PSObject.Properties['switch']) { "$Path.sessions needs both create and switch, or neither" }
+    if ($sessions.PSObject.Properties['inside']?.Value -isnot [pscustomobject]) { "$Path.sessions.inside must map a variable to a regular expression" }
+    $groups = try { [regex]::new("$($sessions.PSObject.Properties['match']?.Value)").GetGroupNames() } catch { @() }
+    if ('name' -cnotin $groups) { "$Path.sessions.match must be a regular expression with a group named name" }
 }
 
 function Get-DFGitRoleSchemaError ([object]$Block, [string]$Path) {
@@ -273,6 +294,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
+    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
@@ -358,8 +380,8 @@ function Get-DFProgramFoldersSchemaError ($Folders) {
     .SYNOPSIS
         Schema errors in programFolders: a list of folders that start with a root Expand-DFNativePath knows.
     #>
-    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA)\}/' }).Count) {
-        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA} or ${LOCALAPPDATA}'
+    if ($Folders -isnot [array] -or @($Folders | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(PROGRAMFILES|HOME|APPDATA|LOCALAPPDATA|SCOOP)\}/' }).Count) {
+        'programFolders must be a list of folders that start with ${PROGRAMFILES}, ${HOME}, ${APPDATA}, ${LOCALAPPDATA} or ${SCOOP}'
     }
 }
 
@@ -662,7 +684,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify', 'typed'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -672,7 +694,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         wrapper = 'args', 'custom'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))

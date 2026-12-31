@@ -1,0 +1,114 @@
+{
+  "name": "tmux",
+  "description": "The original terminal multiplexer, built for Windows",
+  "tags": [
+    "multiplexer",
+    "sessions",
+    "ssh"
+  ],
+  "executable": "tmux.exe",
+  "notBeside": [
+    "psmux.exe"
+  ],
+  "programFolders": [
+    "${LOCALAPPDATA}/Programs/tmux",
+    "${SCOOP}/apps/tmux-preview/current",
+    "${HOME}/scoop/apps/tmux-preview/current"
+  ],
+  "packages": {
+    "scoop": {
+      "id": "tmux-preview",
+      "feed": {
+        "name": "versions",
+        "url": "https://github.com/ScoopInstaller/Versions"
+      }
+    },
+    "script": {
+      "id": "https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1",
+      "installed": "${HOME}/AppData/Local/Programs/tmux/tmux.exe",
+      "update": [
+        "pwsh",
+        "-NoProfile",
+        "-Command",
+        "irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 | iex"
+      ],
+      "remove": [
+        "${HOME}/AppData/Local/Programs/tmux"
+      ]
+    },
+    "winget": {
+      "id": "arndawg.tmux-windows",
+      "onlyNamed": true,
+      "note": "an older build by someone else (3.6a)",
+      "unless": {
+        "path": "%LOCALAPPDATA%/Microsoft/WinGet/Links/psmux.exe",
+        "reason": "winget's psmux already has the name tmux there"
+      }
+    }
+  },
+  "roles": {
+    "multiplexer": {
+      "priority": 20,
+      "sessions": {
+        "inside": {
+          "TMUX": "^(?!/tmp/psmux-)."
+        },
+        "leave": "Ctrl+B, then D",
+        "list": [
+          "list-sessions",
+          "-F",
+          "#{session_name}\t#{session_windows}\t#{session_attached}"
+        ],
+        "match": "(?m)^(?<name>[^\\t\\r\\n]+)\\t(?<windows>\\d+)\\t(?<attached>\\d+)",
+        "none": "no server running|No such file",
+        "open": [
+          "new-session",
+          "-A",
+          "-s",
+          "{name}"
+        ],
+        "create": [
+          "new-session",
+          "-d",
+          "-s",
+          "{name}"
+        ],
+        "switch": [
+          "switch-client",
+          "-t",
+          "={name}"
+        ],
+        "stop": [
+          "kill-session",
+          "-t",
+          "={name}"
+        ]
+      }
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "native": {
+      "${XDG_CONFIG_HOME}/tmux/tmux.conf": [
+        "${HOME}/.tmux.conf"
+      ]
+    },
+    "dirs": [
+      "${XDG_CONFIG_HOME}/tmux"
+    ]
+  },
+  "theme": {
+    "key": "TmuxTheme",
+    "default": "catppuccin-mocha",
+    "files": "tmux",
+    "apply": "Invoke-DFApplyTmuxTheme"
+  },
+  "setup": {
+    "seed": {
+      "${XDG_CONFIG_HOME}/tmux/tmux.conf": "{theme}/tmux.conf"
+    }
+  },
+  "aliases": {},
+  "picker": null
+}

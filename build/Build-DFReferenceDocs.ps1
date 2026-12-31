@@ -61,6 +61,7 @@ $sectionByFile = [ordered]@{
     'DFHelpers.Clipboard'        = 'Clipboard, pager and utilities'
     'DFHelpers.Pager'            = 'Core'
     'DFHelpers.Utility'          = 'Clipboard, pager and utilities'
+    'DFHelpers.Sessions'         = 'Multiplexer sessions'
     'DFHelpers.Fonts'            = 'Core'
     'Find-DFPackage'             = 'Package catalog'
     'Get-DFCategoryList'         = 'Package catalog'
@@ -71,7 +72,7 @@ $sectionByFile = [ordered]@{
     'Update-DFToolIdentityGuide' = 'Package catalog'
 }
 $sectionOrder = @('Core', 'Help and discovery', 'Navigation', 'Files', 'Processes',
-                  'Environment and profile', 'Clipboard, pager and utilities', 'Package catalog')
+                  'Environment and profile', 'Clipboard, pager and utilities', 'Multiplexer sessions', 'Package catalog')
 
 function Get-Slug([string]$Heading) {
     # GitHub's heading anchors: lowercase, drop punctuation except '-' and ' ', spaces to '-'.

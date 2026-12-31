@@ -243,6 +243,10 @@ Update-DFModule -UpdateHelp
 
 Many modules have no downloadable help, so a warning that some help files were not updated is common. It also appears when you're offline; `-Verbose` shows the details. PowerShell checks for new help at most once a day per module.
 
+## Sessions that keep running
+
+`mux`, `muxl`, `fmux` and `muxk` open, list, pick and end terminal multiplexer sessions; see [Terminal multiplexers](multiplexers.md).
+
 ## Processes, clipboard and utilities
 
 | Command | Alias | What it does |

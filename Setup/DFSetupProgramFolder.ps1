@@ -115,6 +115,33 @@ function Get-DFProgramFolderProblem {
     }
 }
 
+function Get-DFNamedProgram {
+    <#
+    .SYNOPSIS
+        The full path of a tool's own program when another tool brings a copy with the same name (notBeside).
+    .DESCRIPTION
+        psmux installs a tmux.exe beside its psmux.exe, for example. Each
+        copy on PATH is looked at in order, a shim as the program it starts,
+        and then the tool's programFolders. One that lies beside a notBeside
+        file is the other tool's.
+    .PARAMETER Tool
+        A normalized tool record with notBeside.
+    .OUTPUTS
+        System.String; empty when only the other tool's copy, or none, is there.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $copies = @((Get-Command -Name $Tool.executable -All -CommandType Application -ErrorAction Ignore).Source | Where-Object { $_ } | ForEach-Object { Resolve-DFExecutableTarget -Path $_ })
+    $copies += @(foreach ($template in $Tool.programFolders) { $folder = Expand-DFNativePath $template; if ($folder) { Join-Path $folder $Tool.executable } })
+    foreach ($copy in $copies) {
+        if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { continue }
+        $folder = Split-Path $copy
+        if (-not @($Tool.notBeside | Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) -PathType Leaf }).Count) { return ConvertTo-DFPath $copy }
+    }
+    ''
+}
+
 function Find-DFUnlistedProgramFolder {
     <#
     .SYNOPSIS
@@ -147,6 +174,7 @@ function Test-DFToolInstalled {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.notBeside) { return [bool](Get-DFNamedProgram -Tool $Tool) }
     if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
     -not $Tool.xdg?.folderCheck -or (Get-DFProgramFolder -Tool $Tool).Status -ne 'Unusable'
 }
@@ -179,6 +207,7 @@ function Get-DFSetupProgram {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.notBeside) { return Get-DFNamedProgram -Tool $Tool }
     if (-not $Tool.xdg?.folderCheck) { $program = Get-DFProgramFile -Tool $Tool }
     else {
         $found = Get-DFProgramFolder -Tool $Tool
@@ -193,7 +222,7 @@ function Set-DFSetupProgramFirst {
         Makes shells find the program that was set up: when its folder isn't on PATH, or a copy that can't be used comes first.
     .DESCRIPTION
         Records the program's folder (programFolder), which a load then puts
-        on PATH (Add-DFRecordedProgramFolder). A folder recorded before stays while the program is
+        first on PATH (Add-DFRecordedProgramFolder). A folder recorded before stays while the program is
         there: it's the reason this shell finds the right copy.
     .PARAMETER Tool
         A normalized tool record.
@@ -203,8 +232,10 @@ function Set-DFSetupProgramFirst {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
-    if ($Tool.programFolders) { Save-DFUnlistedProgramFolder -Tool $Tool; return }
-    if (-not $Tool.xdg?.folderCheck) { return }
+    if (-not $Tool.notBeside) {
+        if ($Tool.programFolders) { Save-DFUnlistedProgramFolder -Tool $Tool; return }
+        if (-not $Tool.xdg?.folderCheck) { return }
+    }
     $program = Get-DFSetupProgram -Tool $Tool
     if (-not $program) { return }
     $folder = Split-Path $program

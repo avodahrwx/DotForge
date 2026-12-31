@@ -38,4 +38,8 @@ Set-Alias -Name mkcd -Value New-DFDirectoryAndSet
 Set-Alias -Name fcd -Value Select-DFLocation
 Set-Alias -Name fps -Value Select-DFProcess
 Set-Alias -Name top -Value Get-DFTopProcess
+Set-Alias -Name mux -Value Enter-DFMuxSession
+Set-Alias -Name muxl -Value Get-DFMuxSession
+Set-Alias -Name fmux -Value Select-DFMuxSession
+Set-Alias -Name muxk -Value Stop-DFMuxSession
 Set-Alias -Name uuidgen -Value New-DFUuid

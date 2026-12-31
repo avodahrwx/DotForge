@@ -192,6 +192,18 @@
     "description": "The Unix file and text commands. The winner gets touch, env, la and ll, and in the lines you type also cat, ls, rm and other PowerShell names that no other tool took."
   },
   "archiver":        { "kind": "category", "description": "Packs and unpacks archives." },
+  "multiplexer": {
+    "kind": "single",
+    "exclusive": false,
+    "hook": "Initialize-DFRoleMultiplexer",
+    "emptyMembership": true,
+    "reserved": {
+      "env": [],
+      "aliases": [],
+      "code": []
+    },
+    "description": "Keeps programs running when the window closes or the connection drops. The winner is the one mux opens."
+  },
   "file-encryption": { "kind": "category", "description": "Encrypts files." },
   "version-manager": { "kind": "category", "description": "Installs and switches language runtime versions." },
   "js-runtime":      { "kind": "category", "description": "Provides a JavaScript runtime on PATH (node, bun). Tools that need one declare requires: [\"role:js-runtime\"]." },

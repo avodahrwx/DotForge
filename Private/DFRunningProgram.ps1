@@ -56,3 +56,30 @@ function Format-DFRunningProgramHint {
     $admin = if ($command -and $Found.Block.elevate) { ' as administrator' }
     "DotForge runs in it. Close every $($Tool.executable), then in cmd$($admin): $how"
 }
+
+function Get-DFInUseReason {
+    <#
+    .SYNOPSIS
+        Why a tool can't be updated or removed right now: this session runs in it, or it is a multiplexer with sessions. Empty when it can.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Found
+        Find-DFToolSource's result.
+    .PARAMETER Operation
+        update or remove.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][pscustomobject]$Found,
+        [Parameter(Mandatory)][ValidateSet('update', 'remove')][string]$Operation
+    )
+    if (Test-DFRunningProgram -Tool $Tool) { return Format-DFRunningProgramHint -Tool $Tool -Found $Found -Operation $Operation }
+    if (-not (Get-DFSessionBlock -Tool $Tool)) { return '' }
+    try { $sessions = @(Get-DFToolSession -Tool $Tool | Where-Object State -ne 'Stopped') } catch { return "$_. End its sessions first" }
+    if (-not $sessions) { return '' }
+    "it has running sessions ($($sessions.Name -join ', ')). End them first: $(@($sessions | ForEach-Object { "muxk $($_.Name) -With $($Tool.name)" }) -join '; ')"
+}

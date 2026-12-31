@@ -1,0 +1,41 @@
+# DotForge's base config for herdr. It's yours: DotForge wrote it once and won't change it.
+# After an edit, press Ctrl+B, then Shift+R. All settings: herdr --default-config
+onboarding = false
+
+[terminal]
+# New panes run PowerShell 7, in the folder of the pane you came from.
+default_shell = "pwsh"
+new_cwd = "follow"
+
+[update]
+# DotForge updates herdr: Update-DFTool herdr
+version_check = false
+
+[ui]
+mouse_capture = true
+copy_on_select = true
+# New tabs open at once, without asking for a name.
+prompt_new_tab_name = false
+
+[theme]
+name = "catppuccin"
+# Catppuccin frappe
+[theme.custom]
+accent = "#8caaee"
+panel_bg = "#292c3c"
+active_row_bg = "#303446"
+selection_bg = "#414559"
+surface0 = "#414559"
+surface1 = "#51576d"
+surface_dim = "#303446"
+overlay0 = "#737994"
+overlay1 = "#838ba7"
+text = "#c6d0f5"
+subtext0 = "#a5adce"
+mauve = "#ca9ee6"
+green = "#a6d189"
+yellow = "#e5c890"
+red = "#e78284"
+blue = "#8caaee"
+teal = "#81c8be"
+peach = "#ef9f76"

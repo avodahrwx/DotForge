@@ -60,6 +60,11 @@
     "ids": { "winget": "OliverBetz.ExifTool", "scoop": "exiftool", "choco": "exiftool" },
     "relatedTo": ["imagemagick"], "popularity": 2
   },
+  "herdr": {
+    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
+    "ids": { "scoop": "herdr", "winget": "Herdr.Herdr", "choco": "herdr" },
+    "relatedTo": ["tmux", "zellij"], "popularity": 1
+  },
   "PSFzf": {
     "function": ["fuzzy-finder"], "worksWith": ["text"], "interface": "cli",
     "ids": { "psgallery": "PSFzf", "scoop": "psfzf" },
@@ -69,6 +74,21 @@
     "function": ["text-processing"], "worksWith": ["text"], "interface": "cli",
     "ids": { "winget": "mbuilov.sed", "scoop": "sed", "choco": "sed" },
     "relatedTo": ["sd"], "popularity": 2
+  },
+  "tmux": {
+    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
+    "ids": { "scoop": "versions/tmux-preview", "winget": "arndawg.tmux-windows" },
+    "relatedTo": ["zellij"], "popularity": 2
+  },
+  "zellij": {
+    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
+    "alternativeTo": ["tmux"], "ids": { "scoop": "zellij", "winget": "Zellij.Zellij", "choco": "zellij.portable", "crates": "zellij" },
+    "relatedTo": ["tmux"], "popularity": 2
+  },
+  "psmux": {
+    "function": ["terminal-multiplexer"], "worksWith": ["terminal-sessions"], "interface": "tui",
+    "ids": { "scoop": "psmux", "winget": "marlocarlo.psmux", "choco": "psmux", "crates": "psmux" },
+    "relatedTo": ["tmux", "zellij"], "popularity": 1
   },
   "Terminal-Icons": {
     "function": ["shell-enhancement"], "worksWith": ["filesystem"], "interface": "cli",

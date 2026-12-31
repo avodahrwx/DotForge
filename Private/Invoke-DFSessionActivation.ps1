@@ -139,7 +139,7 @@ function Add-DFRecordedProgramFolder {
         Puts the program folders setup recorded on PATH, before anything asks which tools are installed.
     .DESCRIPTION
         First on PATH when another copy has to be passed over
-        (xdg.folderCheck), last when the folder only wasn't on PATH
+        (xdg.folderCheck, notBeside), last when the folder only wasn't on PATH
         (programFolders). Looks at nothing on disk.
     .PARAMETER Records
         The tools being loaded.
@@ -153,7 +153,7 @@ function Add-DFRecordedProgramFolder {
     foreach ($record in $Records) {
         $entry = $tools[$record.name]
         if ($entry -and $entry['programFolder'] -and $entry['state'] -in 'ready', 'needs-action') {
-            Add-DFToPath -Dir $entry['programFolder'] -Prepend:([bool]$record.xdg?.folderCheck)
+            Add-DFToPath -Dir $entry['programFolder'] -Prepend:($record.xdg?.folderCheck -or $record.notBeside)
         }
     }
 }

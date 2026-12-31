@@ -42,6 +42,11 @@
         # General Helpers — Clipboard
         'Copy-DFToClipboard',
         'Get-DFFromClipboard',
+        # General Helpers — Sessions
+        'Enter-DFMuxSession',
+        'Get-DFMuxSession',
+        'Select-DFMuxSession',
+        'Stop-DFMuxSession',
         # General Helpers — Utility
         'New-DFUuid',
         # Layer 3 — Tool Operations: your own tools
