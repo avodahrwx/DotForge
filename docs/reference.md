@@ -3329,7 +3329,7 @@ The Unix diff, cmp, diff3 and sdiff (GNU)
 | --- | --- |
 | Detected by | `diff.exe` |
 | Tags | `unix`, `diff`, `text` |
-| Install ids | scoop: `diffutils`<br>choco: `diffutils` |
+| Install ids | choco: `diffutils` |
 | XDG method | `default` |
 
 ### direnv tool

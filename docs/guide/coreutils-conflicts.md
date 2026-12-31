@@ -35,6 +35,8 @@ With a coreutils, these are the Unix commands, with Unix options: `rm -rf old`, 
 
 **Only the line you type changes.** In scripts, in modules and in functions you define, `rm` and `sort` are still PowerShell's. `Get-Command rm` shows PowerShell's too.
 
+With Microsoft's coreutils, load DotForge below its code in your profile. That code replaces the step that reads what you type, so names from other tools, such as diffutils' `diff`, are lost when it comes later.
+
 Quotes work as on Linux: `rm '*.txt'` means a file with that name, and `rm *.txt` means every text file.
 
 ## When Microsoft's coreutils takes a command from bat or eza

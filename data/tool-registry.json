@@ -1814,7 +1814,7 @@
       }
     },
     "diffutils": {
-      "sha256": "fe14b260dbfed01c9739e3a41dc4b507be6a45d98c7a39d563eb9d4d2e5e2b76",
+      "sha256": "6d0db9e2ce9c3f7339cc0f6278b92d01058334c71acc0ee814b6fcbc13df8467",
       "record": {
         "name": "diffutils",
         "executable": "diff.exe",
@@ -1826,14 +1826,13 @@
           "text"
         ],
         "packages": {
-          "scoop": "diffutils",
           "choco": "diffutils"
         },
         "xdg": {
           "method": "default",
           "vars": null,
           "dirs": [],
-          "instructions": "The diffutils keep no files and read no config (verified 3.6).",
+          "instructions": "The diffutils keep no files and read no config (verified 2.8.7).",
           "compliance": "full",
           "native": null,
           "folderCheck": null

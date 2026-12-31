@@ -184,12 +184,13 @@ git then runs difftastic itself (`GIT_EXTERNAL_DIFF`), and delta isn't used. Dot
 
 diffutils gives you the Unix `diff`, `cmp`, `diff3` and `sdiff`. `diff` replaces PowerShell's alias for `Compare-Object` only in what you type, so scripts still get PowerShell's.
 
+**diffutils comes only from Chocolatey for now.** scoop's build says that two different files are the same when they have the same size and were saved in the same second. If you have it, remove it with `scoop uninstall diffutils`. Without Chocolatey, use `git diff --no-index old.txt new.txt`.
+
 ### sd, sed, yq, hexyl and hyperfine
 
 - They keep no files and need no setup.
 - sd, hexyl, hyperfine and difftastic need Microsoft's C++ runtime. winget brings it along for all of them but hexyl; scoop doesn't. If it's missing, `Install-DFTool` and `Get-DFToolStatus` say how to get it.
 - Chocolatey's `sd` is another program, so DotForge doesn't use it.
-- winget's diffutils has one command, `diffutils`, instead of `diff` and `cmp`, so DotForge doesn't use it.
 
 ### Pictures, video and PDF
 

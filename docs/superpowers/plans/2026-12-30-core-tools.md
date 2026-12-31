@@ -22,7 +22,10 @@ On 2026-12-30, in the virtual machine with a fresh Windows 11.
 | findutils | scoop `uutils-findutils` | `xargs` works. Its `find` is hidden by Windows' own, which does something else |
 | sd, sed, yq, hexyl, hyperfine, difftastic, diffutils | every source in their records | Work, and are removed completely (2026-12-31). sd, hexyl, hyperfine and difftastic need Microsoft's C++ runtime, which scoop doesn't bring |
 | sd | Chocolatey | Another program with the same name. Left out |
-| diffutils | winget `uutils.diffutils` | One command, `diffutils`, instead of `diff` and `cmp`. Left out |
+| diffutils | Chocolatey | Right in every test |
+| diffutils | scoop | **Wrong answers:** two different files with the same size, saved in the same second, count as identical. Left out |
+| diffutils | winget `uutils.diffutils` | Right, but can't compare folders (`-r`) or ignore spaces or capitals yet. Left out |
+| diffutils | winget `GnuWin32.DiffUtils` | Right, but its uninstall opens a window and waits for you, so it would hang an unattended run. Left out |
 | yq, ffmpeg | winget | winget can't find them by their own id, so it couldn't update or remove them. DotForge now has a second way for that |
 | file, chafa, ffmpeg, imagemagick, poppler, exiftool | every source in their records | Work, and are removed completely (2026-12-31) |
 | imagemagick | scoop | Works only in shells you open after the install. The install plan says so |

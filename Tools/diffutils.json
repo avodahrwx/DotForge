@@ -8,7 +8,6 @@
   ],
   "executable": "diff.exe",
   "packages": {
-    "scoop": "diffutils",
     "choco": "diffutils"
   },
   "typed": {
@@ -17,7 +16,7 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
-    "instructions": "The diffutils keep no files and read no config (verified 3.6)."
+    "instructions": "The diffutils keep no files and read no config (verified 2.8.7)."
   },
   "aliases": {},
   "picker": null
