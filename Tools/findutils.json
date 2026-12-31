@@ -1,0 +1,25 @@
+{
+  "name": "findutils",
+  "description": "The Unix find and xargs, rewritten in Rust",
+  "tags": [
+    "unix",
+    "files",
+    "search",
+    "rust"
+  ],
+  "executable": "xargs.exe",
+  "packages": {
+    "scoop": "uutils-findutils",
+    "crates": "findutils"
+  },
+  "typed": {
+    "find": {}
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "find and xargs keep no files and read no config (verified 0.11.0)."
+  },
+  "aliases": {},
+  "picker": null
+}

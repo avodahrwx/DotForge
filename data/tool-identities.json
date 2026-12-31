@@ -79,6 +79,12 @@
       },
       "linkedVia": "curated"
     },
+    "coreutils": {
+      "packages": {
+        "winget": "Microsoft.Coreutils"
+      },
+      "linkedVia": "curated"
+    },
     "curl": {
       "packages": {
         "scoop": "curl",
@@ -157,6 +163,13 @@
       },
       "linkedVia": "repo",
       "repo": "https://github.com/sharkdp/fd"
+    },
+    "findutils": {
+      "packages": {
+        "scoop": "uutils-findutils",
+        "crates": "findutils"
+      },
+      "linkedVia": "curated"
     },
     "fnm": {
       "packages": {
@@ -570,6 +583,14 @@
       },
       "linkedVia": "repo",
       "repo": "https://github.com/tldr-pages/tlrc"
+    },
+    "uutils": {
+      "packages": {
+        "winget": "uutils.coreutils",
+        "scoop": "uutils-coreutils",
+        "choco": "uutils-coreutils"
+      },
+      "linkedVia": "curated"
     },
     "uv": {
       "packages": {

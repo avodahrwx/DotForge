@@ -16,8 +16,8 @@ BeforeAll {
         'cat'   = 'bat.json aliases cat -> bat. Deliberate: bat is a cat replacement.'
         'ls'    = 'The listing role winner (eza or lsd) aliases ls. Deliberate: both are ls replacements.'
         'la'    = 'The listing role winner aliases la. Not a coreutils utility itself; the installer synthesizes it while ls is enabled.'
-        'touch' = 'DFHelpers.FileSystem.ps1 aliases touch -> New-DFFile.'
-        'env'   = 'DFHelpers.Environment.ps1 aliases env -> Get-DFEnv.'
+        'touch' = 'New-DFFile, for want of a coreutils: the coreutils role''s winner takes it.'
+        'env'   = 'Get-DFEnv, for want of a coreutils: the coreutils role''s winner takes it.'
     }
 
     # Every command name DotForge creates, from the two places it creates them:

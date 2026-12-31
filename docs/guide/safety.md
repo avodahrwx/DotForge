@@ -168,7 +168,7 @@ DotForge sends nothing while importing the module or registering tools, and has 
 - Don't register a tool you already rely on without checking [Relocated tool data](#relocated-tool-data) for it.
 - Don't put secrets in `$DFConfig` or in a tool record's `env` block: values become ordinary environment variables, visible to every program you start.
 - Don't point `New-DFShim -Target` at a program you don't trust: the shim runs it whenever its name is typed.
-- Don't run `coreutils-manager` changes or Chocolatey actions in an elevated shell unless you meant to; DotForge only prints those commands.
+- Don't run `coreutils-manager` changes or Chocolatey actions in an elevated shell unless you meant to; DotForge prints those commands, and runs `coreutils-manager disable` itself only when `Install-DFTool` installs Microsoft's coreutils and bat, eza or lsd has the same command. The plan says so first.
 
 ## Undo everything
 

@@ -143,13 +143,15 @@ Describe 'Get-DFCommandConflict' {
     }
 
     It 'reports the module helper aliases from the manifest, not just tool aliases' {
-        # touch/env are created at import by Public/*.ps1 with -Scope Global, so
-        # the module never owns them and ExportedAliases is empty — AliasesToExport in
-        # the manifest is the only maintained list of them.
-        Mock Get-DFCoreutilsShadowSet { [string[]]@('touch', 'env') }
+        Mock Get-DFCoreutilsShadowSet { [string[]]@('which', 'open') }
         $c = @(Get-DFCommandConflict -ToolsPath $script:TmpTools)
-        $c.Command | Should -Contain 'touch'
-        $c.Command | Should -Contain 'env'
+        $c.Command | Should -Contain 'which'
+        $c.Command | Should -Contain 'open'
+    }
+    It 'leaves out touch, env and la: DotForge has them only for want of a coreutils' {
+        Mock Get-DFCoreutilsShadowSet { [string[]]@('touch', 'env', 'la') }
+        Set-Content (Join-Path $script:TmpTools 'uu.json') '{ "name": "uu", "executable": "uu.exe", "roles": { "coreutils": { "aliases": { "touch": { "command": "touch.exe" } }, "typed": { "cat": "Get-Content" } } } }'
+        Get-DFCommandConflict -ToolsPath $script:TmpTools | Where-Object Command -in 'touch', 'env' | Should -BeNullOrEmpty
     }
 }
 

@@ -38,6 +38,32 @@ function New-DFFile {
         }
     }
 }
+function Get-DFAllItem {
+    <#
+    .SYNOPSIS
+        Lists a folder with its hidden files (la).
+    .DESCRIPTION
+        Get-ChildItem -Force. DotForge names it la when neither eza, lsd nor a
+        coreutils gives you a better one.
+    .PARAMETER Path
+        The folders or files to list. Default: the current folder.
+    .EXAMPLE
+        Get-DFAllItem
+
+        Lists everything in the current folder, hidden files included.
+    .EXAMPLE
+        la $HOME
+
+        Lists your home folder, using the la alias.
+    .OUTPUTS
+        System.IO.FileInfo and System.IO.DirectoryInfo.
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/pickers-and-helpers.md
+    #>
+    [CmdletBinding()]
+    param([Parameter(Position = 0, ValueFromRemainingArguments)][string[]]$Path = '.')
+    Get-ChildItem -Path $Path -Force
+}
 function Get-DFWhich {
     <#
     .SYNOPSIS

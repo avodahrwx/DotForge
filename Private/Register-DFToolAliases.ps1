@@ -29,7 +29,7 @@ function Register-DFToolAliases {
         declared ifFree is skipped, with a status note, when a program of that
         name is on PATH (a cc alias must not hide a C compiler), or when you
         defined a function or alias of that name yourself (one DotForge
-        defined earlier doesn't count). Which names
+        defined earlier doesn't count), or when another tool made it. Which names
         are taken is cached until PATH changes, so a shell start doesn't
         search PATH for them.
     .PARAMETER Tool
@@ -55,6 +55,8 @@ function Register-DFToolAliases {
         $script:DFToolAliasesMade = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     }
 
+    if ($script:DFToolAliasMaker -isnot [hashtable]) { $script:DFToolAliasMaker = @{} }
+
     $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object Name)
     $taken = @()
     if ($ifFree) {
@@ -72,9 +74,15 @@ function Register-DFToolAliases {
         $aliasArgs = $_.Value.args
 
         if (-not $aliasCmd) { return }
+        $ifFreeHere = $_.Value.PSObject.Properties['ifFree']?.Value
+        # Another tool's: eza's ll stays when coreutils comes after it.
+        $maker = $script:DFToolAliasMaker[$aliasName]
+        if ($ifFreeHere -and $maker -and $maker -ne $Tool.name) { return }
+        # DotForge's own la and ll only fill in where nothing else does.
+        $existing = Get-Alias -Name $aliasName -Scope Global -ErrorAction Ignore
         $yours = -not $script:DFToolAliasesMade.Contains($aliasName) -and
-            ((Get-Alias -Name $aliasName -Scope Global -ErrorAction Ignore) -or (Test-Path "function:global:$aliasName"))
-        if ($_.Value.PSObject.Properties['ifFree']?.Value -and $yours) {
+            (($existing -and $existing.Source -ne 'DotForge') -or (Test-Path "function:global:$aliasName"))
+        if ($ifFreeHere -and $yours) {
             Add-DFToolNote -Tool $Tool.name -Note "$aliasName isn't defined: you already have a $aliasName"
             return
         }
@@ -84,6 +92,7 @@ function Register-DFToolAliases {
         }
 
         $null = $script:DFToolAliasesMade.Add($aliasName)
+        $script:DFToolAliasMaker[$aliasName] = $Tool.name
         if ($aliasArgs.Count -eq 0) {
             Set-Alias -Name $aliasName -Value $aliasCmd -Scope Global -Force
         } else {
@@ -95,6 +104,8 @@ function Register-DFToolAliases {
             if (Test-Path "Alias:\$aliasName") {
                 Remove-Item "Alias:\$aliasName" -Force -ErrorAction SilentlyContinue
             }
+            # DotForge's own la and ll: Remove-Item in a module removes only the module's copy, and the shell's would win.
+            if ($existing) { Remove-Alias -Name $aliasName -Scope Global -Force -ErrorAction Ignore }
             $capturedCmd  = $aliasCmd
             $capturedArgs = $aliasArgs
             Set-Item -Path "function:global:$aliasName" -Value {

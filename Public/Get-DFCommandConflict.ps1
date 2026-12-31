@@ -97,7 +97,8 @@ function Get-DFCommandConflict {
             }
         }
     }
-    if ($script:DFManifestAliases) { $owned.AddRange([string[]]$script:DFManifestAliases) }
+    # DotForge's touch, env and la only fill in for a missing coreutils, so coreutils taking them is as meant.
+    if ($script:DFManifestAliases) { $owned.AddRange([string[]]@($script:DFManifestAliases | Where-Object { $_ -notin 'touch', 'env', 'la' })) }
 
     # A session passes its active tools; run on its own, every known tool is checked.
     $checked = if ($PSBoundParameters.ContainsKey('Tools')) { @($Tools) } else {
@@ -116,7 +117,8 @@ function Get-DFCommandConflict {
         # behaviors builds its aliases and pickers itself; Get-DFRoleDb lists
         # their names in reserved.aliases.
         foreach ($role in $tool.roles.PSObject.Properties) {
-            if ($role.Value.aliases) {
+            # A coreutils of its own (typed) isn't shadowed by the other one: both are the same commands.
+            if ($role.Value.aliases -and -not $role.Value.typed) {
                 $owned.AddRange([string[]]@($role.Value.aliases.PSObject.Properties.Name))
             }
             $definition = $roleDb[$role.Name]

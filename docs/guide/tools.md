@@ -67,6 +67,7 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category); gnupg, openssh, gitsign sign commits (`commit-signing`; you choose, see below) |
 | Remote access | openssh, sshd |
 | Package managers | choco, npm, scoop, windows (Windows' own optional features), winget |
+| Unix commands | coreutils (Microsoft's), uutils (one gets the names), findutils; see [The Unix commands](coreutils-conflicts.md) |
 | Shell | powershell |
 | Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, git, lazygit, rustup, uv, vcpkg |
 | PowerShell modules | posh-git, PSFzf, psreadline, Terminal-Icons |

@@ -184,6 +184,13 @@
   "font-installer":  { "kind": "category", "description": "Installs fonts (Install-DFNerdFont installs a first Nerd Font without one)." },
   "system-info":     { "kind": "category", "description": "Shows system information." },
   "url-fetch":       { "kind": "category", "description": "Downloads files and calls HTTP APIs." },
+  "coreutils": {
+    "kind": "single",
+    "exclusive": false,
+    "hook": "Initialize-DFRoleCoreutils",
+    "reserved": { "env": [], "aliases": ["touch", "env"], "code": [] },
+    "description": "The Unix file and text commands. The winner gets touch, env, la and ll, and in the lines you type also cat, ls, rm and other PowerShell names that no other tool took."
+  },
   "archiver":        { "kind": "category", "description": "Packs and unpacks archives." },
   "file-encryption": { "kind": "category", "description": "Encrypts files." },
   "version-manager": { "kind": "category", "description": "Installs and switches language runtime versions." },

@@ -37,6 +37,18 @@ Describe 'the startup core and the on-demand modules' {
         $r[2] | Should -Be 'DotForge.Helpers'
         $r[3] | Should -Be 'DotForge.Catalog'
     }
+    It 'gives la and ll to a tool that has them' {
+        $r = @(Invoke-DFChild @'
+(Get-Command la).Definition; (Get-Command ll).Definition
+(Get-Module DotForge).Invoke({ Register-DFToolAliases -Tool ([pscustomobject]@{ name = 'x' }) -Aliases ('{ "la": { "command": "x", "args": ["-a"], "ifFree": true }, "ll": { "command": "x", "args": ["-l"] } }' | ConvertFrom-Json) })
+(Get-Command la).CommandType; (Get-Command ll).CommandType
+'@)
+        $r | Should -Be @('Get-DFAllItem', 'Get-ChildItem', 'Function', 'Function')
+    }
+    It 'keeps an la you defined before it' {
+        $r = @(pwsh -NoProfile -NonInteractive -Command "function la { 'mine' }; Import-Module '$script:Repo/DotForge.psd1'; la")
+        $r | Should -Be 'mine'
+    }
     It 'exports Get-DFConfig, which returns the session''s value' {
         $r = @(Invoke-DFChild "Start-DFSession -Config @{ Tools = @(); Theme = 'nord' } 3>`$null 6>`$null | Out-Null; Get-DFConfig Theme")
         $r[-1] | Should -Be 'nord'
@@ -59,7 +71,8 @@ Describe 'the three manifests' {
         (Get-Manifest $script:Manifests['DotForge.Catalog']).AliasesToExport | Should -BeNullOrEmpty
         (Get-Manifest $script:Manifests['DotForge.Helpers']).AliasesToExport | Should -BeNullOrEmpty
         $r = @(Invoke-DFChild "foreach (`$a in (Get-Module DotForge).ExportedAliases.Values) { `$a.Definition }")
-        foreach ($target in $r) { $all | Should -Contain $target }
+        # ll is PowerShell's own Get-ChildItem.
+        foreach ($target in $r) { @($all) + 'Get-ChildItem' | Should -Contain $target }
     }
     It 'have the same version' {
         $v = foreach ($k in $script:Manifests.Keys) { (Get-Manifest $script:Manifests[$k]).ModuleVersion }

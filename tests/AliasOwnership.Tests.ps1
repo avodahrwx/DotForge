@@ -60,7 +60,9 @@ Describe 'General-helper and tool/picker alias names never collide' {
             }
         }
 
-        $collisions = $script:GeneralHelperAliases | Where-Object { $toolAliasNames.Contains($_) }
+        # Helpers that only stand in for a missing coreutils; its role's winner takes them, and Register-DFToolAliases removes ours.
+        $standIn = 'touch', 'env', 'la', 'll'
+        $collisions = $script:GeneralHelperAliases | Where-Object { $toolAliasNames.Contains($_) -and $_ -notin $standIn }
         $collisions | Should -BeNullOrEmpty -Because 'a general-helper alias and a tool/picker alias must never share a name'
     }
 }

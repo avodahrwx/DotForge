@@ -64,6 +64,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 | Command | Alias | Summary |
 | --- | --- | --- |
+| [Get-DFAllItem](#get-dfallitem) | `la` | Lists a folder with its hidden files (la). |
 | [Get-DFWhich](#get-dfwhich) | `which` | Returns the full path of an executable on the PATH (which equivalent). |
 | [Move-DFItemToRecycleBin](#move-dfitemtorecyclebin) | `trash` | Moves files and folders to the Windows Recycle Bin, where you can restore them. |
 | [New-DFFile](#new-dffile) | `touch` | Creates a file or updates its timestamp if it already exists (touch equivalent). |
@@ -108,11 +109,11 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
-[archiver](#archiver-role) · [commit-signing](#commit-signing-role) · [completion](#completion-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
+[archiver](#archiver-role) · [commit-signing](#commit-signing-role) · [completion](#completion-role) · [coreutils](#coreutils-role) · [diff](#diff-role) · [directory-jump](#directory-jump-role) · [disk-usage](#disk-usage-role) · [editor](#editor-role) · [elevator](#elevator-role) · [file-encryption](#file-encryption-role) · [file-search](#file-search-role) · [font-installer](#font-installer-role) · [fuzzy-finder](#fuzzy-finder-role) · [grep](#grep-role) · [history-search](#history-search-role) · [js-package-manager](#js-package-manager-role) · [js-runtime](#js-runtime-role) · [listing](#listing-role) · [markdown-viewer](#markdown-viewer-role) · [navigation](#navigation-role) · [package-manager](#package-manager-role) · [pager](#pager-role) · [path-insert](#path-insert-role) · [picker](#picker-role) · [powershell-package-manager](#powershell-package-manager-role) · [process-viewer](#process-viewer-role) · [project-env](#project-env-role) · [prompt](#prompt-role) · [python-package-manager](#python-package-manager-role) · [python-runtime](#python-runtime-role) · [rust-package-manager](#rust-package-manager-role) · [system-info](#system-info-role) · [tab-completion](#tab-completion-role) · [tldr-client](#tldr-client-role) · [url-fetch](#url-fetch-role) · [version-manager](#version-manager-role)
 
 **Tool companion functions**
 
@@ -1835,6 +1836,42 @@ Moves up three directory levels at once using the up alias.
 
 ## Files
 
+### Get-DFAllItem
+
+Alias: `la`
+
+Lists a folder with its hidden files (la).
+
+```text
+Get-DFAllItem [[-Path] <string[]>] [<CommonParameters>]
+```
+
+Get-ChildItem -Force. DotForge names it la when neither eza, lsd nor a coreutils gives you a better one.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Path` | string[] | `'.'` |  | remaining args | The folders or files to list. Default: the current folder. |
+
+**Outputs:** System.IO.FileInfo and System.IO.DirectoryInfo.
+
+**Example 1**
+
+```powershell
+Get-DFAllItem
+```
+
+Lists everything in the current folder, hidden files included.
+
+**Example 2**
+
+```powershell
+la $HOME
+```
+
+Lists your home folder, using the la alias.
+
+**See also:** [pickers-and-helpers](guide/pickers-and-helpers.md)
+
 ### Get-DFWhich
 
 Alias: `which`
@@ -2723,6 +2760,16 @@ Adds or improves Tab completion.
 | Kind | category |
 | Members | [carapace](#carapace-tool), [inshellisense](#inshellisense-tool), [PSFzf](#psfzf-tool), [psreadline](#psreadline-tool) |
 
+### coreutils role
+
+The Unix file and text commands. The winner gets touch, env, la and ll, and in the lines you type also cat, ls, rm and other PowerShell names that no other tool took.
+
+| | |
+| --- | --- |
+| Kind | single |
+| Members | [coreutils](#coreutils-tool), [uutils](#uutils-tool) |
+| Only the winner sets | `touch`, `env` |
+
 ### diff role
 
 Displays git diffs. The winner sets GIT_PAGER.
@@ -3205,6 +3252,20 @@ Claude Code, Anthropic's agentic coding tool for the terminal
 | Aliases | `cc` → `claude`<br>`ccc` → `claude --continue`<br>`ccr` → `claude --resume` |
 | Companion | `Tools/claude-code.ps1`, one-time `Tools/claude-code.setup.ps1` |
 
+### coreutils tool
+
+Microsoft's build of the Unix file and text commands, with find, grep and xargs
+
+| | |
+| --- | --- |
+| Detected by | `coreutils-manager.exe` |
+| Tags | `unix`, `files`, `text` |
+| Install ids | winget: `Microsoft.Coreutils` |
+| XDG method | `default` |
+| Roles | [`coreutils`](#coreutils-role) |
+| Aliases, as the coreutils tool | `touch` → `touch.exe`<br>`env` → `env.exe`<br>`la` → `ls.exe --color=auto -AFhl`<br>`ll` → `ls.exe --color=auto -Fhl` |
+| Companion | one-time `Tools/coreutils.setup.ps1` |
+
 ### curl tool
 
 Transfer data with URLs
@@ -3344,6 +3405,17 @@ Fast and user-friendly alternative to find
 | XDG method | `default` |
 | Picker | `ffd` (Select-FdResult): lists `fd --color=always`; Enter outputs the selection |
 | Roles | [`file-search`](#file-search-role) |
+
+### findutils tool
+
+The Unix find and xargs, rewritten in Rust
+
+| | |
+| --- | --- |
+| Detected by | `xargs.exe` |
+| Tags | `unix`, `files`, `search`, `rust` |
+| Install ids | scoop: `uutils-findutils`<br>crates: `findutils` |
+| XDG method | `default` |
 
 ### fnm tool
 
@@ -4194,6 +4266,20 @@ Official tldr client from the tldr-pages project, written in Rust
 | Seeds once | `${XDG_CONFIG_HOME}/tlrc/config.toml` |
 | Roles | [`tldr-client`](#tldr-client-role) |
 | Picker, as the tldr-client tool | `ftldr` (Select-TldrPage): lists `tldr --list-all` |
+
+### uutils tool
+
+The Unix file and text commands, rewritten in Rust
+
+| | |
+| --- | --- |
+| Detected by | `dircolors.exe` |
+| Tags | `unix`, `files`, `text`, `rust` |
+| Install ids | winget: `uutils.coreutils`<br>scoop: `uutils-coreutils`<br>choco: `uutils-coreutils` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+| Roles | [`coreutils`](#coreutils-role) |
+| Aliases, as the coreutils tool | `touch` → `touch.exe`<br>`env` → `env.exe`<br>`la` → `ls.exe --color=auto -AFhl`<br>`ll` → `ls.exe --color=auto -Fhl` |
 
 ### uv tool
 

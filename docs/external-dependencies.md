@@ -334,6 +334,18 @@ These are public API. They are listed because DotForge visibly misbehaves if the
 
 ---
 
+### 31. PSReadLine: `PSConsoleHostReadLine`, and how coreutils expands wildcards
+
+| | |
+|---|---|
+| **What** | PowerShell runs what the function `PSConsoleHostReadLine` returns. DotForge wraps it when a tool with `typed` commands is active, and changes the returned line. PSReadLine's function reads `$?` first, so the wrapper calls it before anything else. |
+| **Where** | `Private/DFTypedCommand.ps1` |
+| **Why** | `rm`, `sort` and `cat` are aliases that scripts use too; only the typed line may change. Microsoft's coreutils does the same, and its code (#1) wins where it's loaded. |
+| **If it changes** | The names stay PowerShell's. A line DotForge can't read comes back unchanged. |
+
+uutils and Microsoft's coreutils expand `*` and `?` in their arguments unless they arrive in double quotes, which PowerShell removes. A command with
+quoted wildcards, variables or expressions therefore runs with `$PSNativeCommandArgumentPassing = 'Legacy'` and its quotes put back (checked with 2026.9.3 and 0.13.0).
+
 ## Internal to DotForge (not an external dependency, but surprising)
 
 - **`AliasesToExport` is real for general-helper aliases, intentionally absent for tool/picker

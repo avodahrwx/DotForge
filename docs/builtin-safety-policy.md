@@ -42,6 +42,8 @@ uncontested alternative.
 - **Check the core Unix commands too** (`tests/data/coreutils-commands.json`), whether or not they are installed. Never take the name
   of one that does something else: DotForge's clipboard reader was `paste`, a command that joins files, and is now `put` (2026-12-30).
   A better version of the same command is fine: bat for `cat`, eza for `ls`.
+- **`rm`, `sort`, `cat` and the other PowerShell aliases that a coreutils has** go to it only in the line you type (a record's `typed`), because scripts and
+  modules use those aliases too. You get it only by naming `coreutils` or `uutils`. `docs/guide/coreutils-conflicts.md` tells users (2026-12-31).
 - **No collision:** proceed normally.
 - **Collision exists:** prefer a different, uncontested name. Only override a
   builtin when there is a specific, considered reason to — and when you do,

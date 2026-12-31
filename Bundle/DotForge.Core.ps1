@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 8a00b74cb143eeda59ec153660020550d54e5721df8405f20522be7fb5a7f45b
+# sources-sha256: 20dc1295e47f9d8fcba73aacd7bb9e8ee97ebd73e9bf104628c4598cf533fe7c
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2866,6 +2866,26 @@ function ConvertTo-DFRoleArgv {
     , [string[]]@($property.Value)
 }
 
+function ConvertTo-DFTypedMap {
+    <#
+    .SYNOPSIS
+        Normalizes a typed block to name -> { replaces; args }, or $null. A string is short for replaces.
+    .PARAMETER Typed
+        The block.
+    #>
+    param([AllowNull()][object]$Typed)
+    if (-not $Typed) { return $null }
+    $map = [ordered]@{}
+    foreach ($entry in $Typed.PSObject.Properties) {
+        $isText = $entry.Value -is [string]
+        $map[$entry.Name] = [pscustomobject]@{
+            replaces = if ($isText) { $entry.Value } else { [string](Get-DFToolRecordProperty $entry.Value 'replaces' '') }
+            args     = [string[]]@(if (-not $isText) { Get-DFToolRecordProperty $entry.Value 'args' @() })
+        }
+    }
+    [pscustomobject]$map
+}
+
 function ConvertTo-DFRoleMap {
     <#
     .SYNOPSIS
@@ -2894,6 +2914,7 @@ function ConvertTo-DFRoleMap {
                 gitConfig = Get-DFToolRecordProperty $role.Value 'gitConfig' $null
                 key      = Get-DFToolRecordProperty $role.Value 'key' $null
                 notes    = [string[]]@(Get-DFToolRecordProperty $role.Value 'notes' @())
+                typed    = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $role.Value 'typed' $null)
                 legacy   = $false
             }
         }
@@ -2904,7 +2925,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -3177,6 +3198,7 @@ function ConvertTo-DFToolRecord {
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
             programFolders @() (path templates),
+            typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
@@ -3243,6 +3265,7 @@ function ConvertTo-DFToolRecord {
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
+        typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker
@@ -3829,12 +3852,14 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
+    $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
         foreach ($r in $roles.PSObject.Properties) {
             $v = Get-DFSchemaProperty $r.Value 'aliases'; if ($null -ne $v) { Get-DFAliasesSchemaError $v "roles.$($r.Name).aliases" }
             $v = Get-DFSchemaProperty $r.Value 'env';     if ($null -ne $v) { Get-DFMapSchemaError $v "roles.$($r.Name).env" }
+            $v = Get-DFSchemaProperty $r.Value 'typed';   if ($null -ne $v) { Get-DFTypedSchemaError $v "roles.$($r.Name).typed" }
             $v = Get-DFSchemaProperty $r.Value 'flags'
             if ($null -ne $v -and ($v -isnot [pscustomobject] -or @($v.PSObject.Properties | Where-Object {
                     $_.Value -isnot [array] -or @($_.Value | Where-Object { -not (Test-DFRoleFlagItem $_) }).Count }).Count)) {
@@ -3842,6 +3867,23 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
             }
         }
     }
+}
+
+function Get-DFTypedSchemaError ([object]$Typed, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a typed block: command name -> the PowerShell command it replaces, or { replaces, args }.
+    #>
+    $bad = $Typed -isnot [pscustomobject] -or @($Typed.PSObject.Properties | Where-Object {
+        $value = $_.Value
+        if ($_.Name -notmatch '^[\w-]+$') { return $true }
+        if ($value -is [string]) { return $false }
+        if ($value -isnot [pscustomobject]) { return $true }
+        $list = $value.PSObject.Properties['args']
+        $replaces = $value.PSObject.Properties['replaces']
+        ($replaces -and $replaces.Value -isnot [string]) -or ($list -and ($list.Value -isnot [array] -or @($list.Value | Where-Object { $_ -isnot [string] }).Count))
+    }).Count
+    if ($bad) { "$Path must map command names to the PowerShell command each replaces, or to { replaces, args }" }
 }
 
 function Get-DFDesktopSchemaError ([PSCustomObject]$Tool, $Desktop) {
@@ -4193,7 +4235,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify', 'typed'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -4203,7 +4245,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         wrapper = 'args', 'custom'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))
@@ -7236,6 +7278,224 @@ function Get-DFToolStatusNote {
     # Get-DFToolPieceNote said that an update changed them, and the same command settles the rest.
     if ($Status.State -eq 'Active' -and $missing -and (Get-DFUpdateDamage -Tool $Tool -Entry $entry -Piece $missing | Where-Object Problem -eq 'changed')) { return }
     Get-DFDesktopEnvNote -Tool $Tool -Skip (Get-DFDesktopEnvSkip -Tool $Tool -Linked (Get-DFToolLinkedVar -Name $Tool.name))
+}
+
+# ---- Private/DFTypedCommand.ps1
+#Requires -Version 7.2
+
+# Commands a tool takes over only in the line you type (a record's or role block's "typed"), never in scripts: rm, sort and cat
+# are PowerShell aliases that scripts and modules use too. PSConsoleHostReadLine hands each typed line to PowerShell, so the line
+# is changed there, as Microsoft's coreutils does it. What bat, eza or you defined under such a name wins: a name is taken only
+# while it still means what PowerShell itself gives it, checked when you press Enter.
+
+function Add-DFTypedCommand {
+    <#
+    .SYNOPSIS
+        Registers the commands a tool takes over in typed lines, and starts reading those lines.
+    .PARAMETER Tool
+        The tool record; the programs are in its executable's folder.
+    .PARAMETER Typed
+        Its typed block: name -> { replaces; args }.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowNull()][object]$Typed)
+    if (-not $Typed) { return }
+    if ($script:DFTypedCommands -isnot [hashtable]) { $script:DFTypedCommands = @{} }
+    foreach ($entry in $Typed.PSObject.Properties) {
+        $script:DFTypedCommands[$entry.Name] = [pscustomobject]@{ Tool = $Tool; Replaces = $entry.Value.replaces; Args = $entry.Value.args; Path = $null }
+    }
+    $script:DFTypedPattern = [regex]::new("(?<![\w-])(?:$(($script:DFTypedCommands.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|'))(?![\w-])", 'IgnoreCase')
+    Enable-DFTypedLine
+}
+
+function Enable-DFTypedLine {
+    <#
+    .SYNOPSIS
+        Wraps PSConsoleHostReadLine so that typed lines pass through Convert-DFTypedLine. Does nothing without PSReadLine, or where Microsoft's coreutils already does it.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    $reader = Get-Command -Name PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore | Select-Object -First 1
+    if (-not $reader -or $reader.Definition.Contains('$dfConvertLine')) { return }
+    if (@(Get-DFCoreutilsShadowSet).Count) { return }
+    $dfReadLine = $reader.ScriptBlock
+    $dfConvertLine = ${function:Convert-DFTypedLine}
+    # Its first statement must be the reader's call: the reader looks at $? of your last command.
+    Set-Item -Path function:global:PSConsoleHostReadLine -Value {
+        [System.Diagnostics.DebuggerHidden()] param()
+        $line = & $dfReadLine
+        & $dfConvertLine -Line $line
+    }.GetNewClosure()
+    Set-Item -Path function:global:__DFQuote -Value ${function:ConvertTo-DFLiteralArgument}
+}
+
+function ConvertTo-DFLiteralArgument {
+    <#
+    .SYNOPSIS
+        Quotes values so that a program sees them as they are. Coreutils expands * and ? itself unless they reach it in quotes, and PowerShell removes yours: rm '*.txt' would delete every text file.
+    .PARAMETER Value
+        One value or a list.
+    .OUTPUTS
+        System.String, one per value.
+    #>
+    param([AllowNull()][object]$Value)
+    foreach ($item in $Value) { '"' + (([string]$item) -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+}
+
+function Get-DFTypedProgram {
+    <#
+    .SYNOPSIS
+        The registered program that a typed name runs, or nothing when the name isn't free or the program is gone.
+    .PARAMETER Name
+        The name you typed.
+    .OUTPUTS
+        pscustomobject: Path; Args.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string]$Name)
+    $entry = if ($Name) { $script:DFTypedCommands[$Name] }
+    if (-not $entry) { return }
+    $alias = Get-Alias -Name $Name -Scope Global -ErrorAction Ignore
+    if ($alias) { if ($alias.Definition -ne $entry.Replaces) { return } }
+    elseif (Test-Path -LiteralPath "function:global:$Name") {
+        # PowerShell's own functions (mkdir) say which cmdlet they stand for. (Get-Item finds nothing under function:global:.)
+        $definition = (Get-Item -LiteralPath "function:$Name").Definition
+        if (-not $entry.Replaces -or $definition -notmatch "\.FORWARDHELPTARGETNAME $([regex]::Escape($entry.Replaces))\s") { return }
+    }
+    if (-not $entry.Path) {
+        $program = Resolve-DFToolExecutable -Tool $entry.Tool
+        if (-not $program) { return }
+        $entry.Path = Join-Path (Split-Path $program) "$Name.exe"
+    }
+    if ([IO.File]::Exists($entry.Path)) { [pscustomobject]@{ Path = $entry.Path; Args = $entry.Args } }
+}
+
+function Convert-DFTypedLine {
+    <#
+    .SYNOPSIS
+        Returns a typed line with the registered commands replaced by their programs. A line it can't read comes back as it was.
+    .PARAMETER Line
+        The line.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][AllowEmptyString()][string]$Line)
+    if (-not $Line -or -not $script:DFTypedPattern -or -not $script:DFTypedPattern.IsMatch($Line)) { return $Line }
+    try {
+        $problems = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Line, [ref]$null, [ref]$problems)
+        if ($problems) { return $Line }
+        $edits = @(foreach ($command in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+            if ($command.InvocationOperator -ne 'Unknown' -or (Test-DFInFunction -Ast $command)) { continue }
+            $program = Get-DFTypedProgram -Name $command.GetCommandName()
+            if ($program) { Get-DFTypedEdit -Command $command -Program $program }
+        })
+        $text = [System.Text.StringBuilder]::new($Line)
+        foreach ($edit in $edits | Sort-Object -Property Start, Rank -Descending) { $null = $text.Remove($edit.Start, $edit.End - $edit.Start).Insert($edit.Start, $edit.Text) }
+        $text.ToString()
+    } catch {
+        Write-Debug "DotForge: the typed line stays as it is: $($_.Exception.Message)"
+        $Line
+    }
+}
+
+function Test-DFInFunction {
+    <#
+    .SYNOPSIS
+        Whether a command is in the body of a function you define in the line: that runs later, like a script.
+    .PARAMETER Ast
+        The command.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Ast)
+    for ($parent = $Ast.Parent; $parent; $parent = $parent.Parent) { if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $true } }
+    $false
+}
+
+function Get-DFTypedEdit {
+    <#
+    .SYNOPSIS
+        The text changes that make one typed command run its program.
+    .DESCRIPTION
+        A plain command only gets the program's path. One with quoted wildcards,
+        variables or expressions among its arguments runs in a block that hands
+        quotes through (Legacy argument passing) and reports a failure, so that
+        && and || still work.
+    .PARAMETER Command
+        The command's syntax tree.
+    .PARAMETER Program
+        Get-DFTypedProgram's result.
+    .OUTPUTS
+        pscustomobject: Start; End; Text; Rank (the order at one position).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Management.Automation.Language.CommandAst]$Command, [Parameter(Mandatory)][pscustomobject]$Program)
+    $run = "& '$($Program.Path.Replace("'", "''"))'$(foreach ($argument in $Program.Args) { " $argument" })"
+    $name = $Command.CommandElements[0].Extent
+    $quoted = @(Get-DFTypedArgumentEdit -Element @($Command.CommandElements | Select-Object -Skip 1))
+    if (-not $quoted) { return [pscustomobject]@{ Start = $name.StartOffset; End = $name.EndOffset; Text = $run; Rank = 0 } }
+    $pipeline = $Command.Parent
+    $piped = $pipeline -is [System.Management.Automation.Language.PipelineAst] -and $pipeline.PipelineElements.IndexOf($Command) -gt 0
+    $parameter = if ($piped) { '[Parameter(ValueFromPipeline)]$__DFInput' }
+    $open = "& { [CmdletBinding()] param($parameter) end { `$ErrorActionPreference = `$global:ErrorActionPreference; `$PSNativeCommandArgumentPassing = 'Legacy'; $(if ($piped) { '$input | ' })$run"
+    # The error only makes the block fail; -ErrorAction Ignore keeps it off the screen, and the preference above keeps yours visible.
+    $close = '; if ($LASTEXITCODE) { $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new([System.Exception]::new(), ''Failed'', 0, $null)) } } } -ErrorAction Ignore'
+    [pscustomobject]@{ Start = $name.StartOffset; End = $name.EndOffset; Text = $open; Rank = 0 }
+    $quoted | Where-Object Text
+    [pscustomobject]@{ Start = $Command.Extent.EndOffset; End = $Command.Extent.EndOffset; Text = $close; Rank = 2 }
+}
+
+function Get-DFTypedArgumentEdit {
+    <#
+    .SYNOPSIS
+        The changes that keep quoted arguments quoted. Nothing when no argument needs that.
+    .PARAMETER Element
+        The command's arguments, as syntax trees.
+    .OUTPUTS
+        pscustomobject: as Get-DFTypedEdit's. One without Text means only that the command needs the block.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Element = @())
+    for ($i = 0; $i -lt $Element.Count; $i++) {
+        # 'a'* is one word to you and two arguments to PowerShell: join what touches.
+        $word = @($Element[$i])
+        while ($i + 1 -lt $Element.Count -and $Element[$i + 1].Extent.StartOffset -eq $Element[$i].Extent.EndOffset) { $i++; $word += $Element[$i] }
+        $joined = $word.Count -gt 1
+        for ($n = 0; $n -lt $word.Count; $n++) {
+            $extent = $word[$n].Extent
+            $kind = "$($word[$n].PSObject.Properties['StringConstantType']?.Value)"
+            $raw = $word[$n] -is [System.Management.Automation.Language.CommandParameterAst] -or $kind -eq 'BareWord' -or
+                ($word[$n] -is [System.Management.Automation.Language.VariableExpressionAst] -and $word[$n].Splatted)
+            $constant = $word[$n] -is [System.Management.Automation.Language.StringConstantExpressionAst]
+            if (-not $joined) {
+                if ($raw) {
+                    if ($extent.Text.Contains('"')) { [pscustomobject]@{ Start = $extent.StartOffset; End = $extent.StartOffset; Text = ''; Rank = 0 } }
+                    continue
+                }
+                if ($constant -and $word[$n].Value -and $word[$n].Value.IndexOfAny([char[]]'*?["') -lt 0) { continue }
+            }
+            $before = if ($raw) { '"' } else { '(__DFQuote ' }
+            $after = if ($raw) { '"' } else { ')' }
+            if ($joined) {
+                $before = $(if ($n) { ' + ' } else { '(' }) + $before
+                if ($n -eq $word.Count - 1) { $after += ')' }
+            }
+            if ($raw) {
+                [pscustomobject]@{ Start = $extent.StartOffset; End = $extent.EndOffset; Text = "$before$($extent.Text.Replace('"', '`"'))$after"; Rank = 1 }
+            } else {
+                [pscustomobject]@{ Start = $extent.StartOffset; End = $extent.StartOffset; Text = $before; Rank = 1 }
+                [pscustomobject]@{ Start = $extent.EndOffset; End = $extent.EndOffset; Text = $after; Rank = 0 }
+            }
+        }
+    }
 }
 
 # ---- Private/Find-DFToolSource.ps1
@@ -12430,7 +12690,7 @@ function Register-DFToolAliases {
         declared ifFree is skipped, with a status note, when a program of that
         name is on PATH (a cc alias must not hide a C compiler), or when you
         defined a function or alias of that name yourself (one DotForge
-        defined earlier doesn't count). Which names
+        defined earlier doesn't count), or when another tool made it. Which names
         are taken is cached until PATH changes, so a shell start doesn't
         search PATH for them.
     .PARAMETER Tool
@@ -12456,6 +12716,8 @@ function Register-DFToolAliases {
         $script:DFToolAliasesMade = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     }
 
+    if ($script:DFToolAliasMaker -isnot [hashtable]) { $script:DFToolAliasMaker = @{} }
+
     $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object Name)
     $taken = @()
     if ($ifFree) {
@@ -12473,9 +12735,15 @@ function Register-DFToolAliases {
         $aliasArgs = $_.Value.args
 
         if (-not $aliasCmd) { return }
+        $ifFreeHere = $_.Value.PSObject.Properties['ifFree']?.Value
+        # Another tool's: eza's ll stays when coreutils comes after it.
+        $maker = $script:DFToolAliasMaker[$aliasName]
+        if ($ifFreeHere -and $maker -and $maker -ne $Tool.name) { return }
+        # DotForge's own la and ll only fill in where nothing else does.
+        $existing = Get-Alias -Name $aliasName -Scope Global -ErrorAction Ignore
         $yours = -not $script:DFToolAliasesMade.Contains($aliasName) -and
-            ((Get-Alias -Name $aliasName -Scope Global -ErrorAction Ignore) -or (Test-Path "function:global:$aliasName"))
-        if ($_.Value.PSObject.Properties['ifFree']?.Value -and $yours) {
+            (($existing -and $existing.Source -ne 'DotForge') -or (Test-Path "function:global:$aliasName"))
+        if ($ifFreeHere -and $yours) {
             Add-DFToolNote -Tool $Tool.name -Note "$aliasName isn't defined: you already have a $aliasName"
             return
         }
@@ -12485,6 +12753,7 @@ function Register-DFToolAliases {
         }
 
         $null = $script:DFToolAliasesMade.Add($aliasName)
+        $script:DFToolAliasMaker[$aliasName] = $Tool.name
         if ($aliasArgs.Count -eq 0) {
             Set-Alias -Name $aliasName -Value $aliasCmd -Scope Global -Force
         } else {
@@ -12496,6 +12765,8 @@ function Register-DFToolAliases {
             if (Test-Path "Alias:\$aliasName") {
                 Remove-Item "Alias:\$aliasName" -Force -ErrorAction SilentlyContinue
             }
+            # DotForge's own la and ll: Remove-Item in a module removes only the module's copy, and the shell's would win.
+            if ($existing) { Remove-Alias -Name $aliasName -Scope Global -Force -ErrorAction Ignore }
             $capturedCmd  = $aliasCmd
             $capturedArgs = $aliasArgs
             Set-Item -Path "function:global:$aliasName" -Value {
@@ -12802,6 +13073,7 @@ function Invoke-DFToolRegistration {
     }
     Register-DFToolAliases -Tool $Tool -Aliases $topAliases
     New-DFToolPickerFunction -Tool $Tool
+    Add-DFTypedCommand -Tool $Tool -Typed $Tool.typed
 
     $wonRoles = @(Invoke-DFWonRoles -Tool $Tool -Context $Context)
 
@@ -12860,6 +13132,7 @@ function Invoke-DFWonRoles {
         } elseif ($block.aliases) {
             Register-DFToolAliases -Tool $Tool -Aliases $block.aliases
         }
+        Add-DFTypedCommand -Tool $Tool -Typed $block.typed
         [pscustomobject]@{
             Role         = $roleName
             Hook         = $roleDefinition.hook
@@ -14239,6 +14512,9 @@ Set-Alias -Name env -Value Get-DFEnv
 Set-Alias -Name reload -Value Invoke-DFProfileReload
 Set-Alias -Name touch -Value New-DFFile
 Set-Alias -Name which -Value Get-DFWhich
+# Where you have no eza, lsd or coreutils. One you defined yourself stays.
+if (-not (Test-Path function:global:la) -and -not (Test-Path alias:la)) { Set-Alias -Name la -Value Get-DFAllItem }
+if (-not (Test-Path function:global:ll) -and -not (Test-Path alias:ll)) { Set-Alias -Name ll -Value Get-ChildItem }
 Set-Alias -Name open -Value Open-DFItem
 Set-Alias -Name rmrf -Value Remove-DFItemRecurseForce
 Set-Alias -Name trash -Value Move-DFItemToRecycleBin
@@ -14492,7 +14768,8 @@ function Get-DFCommandConflict {
             }
         }
     }
-    if ($script:DFManifestAliases) { $owned.AddRange([string[]]$script:DFManifestAliases) }
+    # DotForge's touch, env and la only fill in for a missing coreutils, so coreutils taking them is as meant.
+    if ($script:DFManifestAliases) { $owned.AddRange([string[]]@($script:DFManifestAliases | Where-Object { $_ -notin 'touch', 'env', 'la' })) }
 
     # A session passes its active tools; run on its own, every known tool is checked.
     $checked = if ($PSBoundParameters.ContainsKey('Tools')) { @($Tools) } else {
@@ -14511,7 +14788,8 @@ function Get-DFCommandConflict {
         # behaviors builds its aliases and pickers itself; Get-DFRoleDb lists
         # their names in reserved.aliases.
         foreach ($role in $tool.roles.PSObject.Properties) {
-            if ($role.Value.aliases) {
+            # A coreutils of its own (typed) isn't shadowed by the other one: both are the same commands.
+            if ($role.Value.aliases -and -not $role.Value.typed) {
                 $owned.AddRange([string[]]@($role.Value.aliases.PSObject.Properties.Name))
             }
             $definition = $roleDb[$role.Name]

@@ -329,6 +329,25 @@
       ],
       "popularity": 1
     },
+    "coreutils": {
+      "function": [
+        "file-management",
+        "text-processing"
+      ],
+      "worksWith": [
+        "filesystem",
+        "text"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "Microsoft.Coreutils"
+      },
+      "relatedTo": [
+        "uutils",
+        "findutils"
+      ],
+      "popularity": 3
+    },
     "croc": {
       "function": [
         "network-transfer"
@@ -582,6 +601,24 @@
         "fzf"
       ],
       "popularity": 3
+    },
+    "findutils": {
+      "function": [
+        "search"
+      ],
+      "worksWith": [
+        "filesystem"
+      ],
+      "interface": "cli",
+      "ids": {
+        "scoop": "uutils-findutils",
+        "crates": "findutils"
+      },
+      "relatedTo": [
+        "fd",
+        "coreutils"
+      ],
+      "popularity": 2
     },
     "fnm": {
       "function": [
@@ -1839,6 +1876,27 @@
       ],
       "interface": "cli",
       "popularity": 1
+    },
+    "uutils": {
+      "function": [
+        "file-management",
+        "text-processing"
+      ],
+      "worksWith": [
+        "filesystem",
+        "text"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "uutils.coreutils",
+        "scoop": "uutils-coreutils",
+        "choco": "uutils-coreutils"
+      },
+      "relatedTo": [
+        "coreutils",
+        "findutils"
+      ],
+      "popularity": 2
     },
     "uv": {
       "function": [

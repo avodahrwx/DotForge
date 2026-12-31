@@ -294,6 +294,7 @@ function Invoke-DFToolRegistration {
     }
     Register-DFToolAliases -Tool $Tool -Aliases $topAliases
     New-DFToolPickerFunction -Tool $Tool
+    Add-DFTypedCommand -Tool $Tool -Typed $Tool.typed
 
     $wonRoles = @(Invoke-DFWonRoles -Tool $Tool -Context $Context)
 
@@ -352,6 +353,7 @@ function Invoke-DFWonRoles {
         } elseif ($block.aliases) {
             Register-DFToolAliases -Tool $Tool -Aliases $block.aliases
         }
+        Add-DFTypedCommand -Tool $Tool -Typed $block.typed
         [pscustomobject]@{
             Role         = $roleName
             Hook         = $roleDefinition.hook

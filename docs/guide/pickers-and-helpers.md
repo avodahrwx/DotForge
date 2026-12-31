@@ -65,6 +65,7 @@ To use [skim](https://github.com/skim-rs/skim) or another fzf-compatible program
 | `Set-DFLocationRoot` | `cdr` | Moves to the root of the repository you're in (the nearest folder above with `.git`, `.jj` or `.hg`); `cdr -WhatIf` names it and stays put. Outside a repository it warns and does nothing. |
 | `Get-DFLocationRoot` | `pwr` | Prints that root the way `pwd` would print it from there. |
 | `New-DFDirectoryAndSet` | `mkcd` | Creates a folder and moves into it. |
+| `Get-DFAllItem` | `la` | Lists a folder with its hidden files. `ll` is `Get-ChildItem`. With eza, lsd or a coreutils, both are theirs. |
 | `New-DFFile` | `touch` | Creates empty files, or updates their time stamps. |
 | `Get-DFWhich` | `which` | Prints the first matching program on `PATH`; `-All` lists every match in `PATH` order. |
 | `Open-DFItem` | `open` | Opens files, folders or URLs with their default program. |

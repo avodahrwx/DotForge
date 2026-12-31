@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "a9d8f94dad858a43",
+  "setupVersion": "03bbfe7838755bf8",
   "tools": {
     "7zip": {
       "sha256": "918ae87542ab2c1803903cb68e31a3f810267a2d3033465efc05f8c9a5c5f32f",
@@ -34,6 +34,7 @@
         "programFolders": [
           "${PROGRAMFILES}/7-Zip"
         ],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -53,6 +54,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -109,6 +111,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -128,6 +131,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -193,6 +197,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {
           "cat": {
@@ -282,6 +287,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -344,6 +350,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -363,6 +370,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -486,6 +494,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -505,6 +514,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -578,6 +588,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -599,6 +610,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -707,6 +719,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -728,6 +741,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "js-package-manager": {
@@ -743,6 +757,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -825,6 +840,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -848,6 +864,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "tab-completion": {
@@ -863,6 +880,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -912,6 +930,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -933,6 +952,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1013,6 +1033,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {
           "cz": {
@@ -1082,6 +1103,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -1103,6 +1125,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1218,6 +1241,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {
           "cc": {
@@ -1309,6 +1333,164 @@
         "source": null
       }
     },
+    "coreutils": {
+      "sha256": "3bc68511b91e1fccd6a681dec873ee3d378b488d5252cd89d06081c520ec6c13",
+      "record": {
+        "name": "coreutils",
+        "executable": "coreutils-manager.exe",
+        "type": "exe",
+        "description": "Microsoft's build of the Unix file and text commands, with find, grep and xargs",
+        "tags": [
+          "unix",
+          "files",
+          "text"
+        ],
+        "packages": {
+          "winget": "Microsoft.Coreutils"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "The commands keep no files and read no config (verified 2026.9.3).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "coreutils": {
+            "priority": 20,
+            "optIn": false,
+            "aliases": {
+              "touch": {
+                "command": "touch.exe",
+                "args": [],
+                "ifFree": false
+              },
+              "env": {
+                "command": "env.exe",
+                "args": [],
+                "ifFree": false
+              },
+              "la": {
+                "command": "ls.exe",
+                "args": [
+                  "--color=auto",
+                  "-AFhl"
+                ],
+                "ifFree": true
+              },
+              "ll": {
+                "command": "ls.exe",
+                "args": [
+                  "--color=auto",
+                  "-Fhl"
+                ],
+                "ifFree": true
+              }
+            },
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": {
+              "cat": {
+                "replaces": "Get-Content",
+                "args": []
+              },
+              "cp": {
+                "replaces": "Copy-Item",
+                "args": []
+              },
+              "echo": {
+                "replaces": "Write-Output",
+                "args": []
+              },
+              "ls": {
+                "replaces": "Get-ChildItem",
+                "args": [
+                  "--color=auto"
+                ]
+              },
+              "mkdir": {
+                "replaces": "New-Item",
+                "args": []
+              },
+              "mv": {
+                "replaces": "Move-Item",
+                "args": []
+              },
+              "pwd": {
+                "replaces": "Get-Location",
+                "args": []
+              },
+              "rm": {
+                "replaces": "Remove-Item",
+                "args": []
+              },
+              "rmdir": {
+                "replaces": "Remove-Item",
+                "args": []
+              },
+              "sleep": {
+                "replaces": "Start-Sleep",
+                "args": []
+              },
+              "sort": {
+                "replaces": "Sort-Object",
+                "args": []
+              },
+              "tee": {
+                "replaces": "Tee-Object",
+                "args": []
+              }
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": null,
+          "deploy": null,
+          "deployText": "",
+          "notes": [],
+          "gitConfig": null,
+          "service": null,
+          "changes": [
+            "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd), if this run installs it. Needs administrator rights"
+          ]
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "curl": {
       "sha256": "427f3160d2886c4bf7d49528ad87041f9fe7dc519a299db29fdb1f6553372fe0",
       "record": {
@@ -1350,6 +1532,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1369,6 +1552,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1420,6 +1604,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1441,6 +1626,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1515,6 +1701,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1534,6 +1721,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1595,6 +1783,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": [
@@ -1675,6 +1864,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1694,6 +1884,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1743,6 +1934,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1762,6 +1954,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1851,6 +2044,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1870,6 +2064,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -1921,6 +2116,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -1974,6 +2170,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2048,6 +2245,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2067,6 +2265,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2149,6 +2348,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": [
@@ -2188,9 +2388,70 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "findutils": {
+      "sha256": "613b0c2d53376e01b2d39ce8097aac846dd7369d63bde5da42c43306a372c5f1",
+      "record": {
+        "name": "findutils",
+        "executable": "xargs.exe",
+        "type": "exe",
+        "description": "The Unix find and xargs, rewritten in Rust",
+        "tags": [
+          "unix",
+          "files",
+          "search",
+          "rust"
+        ],
+        "packages": {
+          "scoop": "uutils-findutils",
+          "crates": "findutils"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "find and xargs keep no files and read no config (verified 0.11.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": {
+          "find": {
+            "replaces": "",
+            "args": []
+          }
+        },
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
         "themeMap": null,
         "theme": null,
         "wrapper": null,
@@ -2267,6 +2528,7 @@
           }
         ],
         "programFolders": [],
+        "typed": null,
         "verify": [
           {
             "path": "${XDG_DATA_HOME}/fnm/aliases/default",
@@ -2297,6 +2559,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2375,6 +2638,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2394,6 +2658,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2470,6 +2735,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2491,6 +2757,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "history-search": {
@@ -2506,6 +2773,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "path-insert": {
@@ -2521,6 +2789,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "directory-jump": {
@@ -2536,6 +2805,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -2551,6 +2821,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2630,6 +2901,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2649,6 +2921,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2711,6 +2984,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2732,6 +3006,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -2783,6 +3058,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": [
@@ -2864,6 +3140,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2917,6 +3194,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -2944,6 +3222,7 @@
               "GitHub shows commits signed by gitsign as unverified",
               "signing opens your browser and needs the internet"
             ],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3002,6 +3281,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3023,6 +3303,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3107,6 +3388,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -3126,6 +3408,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3246,6 +3529,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3265,6 +3549,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "commit-signing": {
@@ -3294,6 +3579,7 @@
               ]
             },
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3371,6 +3657,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3390,6 +3677,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3454,6 +3742,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3473,6 +3762,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3523,6 +3813,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3542,6 +3833,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3610,6 +3902,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -3633,6 +3926,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "tab-completion": {
@@ -3648,6 +3942,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -3711,6 +4006,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -3804,6 +4100,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": null,
         "picker": null,
@@ -3876,6 +4173,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {
           "lg": {
@@ -3972,6 +4270,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4005,6 +4304,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4083,6 +4383,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4136,6 +4437,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4218,6 +4520,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4237,6 +4540,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4321,6 +4625,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4340,6 +4645,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4436,6 +4742,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4458,6 +4765,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4516,6 +4824,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4538,6 +4847,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "version-manager": {
@@ -4553,6 +4863,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4638,6 +4949,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4670,6 +4982,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4730,6 +5043,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4782,6 +5096,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4801,6 +5116,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4859,6 +5175,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -4880,6 +5197,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -4965,6 +5283,7 @@
         ],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {
           "nls": {
@@ -4996,6 +5315,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5078,6 +5398,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5097,6 +5418,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5161,6 +5483,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -5180,6 +5503,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5265,6 +5589,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5299,6 +5624,7 @@
               "if your key has a passphrase, Windows' key agent can remember it. To turn that on, as administrator: Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent. Then: ssh-add",
               "add the public key to GitHub as a signing key, or your commits show as unverified there"
             ],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5351,6 +5677,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [
           {
             "path": "C:/Windows/System32/vcruntime140.dll",
@@ -5376,6 +5703,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5425,6 +5753,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5463,6 +5792,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5533,6 +5863,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5552,6 +5883,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5643,6 +5975,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5664,6 +5997,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5761,6 +6095,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5782,6 +6117,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5875,6 +6211,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -5896,6 +6233,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -5980,6 +6318,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -6036,6 +6375,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6099,6 +6439,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -6118,6 +6459,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6219,6 +6561,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6238,6 +6581,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6288,6 +6632,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6311,6 +6656,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "tab-completion": {
@@ -6326,6 +6672,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "history-search": {
@@ -6341,6 +6688,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "path-insert": {
@@ -6356,6 +6704,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6419,6 +6768,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -6438,6 +6788,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6495,6 +6846,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6514,6 +6866,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6597,6 +6950,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6616,6 +6970,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6657,6 +7012,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6676,6 +7032,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6763,6 +7120,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -6784,6 +7142,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6838,6 +7197,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [
           {
             "path": "C:/Windows/System32/vcruntime140.dll",
@@ -6863,6 +7223,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -6933,6 +7294,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -6952,6 +7314,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7035,6 +7398,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": [
@@ -7068,6 +7432,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7116,6 +7481,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -7135,6 +7501,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7223,6 +7590,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7309,6 +7677,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7330,6 +7699,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "history-search": {
@@ -7345,6 +7715,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "path-insert": {
@@ -7360,6 +7731,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "directory-jump": {
@@ -7375,6 +7747,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -7390,6 +7763,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7441,6 +7815,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7524,6 +7899,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7602,6 +7978,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7621,6 +7998,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7720,6 +8098,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7743,6 +8122,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7865,6 +8245,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -7884,6 +8265,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "path-insert": {
@@ -7899,6 +8281,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "fuzzy-finder": {
@@ -7914,6 +8297,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -7994,6 +8378,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -8068,6 +8453,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -8091,6 +8477,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -8131,6 +8518,176 @@
           "avoid": {
             "scoop": "scoop's manifest sets TLRC_CONFIG in your user environment to its persist folder and deletes %APPDATA%\\tlrc, which competes with the TLRC_CONFIG DotForge sets."
           }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "uutils": {
+      "sha256": "b3795bfe17eda52ddc61c2cfa750fe695b1d13c22fb89fc9b3bf221673f2569b",
+      "record": {
+        "name": "uutils",
+        "executable": "dircolors.exe",
+        "type": "exe",
+        "description": "The Unix file and text commands, rewritten in Rust",
+        "tags": [
+          "unix",
+          "files",
+          "text",
+          "rust"
+        ],
+        "packages": {
+          "winget": "uutils.coreutils",
+          "scoop": "uutils-coreutils",
+          "choco": "uutils-coreutils"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "The commands keep no files and read no config (verified 0.13.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "uutils doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "coreutils": {
+            "priority": 10,
+            "optIn": false,
+            "aliases": {
+              "touch": {
+                "command": "touch.exe",
+                "args": [],
+                "ifFree": false
+              },
+              "env": {
+                "command": "env.exe",
+                "args": [],
+                "ifFree": false
+              },
+              "la": {
+                "command": "ls.exe",
+                "args": [
+                  "--color=auto",
+                  "-AFhl"
+                ],
+                "ifFree": true
+              },
+              "ll": {
+                "command": "ls.exe",
+                "args": [
+                  "--color=auto",
+                  "-Fhl"
+                ],
+                "ifFree": true
+              }
+            },
+            "env": null,
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": {
+              "cat": {
+                "replaces": "Get-Content",
+                "args": []
+              },
+              "cp": {
+                "replaces": "Copy-Item",
+                "args": []
+              },
+              "echo": {
+                "replaces": "Write-Output",
+                "args": []
+              },
+              "ls": {
+                "replaces": "Get-ChildItem",
+                "args": [
+                  "--color=auto"
+                ]
+              },
+              "mkdir": {
+                "replaces": "New-Item",
+                "args": []
+              },
+              "mv": {
+                "replaces": "Move-Item",
+                "args": []
+              },
+              "pwd": {
+                "replaces": "Get-Location",
+                "args": []
+              },
+              "rm": {
+                "replaces": "Remove-Item",
+                "args": []
+              },
+              "rmdir": {
+                "replaces": "Remove-Item",
+                "args": []
+              },
+              "sleep": {
+                "replaces": "Start-Sleep",
+                "args": []
+              },
+              "sort": {
+                "replaces": "Sort-Object",
+                "args": []
+              },
+              "tee": {
+                "replaces": "Tee-Object",
+                "args": []
+              }
+            },
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": {
+          "seed": null,
+          "deploy": null,
+          "deployText": "",
+          "notes": [
+            {
+              "text": "Microsoft's coreutils is installed too, and its code in your profile takes the commands you type before uutils can. Remove one of them.",
+              "ifFile": "C:/Program Files/coreutils/bin/coreutils-manager.exe"
+            }
+          ],
+          "gitConfig": null,
+          "service": null,
+          "changes": null
+        },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
         },
         "folder": null,
         "source": null
@@ -8203,6 +8760,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -8222,6 +8780,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           },
           "python-package-manager": {
@@ -8237,6 +8796,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -8348,6 +8908,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -8410,6 +8971,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -8501,6 +9063,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -8520,6 +9083,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -8576,6 +9140,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": null,
@@ -8664,6 +9229,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": "custom",
@@ -8683,6 +9249,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },
@@ -8791,6 +9358,7 @@
         "desktop": [],
         "desktopPath": [],
         "programFolders": [],
+        "typed": null,
         "verify": [],
         "aliases": {},
         "picker": [
@@ -8832,6 +9400,7 @@
             "gitConfig": null,
             "key": null,
             "notes": [],
+            "typed": null,
             "legacy": false
           }
         },

@@ -273,12 +273,14 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
+    $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['verify']?.Value; if ($null -ne $v) { Get-DFVerifySchemaError $v }
     $v = Get-DFSchemaProperty $Tool 'themeMap'; if ($null -ne $v) { Get-DFMapSchemaError $v 'themeMap' -StringsOnly }
     if ($roles -is [pscustomobject]) {
         foreach ($r in $roles.PSObject.Properties) {
             $v = Get-DFSchemaProperty $r.Value 'aliases'; if ($null -ne $v) { Get-DFAliasesSchemaError $v "roles.$($r.Name).aliases" }
             $v = Get-DFSchemaProperty $r.Value 'env';     if ($null -ne $v) { Get-DFMapSchemaError $v "roles.$($r.Name).env" }
+            $v = Get-DFSchemaProperty $r.Value 'typed';   if ($null -ne $v) { Get-DFTypedSchemaError $v "roles.$($r.Name).typed" }
             $v = Get-DFSchemaProperty $r.Value 'flags'
             if ($null -ne $v -and ($v -isnot [pscustomobject] -or @($v.PSObject.Properties | Where-Object {
                     $_.Value -isnot [array] -or @($_.Value | Where-Object { -not (Test-DFRoleFlagItem $_) }).Count }).Count)) {
@@ -286,6 +288,23 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
             }
         }
     }
+}
+
+function Get-DFTypedSchemaError ([object]$Typed, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in a typed block: command name -> the PowerShell command it replaces, or { replaces, args }.
+    #>
+    $bad = $Typed -isnot [pscustomobject] -or @($Typed.PSObject.Properties | Where-Object {
+        $value = $_.Value
+        if ($_.Name -notmatch '^[\w-]+$') { return $true }
+        if ($value -is [string]) { return $false }
+        if ($value -isnot [pscustomobject]) { return $true }
+        $list = $value.PSObject.Properties['args']
+        $replaces = $value.PSObject.Properties['replaces']
+        ($replaces -and $replaces.Value -isnot [string]) -or ($list -and ($list.Value -isnot [array] -or @($list.Value | Where-Object { $_ -isnot [string] }).Count))
+    }).Count
+    if ($bad) { "$Path must map command names to the PowerShell command each replaces, or to { replaces, args }" }
 }
 
 function Get-DFDesktopSchemaError ([PSCustomObject]$Tool, $Desktop) {
@@ -637,7 +656,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'verify', 'typed'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -647,7 +666,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         wrapper = 'args', 'custom'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))

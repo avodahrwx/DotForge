@@ -1,0 +1,75 @@
+{
+  "name": "coreutils",
+  "description": "Microsoft's build of the Unix file and text commands, with find, grep and xargs",
+  "tags": [
+    "unix",
+    "files",
+    "text"
+  ],
+  "executable": "coreutils-manager.exe",
+  "packages": {
+    "winget": "Microsoft.Coreutils"
+  },
+  "roles": {
+    "coreutils": {
+      "priority": 20,
+      "aliases": {
+        "touch": {
+          "command": "touch.exe",
+          "args": []
+        },
+        "env": {
+          "command": "env.exe",
+          "args": []
+        },
+        "la": {
+          "command": "ls.exe",
+          "args": [
+            "--color=auto",
+            "-AFhl"
+          ],
+          "ifFree": true
+        },
+        "ll": {
+          "command": "ls.exe",
+          "args": [
+            "--color=auto",
+            "-Fhl"
+          ],
+          "ifFree": true
+        }
+      },
+      "typed": {
+        "cat": "Get-Content",
+        "cp": "Copy-Item",
+        "echo": "Write-Output",
+        "ls": {
+          "replaces": "Get-ChildItem",
+          "args": [
+            "--color=auto"
+          ]
+        },
+        "mkdir": "New-Item",
+        "mv": "Move-Item",
+        "pwd": "Get-Location",
+        "rm": "Remove-Item",
+        "rmdir": "Remove-Item",
+        "sleep": "Start-Sleep",
+        "sort": "Sort-Object",
+        "tee": "Tee-Object"
+      }
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "The commands keep no files and read no config (verified 2026.9.3)."
+  },
+  "setup": {
+    "changes": [
+      "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd), if this run installs it. Needs administrator rights"
+    ]
+  },
+  "aliases": {},
+  "picker": null
+}

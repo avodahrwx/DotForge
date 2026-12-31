@@ -44,22 +44,41 @@ function has that name. So bat, eza and PowerShell's own `rm` and `sort` lose. I
 | B. Only names that nothing else uses | Nothing you type now changes | No `rm -rf` or `cp -r`, and those are why many people install it |
 | C. Everything goes to coreutils | No extra step | bat and eza stop working under their usual names |
 
-So, for each name:
+Each name has one ordered list, and the first tool you have on it gets the name (selected 2026-12-31):
 
-| Name | Who gets it | Why |
+**specialist (eza, lsd, bat) → the coreutils winner (Microsoft's or uutils') → PowerShell or DotForge**
+
+| Name | Specialist | Microsoft's or uutils' | Neither |
+|---|---|---|---|
+| `ls` | eza or lsd | its `ls` | PowerShell's |
+| `la` | eza or lsd | its `ls -A` | DotForge's (new) |
+| `ll` | eza or lsd | its `ls -l` | DotForge's (new) |
+| `cat` | bat | its `cat` | PowerShell's |
+| `touch`, `env` | none | its own | DotForge's |
+| `rm`, `cp`, `mv`, `sort`, `sleep`, `tee`, `echo`, `pwd`, `mkdir`, `rmdir` | none | its own | PowerShell's |
+| `find`, `grep`, `xargs` | none; fd and rg keep their own names | Microsoft's has them; for uutils', findutils has `find` and `xargs` | Windows' `find` |
+| `paste`, `wc`, `head` and the rest | none | its own | nothing |
+
+DotForge's old `paste` reads the clipboard, so it's now called `put`, the pair of `yank` (selected; the name `put` is proposed).
+
+#### PowerShell's own names: how they are replaced
+
+`rm`, `sort` and `cat` are aliases that scripts and modules use too.
+
+| Option | Pros | Cons |
 |---|---|---|
-| `cat` | bat; without it, Microsoft's coreutils | bat adds colors and paging |
-| `ls`, `ll`, `la`, `tree` | eza or lsd; without them, Microsoft's coreutils has `ls` and `la` | Icons, colors, git |
-| `touch` | coreutils, else DotForge's | Theirs can also set a date or copy one from another file |
-| `env` | coreutils, else DotForge's | Theirs can run a program with a variable set (`env DEBUG=1 app`). DotForge's list, with its colors and wildcards, stays as `Get-DFEnv` |
-| `paste` | coreutils | Theirs joins files side by side. DotForge's reads the clipboard, so it's now called `put`, the pair of `yank` (selected; the name `put` is proposed) |
-| `find`, `grep` | coreutils. fd and rg keep their own names | They take other options, so an alias would break commands you copy |
-| `rm`, `cp`, `mv`, `sort`, `sleep` and other PowerShell names | Microsoft's coreutils takes them, when you type them (not in scripts). uutils' doesn't | DotForge never replaces PowerShell's own commands, and with uutils' that includes `cat` and `ls`. Microsoft's installer does it by itself, and `rm -Recurse` then no longer works |
+| **A. Only in the line you type** (selected 2026-12-31) | Scripts and modules keep working. Both coreutils behave the same | DotForge reads each typed line. `Get-Command rm` still shows PowerShell's |
+| B. Replace the aliases | Simple, and `Get-Command` shows the truth | `rm -Recurse` or `sort Name` in a script or module breaks |
+
+Either way, `ps | sort CPU` typed at the prompt goes to coreutils' `sort`. Use `Sort-Object` there.
+
+**Quoted wildcards stay quoted.** Coreutils expands `*` itself, and PowerShell removes your quotes, so `rm '*.txt'` would delete every text file. DotForge
+hands the quotes through, and does the same for variables.
 
 **The rule:** a DotForge command never takes the name of a core tool that does something else.
 
-On your PC you already turned off exactly the names that DotForge uses and kept `rm`, `cp` and `sort`. A coreutils that is there already stays as it is;
-to give it `touch`, `env` and `paste`, turn those three on yourself, or run `Install-DFTool coreutils -Redo`, which shows the change first.
+A Microsoft coreutils that is there already stays as you had it. On your PC, on 2026-12-31, all its commands were on, but its code wasn't in your
+profile, so nothing you typed went to it. Once `coreutils` is in `Tools`, DotForge does that part itself.
 
 Turning names on or off in Microsoft's needs administrator rights, so only `Install-DFTool` does it, never a new shell. When you add bat or eza
 later, DotForge says which name to turn off, as it does now.
@@ -70,7 +89,7 @@ later, DotForge says which name to turn off, as it does now.
 |---|---|---|
 | **A. Both, in a `coreutils` role where one wins** (selected) | Both are popular, and people choose | Two records for one job |
 | B. Only Microsoft's | One package with `find`, `xargs` and `grep` | Needs administrator rights, and changes the profile |
-| C. Only uutils' | No administrator rights, profile untouched | PowerShell's own `rm` and `sort` keep their names. No `find` or `grep` |
+| C. Only uutils' | No administrator rights, profile untouched | No `find` or `grep` |
 
 Names (proposed): `coreutils` is Microsoft's and `uutils` the other. If neither is named in `Defaults`, Microsoft's wins. With both installed and
 `uutils` named, Microsoft's code in the profile would still win, so the plan tells you to remove one.
@@ -87,11 +106,12 @@ Microsoft's coreutils you don't need it: that brings both. Your only `xargs` com
 
 **How it works (proposed)**
 
-- **uutils':** its role block points `touch` and `env` at its own programs. Every other name either works already or is PowerShell's. No new core code.
-- **Microsoft's:** when `Install-DFTool` sets it up, it turns off the names that bat, eza or lsd get on this PC, and lists them in the plan first.
-  If setup fails, they are turned on again.
+- **Both:** the record lists the names it takes in typed lines, and what each may replace. A name that bat, eza or you defined isn't touched.
+- **Microsoft's:** where its own code is in the profile, that code does the work. It would beat bat and eza, so when `Install-DFTool` installs it, setup
+  turns off those names in it, and the plan says so first. If that fails, coreutils is uninstalled again.
 - **The warning about clashing commands** no longer mentions `touch` and `env`: coreutils is meant to have them.
-- **uutils' from scoop** may need Microsoft's C++ runtime, as ouch does. winget brings it along. To check first.
+- **uutils' from scoop** needs Microsoft's C++ runtime, as ouch does. winget and Chocolatey bring it along. `Get-DFToolStatus` says when it's missing.
+- **uutils' from cargo** isn't offered: its crate builds one `coreutils.exe` without the separate commands. findutils' crate does have them.
 
 ### C4. 7-Zip from winget
 
@@ -143,11 +163,11 @@ firewall or programs, and nothing needs a restart, until you're back.**
 
 ### Chunk 3: coreutils and findutils
 
-- [ ] The role, with `coreutils` (Microsoft's) and `uutils`
-- [ ] Each name goes where C1 says, for both of them. Microsoft's names are turned on and off only by `Install-DFTool`, and put back if it fails
-- [ ] `touch` and `env` go to the winner; without one they stay DotForge's
-- [ ] `findutils`
-- [ ] Removal leaves the profile as it was
+- [x] The role, with `coreutils` (Microsoft's) and `uutils`
+- [x] Each name goes where C1 says, for both of them. Microsoft's names are turned on and off only by `Install-DFTool`, and put back if it fails
+- [x] `touch` and `env` go to the winner; without one they stay DotForge's
+- [x] `findutils`
+- [x] Removal leaves the profile as it was
 
 ### Chunk 4: small everyday tools
 

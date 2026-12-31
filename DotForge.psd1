@@ -42,7 +42,7 @@
         'pg',
         'hm', 'clh', 'clhp', 'fcmd', 'fverb', 'fmod', 'fh',
         'up', 'cdr', 'pwr', 'mkcd', 'fcd',
-        'touch', 'which', 'open', 'rmrf', 'trash',
+        'touch', 'la', 'll', 'which', 'open', 'rmrf', 'trash',
         'fps', 'top',
         'env', 'path', 'fenv', 'ep', 'reload',
         'yank', 'put',

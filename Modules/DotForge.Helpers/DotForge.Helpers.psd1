@@ -25,6 +25,7 @@
         'Select-DFLocation',
         # General Helpers — File System
         'New-DFFile',
+        'Get-DFAllItem',
         'Get-DFWhich',
         'Open-DFItem',
         'Remove-DFItemRecurseForce',

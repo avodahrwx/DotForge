@@ -323,6 +323,26 @@ function ConvertTo-DFRoleArgv {
     , [string[]]@($property.Value)
 }
 
+function ConvertTo-DFTypedMap {
+    <#
+    .SYNOPSIS
+        Normalizes a typed block to name -> { replaces; args }, or $null. A string is short for replaces.
+    .PARAMETER Typed
+        The block.
+    #>
+    param([AllowNull()][object]$Typed)
+    if (-not $Typed) { return $null }
+    $map = [ordered]@{}
+    foreach ($entry in $Typed.PSObject.Properties) {
+        $isText = $entry.Value -is [string]
+        $map[$entry.Name] = [pscustomobject]@{
+            replaces = if ($isText) { $entry.Value } else { [string](Get-DFToolRecordProperty $entry.Value 'replaces' '') }
+            args     = [string[]]@(if (-not $isText) { Get-DFToolRecordProperty $entry.Value 'args' @() })
+        }
+    }
+    [pscustomobject]$map
+}
+
 function ConvertTo-DFRoleMap {
     <#
     .SYNOPSIS
@@ -351,6 +371,7 @@ function ConvertTo-DFRoleMap {
                 gitConfig = Get-DFToolRecordProperty $role.Value 'gitConfig' $null
                 key      = Get-DFToolRecordProperty $role.Value 'key' $null
                 notes    = [string[]]@(Get-DFToolRecordProperty $role.Value 'notes' @())
+                typed    = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $role.Value 'typed' $null)
                 legacy   = $false
             }
         }
@@ -361,7 +382,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -634,6 +655,7 @@ function ConvertTo-DFToolRecord {
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
             programFolders @() (path templates),
+            typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
@@ -700,6 +722,7 @@ function ConvertTo-DFToolRecord {
         desktop           = [string[]]@(Get-DFToolRecordProperty $Tool 'desktop' @())
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
+        typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
         aliases           = $aliases
         picker            = $picker

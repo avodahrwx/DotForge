@@ -184,7 +184,8 @@ Describe 'setup.changes' {
         $tools = Join-Path $PSScriptRoot '..' 'Tools'
         foreach ($file in Get-ChildItem $tools -Filter '*.setup.ps1') {
             $record = Get-Content (Join-Path $tools ($file.Name -replace '\.setup\.ps1$', '.json')) -Raw | ConvertFrom-Json
-            if ($record.setup.changes.Count) { Get-Content $file -Raw | Should -Match '(?m)^[^#]*Protect-DFSetupPath' -Because $file.Name }
+            # A script that works only on a program this run installed is undone by the uninstall.
+            if ($record.setup.changes.Count) { Get-Content $file -Raw | Should -Match "(?m)^[^#]*(Protect-DFSetupPath|if \(\`$_entry\['undo'\]\?\['installed'\]\))" -Because $file.Name }
         }
     }
 }

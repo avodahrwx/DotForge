@@ -114,6 +114,17 @@ Describe 'Test-DFToolSchema' {
             "$($result.Errors)" | Should -Match 'roles'
         }
 
+        It 'checks typed, at the top level and in a role block' {
+            $template = '{{ "name": "t", "executable": "t.exe", "typed": {0}, "roles": {{ "coreutils": {{ "typed": {0} }} }} }}'
+            $good = '{ "cat": "Get-Content", "find": {}, "ls": { "replaces": "Get-ChildItem", "args": ["-l"] } }'
+            (Test-DFToolSchema -Tool ($template -f $good | ConvertFrom-Json)).Errors | Should -BeNullOrEmpty
+            foreach ($bad in '["cat"]', '{ "a b": "x" }', '{ "cat": 1 }', '{ "cat": { "args": "-l" } }', '{ "cat": { "replaces": 2 } }') {
+                $errors = (Test-DFToolSchema -Tool ($template -f $bad | ConvertFrom-Json)).Errors -join '; '
+                $errors | Should -Match '(^|; )typed must map' -Because $bad
+                $errors | Should -Match 'roles\.coreutils\.typed must map' -Because $bad
+            }
+        }
+
         It 'rejects a non-integer role priority' {
             $t = '{ "name": "t", "executable": "t.exe", "roles": { "pager": { "priority": "high" } } }' | ConvertFrom-Json
             $result = Test-DFToolSchema -Tool $t
