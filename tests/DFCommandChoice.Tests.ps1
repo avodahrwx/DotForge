@@ -328,11 +328,21 @@ Describe 'What may run as administrator' {
         Mock Get-Command { [pscustomobject]@{ Source = $inside } }
         Get-DFAdminProgram -Executable 'x.exe' | Should -Be $inside
     }
+    It 'runs nothing from a record of your own' {
+        Mock Invoke-DFManagerCommand { }
+        $tool = (Import-DFToolDb -Name coreutils)['coreutils']
+        $tool.source = 'user'
+        { Set-DFCommandSwitch -Tool $tool -Off 'cat' } | Should -Throw "*isn't DotForge's own*"
+        Set-DFTestConfig @{ Commands = @{ cat = 'powershell' } }
+        (Get-DFSetupCommandSwitch -Tool $tool -Entry @{}).Steps | Should -BeNullOrEmpty
+        Set-DFTestConfig $null
+        Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly
+    }
     It 'passes on only names the program lists, whatever the record says' {
         Mock Get-DFAdminProgram { 'x.exe' }
         Mock Get-DFCommandSwitchState { @{ cat = $false } }
         Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0 } }
-        Mock Import-DFToolDb { @{ x = [pscustomobject]@{ name = 'x'; executable = 'x.exe'; commandSwitch = [pscustomobject]@{ on = @('enable'); off = @('disable') } } } }
+        Mock Import-DFToolDb { @{ x = [pscustomobject]@{ name = 'x'; source = 'builtin'; executable = 'x.exe'; commandSwitch = [pscustomobject]@{ on = @('enable'); off = @('disable') } } } }
         Undo-DFCommandSwitch -Step ([ordered]@{ path = 'x'; on = @('--evil', 'nope'); off = @('--evil') })
         { Set-DFCommandSwitch -Tool (Import-DFToolDb)['x'] -On '--evil' } | Should -Throw '*has no command --evil*'
         Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly

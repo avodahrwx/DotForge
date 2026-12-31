@@ -130,7 +130,9 @@ Describe 'coreutils.setup.ps1' {
         Mock Write-Host { }
         Mock Get-DFSetupEntry { @{ undo = @{ installed = @{ source = 'winget' } } } }
         $script:Exit = 0
-        Mock Invoke-DFManagerCommand { $script:Ran = $Argv -join ' '; [pscustomobject]@{ ExitCode = $script:Exit; Output = '' } }
+        $script:On = @{ cat = $true; ls = $true; rm = $true }
+        Mock Get-DFCommandSwitchState { $script:On.Clone() }
+        Mock Invoke-DFManagerCommand { $script:Ran = $Argv -join ' '; if (-not $script:Exit) { $Argv | Select-Object -Skip 2 | ForEach-Object { $script:On[$_] = $false } }; [pscustomobject]@{ ExitCode = $script:Exit; Output = '' } }
         $script:Ran = ''
         $script:Setup = "$PSScriptRoot/../Tools/coreutils.setup.ps1"
     }
@@ -153,7 +155,7 @@ Describe 'coreutils.setup.ps1' {
     }
     It 'fails, and doesn''t count as set up, when the names can''t be turned off' {
         $script:Exit = 1
-        { . $script:Setup } | Should -Throw "*couldn't turn off cat, ls*"
+        { . $script:Setup } | Should -Throw "*disable failed for cat, ls (exit code 1)*"
         Should -Invoke Complete-DFToolSetup -Times 0 -Exactly
     }
 }

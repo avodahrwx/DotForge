@@ -14,10 +14,8 @@ if ($_entry['undo']?['installed']) {
     $_turnedOff = @((Get-DFCommandConflict -Tools $_records).DisableWith | Where-Object { $_ } | Sort-Object -Unique)
 }
 if ($_turnedOff) {
-    $_manager = Get-DFAdminProgram -Executable 'coreutils-manager.exe'
-    $_elevation = Get-DFElevationMethod -ToolDb $_toolDb
-    $_result = Invoke-DFManagerCommand -Operation install -Manager $_toolDb['coreutils'] -Argv (@($_manager, 'disable') + $_turnedOff) -Elevation $(if ($_elevation.Method -ne 'Direct') { $_elevation })
-    if ($_result.ExitCode -ne 0) { throw "coreutils-manager couldn't turn off $($_turnedOff -join ', ') (exit code $($_result.ExitCode))" }
+    # Checks the program and the names before anything runs as administrator.
+    Set-DFCommandSwitch -Tool $_toolDb['coreutils'] -Off $_turnedOff
     Write-Host "DotForge: turned off in coreutils, because another of your tools has them: $($_turnedOff -join ', ')" -ForegroundColor Green
 }
 

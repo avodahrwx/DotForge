@@ -68,7 +68,8 @@ function Get-DFSetupCommandSwitch {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [switch]$Repair)
     $result = [pscustomobject]@{ Steps = [object[]]@(); On = [string[]]@(); Off = [string[]]@(); Record = [ordered]@{}; Unrecorded = $false }
-    if (-not $Tool.commandSwitch -or $Repair -or $Tool.name -in @(Get-DFConfig SkipSetup)) { return $result }
+    # A record of your own never decides what runs as administrator.
+    if (-not $Tool.commandSwitch -or $Tool.source -ne 'builtin' -or $Repair -or $Tool.name -in @(Get-DFConfig SkipSetup)) { return $result }
     $recorded = $Entry['commands'] ?? @{}
     $choices = Get-DFSetupCommandChoice -Tool $Tool
     if (-not $choices.Count -and -not $recorded.Count) { return $result }
@@ -138,10 +139,11 @@ function Set-DFCommandSwitch {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$On = @(), [AllowEmptyCollection()][string[]]$Off = @())
+    if ($Tool.source -ne 'builtin') { throw "the record of $($Tool.name) isn't DotForge's own, so DotForge runs nothing from it as administrator" }
     $program = Get-DFAdminProgram -Executable $Tool.executable
     # Names can come from the machine record, a file any program of yours can change: only what the program itself lists goes on.
     $known = Get-DFCommandSwitchState -Tool $Tool
-    $unknown = @(@($On) + @($Off) | Where-Object { $_ -and (-not $known -or -not $known.ContainsKey($_) -or $_ -notmatch '^[\w\[]') })
+    $unknown = @(@($On) + @($Off) | Where-Object { $_ -and (-not $known -or -not $known.ContainsKey($_) -or $_ -notmatch '^[\w\[][\w\[-]*$') })
     if ($unknown) { throw "$($Tool.name) has no command $($unknown -join ', ')" }
     $elevation = Get-DFElevationMethod -ToolDb (Import-DFToolDb)
     foreach ($part in @{ Names = $Off; Argv = $Tool.commandSwitch.off }, @{ Names = $On; Argv = $Tool.commandSwitch.on }) {
