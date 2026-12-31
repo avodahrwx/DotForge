@@ -304,6 +304,22 @@ $trusted = "$HOME/.ssh/allowed_signers"
 git config --global gpg.ssh.allowedSignersFile $trusted
 ```
 
+### OpenSSH and its server
+
+- **`openssh`** is the client: `ssh`, `scp`, `ssh-keygen`. Windows 11 comes with it, so there is usually nothing to install.
+- **`sshd`** is the server. `Install-DFTool sshd` starts it, now and each time Windows starts. **Computers on your private networks can then sign in to your PC** with your Windows password, or with a key you allow. Older versions of Windows allow it on public networks too; the firewall rule is `OpenSSH-Server-In-TCP`. DotForge doesn't change that rule or the server's settings, which are in `C:\ProgramData\ssh`.
+- A server that is on your PC already stays as it is.
+- Both come from Windows Update, through DISM. That needs administrator rights and the internet, and can take ten minutes.
+- `Remove-DFTool sshd` stops the server and uninstalls it. Its settings and keys in `C:\ProgramData\ssh` stay.
+
+**The preview.** Microsoft also has a newer OpenSSH, as a preview. Only one OpenSSH can be on the PC, because both use the same services, so remove Windows' own first. DotForge installs the preview's client only; for a server, use Windows' own.
+
+<!-- system -->
+```powershell
+Remove-DFTool sshd, openssh
+Install-DFTool openssh -Via winget
+```
+
 ### age and rage
 
 Both encrypt files, with a small key or a passphrase. They do the same job and read each other's files, so you need only one; having both does no harm. GPG can't read their files, nor they GPG's.

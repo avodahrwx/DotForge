@@ -35,7 +35,7 @@ Plan: [gnupg](docs/superpowers/plans/2026-12-30-gnupg.md).
 
 Then, from the same subject (agreed 2026-12-30):
 
-- A **commit-signing** role. Git's `gpg.format` picks the kind of signature, and each kind has its own program setting, so gnupg's `gpg.program` doesn't
+- **Built, not yet tried on the user's PC:** a **commit-signing** role. Git's `gpg.format` picks the kind of signature, and each kind has its own program setting, so gnupg's `gpg.program` doesn't
   have to change. **DotForge never picks the winner by itself:** it decides which key signs your commits, so only `Defaults` does.
   With it: OpenSSH from Windows (DISM) and from winget, and `sshd`. Spec: [commit signing](docs/superpowers/specs/2026-12-30-commit-signing-design.md).
   - OpenSSH (`ssh`): comes with Windows and git. GitHub can verify it.

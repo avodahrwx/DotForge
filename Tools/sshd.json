@@ -4,12 +4,16 @@
   "tags": ["ssh", "server", "network"],
   "executable": "sshd.exe",
   "packages": {
-    "windows": "OpenSSH.Server~~~~0.0.1.0"
+    "windows": { "id": "OpenSSH.Server~~~~0.0.1.0", "note": "Windows Update downloads it, which can take ten minutes",
+      "unless": {
+        "path": "%ProgramFiles%/OpenSSH/ssh.exe",
+        "reason": "Microsoft's OpenSSH preview is on this PC, and it can't share its services with Windows' own server. Remove it first (Remove-DFTool openssh)"
+      } }
   },
   "setup": {
     "service": {
       "name": "sshd",
-      "text": "starts the SSH server, now and each time Windows starts. Other computers can then sign in to this PC with your Windows password, or a key you allow"
+      "text": "starts the SSH server, now and each time Windows starts. Computers on your private networks can then sign in to this PC with your Windows password, or a key you allow. Older versions of Windows also allow it on public networks"
     }
   },
   "prewarm": false,

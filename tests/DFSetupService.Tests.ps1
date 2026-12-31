@@ -21,11 +21,14 @@ Describe 'A tool that brings a service' {
         Mock Test-DFToolAvailable { $Executable -in $script:Installed }
         Mock Get-Service { $script:Service }
         Mock Invoke-DFManagerCommand {
-            $script:Calls.Add($Argv -join ' ')
             if ($Argv[0] -eq 'powershell.exe') {
-                if (-not $script:ServiceExit) { $script:Service = [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
+                $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Argv[-1]))
+                $script:Calls.Add($command)
+                if ($command -match 'Stop-Service' -and -not $script:ServiceExit) { $script:Service.Status = 'Stopped' }
+                elseif (-not $script:ServiceExit) { $script:Service = [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
                 return [pscustomobject]@{ ExitCode = $script:ServiceExit; Output = 'access denied' }
             }
+            $script:Calls.Add($Argv -join ' ')
             if ($Argv[1] -eq 'install') { $script:Installed += 'svcd.exe'; $script:Service = [pscustomobject]@{ Status = 'Stopped'; StartType = 'Manual' } }
             else { $script:Installed = @('scoop.exe'); $script:Service = $null }
             [pscustomobject]@{ ExitCode = 0; Output = '' }
@@ -55,6 +58,13 @@ Describe 'A tool that brings a service' {
         $null = Install-Test
         $script:Calls | Should -BeNullOrEmpty
     }
+    It 'stops when the program is there without its service, as scoop installs it' {
+        $script:Installed += 'svcd.exe'
+        $row = Install-Test
+        $row.Result | Should -Be 'NotSetUp'
+        $row.Detail | Should -Match 'without its Windows service\. Remove that copy'
+        $script:Calls | Should -BeNullOrEmpty
+    }
     It 'uninstalls it again when the service does not start, with the reason' {
         $script:ServiceExit = 1
         $row = Install-Test
@@ -69,5 +79,20 @@ Describe 'A tool that brings a service' {
         $script:Calls.Clear()
         $null = Install-Test
         $script:Calls | Should -BeNullOrEmpty
+    }
+    It 'stops a running server before it is uninstalled: <name>' -ForEach @(
+        @{ name = 'running'; status = 'Running'; exit = 0; calls = 2 }
+        @{ name = 'stopped already'; status = 'Stopped'; exit = 0; calls = 1 }
+        @{ name = 'it will not stop'; status = 'Running'; exit = 1; calls = 2 }
+    ) {
+        $null = Install-Test
+        $script:Service = [pscustomobject]@{ Status = $status; StartType = 'Automatic' }; $script:ServiceExit = $exit
+        $script:Calls.Clear()
+        Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'svcd'; Source = 'scoop'; Id = 'svcd'; Manager = [pscustomobject]@{ name = 'scoop' }; Block = [pscustomobject]@{ remove = @('scoop', 'uninstall', '{id}'); batch = $false; elevate = $false; restartCode = $null } } }
+        $said = Remove-DFTool svcd -Confirm:$false -ToolsPath $script:Tools 3>&1 6>$null
+        ($said | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] }).Result | Should -Be 'Removed'
+        $script:Calls.Count | Should -Be $calls
+        $script:Calls[-1] | Should -Be 'scoop uninstall svcd'
+        [bool]("$said" -match "couldn't stop the svcd service") | Should -Be ([bool]$exit)
     }
 }

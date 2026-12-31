@@ -132,6 +132,19 @@ Describe 'Resolve-DFInstallSource' {
     BeforeEach { Set-DFTestConfig $null; $script:Db = New-Db }
     AfterEach { Set-DFTestConfig $null }
 
+    It 'passes over a package that can''t be beside a file on this PC, and gives the reason when nothing is left' {
+        $file = Join-Path $TestDrive 'other.exe'; $Env:DFTestPlace = "$TestDrive"
+        $tool = Rec '{ "name": "two", "executable": "two.exe", "packages": { "winget": { "id": "Two", "unless": { "path": "%DFTestPlace%/other.exe", "reason": "other is here" } }, "scoop": "two" }, "install": { "prefer": ["winget"] } }'
+        try {
+            (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Source | Should -Be 'winget'
+            Set-Content $file 'x'
+            (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All).Source | Should -Be 'scoop'
+            (Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All -Via @{ two = 'winget' }).Source | Should -Be 'scoop'
+            $tool.packages.PSObject.Properties.Remove('scoop')
+            $left = Resolve-DFInstallSource -Tool $tool -ToolDb $script:Db -IsAvailable $script:All
+            "$($left.Source)|$($left.Gap)" | Should -Be '|other is here'
+        } finally { Remove-Item Env:DFTestPlace }
+    }
     It 'takes the first source whose manager is available' {
         $r = Resolve-DFInstallSource -Tool $script:Db.glow -ToolDb $script:Db -IsAvailable { param($m) $m.name -ne 'winget' }
         $r.Source | Should -Be 'scoop'

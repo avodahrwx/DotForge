@@ -77,6 +77,7 @@ function Get-DFToolSetupPlan {
     $role = Get-DFSetupGitRole -Tool $Tool -Entry $entry -Repair:($null -ne $Repair)
     if ($role.Problem) { $plan.Problem = $role.Problem; return $plan }
     $service = Get-DFSetupService -Tool $Tool -Entry $entry
+    if ($service.Problem) { $plan.Problem = $service.Problem; return $plan }
     $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) + @($service.Notes) | Where-Object { $_ })
     $plan.Remarks = $role.Remarks
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) | Where-Object { $_ })

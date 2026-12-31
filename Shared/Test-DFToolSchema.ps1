@@ -66,6 +66,8 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
                 if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
                 $note = $v.PSObject.Properties['note']?.Value
                 if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
+                $unless = $v.PSObject.Properties['unless']?.Value
+                if ($null -ne $unless -and ($unless -isnot [pscustomobject] -or (Get-DFSchemaProperty $unless 'path') -isnot [string] -or (Get-DFSchemaProperty $unless 'reason') -isnot [string])) { "packages.$($p.Name).unless must be { path, reason }" }
             }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }
@@ -466,6 +468,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
             }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
+            $codes = Get-DFSchemaProperty $ins 'exitCodes'
+            if ($null -ne $codes -and ($codes -isnot [pscustomobject] -or @($codes.PSObject.Properties | Where-Object { $_.Name -notmatch '^-?\d+$' -or $_.Value -isnot [string] }).Count)) { "$at.exitCodes must map exit codes to what they mean" }
         }
     }
     $inst = Get-DFSchemaProperty $Tool 'install'
@@ -626,7 +630,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
     }

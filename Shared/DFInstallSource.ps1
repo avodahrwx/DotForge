@@ -137,7 +137,8 @@ function Resolve-DFInstallSource {
         Walks Get-DFInstallSourceOrder. For each source, the manager is the
         user's -Choice for that source if given, else the first of
         Get-DFSourceManager that is available or -Planned (an earlier stage
-        installs it). The first source with a manager wins. Otherwise Gap
+        installs it). A package that can't be beside a file on this PC (unless)
+        is passed over. The first source with a manager wins. Otherwise Gap
         explains why, and Options lists the managers that could serve the
         first source, for the interactive question.
     .PARAMETER Tool
@@ -188,7 +189,10 @@ function Resolve-DFInstallSource {
         $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why)"
         return $result
     }
+    $blocked = ''
     foreach ($s in $sources) {
+        $unless = (Get-DFPackageRef $Tool.packages.$s).Unless
+        if ($unless -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($unless.path)))) { $blocked = $blocked ? $blocked : $unless.reason; continue }
         $managers = @(Get-DFSourceManager -Source $s -ToolDb $ToolDb | Where-Object { $CanElevate -or -not (Get-DFInstallBlock -Manager $_ -Source $s).elevate })
         $pick = if ($Choice[$s]) { $managers | Where-Object name -eq $Choice[$s] | Select-Object -First 1 }
                 else { $managers | Where-Object { $_.name -in $Planned -or (& $IsAvailable $_) } | Select-Object -First 1 }
@@ -205,6 +209,7 @@ function Resolve-DFInstallSource {
             return $result
         }
     }
+    if ($blocked) { $result.Gap = $blocked; return $result }
     $first = $sources[0]
     $result.Options = [string[]]@(Get-DFSourceManager -Source $first -ToolDb $ToolDb | ForEach-Object { $_.name })
     $result.Gap = "needs a manager for $first ($(if ($result.Options) { $result.Options -join ', ' } else { 'none known' })), and none is installed or requested"

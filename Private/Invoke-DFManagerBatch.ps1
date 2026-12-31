@@ -12,7 +12,8 @@ function Invoke-DFManagerBatch {
         argument that is exactly '{id}' becomes the ids. A manager that batches
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
-        each tool afterwards. The block's restartCode counts as done, with a
+        each tool afterwards. The block's exitCodes give the reason for a failure
+        whose output doesn't. Its restartCode counts as done, with a
         warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
@@ -65,9 +66,11 @@ function Invoke-DFManagerBatch {
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
         }
         if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
-            Write-Warning "DotForge: restart Windows to finish the $Operation of $($group -join ', ')."
+            Write-Warning "DotForge: restart Windows to finish $(@{ install = 'installing'; update = 'updating'; remove = 'removing' }[$Operation]) $($group -join ', ')."
             $r.ExitCode = 0
         }
+        $meaning = if ($Block.exitCodes) { $Block.exitCodes.PSObject.Properties["$($r.ExitCode)"]?.Value }
+        if ($meaning) { Write-Verbose "$($Manager.name) output:`n$($r.Output)"; $r.Output = "$meaning (exit code $($r.ExitCode))" }
         foreach ($id in $group) { [pscustomobject]@{ Id = $id; ExitCode = $r.ExitCode; Output = $r.Output } }
     }
 }
@@ -75,7 +78,7 @@ function Invoke-DFManagerBatch {
 function Invoke-DFManagerOperation {
     <#
     .SYNOPSIS
-        Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them.
+        Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them. Stops a tool's service before removing it.
     .PARAMETER Operation
         update or remove.
     .PARAMETER Found
@@ -103,6 +106,13 @@ function Invoke-DFManagerOperation {
         if ($method.Method -ne 'Direct') { $method }
     }
     $environment = Get-DFInstallEnvironment -Tool $Tool -Manager $Found.Manager -ToolDb $ToolDb
+    # Windows can't remove a program that runs: a server would keep running, and its port stay open, until a restart.
+    if ($Operation -eq 'remove') {
+        foreach ($record in $Tool | Where-Object { $_.setup?.service -and (Get-Service -Name $_.setup.service.name -ErrorAction Ignore).Status -eq 'Running' }) {
+            $why = Invoke-DFServiceCommand -Tool $record -Do Stop -ToolDb $ToolDb
+            if ($why) { Write-Warning "DotForge: couldn't stop the $($record.setup.service.name) service ($why). It may run until Windows restarts." }
+        }
+    }
     Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids $Ids -Elevation $elevation -Environment $environment
 }
 

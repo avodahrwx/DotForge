@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 746feef457a8f2614b2c8e53d1223ef1fc6feddb50d9e4ddc1e8af7f4e6c4d2c
+# sources-sha256: 74c8b524b17449965e63e6d55eb8430c0690941cb9c4cdf805383c92ad95e560
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1080,7 +1080,8 @@ function Resolve-DFInstallSource {
         Walks Get-DFInstallSourceOrder. For each source, the manager is the
         user's -Choice for that source if given, else the first of
         Get-DFSourceManager that is available or -Planned (an earlier stage
-        installs it). The first source with a manager wins. Otherwise Gap
+        installs it). A package that can't be beside a file on this PC (unless)
+        is passed over. The first source with a manager wins. Otherwise Gap
         explains why, and Options lists the managers that could serve the
         first source, for the interactive question.
     .PARAMETER Tool
@@ -1131,7 +1132,10 @@ function Resolve-DFInstallSource {
         $result.Gap = "no source left (only $($have -join ', ') $(if ($one) { 'has' } else { 'have' }) it, and $why)"
         return $result
     }
+    $blocked = ''
     foreach ($s in $sources) {
+        $unless = (Get-DFPackageRef $Tool.packages.$s).Unless
+        if ($unless -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($unless.path)))) { $blocked = $blocked ? $blocked : $unless.reason; continue }
         $managers = @(Get-DFSourceManager -Source $s -ToolDb $ToolDb | Where-Object { $CanElevate -or -not (Get-DFInstallBlock -Manager $_ -Source $s).elevate })
         $pick = if ($Choice[$s]) { $managers | Where-Object name -eq $Choice[$s] | Select-Object -First 1 }
                 else { $managers | Where-Object { $_.name -in $Planned -or (& $IsAvailable $_) } | Select-Object -First 1 }
@@ -1148,6 +1152,7 @@ function Resolve-DFInstallSource {
             return $result
         }
     }
+    if ($blocked) { $result.Gap = $blocked; return $result }
     $first = $sources[0]
     $result.Options = [string[]]@(Get-DFSourceManager -Source $first -ToolDb $ToolDb | ForEach-Object { $_.name })
     $result.Gap = "needs a manager for $first ($(if ($result.Options) { $result.Options -join ', ' } else { 'none known' })), and none is installed or requested"
@@ -2414,31 +2419,33 @@ function Get-DFFingerprintCache {
 function Get-DFPackageRef {
     <#
     .SYNOPSIS
-        Reads one packages value: a plain id, or { id, feed, options, note }.
+        Reads one packages value: a plain id, or { id, feed, options, note, unless }.
     .DESCRIPTION
         A tool's packages map is keyed by source (a system manager or a
         registry). Each value is the package id in that source's default feed,
         or an object naming a feed the manager may have to add first:
         { "id": "ps-dotenv", "feed": { "name": "insomnia", "url": "https://..." } }.
         options are extra arguments for this package's install command, and note
-        is a line the install plan shows when it comes from this source.
+        is a line the install plan shows when it comes from this source. unless
+        is { path, reason }: with that file on the PC, the package can't be used.
         Every reader of packages goes through this, so a feed object is never
         stringified.
     .PARAMETER Value
         The packages value.
     .OUTPUTS
-        PSCustomObject with Id, Feed ($null, or { name; url }), Options (string[]) and Note; nothing for an empty value.
+        PSCustomObject with Id, Feed ($null, or { name; url }), Options (string[]), Note and Unless; nothing for an empty value.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Position = 0)][AllowNull()][AllowEmptyString()][object]$Value)
     if ($null -eq $Value -or ($Value -is [string] -and -not $Value)) { return }
-    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null; Options = [string[]]@(); Note = '' } }
+    if ($Value -is [string]) { return [pscustomobject]@{ Id = $Value; Feed = $null; Options = [string[]]@(); Note = ''; Unless = $null } }
     [pscustomobject]@{
         Id      = [string]$Value.PSObject.Properties['id']?.Value
         Feed    = $Value.PSObject.Properties['feed']?.Value
         Options = [string[]]@($Value.PSObject.Properties['options']?.Value | Where-Object { $_ })
         Note    = [string]$Value.PSObject.Properties['note']?.Value
+        Unless  = $Value.PSObject.Properties['unless']?.Value
     }
 }
 
@@ -3004,6 +3011,7 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
+            exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
             feeds      = $feeds
         }
     })
@@ -3598,6 +3606,8 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
                 if ($null -ne $options -and ($options -isnot [array] -or @($options | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).options must be a list of arguments" }
                 $note = $v.PSObject.Properties['note']?.Value
                 if ($null -ne $note -and ($note -isnot [string] -or -not $note)) { "packages.$($p.Name).note must be text" }
+                $unless = $v.PSObject.Properties['unless']?.Value
+                if ($null -ne $unless -and ($unless -isnot [pscustomobject] -or (Get-DFSchemaProperty $unless 'path') -isnot [string] -or (Get-DFSchemaProperty $unless 'reason') -isnot [string])) { "packages.$($p.Name).unless must be { path, reason }" }
             }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }
@@ -3998,6 +4008,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
             }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
+            $codes = Get-DFSchemaProperty $ins 'exitCodes'
+            if ($null -ne $codes -and ($codes -isnot [pscustomobject] -or @($codes.PSObject.Properties | Where-Object { $_.Name -notmatch '^-?\d+$' -or $_.Value -isnot [string] }).Count)) { "$at.exitCodes must map exit codes to what they mean" }
         }
     }
     $inst = Get-DFSchemaProperty $Tool 'install'
@@ -4158,7 +4170,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes'
     }
@@ -6725,6 +6737,53 @@ function Get-DFToolPieceNote {
     }
 }
 
+# ---- Private/DFToolService.ps1
+#Requires -Version 7.2
+
+# A Windows service that a tool brings (setup.service). Setup starts it (Setup/DFSetupService.ps1); uninstalling stops it first.
+
+function Test-DFServiceStarted {
+    <#
+    .SYNOPSIS
+        Whether a service runs, and starts with Windows.
+    .PARAMETER Name
+        The service.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name)
+    $service = Get-Service -Name $Name -ErrorAction Ignore
+    [bool]($service -and $service.Status -eq 'Running' -and $service.StartType -eq 'Automatic')
+}
+
+function Invoke-DFServiceCommand {
+    <#
+    .SYNOPSIS
+        Starts a tool's service, now and with Windows, or stops it. Asks for administrator rights.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Do
+        Start or Stop.
+    .PARAMETER ToolDb
+        Every tool record, for the elevator role.
+    .OUTPUTS
+        System.String: why it failed; nothing when it worked.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][ValidateSet('Start', 'Stop')][string]$Do, [Parameter(Mandatory)][hashtable]$ToolDb)
+    $name = $Tool.setup.service.name
+    $work = if ($Do -eq 'Start') { "Set-Service -Name $name -StartupType Automatic; Start-Service -Name $name" } else { "Stop-Service -Name $name -Force" }
+    $elevation = Get-DFElevationMethod -ToolDb $ToolDb
+    # Encoded, because gsudo, sudo and the administrator window each read quotes and $ in their own way.
+    $script = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'; try { $work } catch { `$_.Exception.Message; exit 1 }"
+    $argv = 'powershell.exe', '-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $result = Invoke-DFManagerCommand -Operation $(if ($Do -eq 'Start') { 'install' } else { 'remove' }) -Manager $Tool -Argv $argv -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
+    if ($result.ExitCode -ne 0) { "exit code $($result.ExitCode) $(@("$($result.Output)".Trim() -split "`r?`n" | Select-Object -First 2) -join ' ')".Trim() }
+}
+
 # ---- Private/DFToolSetupState.ps1
 #Requires -Version 7.2
 
@@ -9217,7 +9276,8 @@ function Invoke-DFManagerBatch {
         argument that is exactly '{id}' becomes the ids. A manager that batches
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
-        each tool afterwards. The block's restartCode counts as done, with a
+        each tool afterwards. The block's exitCodes give the reason for a failure
+        whose output doesn't. Its restartCode counts as done, with a
         warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
@@ -9270,9 +9330,11 @@ function Invoke-DFManagerBatch {
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
         }
         if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
-            Write-Warning "DotForge: restart Windows to finish the $Operation of $($group -join ', ')."
+            Write-Warning "DotForge: restart Windows to finish $(@{ install = 'installing'; update = 'updating'; remove = 'removing' }[$Operation]) $($group -join ', ')."
             $r.ExitCode = 0
         }
+        $meaning = if ($Block.exitCodes) { $Block.exitCodes.PSObject.Properties["$($r.ExitCode)"]?.Value }
+        if ($meaning) { Write-Verbose "$($Manager.name) output:`n$($r.Output)"; $r.Output = "$meaning (exit code $($r.ExitCode))" }
         foreach ($id in $group) { [pscustomobject]@{ Id = $id; ExitCode = $r.ExitCode; Output = $r.Output } }
     }
 }
@@ -9280,7 +9342,7 @@ function Invoke-DFManagerBatch {
 function Invoke-DFManagerOperation {
     <#
     .SYNOPSIS
-        Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them.
+        Updates or removes packages through the manager Find-DFToolSource found, asking for administrator rights when its block needs them. Stops a tool's service before removing it.
     .PARAMETER Operation
         update or remove.
     .PARAMETER Found
@@ -9308,6 +9370,13 @@ function Invoke-DFManagerOperation {
         if ($method.Method -ne 'Direct') { $method }
     }
     $environment = Get-DFInstallEnvironment -Tool $Tool -Manager $Found.Manager -ToolDb $ToolDb
+    # Windows can't remove a program that runs: a server would keep running, and its port stay open, until a restart.
+    if ($Operation -eq 'remove') {
+        foreach ($record in $Tool | Where-Object { $_.setup?.service -and (Get-Service -Name $_.setup.service.name -ErrorAction Ignore).Status -eq 'Running' }) {
+            $why = Invoke-DFServiceCommand -Tool $record -Do Stop -ToolDb $ToolDb
+            if ($why) { Write-Warning "DotForge: couldn't stop the $($record.setup.service.name) service ($why). It may run until Windows restarts." }
+        }
+    }
     Invoke-DFManagerBatch -Operation $Operation -Manager $Found.Manager -Block $Found.Block -Ids $Ids -Elevation $elevation -Environment $environment
 }
 
@@ -15502,7 +15571,7 @@ function Start-DFSession {
         $still = @($request | Where-Object { -not $_.Excluded } | ForEach-Object Name)
         $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $still } | ForEach-Object Name)
         if ($dropped) {
-            Write-Warning "DotForge: $($dropped -join ', ') $(if ($dropped.Count -eq 1) { 'is' } else { 'are' }) no longer requested but stay active until you open a new shell."
+            Write-Warning "DotForge: $($dropped -join ', ') $(if ($dropped.Count -eq 1) { 'is' } else { 'are' }) no longer requested, but $(if ($dropped.Count -eq 1) { 'stays' } else { 'stay' }) active until you open a new shell."
         }
     }
 

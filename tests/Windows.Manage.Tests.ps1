@@ -50,7 +50,11 @@ Describe 'the windows manager' {
         $script:ExitCode = 3010
         $result = Invoke-DFManagerBatch -Operation install -Manager $script:Manager -Block $script:Block -Ids 'A' -WarningVariable warned 3>$null
         $result.ExitCode | Should -Be 0
-        "$warned" | Should -Match 'restart Windows to finish the install of A'
+        "$warned" | Should -Match 'restart Windows to finish installing A'
+    }
+    It 'says what a known exit code means, also when only the code came back' {
+        $script:ExitCode = -2145123272
+        (Invoke-DFManagerBatch -Operation install -Manager $script:Manager -Block $script:Block -Ids 'A').Output | Should -Match "^Windows Update can't be reached"
     }
     It 'fails on any other exit code' {
         $script:ExitCode = 87

@@ -181,6 +181,7 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 | `list` / `outdated` | Names of functions in `Tools/<manager>.manage.ps1` that report what the manager has installed and what has an update. |
 | `batch` | It can install several ids in one call. |
 | `restartCode` | The exit code that means it worked, but Windows has to restart to finish (3010 for DISM). |
+| `exitCodes` | What some exit codes mean, `{ "87": "this version of Windows doesn't have that feature" }`, for a manager whose output doesn't say it well. |
 | `elevate` | It needs administrator rights (choco). Unless the shell is elevated, DotForge runs it through the `elevator` role's tool (gsudo) when one is installed or being installed in the same run, else through Windows' `sudo` when it is on in inline mode, else in a separate administrator window (which reports only an exit code). With no one to answer an admin prompt, it uses the tool's next source. |
 | `reactivate` | Re-run this manager's companion after it installs something, so a new runtime reaches `PATH` in the same shell (fnm, mise). |
 | `feeds` | How to list and add third-party feeds (buckets, marketplaces) and how a feed-qualified id is written. |
@@ -189,7 +190,7 @@ A manager that installs from more than one source gives `installs` as a list of 
 
 A tool with no `packages` that `requires` another tool is installed by installing that tool: npm comes with node, and pip comes with python.
 
-A package can carry more than its id. `options` are extra arguments for this one package, added to the install command, and `note` is a line shown with it in the plan:
+A package can carry more than its id. `options` are extra arguments for this one package, added to the install command, `note` is a line shown with it in the plan, and `unless` rules the package out while a file is on the PC (`{ "path", "reason" }`; the path may use `%ProgramFiles%` and the like):
 
 ```json
 "winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"], "note": "the client only" }

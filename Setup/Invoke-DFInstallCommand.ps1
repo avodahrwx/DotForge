@@ -47,6 +47,8 @@ function Invoke-DFInstallCommand {
         Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was installed or set up, because it couldn't be recorded. Fix or delete that file, then try again."
         return
     }
+    # A new record has no older setup steps to go through.
+    $current = $everything -or -not (Get-DFMachineRecordState).Tools.Count
     $db = Import-DFToolDb @pathArgs
     Restore-DFInterruptedSetup -ToolDb $db @pathArgs
     $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
@@ -89,7 +91,7 @@ function Invoke-DFInstallCommand {
     $question = Get-DFInstallRunQuestion -Run $run -Removal $removal
     $missing = @(if ($Mode -eq 'Pending') { Get-DFPendingMissing -Config $request.Config -ToolDb $db -IsAvailable $isAvailable })
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
-        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$everything)
+        $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current)
         Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC matches your config' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
         Write-DFPendingMissing -Name $missing
         return
@@ -105,7 +107,7 @@ function Invoke-DFInstallCommand {
         return
     }
 
-    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$everything
+    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current
 
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolInstalled -Tool $r) }

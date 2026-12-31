@@ -49,6 +49,13 @@ Describe 'Install-DFTool sets tools up' {
     }
 
     Context 'every starting point' {
+        It 'a new PC: the first tool you install marks the setup steps as current, and a later one leaves an older mark' {
+            $null = Install-Test @{ Name = 'runa' }
+            (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
+            Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) }
+            $null = Install-Test @{ Name = 'plain' }
+            (Get-DFMachineRecordState).SetupVersion | Should -Be 'older'
+        }
         It 'fresh: installed and set up' {
             $script:Installed = @('scoop.exe')
             (Install-Test @{ Name = 'runa' }).Result | Should -Be 'Installed'

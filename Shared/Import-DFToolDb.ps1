@@ -482,6 +482,7 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
+            exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
             feeds      = $feeds
         }
     })

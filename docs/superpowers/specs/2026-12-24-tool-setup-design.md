@@ -243,7 +243,7 @@ Your guide, 2026-12-29: normal startup rarely scans or checks. The slow work hap
 | Do the five XDG folders exist? | under 1 ms | Stays: programs expect them |
 | Which btop, gsudo, `sudo` and `scoop-search` are on `PATH`? | 12 ms | Stays: what DotForge defines depends on it |
 | Did another app update a tool whose setup an update can break? One file's date and size per tool | about 1 ms | Added (D41): the repair itself waits for the prompt. `RepairAtStart = $false` turns it off |
-| Does git still have the tool and key you chose for signing commits? The config against the record, both in memory | under 1 ms | Added (S7 in [commit signing](2026-12-30-commit-signing-design.md)): otherwise a change in the config does nothing, and nothing says so |
+| Does git still have the tool and key you chose for signing commits? The config against the record, both in memory | about 1.5 ms | Added (S7 in [commit signing](2026-12-30-commit-signing-design.md)): otherwise a change in the config does nothing, and nothing says so |
 | Is git there, for scoop? | 2 ms | Gone |
 | Where is your existing data? | 88 ms | Moved to setup |
 | Folders in `xdg.dirs` | 27 ms | Moved to setup |

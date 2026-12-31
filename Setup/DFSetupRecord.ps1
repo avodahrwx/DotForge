@@ -110,7 +110,7 @@ function Save-DFReadyTool {
     .PARAMETER Mark
         Get-DFInstallRequest's Mark: why each tool is here.
     .PARAMETER Everything
-        The run covered every tool (-Pending, Sync-DFTool): also records that this DotForge's setup steps were gone through.
+        The run covered every tool (-Pending, Sync-DFTool), or the record is new: also records that this DotForge's setup steps were gone through.
     .OUTPUTS
         System.String[]: the tools that were added or completed, or that would be with -WhatIf. Warns when the machine record can't be changed.
     #>

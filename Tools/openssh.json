@@ -24,8 +24,13 @@
     }
   },
   "packages": {
-    "windows": "OpenSSH.Client~~~~0.0.1.0",
-    "winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"] }
+    "windows": { "id": "OpenSSH.Client~~~~0.0.1.0", "note": "Windows Update downloads it, which can take ten minutes" },
+    "winget": { "id": "Microsoft.OpenSSH.Preview", "options": ["--custom", "ADDLOCAL=Client"],
+      "note": "Microsoft's preview, the client only",
+      "unless": {
+        "path": "%SystemRoot%/System32/OpenSSH/sshd.exe",
+        "reason": "Windows' own SSH server is on this PC, and it can't share its services with the preview. Use Windows' client (-Via windows), or remove the server first (Remove-DFTool sshd)"
+      } }
   },
   "install": { "prefer": ["windows"] },
   "xdg": { "compliance": "none", "method": "default" },

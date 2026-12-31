@@ -45,7 +45,7 @@ On 2026-12-30, in Windows Sandbox with throwaway keys, using git 2.56.1. On your
 **On your PC** (only looked at): Windows' client and server are both installed. The server is running, and its firewall rule covers every network,
 public ones too. The key agent is turned off. Windows' OpenSSH (9.5) signed a throwaway commit correctly, with settings kept apart from yours.
 
-**Not checked:** a finished gitsign commit, which needs an account, and installing the preview on a PC that has Windows' own.
+**Not checked:** a finished gitsign commit, which needs an account. Installing the preview beside Windows' own was checked later, see below.
 
 ## Decisions
 
@@ -220,10 +220,28 @@ A repository with its own signing settings keeps them: git puts those first.
 3. Write the kind of signature, the key and, where needed, the program, together.
 4. Ask git which values it now uses. If one differs, back out.
 
-## To check before building
+## What was checked
 
-- Installing and removing Windows' client and server with DISM, on a real PC or a full virtual machine. The Sandbox can't.
-- Whether an update of the preview keeps the client-only choice. If it adds the server, the preview can't be a source for `openssh`.
-- Adding the preview's server when its client is already there.
-- Every source of gitsign and OpenSSH through DotForge, each on its own fresh PC.
-- Where git writes when you have two settings files, as you do: the old values must come back in the right one.
+In a virtual machine with a fresh Windows 11 (build 26300), 2026-12-30. Each source ran through DotForge itself.
+
+| What | Result |
+|---|---|
+| Windows' client | Comes with Windows 11. Signing with a real key works, and git calls the signature good |
+| Windows' client and server through DISM | About nine minutes each to add, three seconds to remove. The server gets a firewall rule for private networks |
+| Removing a server that runs | Windows leaves it running, with its port open, until a restart. So DotForge stops it first; then it's gone at once |
+| What the server leaves behind | Its settings and keys in `C:\ProgramData\ssh` |
+| No internet | DISM gives only a code. DotForge says that Windows Update can't be reached, and nothing is left behind |
+| The preview, client only | An update keeps it that way, so it can be a source for `openssh` |
+| The preview beside Windows' client | It takes over the key agent, and removing it deletes the agent of Windows' client too. This settles S13 |
+| The preview's server | Can be added later, but only removed together with the client. So `sshd` comes from Windows only |
+| scoop's `openssh` | Not listed. It also puts `sshd.exe` on `PATH` without its service, and its own notes advise Windows' copy |
+| gitsign from winget and scoop | Both work up to the sign-in in the browser. A GPG key left in git doesn't matter |
+| Two git settings files | The new values go to the file git writes to. Both files are exactly as before after switching back |
+
+**Not checked:** a finished gitsign commit, which needs an account, and the administrator prompt, because the machine's session had those rights already.
+
+## What was built differently
+
+- Windows' server can't be installed while the preview is there, and the preview's client can't while Windows' server is. The plan says which one to remove.
+- `Remove-DFTool sshd` uninstalls a server you installed yourself too, because you name it. `Sync-DFTool` doesn't.
+- A server program without its service (scoop's) stops the setup, with the reason.

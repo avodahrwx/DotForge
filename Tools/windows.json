@@ -12,7 +12,14 @@
     "list": "Get-DFWindowsInstalled",
     "batch": false,
     "elevate": true,
-    "restartCode": 3010
+    "restartCode": 3010,
+    "exitCodes": {
+      "87": "this version of Windows doesn't have that feature",
+      "740": "DISM needs administrator rights",
+      "-2145123272": "Windows Update can't be reached. Check your internet connection",
+      "-2146498224": "a Windows Update policy on this PC doesn't allow it",
+      "-2146498220": "a Windows Update policy on this PC doesn't allow it"
+    }
   },
   "xdg": { "compliance": "none", "method": "default" },
   "aliases": {},
