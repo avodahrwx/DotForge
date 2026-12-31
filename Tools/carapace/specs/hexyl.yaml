@@ -1,0 +1,44 @@
+# Carapace spec for hexyl (hex viewer).
+#
+# carapace has no completer for it, and its Windows packages install none.
+# DotForge deploys this to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from `hexyl --help` (hexyl 0.17.0), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: hexyl
+description: Show the bytes of a file
+flags:
+  -n, --length=: Read only this many bytes
+  -s, --skip=: Skip this many bytes first
+  --block-size=: Size of the block unit
+  -v, --no-squeezing: Show repeated lines too
+  --color=: When to use colours
+  --border=: Border style
+  -p, --plain: No colours, characters, positions or border
+  --no-characters: Hide the characters
+  -C, --characters: Show the characters
+  --character-table=: How characters are shown
+  --color-scheme=: Colour scheme
+  -P, --no-position: Hide the position
+  -o, --display-offset=: Add this to the position shown
+  --panels=: Number of panels, or auto
+  -g, --group-size=: Bytes per group
+  --endianness=: Byte order within a group
+  -b, --base=: Number base of the bytes
+  --terminal-width=: Width to use
+  --print-color-table: Show what each colour means
+  -i, --include: Write a C include file
+  --completion=: Print a completion script
+  -h, --help: Show help
+  -V, --version: Show version
+completion:
+  flag:
+    color: [always, auto, never, force]
+    border: [unicode, ascii, none]
+    character-table: [default, ascii, codepage-1047, codepage-437, braille]
+    color-scheme: [default, gradient]
+    group-size: ["1", "2", "4", "8"]
+    endianness: [little, big]
+    base: [binary, octal, decimal, hexadecimal]
+    completion: [bash, elvish, fish, powershell, zsh]
+  positionalany: ["$files"]

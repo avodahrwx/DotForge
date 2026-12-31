@@ -1,0 +1,23 @@
+{
+  "name": "yq",
+  "description": "Read and change YAML, JSON, XML, CSV and TOML, with patterns like jq's",
+  "tags": [
+    "yaml",
+    "json",
+    "data",
+    "text"
+  ],
+  "executable": "yq.exe",
+  "packages": {
+    "winget": "MikeFarah.yq",
+    "scoop": "yq",
+    "choco": "yq"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "yq keeps no files and reads no config (verified 4.55.1)."
+  },
+  "aliases": {},
+  "picker": null
+}

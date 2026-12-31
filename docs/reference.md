@@ -109,7 +109,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [coreutils](#coreutils-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [difftastic](#difftastic-tool) · [diffutils](#diffutils-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [findutils](#findutils-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [hexyl](#hexyl-tool) · [hyperfine](#hyperfine-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [sd](#sd-tool) · [sed](#sed-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uutils](#uutils-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [yq](#yq-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
@@ -2772,13 +2772,13 @@ The Unix file and text commands. The winner gets touch, env, la and ll, and in t
 
 ### diff role
 
-Displays git diffs. The winner sets GIT_PAGER.
+Displays git diffs. The winner sets GIT_PAGER, or GIT_EXTERNAL_DIFF when it compares the files itself.
 
 | | |
 | --- | --- |
 | Kind | single |
-| Members | [delta](#delta-tool) |
-| Only the winner sets | `GIT_PAGER` |
+| Members | [delta](#delta-tool), [difftastic](#difftastic-tool) |
+| Only the winner sets | `GIT_PAGER`, `GIT_EXTERNAL_DIFF` |
 
 ### directory-jump role
 
@@ -3296,6 +3296,31 @@ Syntax-highlighting pager for git diff output
 | Sets, as the diff tool | `GIT_PAGER` = `delta` |
 | Companion | one-time `Tools/delta.setup.ps1` |
 
+### difftastic tool
+
+Compare files by their code, not line by line (the command is difft)
+
+| | |
+| --- | --- |
+| Detected by | `difft.exe` |
+| Tags | `diff`, `git`, `code`, `rust` |
+| Install ids | winget: `Wilfred.difftastic`<br>scoop: `difftastic`<br>choco: `difftastic`<br>crates: `difftastic` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+| Roles | [`diff`](#diff-role) |
+| Sets, as the diff tool | `GIT_EXTERNAL_DIFF` = `difft` |
+
+### diffutils tool
+
+The Unix diff, cmp, diff3 and sdiff (GNU)
+
+| | |
+| --- | --- |
+| Detected by | `diff.exe` |
+| Tags | `unix`, `diff`, `text` |
+| Install ids | scoop: `diffutils`<br>choco: `diffutils` |
+| XDG method | `default` |
+
 ### direnv tool
 
 Loads and unloads environment variables per-directory from .envrc files
@@ -3609,6 +3634,30 @@ Building blocks for shell scripts: choose, filter, input, confirm, spin
 | Theme | key `GumTheme`, default `catppuccin-mocha`; switch with `Invoke-DFApplyGumTheme` |
 | Roles | [`fuzzy-finder`](#fuzzy-finder-role) |
 | Companion | [`Tools/gum.ps1`](#gum-companion) |
+
+### hexyl tool
+
+Show the bytes of a file, coloured by kind
+
+| | |
+| --- | --- |
+| Detected by | `hexyl.exe` |
+| Tags | `hex`, `files`, `viewer`, `rust` |
+| Install ids | winget: `sharkdp.hexyl`<br>scoop: `hexyl`<br>choco: `hexyl`<br>crates: `hexyl` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+
+### hyperfine tool
+
+Measure how long commands take, and compare them
+
+| | |
+| --- | --- |
+| Detected by | `hyperfine.exe` |
+| Tags | `benchmark`, `timing`, `rust` |
+| Install ids | winget: `sharkdp.hyperfine`<br>scoop: `hyperfine`<br>choco: `hyperfine`<br>crates: `hyperfine` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
 
 ### inshellisense tool
 
@@ -4152,6 +4201,29 @@ Installs tools with their vendor's own installer script (irm &lt;url&gt; \| iex)
 | Tags | `package-manager` |
 | XDG method | `default` |
 
+### sd tool
+
+Find and replace text in files or a pipe, with simpler patterns than sed
+
+| | |
+| --- | --- |
+| Detected by | `sd.exe` |
+| Tags | `text`, `replace`, `regex`, `rust` |
+| Install ids | winget: `chmln.sd`<br>scoop: `sd`<br>crates: `sd` |
+| XDG method | `default` |
+| Checks after setup | `C:/Windows/System32/vcruntime140.dll` exists |
+
+### sed tool
+
+Change text in a pipe or in files, line by line (GNU sed)
+
+| | |
+| --- | --- |
+| Detected by | `sed.exe` |
+| Tags | `unix`, `text`, `replace` |
+| Install ids | winget: `mbuilov.sed`<br>scoop: `sed`<br>choco: `sed` |
+| XDG method | `default` |
+
 ### skim tool
 
 Fuzzy finder in Rust that takes fzf's options
@@ -4364,6 +4436,17 @@ Windows Package Manager — install, upgrade, and configure applications
 | Picker | `` (): lists ``; Enter runs `` |
 | Roles | [`package-manager`](#package-manager-role) |
 | Companion | [`Tools/winget.ps1`](#winget-companion) |
+
+### yq tool
+
+Read and change YAML, JSON, XML, CSV and TOML, with patterns like jq's
+
+| | |
+| --- | --- |
+| Detected by | `yq.exe` |
+| Tags | `yaml`, `json`, `data`, `text` |
+| Install ids | winget: `MikeFarah.yq`<br>scoop: `yq`<br>choco: `yq` |
+| XDG method | `default` |
 
 ### zoxide tool
 

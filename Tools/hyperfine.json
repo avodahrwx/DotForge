@@ -1,0 +1,34 @@
+{
+  "name": "hyperfine",
+  "description": "Measure how long commands take, and compare them",
+  "tags": [
+    "benchmark",
+    "timing",
+    "rust"
+  ],
+  "executable": "hyperfine.exe",
+  "packages": {
+    "winget": "sharkdp.hyperfine",
+    "scoop": "hyperfine",
+    "choco": "hyperfine",
+    "crates": "hyperfine"
+  },
+  "install": {
+    "avoid": {
+      "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it hyperfine doesn't start."
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "hyperfine keeps no files and reads no config (verified 2.0.0)."
+  },
+  "verify": [
+    {
+      "path": "C:/Windows/System32/vcruntime140.dll",
+      "message": "hyperfine doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'"
+    }
+  ],
+  "aliases": {},
+  "picker": null
+}

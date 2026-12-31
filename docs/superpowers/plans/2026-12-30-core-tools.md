@@ -171,8 +171,8 @@ firewall or programs, and nothing needs a restart, until you're back.**
 
 ### Chunk 4: small everyday tools
 
-- [ ] `sd`, `yq`, `hexyl`, `hyperfine`, `difftastic`, `sed`, `diffutils`: install, update, remove, and completions where there are any
-- [ ] difftastic can fill the `diff` role, when you name it
+- [x] `sd`, `yq`, `hexyl`, `hyperfine`, `difftastic`, `sed`, `diffutils`: install, update, remove, and completions where there are any
+- [x] difftastic can fill the `diff` role, when you name it
 
 ### Chunk 5: programs that file previews use
 

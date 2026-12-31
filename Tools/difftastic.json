@@ -1,0 +1,44 @@
+{
+  "name": "difftastic",
+  "description": "Compare files by their code, not line by line (the command is difft)",
+  "tags": [
+    "diff",
+    "git",
+    "code",
+    "rust"
+  ],
+  "executable": "difft.exe",
+  "roles": {
+    "diff": {
+      "priority": 5,
+      "optIn": true,
+      "env": {
+        "GIT_EXTERNAL_DIFF": "difft"
+      }
+    }
+  },
+  "packages": {
+    "winget": "Wilfred.difftastic",
+    "scoop": "difftastic",
+    "choco": "difftastic",
+    "crates": "difftastic"
+  },
+  "install": {
+    "avoid": {
+      "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it difft doesn't start."
+    }
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "difftastic keeps no files and reads no config, only flags and DFT_ variables (verified 0.72.0)."
+  },
+  "verify": [
+    {
+      "path": "C:/Windows/System32/vcruntime140.dll",
+      "message": "difft doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'"
+    }
+  ],
+  "aliases": {},
+  "picker": null
+}

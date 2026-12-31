@@ -504,6 +504,7 @@ function ConvertTo-DFInstallsBlock {
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
+            retry      = Get-DFToolRecordProperty $block 'retry' $null   # { exitCode, update, remove }: another way when the first can't find the package
             feeds      = $feeds
         }
     })

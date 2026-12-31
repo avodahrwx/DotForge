@@ -227,7 +227,7 @@ Each `Tools/*.json` must have at minimum:
 - `installs` (optional): makes the tool a package manager — `from` (its source), `install` (argv,
   `{id}`) or `function`/`args`, `update`/`remove` (argv or `{ function, args }`), `list`/`outdated` (function
   names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `feeds`, `restartCode`,
-  `exitCodes` (code → what it means). A list of blocks when it
+  `exitCodes` (code → what it means), `retry` (a second command when the first fails with its `exitCode`). A list of blocks when it
   installs from several sources (uv); records always normalize to a list, read one with
   `Get-DFInstallBlock -Manager -Source`. Core never names a manager.
 - `xdg.method`: one of `default | env | wrapper | manual` (`wrapper`: the `wrapper` block builds it; seed a default config file with `setup.seed`, not an xdg method)

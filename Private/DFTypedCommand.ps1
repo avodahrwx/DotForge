@@ -30,7 +30,7 @@ function Add-DFTypedCommand {
 function Enable-DFTypedLine {
     <#
     .SYNOPSIS
-        Wraps PSConsoleHostReadLine so that typed lines pass through Convert-DFTypedLine. Does nothing without PSReadLine, or where Microsoft's coreutils already does it.
+        Wraps PSConsoleHostReadLine so that typed lines pass through Convert-DFTypedLine. Does nothing without PSReadLine.
     .OUTPUTS
         None.
     #>
@@ -38,7 +38,6 @@ function Enable-DFTypedLine {
     param()
     $reader = Get-Command -Name PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore | Select-Object -First 1
     if (-not $reader -or $reader.Definition.Contains('$dfConvertLine')) { return }
-    if (@(Get-DFCoreutilsShadowSet).Count) { return }
     $dfReadLine = $reader.ScriptBlock
     $dfConvertLine = ${function:Convert-DFTypedLine}
     # Its first statement must be the reader's call: the reader looks at $? of your last command.

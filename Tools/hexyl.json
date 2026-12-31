@@ -1,0 +1,30 @@
+{
+  "name": "hexyl",
+  "description": "Show the bytes of a file, coloured by kind",
+  "tags": [
+    "hex",
+    "files",
+    "viewer",
+    "rust"
+  ],
+  "executable": "hexyl.exe",
+  "packages": {
+    "winget": "sharkdp.hexyl",
+    "scoop": "hexyl",
+    "choco": "hexyl",
+    "crates": "hexyl"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "hexyl keeps no files and reads no config (verified 0.17.0)."
+  },
+  "verify": [
+    {
+      "path": "C:/Windows/System32/vcruntime140.dll",
+      "message": "hexyl doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'"
+    }
+  ],
+  "aliases": {},
+  "picker": null
+}

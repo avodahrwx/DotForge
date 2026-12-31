@@ -101,7 +101,7 @@ tcats -Facet worksWith | Select-Object -First 4
 ```text
 WorksWith
   archives (3)
-  binaries (12)
+  binaries (13)
   clipboard (1)
 ```
 

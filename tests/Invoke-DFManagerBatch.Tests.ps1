@@ -39,6 +39,23 @@ Describe 'Invoke-DFManagerBatch' {
         $null = Invoke-DFManagerBatch -Operation install -Manager $script:Mgr -Block $block -Ids a -Options '--custom', 'X=1'
         Should -Invoke Invoke-DFManagerCommand -Times 1 -Exactly -ParameterFilter { ($Argv -join ' ') -eq 'm i a -y --custom X=1' }
     }
+    It 'tries the second way when the first can''t find the package, and keeps the first answer when both fail' {
+        $block = [pscustomobject]@{ batch = $false; update = [string[]]@('m', 'up', '{id}'); remove = [string[]]@('m', 'rm', '{id}'); retry = [pscustomobject]@{ exitCode = 9; remove = @('m', 'rm', '--code', '{id}_x') } }
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 9; Output = 'not found' } }
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = 'gone' } } -ParameterFilter { ($Argv -join ' ') -eq 'm rm --code a_x' }
+        (Invoke-DFManagerBatch -Operation remove -Manager $script:Mgr -Block $block -Ids a).Output | Should -Be 'gone'
+        $r = Invoke-DFManagerBatch -Operation remove -Manager $script:Mgr -Block $block -Ids b
+        $r.ExitCode | Should -Be 9
+        $r.Output | Should -Be 'not found'
+        (Invoke-DFManagerBatch -Operation update -Manager $script:Mgr -Block $block -Ids a).ExitCode | Should -Be 9
+        Should -Invoke Invoke-DFManagerCommand -Times 5 -Exactly
+    }
+    It 'doesn''t try the second way for another failure' {
+        $block = [pscustomobject]@{ batch = $false; remove = [string[]]@('m', 'rm', '{id}'); retry = [pscustomobject]@{ exitCode = 9; remove = @('m', 'other', '{id}') } }
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'in use' } }
+        $null = Invoke-DFManagerBatch -Operation remove -Manager $script:Mgr -Block $block -Ids a
+        Should -Invoke Invoke-DFManagerCommand -Times 1 -Exactly
+    }
     It 'passes the elevation through' {
         $block = [pscustomobject]@{ batch = $true; update = [string[]]@('m', 'up', '{id}') }
         $null = Invoke-DFManagerBatch -Operation update -Manager $script:Mgr -Block $block -Ids a -Elevation ([pscustomobject]@{ Method = 'RunAs' })

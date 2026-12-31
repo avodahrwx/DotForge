@@ -184,6 +184,7 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 | `batch` | It can install several ids in one call. |
 | `restartCode` | The exit code that means it worked, but Windows has to restart to finish (3010 for DISM). |
 | `exitCodes` | What some exit codes mean, `{ "87": "this version of Windows doesn't have that feature" }`, for a manager whose output doesn't say it well. |
+| `retry` | A second way to update or remove a package when the first can't find it: `{ "exitCode": ..., "update": [argv], "remove": [argv] }`. DotForge runs it only after a failure with that exit code. winget needs it for some packages, which it can't find by their own id. |
 | `elevate` | It needs administrator rights (choco). Unless the shell is elevated, DotForge runs it through the `elevator` role's tool (gsudo) when one is installed or being installed in the same run, else through Windows' `sudo` when it is on in inline mode, else in a separate administrator window (which reports only an exit code). With no one to answer an admin prompt, it uses the tool's next source. |
 | `reactivate` | Re-run this manager's companion after it installs something, so a new runtime reaches `PATH` in the same shell (fnm, mise). |
 | `feeds` | How to list and add third-party feeds (buckets, marketplaces) and how a feed-qualified id is written. |

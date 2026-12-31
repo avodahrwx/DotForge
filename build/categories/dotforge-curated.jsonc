@@ -20,10 +20,25 @@
     "ids": { "scoop": "uutils-findutils", "crates": "findutils" },
     "relatedTo": ["fd", "coreutils"], "popularity": 2
   },
+  "hexyl": {
+    "function": ["file-viewing"], "worksWith": ["binaries"], "interface": "cli",
+    "ids": { "winget": "sharkdp.hexyl", "scoop": "hexyl", "choco": "hexyl", "crates": "hexyl" },
+    "relatedTo": ["bat"], "popularity": 2
+  },
+  "diffutils": {
+    "function": ["diff-merge"], "worksWith": ["text"], "interface": "cli",
+    "ids": { "scoop": "diffutils", "choco": "diffutils" },
+    "relatedTo": ["difftastic", "delta"], "popularity": 2
+  },
   "PSFzf": {
     "function": ["fuzzy-finder"], "worksWith": ["text"], "interface": "cli",
     "ids": { "psgallery": "PSFzf", "scoop": "psfzf" },
     "relatedTo": ["fzf"], "popularity": 1
+  },
+  "sed": {
+    "function": ["text-processing"], "worksWith": ["text"], "interface": "cli",
+    "ids": { "winget": "mbuilov.sed", "scoop": "sed", "choco": "sed" },
+    "relatedTo": ["sd"], "popularity": 2
   },
   "Terminal-Icons": {
     "function": ["shell-enhancement"], "worksWith": ["filesystem"], "interface": "cli",

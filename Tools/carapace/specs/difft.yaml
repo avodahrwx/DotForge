@@ -1,0 +1,39 @@
+# Carapace spec for difft (difftastic).
+#
+# carapace has no completer for it, and its Windows packages install none.
+# DotForge deploys this to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+#
+# Hand-authored from `difft --help` (difftastic 0.72.0), so it can drift from the installed
+# binary; catalogued in docs/external-dependencies.md.
+name: difft
+description: Compare files by their code
+flags:
+  --background=: Your terminal's background
+  --byte-limit=: Compare bigger files as plain text
+  -c, --context=: Lines of context
+  --check-only: Only say whether there are changes
+  --color=: When to use colours
+  --display=: Layout
+  --exit-code: Exit with 1 when there are changes
+  --graph-limit=: Compare more complex files as plain text
+  --ignore-comments: Ignore changes in comments
+  --list-languages: List the languages it knows
+  --override=: Use a language for these files (GLOB:NAME)
+  --override-binary=: Treat these files as binary
+  --parse-error-limit=: Compare as plain text above this many parse errors
+  --skip-unchanged: Leave out files without changes
+  --sort-paths: Sort the results by path
+  --strip-cr=: Ignore carriage returns
+  --syntax-highlight=: Colour the code
+  --tab-width=: Spaces for a tab
+  --width=: Columns to use
+  -h, --help: Show help
+  -V, --version: Show version
+completion:
+  flag:
+    background: [dark, light]
+    color: [always, auto, never]
+    display: [side-by-side, side-by-side-show-both, inline, json]
+    strip-cr: ["on", "off"]
+    syntax-highlight: ["on", "off"]
+  positionalany: ["$files"]

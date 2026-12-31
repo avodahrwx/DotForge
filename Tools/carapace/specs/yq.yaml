@@ -1,0 +1,10 @@
+# Carapace spec for yq (YAML, JSON and XML processor).
+#
+# carapace ships no yq completer. yq is a cobra program, so this spec only bridges to
+# yq's own completion (`yq __complete`) and follows the installed version. DotForge
+# deploys it to $XDG_CONFIG_HOME/carapace/specs/ (Tools/carapace.ps1).
+name: yq
+description: Read and change YAML, JSON, XML, CSV and TOML
+parsing: disabled
+completion:
+  positionalany: ["$carapace.bridge.Cobra([yq])"]

@@ -76,11 +76,17 @@ Describe 'Enable-DFTypedLine' {
         Get-Item 'no-such-file' -ErrorAction Ignore; $line = PSConsoleHostReadLine
         $line | Should -Match 'rm False'
     }
-    It 'leaves the reader alone where Microsoft''s code takes the commands' {
+    It 'leaves the coreutils names to Microsoft''s code where that is loaded, but not diff' {
+        $role = [pscustomobject]@{ kind = 'single'; hook = $null; behaviors = $null; emptyMembership = $true }
+        $tool = [pscustomobject]@{ name = 'cu'; roles = [pscustomobject]@{ coreutils = [pscustomobject]@{ env = $null; aliases = $null; flags = $null; legacy = $false; typed = ConvertTo-DFTypedMap ('{ "rm": "Remove-Item" }' | ConvertFrom-Json) } } }
+        Mock Add-DFTypedCommand { }
+        $context = @{ RoleDb = @{ coreutils = $role }; RoleWinners = @{ coreutils = [pscustomobject]@{ Winner = 'cu'; Reason = 'sole' } } }
         Mock Get-DFCoreutilsShadowSet { @('cat') }
-        Set-Item function:global:PSConsoleHostReadLine { 'x' }
-        Enable-DFTypedLine
-        "${function:global:PSConsoleHostReadLine}" | Should -Be " 'x' "
+        $null = Invoke-DFWonRoles -Tool $tool -Context $context
+        Should -Invoke Add-DFTypedCommand -Times 0 -Exactly
+        Mock Get-DFCoreutilsShadowSet { @() }
+        $null = Invoke-DFWonRoles -Tool $tool -Context $context
+        Should -Invoke Add-DFTypedCommand -Times 1 -Exactly
     }
 }
 

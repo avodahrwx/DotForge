@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "03bbfe7838755bf8",
+  "setupVersion": "5616f125517c7769",
   "tools": {
     "7zip": {
       "sha256": "918ae87542ab2c1803903cb68e31a3f810267a2d3033465efc05f8c9a5c5f32f",
@@ -800,6 +800,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -992,6 +993,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -1168,6 +1170,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -1662,6 +1665,149 @@
             "adds an include.path line to your global git config, if it isn't there"
           ]
         },
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "difftastic": {
+      "sha256": "cf4366fdfb850cfd13a563e880046744c550e9317c3eac86d3ab5f6458aaa9c0",
+      "record": {
+        "name": "difftastic",
+        "executable": "difft.exe",
+        "type": "exe",
+        "description": "Compare files by their code, not line by line (the command is difft)",
+        "tags": [
+          "diff",
+          "git",
+          "code",
+          "rust"
+        ],
+        "packages": {
+          "winget": "Wilfred.difftastic",
+          "scoop": "difftastic",
+          "choco": "difftastic",
+          "crates": "difftastic"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "difftastic keeps no files and reads no config, only flags and DFT_ variables (verified 0.72.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "difft doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {
+          "diff": {
+            "priority": 5,
+            "optIn": true,
+            "aliases": null,
+            "env": {
+              "GIT_EXTERNAL_DIFF": "difft"
+            },
+            "flags": null,
+            "directories": null,
+            "directoriesScored": false,
+            "enter": null,
+            "directoryScan": null,
+            "gitConfig": null,
+            "key": null,
+            "notes": [],
+            "typed": null,
+            "legacy": false
+          }
+        },
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {
+            "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it difft doesn't start."
+          }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "diffutils": {
+      "sha256": "fe14b260dbfed01c9739e3a41dc4b507be6a45d98c7a39d563eb9d4d2e5e2b76",
+      "record": {
+        "name": "diffutils",
+        "executable": "diff.exe",
+        "type": "exe",
+        "description": "The Unix diff, cmp, diff3 and sdiff (GNU)",
+        "tags": [
+          "unix",
+          "diff",
+          "text"
+        ],
+        "packages": {
+          "scoop": "diffutils",
+          "choco": "diffutils"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "The diffutils keep no files and read no config (verified 3.6).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": {
+          "diff": {
+            "replaces": "Compare-Object",
+            "args": []
+          }
+        },
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
         "banner": null,
         "installs": null,
         "install": {
@@ -2591,6 +2737,7 @@
             "reactivate": true,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -3865,6 +4012,133 @@
         "source": null
       }
     },
+    "hexyl": {
+      "sha256": "747e123e8480149a5c0e8c140a52aaa7816fd4fcc2cd1abe0d4fc66b586daf07",
+      "record": {
+        "name": "hexyl",
+        "executable": "hexyl.exe",
+        "type": "exe",
+        "description": "Show the bytes of a file, coloured by kind",
+        "tags": [
+          "hex",
+          "files",
+          "viewer",
+          "rust"
+        ],
+        "packages": {
+          "winget": "sharkdp.hexyl",
+          "scoop": "hexyl",
+          "choco": "hexyl",
+          "crates": "hexyl"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "hexyl keeps no files and reads no config (verified 0.17.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "hexyl doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "hyperfine": {
+      "sha256": "ddd914fdf0618ca0096d6ce11b1222ed4b3316cb8b4650c27cc208220a159e80",
+      "record": {
+        "name": "hyperfine",
+        "executable": "hyperfine.exe",
+        "type": "exe",
+        "description": "Measure how long commands take, and compare them",
+        "tags": [
+          "benchmark",
+          "timing",
+          "rust"
+        ],
+        "packages": {
+          "winget": "sharkdp.hyperfine",
+          "scoop": "hyperfine",
+          "choco": "hyperfine",
+          "crates": "hyperfine"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "hyperfine keeps no files and reads no config (verified 2.0.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "hyperfine doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {
+            "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it hyperfine doesn't start."
+          }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "inshellisense": {
       "sha256": "47c7c2b3822c26a832c1176e8ba7dc22a375e5537211c37cf3ac2a4a893d1a1d",
       "record": {
@@ -4911,6 +5185,7 @@
             "reactivate": true,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -5358,6 +5633,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -6041,6 +6317,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -6157,6 +6434,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -6276,6 +6554,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -6911,6 +7190,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -7064,6 +7344,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -7541,6 +7822,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": {
               "list": [
                 "scoop",
@@ -7633,9 +7915,129 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "sd": {
+      "sha256": "7ff575a16ef9776058afc47dca6948b7e0c3799a55526c1e10b684dfd376a62a",
+      "record": {
+        "name": "sd",
+        "executable": "sd.exe",
+        "type": "exe",
+        "description": "Find and replace text in files or a pipe, with simpler patterns than sed",
+        "tags": [
+          "text",
+          "replace",
+          "regex",
+          "rust"
+        ],
+        "packages": {
+          "winget": "chmln.sd",
+          "scoop": "sd",
+          "crates": "sd"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "sd keeps no files and reads no config (verified 1.1.0).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [
+          {
+            "path": "C:/Windows/System32/vcruntime140.dll",
+            "message": "sd doesn't start without Microsoft's C++ runtime: run 'winget install Microsoft.VCRedist.2015+.x64'",
+            "finish": null
+          }
+        ],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {
+            "scoop": "scoop's package doesn't bring Microsoft's C++ runtime, and without it sd doesn't start."
+          }
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "sed": {
+      "sha256": "94e27d6da6dd35b6148f1ff70b870ff3ab023ce11e9123b3e877842fa7673d75",
+      "record": {
+        "name": "sed",
+        "executable": "sed.exe",
+        "type": "exe",
+        "description": "Change text in a pipe or in files, line by line (GNU sed)",
+        "tags": [
+          "unix",
+          "text",
+          "replace"
+        ],
+        "packages": {
+          "winget": "mbuilov.sed",
+          "scoop": "sed",
+          "choco": "sed"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "sed keeps no files and reads no config (verified 4.9).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
         "install": {
           "prefer": [],
           "avoid": {}
@@ -8839,6 +9241,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           },
           {
@@ -8861,6 +9264,7 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": null,
             "feeds": null
           }
         ],
@@ -9193,6 +9597,7 @@
               "-2146498224": "a Windows Update policy on this PC doesn't allow it",
               "-2146498220": "a Windows Update policy on this PC doesn't allow it"
             },
+            "retry": null,
             "feeds": null
           }
         ],
@@ -9205,7 +9610,7 @@
       }
     },
     "winget": {
-      "sha256": "01dca806dc451d10dc5a9a7c20d006a7901ab8142c4517c03020d4434d99df66",
+      "sha256": "839e2c6980884c7d00c13e94fb49f778f628b279b6a19a24c6d8533739817eff",
       "record": {
         "name": "winget",
         "executable": "winget.exe",
@@ -9303,9 +9708,86 @@
             "reactivate": false,
             "restartCode": null,
             "exitCodes": null,
+            "retry": {
+              "exitCode": -1978335212,
+              "update": [
+                "winget",
+                "install",
+                "--id",
+                "{id}",
+                "--exact",
+                "--silent",
+                "--accept-source-agreements",
+                "--accept-package-agreements"
+              ],
+              "remove": [
+                "winget",
+                "uninstall",
+                "--product-code",
+                "{id}_Microsoft.Winget.Source_8wekyb3d8bbwe",
+                "--silent",
+                "--accept-source-agreements"
+              ]
+            },
             "feeds": null
           }
         ],
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "yq": {
+      "sha256": "5cf93450fe297cced5beefd848334585130bea79148420cbe3df0179182d2cb7",
+      "record": {
+        "name": "yq",
+        "executable": "yq.exe",
+        "type": "exe",
+        "description": "Read and change YAML, JSON, XML, CSV and TOML, with patterns like jq's",
+        "tags": [
+          "yaml",
+          "json",
+          "data",
+          "text"
+        ],
+        "packages": {
+          "winget": "MikeFarah.yq",
+          "scoop": "yq",
+          "choco": "yq"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "yq keeps no files and reads no config (verified 4.55.1).",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "typed": null,
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
         "install": {
           "prefer": [],
           "avoid": {}

@@ -87,8 +87,8 @@
     "kind": "single",
     "exclusive": false,
     "hook": "Initialize-DFRoleDiff",
-    "reserved": { "env": ["GIT_PAGER"], "aliases": [], "code": [] },
-    "description": "Displays git diffs. The winner sets GIT_PAGER."
+    "reserved": { "env": ["GIT_PAGER", "GIT_EXTERNAL_DIFF"], "aliases": [], "code": [] },
+    "description": "Displays git diffs. The winner sets GIT_PAGER, or GIT_EXTERNAL_DIFF when it compares the files itself."
   },
   "picker": {
     "kind": "single",

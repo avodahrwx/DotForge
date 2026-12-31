@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 20dc1295e47f9d8fcba73aacd7bb9e8ee97ebd73e9bf104628c4598cf533fe7c
+# sources-sha256: 9aabc2b28d46977f98bf44683d838908d98b3b88255cc14e3fd61d7bef854475
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3047,6 +3047,7 @@ function ConvertTo-DFInstallsBlock {
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
+            retry      = Get-DFToolRecordProperty $block 'retry' $null   # { exitCode, update, remove }: another way when the first can't find the package
             feeds      = $feeds
         }
     })
@@ -4081,6 +4082,12 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
             }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
+            $retry = Get-DFSchemaProperty $ins 'retry'
+            if ($null -ne $retry) {
+                $code = Get-DFSchemaProperty $retry 'exitCode'
+                $commands = @('update', 'remove' | ForEach-Object { , ($retry.PSObject.Properties[$_]?.Value) } | Where-Object { $null -ne $_ })
+                if (($code -isnot [int] -and $code -isnot [long]) -or -not $commands.Count -or @($commands | Where-Object { $_ -isnot [array] }).Count) { "$at.retry must have an exitCode (a number) and an update or remove command (argv)" }
+            }
             $codes = Get-DFSchemaProperty $ins 'exitCodes'
             if ($null -ne $codes -and ($codes -isnot [pscustomobject] -or @($codes.PSObject.Properties | Where-Object { $_.Name -notmatch '^-?\d+$' -or $_.Value -isnot [string] }).Count)) { "$at.exitCodes must map exit codes to what they mean" }
         }
@@ -4243,7 +4250,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
     }
@@ -7313,7 +7320,7 @@ function Add-DFTypedCommand {
 function Enable-DFTypedLine {
     <#
     .SYNOPSIS
-        Wraps PSConsoleHostReadLine so that typed lines pass through Convert-DFTypedLine. Does nothing without PSReadLine, or where Microsoft's coreutils already does it.
+        Wraps PSConsoleHostReadLine so that typed lines pass through Convert-DFTypedLine. Does nothing without PSReadLine.
     .OUTPUTS
         None.
     #>
@@ -7321,7 +7328,6 @@ function Enable-DFTypedLine {
     param()
     $reader = Get-Command -Name PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore | Select-Object -First 1
     if (-not $reader -or $reader.Definition.Contains('$dfConvertLine')) { return }
-    if (@(Get-DFCoreutilsShadowSet).Count) { return }
     $dfReadLine = $reader.ScriptBlock
     $dfConvertLine = ${function:Convert-DFTypedLine}
     # Its first statement must be the reader's call: the reader looks at $? of your last command.
@@ -9692,7 +9698,8 @@ function Invoke-DFManagerBatch {
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
         each tool afterwards. The block's exitCodes give the reason for a failure
-        whose output doesn't. Its restartCode counts as done, with a
+        whose output doesn't. Its retry is a second command for an update or remove
+        that failed with retry.exitCode; when that fails too, the first answer stays. Its restartCode counts as done, with a
         warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
@@ -9743,6 +9750,12 @@ function Invoke-DFManagerBatch {
                 $arguments[$p.Name] = if ($p.Value -is [string] -and $p.Value -eq '{id}') { [string[]]$group } else { $p.Value }
             }
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
+        }
+        $second = if ($Block.retry -and $r.ExitCode -eq $Block.retry.exitCode) { $Block.retry.PSObject.Properties[$Operation]?.Value }
+        if ($second) {
+            Write-Verbose "$($Manager.name) couldn't find $($group -join ', '); trying another way."
+            $again = Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv @(Expand-DFInstallArgv -Template $second -Values @{ ids = $group }) -Elevation $Elevation -Environment $Environment
+            if ($again.ExitCode -eq 0) { $r = $again }
         }
         if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
             Write-Warning "DotForge: restart Windows to finish $(@{ install = 'installing'; update = 'updating'; remove = 'removing' }[$Operation]) $($group -join ', ')."
@@ -13132,7 +13145,8 @@ function Invoke-DFWonRoles {
         } elseif ($block.aliases) {
             Register-DFToolAliases -Tool $Tool -Aliases $block.aliases
         }
-        Add-DFTypedCommand -Tool $Tool -Typed $block.typed
+        # Microsoft's own code in the profile takes the coreutils names, and you may have turned some off there.
+        if ($block.typed -and -not @(Get-DFCoreutilsShadowSet).Count) { Add-DFTypedCommand -Tool $Tool -Typed $block.typed }
         [pscustomobject]@{
             Role         = $roleName
             Hook         = $roleDefinition.hook

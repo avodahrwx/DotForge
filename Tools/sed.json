@@ -1,0 +1,22 @@
+{
+  "name": "sed",
+  "description": "Change text in a pipe or in files, line by line (GNU sed)",
+  "tags": [
+    "unix",
+    "text",
+    "replace"
+  ],
+  "executable": "sed.exe",
+  "packages": {
+    "winget": "mbuilov.sed",
+    "scoop": "sed",
+    "choco": "sed"
+  },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "sed keeps no files and reads no config (verified 4.9)."
+  },
+  "aliases": {},
+  "picker": null
+}

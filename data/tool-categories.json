@@ -434,6 +434,24 @@
       ],
       "popularity": 1
     },
+    "diffutils": {
+      "function": [
+        "diff-merge"
+      ],
+      "worksWith": [
+        "text"
+      ],
+      "interface": "cli",
+      "ids": {
+        "scoop": "diffutils",
+        "choco": "diffutils"
+      },
+      "relatedTo": [
+        "difftastic",
+        "delta"
+      ],
+      "popularity": 2
+    },
     "direnv": {
       "function": [
         "shell-enhancement"
@@ -891,6 +909,25 @@
         "winget": "charmbracelet.gum"
       },
       "popularity": 1
+    },
+    "hexyl": {
+      "function": [
+        "file-viewing"
+      ],
+      "worksWith": [
+        "binaries"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "sharkdp.hexyl",
+        "scoop": "hexyl",
+        "choco": "hexyl",
+        "crates": "hexyl"
+      },
+      "relatedTo": [
+        "bat"
+      ],
+      "popularity": 2
     },
     "httpie": {
       "function": [
@@ -1705,6 +1742,24 @@
         "sed"
       ],
       "popularity": 1
+    },
+    "sed": {
+      "function": [
+        "text-processing"
+      ],
+      "worksWith": [
+        "text"
+      ],
+      "interface": "cli",
+      "ids": {
+        "winget": "mbuilov.sed",
+        "scoop": "sed",
+        "choco": "sed"
+      },
+      "relatedTo": [
+        "sd"
+      ],
+      "popularity": 2
     },
     "skim": {
       "function": [

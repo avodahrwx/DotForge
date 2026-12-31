@@ -13,7 +13,8 @@ function Invoke-DFManagerBatch {
         gets one call for every id, otherwise one call per id; in a batched
         call every id gets the call's exit code and output, so callers check
         each tool afterwards. The block's exitCodes give the reason for a failure
-        whose output doesn't. Its restartCode counts as done, with a
+        whose output doesn't. Its retry is a second command for an update or remove
+        that failed with retry.exitCode; when that fails too, the first answer stays. Its restartCode counts as done, with a
         warning that Windows has to restart. A manager that doesn't declare the operation is
         never called: each id gets ExitCode -1 and "can't <op> through <manager>".
     .PARAMETER Operation
@@ -64,6 +65,12 @@ function Invoke-DFManagerBatch {
                 $arguments[$p.Name] = if ($p.Value -is [string] -and $p.Value -eq '{id}') { [string[]]$group } else { $p.Value }
             }
             Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Function $spec.function -Arguments $arguments -Environment $Environment
+        }
+        $second = if ($Block.retry -and $r.ExitCode -eq $Block.retry.exitCode) { $Block.retry.PSObject.Properties[$Operation]?.Value }
+        if ($second) {
+            Write-Verbose "$($Manager.name) couldn't find $($group -join ', '); trying another way."
+            $again = Invoke-DFManagerCommand -Operation $Operation -Manager $Manager -Argv @(Expand-DFInstallArgv -Template $second -Values @{ ids = $group }) -Elevation $Elevation -Environment $Environment
+            if ($again.ExitCode -eq 0) { $r = $again }
         }
         if ($null -ne $Block.restartCode -and $r.ExitCode -eq $Block.restartCode) {
             Write-Warning "DotForge: restart Windows to finish $(@{ install = 'installing'; update = 'updating'; remove = 'removing' }[$Operation]) $($group -join ', ')."

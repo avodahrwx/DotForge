@@ -125,6 +125,14 @@ Describe 'Test-DFToolSchema' {
             }
         }
 
+        It 'checks installs.retry' {
+            $template = '{{ "name": "t", "executable": "t.exe", "installs": {{ "from": "t", "install": ["t", "{{id}}"], "retry": {0} }} }}'
+            (Test-DFToolSchema -Tool ($template -f '{ "exitCode": -5, "remove": ["t", "x"] }' | ConvertFrom-Json)).Errors | Should -BeNullOrEmpty
+            foreach ($bad in '{ "exitCode": "5", "remove": ["t"] }', '{ "exitCode": 5 }', '{ "exitCode": 5, "update": "t up" }') {
+                (Test-DFToolSchema -Tool ($template -f $bad | ConvertFrom-Json)).Errors -join '; ' | Should -Match 'installs\.retry must have' -Because $bad
+            }
+        }
+
         It 'rejects a non-integer role priority' {
             $t = '{ "name": "t", "executable": "t.exe", "roles": { "pager": { "priority": "high" } } }' | ConvertFrom-Json
             $result = Test-DFToolSchema -Tool $t

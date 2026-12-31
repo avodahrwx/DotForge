@@ -502,6 +502,12 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
             }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
+            $retry = Get-DFSchemaProperty $ins 'retry'
+            if ($null -ne $retry) {
+                $code = Get-DFSchemaProperty $retry 'exitCode'
+                $commands = @('update', 'remove' | ForEach-Object { , ($retry.PSObject.Properties[$_]?.Value) } | Where-Object { $null -ne $_ })
+                if (($code -isnot [int] -and $code -isnot [long]) -or -not $commands.Count -or @($commands | Where-Object { $_ -isnot [array] }).Count) { "$at.retry must have an exitCode (a number) and an update or remove command (argv)" }
+            }
             $codes = Get-DFSchemaProperty $ins 'exitCodes'
             if ($null -ne $codes -and ($codes -isnot [pscustomobject] -or @($codes.PSObject.Properties | Where-Object { $_.Name -notmatch '^-?\d+$' -or $_.Value -isnot [string] }).Count)) { "$at.exitCodes must map exit codes to what they mean" }
         }
@@ -664,7 +670,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed'
     }

@@ -102,6 +102,22 @@
       "linkedVia": "repo",
       "repo": "https://github.com/dandavison/delta"
     },
+    "difftastic": {
+      "packages": {
+        "winget": "Wilfred.difftastic",
+        "scoop": "difftastic",
+        "choco": "difftastic",
+        "crates": "difftastic"
+      },
+      "linkedVia": "curated"
+    },
+    "diffutils": {
+      "packages": {
+        "scoop": "diffutils",
+        "choco": "diffutils"
+      },
+      "linkedVia": "curated"
+    },
     "direnv": {
       "packages": {
         "scoop": "direnv",
@@ -275,6 +291,24 @@
       "packages": {
         "scoop": "gum",
         "winget": "charmbracelet.gum"
+      },
+      "linkedVia": "curated"
+    },
+    "hexyl": {
+      "packages": {
+        "winget": "sharkdp.hexyl",
+        "scoop": "hexyl",
+        "choco": "hexyl",
+        "crates": "hexyl"
+      },
+      "linkedVia": "curated"
+    },
+    "hyperfine": {
+      "packages": {
+        "winget": "sharkdp.hyperfine",
+        "scoop": "hyperfine",
+        "choco": "hyperfine",
+        "crates": "hyperfine"
       },
       "linkedVia": "curated"
     },
@@ -522,6 +556,22 @@
       },
       "linkedVia": "curated"
     },
+    "sd": {
+      "packages": {
+        "winget": "chmln.sd",
+        "scoop": "sd",
+        "crates": "sd"
+      },
+      "linkedVia": "curated"
+    },
+    "sed": {
+      "packages": {
+        "winget": "mbuilov.sed",
+        "scoop": "sed",
+        "choco": "sed"
+      },
+      "linkedVia": "curated"
+    },
     "skim": {
       "packages": {
         "scoop": "skim",
@@ -617,6 +667,14 @@
       "packages": {
         "scoop": "wget",
         "choco": "wget"
+      },
+      "linkedVia": "curated"
+    },
+    "yq": {
+      "packages": {
+        "winget": "MikeFarah.yq",
+        "scoop": "yq",
+        "choco": "yq"
       },
       "linkedVia": "curated"
     },

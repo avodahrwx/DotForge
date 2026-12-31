@@ -51,7 +51,9 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Completion | carapace, inshellisense |
 | Files and folders | bat, broot, eza, fd, lsd, ripgrep, vivid |
 | Archives | 7zip, ouch (the `archiver` category; see below) |
-| Text and data | glow, jq, mdcat, mdv |
+| Text and data | sd, sed, yq, jq, hexyl, glow, mdcat, mdv |
+| Comparing | difftastic, diffutils, delta (delta becomes git's pager; see below) |
+| Measuring | hyperfine |
 | Help pages | tealdeer, tlrc (one is active; see below) |
 | System | fastfetch, gsudo, smartmontools |
 | Processes | procs, btop, bottom, glances, ntop, pstop (the `process-viewer` category) |
@@ -168,6 +170,25 @@ When it sets delta up, `Install-DFTool` adds one line to your **global git confi
 ```
 
 It prints the command to remove the line, and never adds it again after you remove it. To skip this step, set `$DFConfig.SkipSetup = @('delta')` before you set delta up.
+
+### difftastic and diffutils
+
+`difft old.py new.py` compares code by its structure, so moved brackets and new line breaks don't count as changes. To see git's diffs that way, choose it:
+
+```powershell
+$config = @{ Tools = @('git', 'delta', 'difftastic'); Defaults = @{ diff = 'difftastic' } }
+```
+
+git then runs difftastic itself (`GIT_EXTERNAL_DIFF`), and delta isn't used. DotForge never chooses this for you, because what `git diff` prints is then only for reading. For a patch file, use `git diff --no-ext-diff > my.patch`.
+
+diffutils gives you the Unix `diff`, `cmp`, `diff3` and `sdiff`. `diff` replaces PowerShell's alias for `Compare-Object` only in what you type, so scripts still get PowerShell's.
+
+### sd, sed, yq, hexyl and hyperfine
+
+- They keep no files and need no setup.
+- sd, hexyl, hyperfine and difftastic need Microsoft's C++ runtime. winget brings it along for all of them but hexyl; scoop doesn't. If it's missing, `Install-DFTool` and `Get-DFToolStatus` say how to get it.
+- Chocolatey's `sd` is another program, so DotForge doesn't use it.
+- winget's diffutils has one command, `diffutils`, instead of `diff` and `cmp`, so DotForge doesn't use it.
 
 ### Per-folder environments: mise, ps-dotenv, direnv
 

@@ -353,7 +353,8 @@ function Invoke-DFWonRoles {
         } elseif ($block.aliases) {
             Register-DFToolAliases -Tool $Tool -Aliases $block.aliases
         }
-        Add-DFTypedCommand -Tool $Tool -Typed $block.typed
+        # Microsoft's own code in the profile takes the coreutils names, and you may have turned some off there.
+        if ($block.typed -and -not @(Get-DFCoreutilsShadowSet).Count) { Add-DFTypedCommand -Tool $Tool -Typed $block.typed }
         [pscustomobject]@{
             Role         = $roleName
             Hook         = $roleDefinition.hook
