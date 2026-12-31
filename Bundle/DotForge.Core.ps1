@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: cb296d04f60a820faf52747a3eb798109d8b6ddc89b90f192e5700916139adb2
+# sources-sha256: 8a00b74cb143eeda59ec153660020550d54e5721df8405f20522be7fb5a7f45b
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -5909,6 +5909,66 @@ function Open-DFRepairLock {
     }
 }
 
+# ---- Private/DFRunningProgram.ps1
+#Requires -Version 7.2
+
+# A tool DotForge itself runs in (PowerShell). Its update or removal would need this very program to
+# close: scoop refuses, and an installer could end the session, and an SSH connection with it.
+
+function Get-DFSessionProgram {
+    <#
+    .SYNOPSIS
+        The full path of the program this session runs in. The place tests stand in for.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    [Environment]::ProcessPath
+}
+
+function Test-DFRunningProgram {
+    <#
+    .SYNOPSIS
+        Whether a tool is the program this session runs in. Another copy of it counts too: a package manager may use it.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $Tool.type -eq 'exe' -and [IO.Path]::GetFileName("$(Get-DFSessionProgram)") -eq $Tool.executable
+}
+
+function Format-DFRunningProgramHint {
+    <#
+    .SYNOPSIS
+        How to update or remove the program this session runs in, from outside it.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Found
+        Find-DFToolSource's result; without a manager, no command is named.
+    .PARAMETER Operation
+        update or remove.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Tool,
+        [Parameter(Mandatory)][pscustomobject]$Found,
+        [Parameter(Mandatory)][ValidateSet('update', 'remove')][string]$Operation
+    )
+    $command = @(if ($Found.Manager) { $Found.Block.$Operation })
+    $how = if ($command -and $command[0] -is [string]) { "$((Expand-DFInstallArgv -Template $command -Values @{ ids = @($Found.Id) }) -join ' ')" } else { "$Operation it there" }
+    $admin = if ($command -and $Found.Block.elevate) { ' as administrator' }
+    "DotForge runs in it. Close every $($Tool.executable), then in cmd$($admin): $how"
+}
+
 # ---- Private/DFSessionConfig.ps1
 #Requires -Version 7.2
 
@@ -9131,7 +9191,7 @@ function New-DFToolUpdate {
     .PARAMETER Found
         Find-DFToolSource's result.
     .PARAMETER State
-        Outdated, UpToDate, Unknown, NotFound or Runtime.
+        Outdated, UpToDate, Unknown, NotFound, Runtime or InUse.
     .PARAMETER Available
         The newer version, for Outdated.
     .PARAMETER Update
@@ -9165,8 +9225,9 @@ function Get-DFToolUpdate {
         Finds each tool's manager (Find-DFToolSource), then asks that
         manager's outdated function once per command run. State is Outdated
         (with Available), UpToDate, Unknown (the manager can't say what is
-        outdated), NotFound, or Runtime (its manager declares no update: a
-        version manager such as fnm owns it).
+        outdated), NotFound, Runtime (its manager declares no update: a
+        version manager such as fnm owns it), or InUse (DotForge runs in it, so
+        it is updated from outside).
     .PARAMETER Name
         Tool names.
     .PARAMETER ToolDb
@@ -9194,10 +9255,16 @@ function Get-DFToolUpdate {
             New-DFToolUpdate -Tool $toolName -Found $found -State Runtime -Update "managed by $($manager): update it with $manager"
             continue
         }
+        if (-not $found.Block.outdated -and (Test-DFRunningProgram -Tool $tool)) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update (Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)
+            continue
+        }
         if (-not $found.Block.outdated) { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown'; continue }
         $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
-        if ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
+        if ($row -and (Test-DFRunningProgram -Tool $tool)) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $(Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)"
+        } elseif ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
         else { New-DFToolUpdate -Tool $toolName -Found $found -State UpToDate -Update 'up to date' }
     }
 }
@@ -15351,7 +15418,7 @@ function Register-DFTool {
     .EXAMPLE
         Register-DFTool +git
 
-        Adds every tool in the +git group (delta, gh, lazygit) to this session.
+        Adds every tool in the +git group (git, delta, gh, lazygit) to this session.
     .OUTPUTS
         None. Changes the current session.
     .LINK
@@ -15477,6 +15544,10 @@ function Remove-DFTool {
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
         if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
+        if (Test-DFRunningProgram -Tool $db[$toolName]) {
+            & $refuse $toolName (Format-DFRunningProgramHint -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove)
+            continue
+        }
         # Dependents named in this call are removed with it, first.
         $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $active -Transitive)
         $unnamed = @($dependents | Where-Object { $_ -notin $Name })
@@ -16015,6 +16086,9 @@ function Update-DFTool {
         Runtimes that a version manager owns (node through fnm or mise, Python
         through uv or pymanager) aren't updated here: the table names the
         manager to use.
+
+        The PowerShell that DotForge runs in isn't updated from inside itself:
+        the table shows the new version and the command to run in cmd.
     .PARAMETER Name
         Tools to update.
     .PARAMETER All

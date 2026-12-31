@@ -108,7 +108,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 
 **Tool records**
 
-[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
+[7zip](#7zip-tool) · [age](#age-tool) · [bat](#bat-tool) · [bitwarden](#bitwarden-tool) · [bottom](#bottom-tool) · [broot](#broot-tool) · [btop](#btop-tool) · [bun](#bun-tool) · [carapace](#carapace-tool) · [cargo](#cargo-tool) · [chezmoi](#chezmoi-tool) · [choco](#choco-tool) · [claude-code](#claude-code-tool) · [curl](#curl-tool) · [delta](#delta-tool) · [direnv](#direnv-tool) · [docker](#docker-tool) · [dua](#dua-tool) · [duf](#duf-tool) · [dust](#dust-tool) · [eza](#eza-tool) · [fastfetch](#fastfetch-tool) · [fd](#fd-tool) · [fnm](#fnm-tool) · [fontget](#fontget-tool) · [fzf](#fzf-tool) · [gdu](#gdu-tool) · [gfcli](#gfcli-tool) · [gh](#gh-tool) · [git](#git-tool) · [gitsign](#gitsign-tool) · [glances](#glances-tool) · [glow](#glow-tool) · [gnupg](#gnupg-tool) · [GoogleFonts](#googlefonts-tool) · [gsudo](#gsudo-tool) · [gum](#gum-tool) · [inshellisense](#inshellisense-tool) · [jq](#jq-tool) · [komorebi](#komorebi-tool) · [lazygit](#lazygit-tool) · [less](#less-tool) · [lsd](#lsd-tool) · [mdcat](#mdcat-tool) · [mdv](#mdv-tool) · [micro](#micro-tool) · [mise](#mise-tool) · [moor](#moor-tool) · [nano](#nano-tool) · [NerdFonts](#nerdfonts-tool) · [node](#node-tool) · [npm](#npm-tool) · [ntop](#ntop-tool) · [oh-my-posh](#oh-my-posh-tool) · [openssh](#openssh-tool) · [ouch](#ouch-tool) · [ov](#ov-tool) · [peco](#peco-tool) · [pip](#pip-tool) · [pipx](#pipx-tool) · [pnpm](#pnpm-tool) · [posh-git](#posh-git-tool) · [powershell](#powershell-tool) · [procs](#procs-tool) · [ps-dotenv](#ps-dotenv-tool) · [PSFzf](#psfzf-tool) · [psreadline](#psreadline-tool) · [psresource](#psresource-tool) · [pstop](#pstop-tool) · [pymanager](#pymanager-tool) · [python](#python-tool) · [rage](#rage-tool) · [ripgrep](#ripgrep-tool) · [rustup](#rustup-tool) · [scoop](#scoop-tool) · [script](#script-tool) · [skim](#skim-tool) · [smartmontools](#smartmontools-tool) · [sshd](#sshd-tool) · [starship](#starship-tool) · [tealdeer](#tealdeer-tool) · [television](#television-tool) · [Terminal-Icons](#terminal-icons-tool) · [tlrc](#tlrc-tool) · [uv](#uv-tool) · [vcpkg](#vcpkg-tool) · [vivid](#vivid-tool) · [wget](#wget-tool) · [windows](#windows-tool) · [winget](#winget-tool) · [zoxide](#zoxide-tool)
 
 **Roles**
 
@@ -984,7 +984,7 @@ Adds glow to this session.
 Register-DFTool +git
 ```
 
-Adds every tool in the +git group (delta, gh, lazygit) to this session.
+Adds every tool in the +git group (git, delta, gh, lazygit) to this session.
 
 **See also:** [configuration](guide/configuration.md), [safety](guide/safety.md)
 
@@ -1350,6 +1350,8 @@ With no -Name or -All, shows a table for the session's active tools (Tool, Manag
 An update can break a tool's setup: some packages delete the files beside the program, or change a variable. DotForge looks right before and right after, puts its own files, links and desktop settings back, and says so. What it changed of yours is only reported.
 
 Runtimes that a version manager owns (node through fnm or mise, Python through uv or pymanager) aren't updated here: the table names the manager to use.
+
+The PowerShell that DotForge runs in isn't updated from inside itself: the table shows the new version and the command to run in cmd.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -3427,6 +3429,17 @@ GitHub CLI
 | XDG method | `default` |
 | Pickers | `fpr` (Select-GHPr): lists `gh pr list --json number,title,author | ConvertFrom-Json | ForEach-Object { "$($_.number)'t$($_.title) ($($_.author.login))" }`; Enter runs `gh pr checkout {}`<br>`fgi` (Select-GHIssue): lists `gh issue list --json number,title | ConvertFrom-Json | ForEach-Object { "$($_.number)'t$($_.title)" }`; Enter runs `gh issue view {} --web` |
 
+### git tool
+
+Version control: keeps every version of your files
+
+| | |
+| --- | --- |
+| Detected by | `git.exe` |
+| Tags | `git`, `vcs`, `dev` |
+| Install ids | winget: `Git.Git`<br>scoop: `git`<br>choco: `git.install` |
+| XDG method | `default` |
+
 ### gitsign tool
 
 Signs git commits with your sign-in instead of a key (Sigstore)
@@ -3437,6 +3450,7 @@ Signs git commits with your sign-in instead of a key (Sigstore)
 | Tags | `signing`, `git`, `security` |
 | Install ids | winget: `Sigstore.Gitsign`<br>scoop: `gitsign` |
 | XDG method | `default` |
+| Requires | `git` |
 | Roles | [`commit-signing`](#commit-signing-role) |
 
 ### glances tool
@@ -3578,6 +3592,7 @@ Simple terminal UI for git commands
 | XDG variables | `LG_CONFIG_FILE` = `${XDG_CONFIG_HOME}/lazygit/config.yml` |
 | Creates | `${XDG_CONFIG_HOME}/lazygit` |
 | Aliases | `lg` → `lazygit` |
+| Requires | `git` |
 
 ### less tool
 
@@ -3875,7 +3890,19 @@ Git status summary in the PowerShell prompt with tab completion for git commands
 | Install ids | psgallery: `posh-git`<br>scoop: `posh-git` |
 | XDG method | `default` |
 | Picker | `` (): lists ``; Enter runs `` |
+| Requires | `git` |
 | Companion | [`Tools/posh-git.ps1`](#posh-git-companion) |
+
+### powershell tool
+
+PowerShell 7, the shell DotForge runs in
+
+| | |
+| --- | --- |
+| Detected by | `pwsh.exe` |
+| Tags | `shell`, `powershell`, `windows` |
+| Install ids | winget: `Microsoft.PowerShell`<br>scoop: `pwsh`<br>choco: `powershell-core` |
+| XDG method | `default` |
 
 ### procs tool
 

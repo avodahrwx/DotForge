@@ -121,6 +121,14 @@ Describe 'Sync-DFTool' {
             $script:Asked | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
+        It 'never uninstalls the program it runs in' {
+            Mock Get-DFSessionProgram { 'C:\shell\ours.exe' }
+            Set-TestEntry @{ ours = (New-TestEntry scoop) }
+            Set-TestConfigFile "@{ Tools = @('keep') }"
+            Sync-DFTool -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'ours\s+stop loading\s+it stays installed: DotForge runs in it'
+            $null = Sync-Test
+            $script:Calls | Should -BeNullOrEmpty
+        }
         It 'keeps a tool that one you keep needs' {
             $script:Installed += 'needs.exe'
             Set-TestEntry @{ ours = (New-TestEntry scoop); needs = (New-TestEntry scoop) }

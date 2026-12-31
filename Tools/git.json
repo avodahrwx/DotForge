@@ -1,0 +1,14 @@
+{
+  "name": "git",
+  "description": "Version control: keeps every version of your files",
+  "tags": ["git", "vcs", "dev"],
+  "executable": "git.exe",
+  "packages": { "winget": "Git.Git", "scoop": "git", "choco": "git.install" },
+  "xdg": {
+    "compliance": "full",
+    "method": "default",
+    "instructions": "git reads $XDG_CONFIG_HOME/git/config itself, and ~/.gitconfig after it. DotForge moves neither."
+  },
+  "aliases": {},
+  "picker": null
+}

@@ -48,13 +48,13 @@ So, for each name:
 
 | Name | Who gets it | Why |
 |---|---|---|
-| `cat` | bat, else coreutils | bat adds colors and paging |
-| `ls`, `ll`, `la`, `tree` | eza or lsd; without them coreutils has `ls` and `la` | Icons, colors, git |
+| `cat` | bat; without it, Microsoft's coreutils | bat adds colors and paging |
+| `ls`, `ll`, `la`, `tree` | eza or lsd; without them, Microsoft's coreutils has `ls` and `la` | Icons, colors, git |
 | `touch` | coreutils, else DotForge's | Theirs can also set a date or copy one from another file |
 | `env` | coreutils, else DotForge's | Theirs can run a program with a variable set (`env DEBUG=1 app`). DotForge's list, with its colors and wildcards, stays as `Get-DFEnv` |
 | `paste` | coreutils | Theirs joins files side by side. DotForge's reads the clipboard, so it's now called `put`, the pair of `yank` (selected; the name `put` is proposed) |
 | `find`, `grep` | coreutils. fd and rg keep their own names | They take other options, so an alias would break commands you copy |
-| `rm`, `cp`, `mv`, `sort`, `sleep` and other PowerShell names | Microsoft's coreutils takes them, when you type them (not in scripts). uutils' doesn't | DotForge never replaces PowerShell's own commands. Microsoft's installer does it by itself, and `rm -Recurse` then no longer works |
+| `rm`, `cp`, `mv`, `sort`, `sleep` and other PowerShell names | Microsoft's coreutils takes them, when you type them (not in scripts). uutils' doesn't | DotForge never replaces PowerShell's own commands, and with uutils' that includes `cat` and `ls`. Microsoft's installer does it by itself, and `rm -Recurse` then no longer works |
 
 **The rule:** a DotForge command never takes the name of a core tool that does something else.
 
@@ -85,6 +85,14 @@ Names (proposed): `coreutils` is Microsoft's and `uutils` the other. If neither 
 It comes from scoop only. Windows' own `find` comes before it on `PATH`, so DotForge gives it the name `find` when it's requested (proposed). With
 Microsoft's coreutils you don't need it: that brings both. Your only `xargs` comes from there too.
 
+**How it works (proposed)**
+
+- **uutils':** its role block points `touch` and `env` at its own programs. Every other name either works already or is PowerShell's. No new core code.
+- **Microsoft's:** when `Install-DFTool` sets it up, it turns off the names that bat, eza or lsd get on this PC, and lists them in the plan first.
+  If setup fails, they are turned on again.
+- **The warning about clashing commands** no longer mentions `touch` and `env`: coreutils is meant to have them.
+- **uutils' from scoop** may need Microsoft's C++ runtime, as ouch does. winget brings it along. To check first.
+
 ### C4. 7-Zip from winget
 
 | Option | Pros | Cons |
@@ -100,7 +108,13 @@ Microsoft's coreutils you don't need it: that brings both. Your only `xargs` com
 | **A. Install and update, and nothing else** (proposed) | delta, lazygit, gh and posh-git can say that they need git. Your settings stay yours | No defaults for a new user |
 | B. Also set good defaults for git | A better start for new users | Your git settings are personal, and dotfiles usually hold them |
 
-`Remove-DFTool` refuses to remove the PowerShell that DotForge runs in.
+DotForge doesn't update or remove the PowerShell it runs in (proposed). scoop refuses to while it runs, and another installer could close the shell
+halfway, and an SSH connection with it. `Update-DFTool` shows the new version and the command to run in `cmd`.
+
+The `+git` group now includes git (proposed). A tool and a group may share a name only when the tool is in that group.
+
+`Install-DFTool lazygit` also plans git when it's missing (proposed). The plan lists it before anything is installed, and the same goes for every
+tool that can't work without another.
 
 ### C6. The `+core` group
 
@@ -124,8 +138,8 @@ firewall or programs, and nothing needs a restart, until you're back.**
 
 ### Chunk 2: git and PowerShell
 
-- [ ] `git` and `powershell`: install, update, and refuse to remove the running one
-- [ ] The tools that can't work without git say so
+- [x] `git` and `powershell`: install, update, and leave the running PowerShell alone
+- [x] The tools that can't work without git ask for it: lazygit, posh-git, gitsign. delta and gh also do things without it
 
 ### Chunk 3: coreutils and findutils
 

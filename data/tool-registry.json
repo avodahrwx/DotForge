@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "setupVersion": "230b10105721bc4e",
+  "setupVersion": "a9d8f94dad858a43",
   "tools": {
     "7zip": {
       "sha256": "918ae87542ab2c1803903cb68e31a3f810267a2d3033465efc05f8c9a5c5f32f",
@@ -2834,8 +2834,62 @@
         "source": null
       }
     },
+    "git": {
+      "sha256": "2f82a739b22960f967100f908997ace9d1b76abe63b49174836cad9f78f74d55",
+      "record": {
+        "name": "git",
+        "executable": "git.exe",
+        "type": "exe",
+        "description": "Version control: keeps every version of your files",
+        "tags": [
+          "git",
+          "vcs",
+          "dev"
+        ],
+        "packages": {
+          "winget": "Git.Git",
+          "scoop": "git",
+          "choco": "git.install"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "git reads $XDG_CONFIG_HOME/git/config itself, and ~/.gitconfig after it. DotForge moves neither.",
+          "compliance": "full",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
+        "after": [],
+        "requires": [],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
     "gitsign": {
-      "sha256": "587941a4e3ae8d73242ed07ae9db34793665cd341ad7e966b051644a036a9479",
+      "sha256": "d3a66385e366ab55cc108a5f0bc4948062b47472247e32a3d5684824234ae8d6",
       "record": {
         "name": "gitsign",
         "executable": "gitsign.exe",
@@ -2867,7 +2921,9 @@
         "aliases": {},
         "picker": null,
         "after": [],
-        "requires": [],
+        "requires": [
+          "git"
+        ],
         "roles": {
           "commit-signing": {
             "priority": 0,
@@ -3773,7 +3829,7 @@
       }
     },
     "lazygit": {
-      "sha256": "9f803ed80979d0248105b668651b6415c1b0e4e724520e2ce33561111b64d106",
+      "sha256": "946055f340c93044e2d2bf98696ccc730ae180104bd25f0fa07a9ed05919e8fe",
       "record": {
         "name": "lazygit",
         "executable": "lazygit.exe",
@@ -3830,7 +3886,9 @@
         },
         "picker": null,
         "after": [],
-        "requires": [],
+        "requires": [
+          "git"
+        ],
         "roles": {},
         "themeMap": null,
         "theme": null,
@@ -5894,7 +5952,7 @@
       }
     },
     "posh-git": {
-      "sha256": "a9a6c4fd2f77ce21f8e78b8a4ca2189b8646cce202e66e18cd1ed6dd50c0e5a4",
+      "sha256": "1c185dd25819899332219e127b187b28096a4209077217bfc3fc43c9048198f4",
       "record": {
         "name": "posh-git",
         "executable": "posh-git",
@@ -5925,6 +5983,62 @@
         "verify": [],
         "aliases": {},
         "picker": "custom",
+        "after": [],
+        "requires": [
+          "git"
+        ],
+        "roles": {},
+        "themeMap": null,
+        "theme": null,
+        "wrapper": null,
+        "settings": null,
+        "executableExclude": [],
+        "prewarm": true,
+        "nerdFont": null,
+        "setup": null,
+        "banner": null,
+        "installs": null,
+        "install": {
+          "prefer": [],
+          "avoid": {}
+        },
+        "folder": null,
+        "source": null
+      }
+    },
+    "powershell": {
+      "sha256": "4c66531f078e13beb85c9a2540ae14a6ded124b31e6fa073f797c1ff67bd6517",
+      "record": {
+        "name": "powershell",
+        "executable": "pwsh.exe",
+        "type": "exe",
+        "description": "PowerShell 7, the shell DotForge runs in",
+        "tags": [
+          "shell",
+          "powershell",
+          "windows"
+        ],
+        "packages": {
+          "winget": "Microsoft.PowerShell",
+          "scoop": "pwsh",
+          "choco": "powershell-core"
+        },
+        "xdg": {
+          "method": "default",
+          "vars": null,
+          "dirs": [],
+          "instructions": "PowerShell's profile and modules live in Documents\\PowerShell, a place it doesn't let you change.",
+          "compliance": "none",
+          "native": null,
+          "folderCheck": null
+        },
+        "env": null,
+        "desktop": [],
+        "desktopPath": [],
+        "programFolders": [],
+        "verify": [],
+        "aliases": {},
+        "picker": null,
         "after": [],
         "requires": [],
         "roles": {},

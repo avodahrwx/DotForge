@@ -35,6 +35,14 @@ Describe 'Remove-DFTool' {
         $r.Result | Should -Be 'Removed'
         Should -Invoke Invoke-DFManagerBatch -Times 1 -Exactly -ParameterFilter { $Operation -eq 'remove' -and $Manager.name -eq 'scoop' -and ($Ids -join ',') -eq 'glow' }
     }
+    It 'never removes the program it runs in, also with -Force' {
+        Mock Get-DFSessionProgram { 'C:\shell\glow.exe' }
+        foreach ($force in $false, $true) {
+            $r = Remove-DFTool -Name glow -Force:$force -Confirm:$false
+            "$($r.Result): $($r.Detail)" | Should -Be 'Refused: DotForge runs in it. Close every glow.exe, then in cmd: scoop uninstall glow'
+        }
+        $script:Removed | Should -BeNullOrEmpty
+    }
     Context 'two tools from one package' {
         BeforeEach {
             $script:Db.client = Rec '{ "name": "client", "executable": "client.exe", "packages": { "scoop": "pair" } }'

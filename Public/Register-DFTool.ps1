@@ -43,7 +43,7 @@ function Register-DFTool {
     .EXAMPLE
         Register-DFTool +git
 
-        Adds every tool in the +git group (delta, gh, lazygit) to this session.
+        Adds every tool in the +git group (git, delta, gh, lazygit) to this session.
     .OUTPUTS
         None. Changes the current session.
     .LINK

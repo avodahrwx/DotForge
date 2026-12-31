@@ -7,6 +7,7 @@
     "dev"
   ],
   "executable": "lazygit.exe",
+  "requires": ["git"],
   "packages": {
     "scoop": "lazygit",
     "winget": "JesseDuffield.lazygit",

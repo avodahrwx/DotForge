@@ -27,8 +27,9 @@
     ]
   },
   "git": {
-    "description": "Git helpers: a diff pager, the GitHub CLI and a terminal UI",
+    "description": "Git with its helpers: a diff pager, the GitHub CLI and a terminal UI",
     "tools": [
+      "git",
       "delta",
       "gh",
       "lazygit"

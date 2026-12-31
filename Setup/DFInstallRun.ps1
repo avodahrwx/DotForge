@@ -26,7 +26,7 @@ function Get-DFInstallRequest {
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
-        pscustomobject: Names; Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it).
+        pscustomobject: Names; Needed (those of them you didn't name, because a named tool requires them); Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it).
     #>
     [CmdletBinding()]
     param(
@@ -48,9 +48,44 @@ function Get-DFInstallRequest {
         'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }
     }
     $names = @($names | Where-Object { $ToolDb.ContainsKey($_) } | Select-Object -Unique)
+    $needed = @(if ($Mode -eq 'Name') { Get-DFMissingRequirement -Name $names -ToolDb $ToolDb -IsAvailable $IsAvailable })
     $mark = @{}
     foreach ($tool in $names) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($Mode -eq 'Name') { 'manual' } else { 'dependency' } }
-    [pscustomobject]@{ Names = [string[]]$names; Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped }
+    foreach ($tool in $needed) { $mark[$tool] = if ($tool -in $config) { 'config' } else { 'dependency' } }
+    [pscustomobject]@{ Names = [string[]]@($names + $needed); Needed = [string[]]$needed; Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped }
+}
+
+function Get-DFMissingRequirement {
+    <#
+    .SYNOPSIS
+        The tools that named ones can't work without and that aren't installed, theirs included: they join the plan.
+    .DESCRIPTION
+        Tools only: a required role is yours to fill. A tool without packages
+        of its own (npm comes with node) is left to the plan, which says what
+        to add. One you excluded isn't added.
+    .PARAMETER Name
+        The named tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable)
+    $excluded = @(Get-DFExcludedToolNames)
+    $all = [System.Collections.Generic.List[string]]::new([string[]]$Name)
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        $tool = $ToolDb[$all[$i]]
+        if (-not $tool.packages -or -not @($tool.packages.PSObject.Properties).Count) { continue }
+        foreach ($entry in $tool.requires) {
+            $reference = ConvertFrom-DFToolReference -Reference $entry
+            if ($reference.Kind -ne 'Tool' -or $reference.Name -in $all -or $reference.Name -in $excluded -or -not $ToolDb.ContainsKey($reference.Name)) { continue }
+            if (-not (& $IsAvailable $ToolDb[$reference.Name])) { $all.Add($reference.Name); $reference.Name }
+        }
+    }
 }
 
 function Get-DFPendingCandidate {

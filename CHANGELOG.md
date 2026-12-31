@@ -6,6 +6,8 @@ All notable changes to DotForge are documented here.
 
 ### Added
 
+- **git and PowerShell** (`git`, `powershell`) can be installed and updated. lazygit, posh-git and gitsign now ask for git, which they
+  can't work without, and `+git` includes it. `Install-DFTool <tool>` also plans the missing tools that one needs. DotForge never updates or removes the PowerShell it runs in: it shows the command to run in `cmd`.
 - **7-Zip and ouch**, in a new `archiver` category. `7z` works from every source, also when winget installed it, or you did,
   in a folder that isn't on `PATH`.
 - `Update-DFTool` and `Remove-DFTool` first ask the package manager that DotForge installed the tool with. winget also lists

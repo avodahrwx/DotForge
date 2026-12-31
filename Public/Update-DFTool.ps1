@@ -30,6 +30,9 @@ function Update-DFTool {
         Runtimes that a version manager owns (node through fnm or mise, Python
         through uv or pymanager) aren't updated here: the table names the
         manager to use.
+
+        The PowerShell that DotForge runs in isn't updated from inside itself:
+        the table shows the new version and the command to run in cmd.
     .PARAMETER Name
         Tools to update.
     .PARAMETER All

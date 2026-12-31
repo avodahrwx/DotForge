@@ -8,7 +8,7 @@
 
 ## Groups
 
-Request a group in `Start-DFSession -Config` with its leading `+`; use `Get-DFToolGroup` to inspect it. `+core`: psreadline, PSFzf, fzf, eza, bat, fd, ripgrep, zoxide, carapace, less, fastfetch, smartmontools; `+prompt`: starship; `+git`: delta, gh, lazygit; `+dev-tools`: jq, micro, mise, chezmoi; `+javascript-dev`: fnm, node, npm; `+python-dev`: uv, python, pip, pipx; `+rust-dev`: rustup, cargo; `+admin-tools`: gsudo, procs, fastfetch, curl, wget; `+markdown`: glow; `+package-managers`: scoop, winget; `+fuzzy`: fzf, skim, television, peco, gum; `+fonts`: NerdFonts, GoogleFonts, fontget, gfcli (see [Fonts and icons](fonts.md)).
+Request a group in `Start-DFSession -Config` with its leading `+`; use `Get-DFToolGroup` to inspect it. `+core`: psreadline, PSFzf, fzf, eza, bat, fd, ripgrep, zoxide, carapace, less, fastfetch, smartmontools; `+prompt`: starship; `+git`: git, delta, gh, lazygit; `+dev-tools`: jq, micro, mise, chezmoi; `+javascript-dev`: fnm, node, npm; `+python-dev`: uv, python, pip, pipx; `+rust-dev`: rustup, cargo; `+admin-tools`: gsudo, procs, fastfetch, curl, wget; `+markdown`: glow; `+package-managers`: scoop, winget; `+fuzzy`: fzf, skim, television, peco, gum; `+fonts`: NerdFonts, GoogleFonts, fontget, gfcli (see [Fonts and icons](fonts.md)).
 
 ## Quick start
 
@@ -67,7 +67,8 @@ mdv   Terminal markdown viewer with themes and syntax highlighting
 | Signing and encryption | gnupg, age, rage (all three are in the `file-encryption` category); gnupg, openssh, gitsign sign commits (`commit-signing`; you choose, see below) |
 | Remote access | openssh, sshd |
 | Package managers | choco, npm, scoop, windows (Windows' own optional features), winget |
-| Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, lazygit, rustup, uv, vcpkg |
+| Shell | powershell |
+| Development | bitwarden, chezmoi, claude-code, delta, fnm, gh, git, lazygit, rustup, uv, vcpkg |
 | PowerShell modules | posh-git, PSFzf, psreadline, Terminal-Icons |
 
 ## Commands each tool adds
@@ -327,6 +328,12 @@ Install-DFTool sshd, openssh -Via winget   # or: the server and the client
 - Your server's settings and keys stay when you switch, because both use `C:\ProgramData\ssh`.
 - The server and the client are one package, so they go together: `Remove-DFTool sshd, openssh`. If you use both, DotForge refuses to remove only one.
 - **Switch while you sit at the PC,** never over SSH. The server is gone between the two commands, so you couldn't get back in.
+
+### git and PowerShell
+
+`Install-DFTool git` installs git and changes none of its settings. lazygit, posh-git and gitsign can't work without git, so asking for one of them asks for git too, in your config or with `Install-DFTool`.
+
+`Install-DFTool powershell` is for a PC where PowerShell came from somewhere else, or to have it in your list of tools. **DotForge never updates or removes the PowerShell it runs in:** that could close your shell halfway, and an SSH connection with it. `Update-DFTool` shows the new version and the command to run in `cmd` instead.
 
 ### 7zip and ouch
 

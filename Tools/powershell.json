@@ -1,0 +1,14 @@
+{
+  "name": "powershell",
+  "description": "PowerShell 7, the shell DotForge runs in",
+  "tags": ["shell", "powershell", "windows"],
+  "executable": "pwsh.exe",
+  "packages": { "winget": "Microsoft.PowerShell", "scoop": "pwsh", "choco": "powershell-core" },
+  "xdg": {
+    "compliance": "none",
+    "method": "default",
+    "instructions": "PowerShell's profile and modules live in Documents\\PowerShell, a place it doesn't let you change."
+  },
+  "aliases": {},
+  "picker": null
+}

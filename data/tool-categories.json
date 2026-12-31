@@ -695,6 +695,26 @@
       ],
       "popularity": 3
     },
+    "git": {
+      "function": [
+        "vcs-client"
+      ],
+      "worksWith": [
+        "git"
+      ],
+      "interface": "cli",
+      "ids": {
+        "scoop": "git",
+        "winget": "Git.Git",
+        "choco": "git.install"
+      },
+      "relatedTo": [
+        "gh",
+        "lazygit",
+        "delta"
+      ],
+      "popularity": 3
+    },
     "gitsign": {
       "function": [
         "secrets"
@@ -1376,6 +1396,28 @@
         "oh-my-posh"
       ],
       "popularity": 1
+    },
+    "powershell": {
+      "function": [
+        "shell-enhancement"
+      ],
+      "worksWith": [
+        "processes",
+        "filesystem"
+      ],
+      "interface": "cli",
+      "aliases": [
+        "pwsh"
+      ],
+      "ids": {
+        "scoop": "pwsh",
+        "winget": "Microsoft.PowerShell",
+        "choco": "powershell-core"
+      },
+      "relatedTo": [
+        "psreadline"
+      ],
+      "popularity": 3
     },
     "procs": {
       "function": [

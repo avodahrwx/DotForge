@@ -52,6 +52,13 @@ Describe 'Update-DFTool' {
         $null = Update-DFTool -Name fzf
         Should -Invoke Invoke-DFManagerBatch -Times 1 -Exactly -ParameterFilter { $Environment -and $Environment.Contains('FZF_X') }
     }
+    It 'leaves the program it runs in alone, and says how to update it' {
+        Mock Get-DFSessionProgram { 'C:\shell\fzf.exe' }
+        $r = Update-DFTool -Name fzf
+        "$($r.Result): $($r.Detail)" | Should -Be 'Skipped: 1.1. DotForge runs in it. Close every fzf.exe, then in cmd: scoop update fzf'
+        (Update-DFTool -Name lazygit).Result | Should -Be 'Updated'
+        Should -Invoke Invoke-DFManagerBatch -Times 0 -Exactly -ParameterFilter { $Ids -contains 'fzf' }
+    }
     It 'shows the table for the active tools and updates nothing when called bare' {
         $rows = @(Update-DFTool)
         $rows.Tool | Should -Be @('fzf', 'bat', 'lazygit', 'node')

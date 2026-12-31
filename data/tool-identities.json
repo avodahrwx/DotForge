@@ -207,6 +207,14 @@
       },
       "linkedVia": "curated"
     },
+    "git": {
+      "packages": {
+        "winget": "Git.Git",
+        "scoop": "git",
+        "choco": "git.install"
+      },
+      "linkedVia": "curated"
+    },
     "gitsign": {
       "packages": {
         "winget": "Sigstore.Gitsign",
@@ -423,6 +431,14 @@
       "packages": {
         "psgallery": "posh-git",
         "scoop": "posh-git"
+      },
+      "linkedVia": "curated"
+    },
+    "powershell": {
+      "packages": {
+        "winget": "Microsoft.PowerShell",
+        "scoop": "pwsh",
+        "choco": "powershell-core"
       },
       "linkedVia": "curated"
     },

@@ -9,7 +9,7 @@ function New-DFToolUpdate {
     .PARAMETER Found
         Find-DFToolSource's result.
     .PARAMETER State
-        Outdated, UpToDate, Unknown, NotFound or Runtime.
+        Outdated, UpToDate, Unknown, NotFound, Runtime or InUse.
     .PARAMETER Available
         The newer version, for Outdated.
     .PARAMETER Update
@@ -43,8 +43,9 @@ function Get-DFToolUpdate {
         Finds each tool's manager (Find-DFToolSource), then asks that
         manager's outdated function once per command run. State is Outdated
         (with Available), UpToDate, Unknown (the manager can't say what is
-        outdated), NotFound, or Runtime (its manager declares no update: a
-        version manager such as fnm owns it).
+        outdated), NotFound, Runtime (its manager declares no update: a
+        version manager such as fnm owns it), or InUse (DotForge runs in it, so
+        it is updated from outside).
     .PARAMETER Name
         Tool names.
     .PARAMETER ToolDb
@@ -72,10 +73,16 @@ function Get-DFToolUpdate {
             New-DFToolUpdate -Tool $toolName -Found $found -State Runtime -Update "managed by $($manager): update it with $manager"
             continue
         }
+        if (-not $found.Block.outdated -and (Test-DFRunningProgram -Tool $tool)) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Update (Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)
+            continue
+        }
         if (-not $found.Block.outdated) { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown'; continue }
         $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
-        if ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
+        if ($row -and (Test-DFRunningProgram -Tool $tool)) {
+            New-DFToolUpdate -Tool $toolName -Found $found -State InUse -Available $row.Available -Update "$($row.Available). $(Format-DFRunningProgramHint -Tool $tool -Found $found -Operation update)"
+        } elseif ($row) { New-DFToolUpdate -Tool $toolName -Found $found -State Outdated -Available $row.Available -Update $row.Available }
         else { New-DFToolUpdate -Tool $toolName -Found $found -State UpToDate -Update 'up to date' }
     }
 }

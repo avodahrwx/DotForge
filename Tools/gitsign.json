@@ -3,6 +3,7 @@
   "description": "Signs git commits with your sign-in instead of a key (Sigstore)",
   "tags": ["signing", "git", "security"],
   "executable": "gitsign.exe",
+  "requires": ["git"],
   "roles": {
     "commit-signing": {
       "optIn": true,

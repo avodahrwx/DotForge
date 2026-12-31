@@ -71,6 +71,7 @@ function Get-DFSyncRemoval {
         $source = (Get-DFSetupEntry -Name $name)['source']
         if (-not (& $IsAvailable $ToolDb[$name])) { $row.Reason = "it isn't installed any more"; continue }
         if (-not $source) { continue }
+        if (Test-DFRunningProgram -Tool $ToolDb[$name]) { $row.Reason = 'it stays installed: DotForge runs in it'; continue }
         $found = Find-DFToolSource -Tool $ToolDb[$name] -ToolDb $ToolDb -Cache $cache @pathArgs
         # Installed is empty for a source that can't list what it has: then nobody can say whose copy it is.
         if (-not $found.Manager -or $found.Source -ne $source -or -not $found.Installed) { $row.Reason = "it stays installed: DotForge installed it from $source, but can't confirm that this is that copy"; continue }

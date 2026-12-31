@@ -28,8 +28,8 @@ Describe 'data/groups.json' {
     It 'does not nest groups (no member starts with +)' {
         @($script:Shipped.Values.tools | Where-Object { $_ -like '+*' }) | Should -BeNullOrEmpty
     }
-    It 'never uses a tool name as a group name' {
-        @($script:Shipped.Keys | Where-Object { $_ -in $script:ToolNames }) | Should -BeNullOrEmpty
+    It 'shares a name only with a tool that is in the group (+git)' {
+        @($script:Shipped.Keys | Where-Object { $_ -in $script:ToolNames -and $_ -notin $script:Shipped[$_].tools }) | Should -BeNullOrEmpty
     }
 }
 

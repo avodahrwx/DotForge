@@ -30,10 +30,8 @@ The table of results goes in the tool's plan, as in [gnupg's](docs/superpowers/p
 ### Now: core tools
 
 What every command line needs (asked for 2026-12-30), before the batches below. Plan: [core tools](docs/superpowers/plans/2026-12-30-core-tools.md):
-git, PowerShell, coreutils (Microsoft's and uutils'), findutils, then sd, yq, hexyl, hyperfine, difftastic, sed, diffutils, and the programs
-that file previews use. Done: 7zip, ouch.
-
-### 0. Powershell 7+
+coreutils (Microsoft's and uutils'), findutils, then sd, yq, hexyl, hyperfine, difftastic, sed, diffutils, and the programs
+that file previews use. Done: 7zip, ouch, git, PowerShell.
 
 ### 1. gnupg (full)
 
@@ -112,7 +110,7 @@ Then, from the same subject (agreed 2026-12-30):
 - **Search and text:** grep, findutils, coreutils (Microsoft), sed, diffutils
 - **Files and media:** exiftool, pandoc, mpv, yt-dlp, ffmpeg, imagemagick
 - **Help:** cheat.sh (`cht`), navi
-- **Development:** git, cmake, ctags, duckdb, gitleaks, watchexec, tokei, scc
+- **Development:** cmake, ctags, duckdb, gitleaks, watchexec, tokei, scc
 - **Windows:** sysinternals, nircmd, sfsu, Windows' own sudo
 - **Library managers:** luarocks, gem, conan, cpanm
 - **Terminals:** Windows Terminal (T-74), Intelligent Terminal, WezTerm, Alacritty

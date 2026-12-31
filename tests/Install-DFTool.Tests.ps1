@@ -65,6 +65,29 @@ Describe 'Install-DFTool' {
         ($r | Where-Object Tool -eq glow).Detail | Should -Match 'no themes'
         Get-DFToolStatus glow 3>$null | Should -BeNullOrEmpty
     }
+    Context 'a named tool that needs another' {
+        BeforeEach {
+            '{ "name": "wrap", "executable": "pnpm.cmd", "requires": ["glow"], "packages": { "scoop": "pnpm", "npm": "pnpm" } }' | Set-Content (Join-Path $script:Tools 'wrap.json')
+            function Install-Wrap([hashtable]$With = @{}) { Install-DFTool wrap @With -UseDefaults -PassThru -ToolsPath $script:Tools 3>$null 6>$null }
+        }
+        It 'installs the missing one first, and records why it is there' {
+            (Install-Wrap | ForEach-Object { "$($_.Tool) $($_.Result)" }) | Should -Be @('glow Installed', 'wrap Installed')
+            $script:Calls | Should -Be @('scoop install glow', 'scoop install pnpm')
+            (Get-DFMachineRecordState).Tools['glow']['requestedBy'] | Should -Be 'dependency'
+        }
+        It 'leaves one that is installed alone' {
+            $script:Installed += 'glow.exe'; $null = Install-Wrap
+            $script:Calls | Should -Be @('scoop install pnpm')
+        }
+        It 'uses -Via only for the tool you named' {
+            $script:Installed += 'npm.cmd'; $null = Install-Wrap @{ Via = 'npm' }
+            $script:Calls | Should -Be @('scoop install glow', 'npm i -g pnpm')
+        }
+        It 'does not add one you excluded' {
+            Set-DFTestConfig @{ ExcludeTools = @('glow') }; $null = Install-Wrap
+            $script:Calls | Should -Not -Contain 'scoop install glow'
+        }
+    }
     It 'takes the tool names by position' {
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools 6>$null
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'Installed'
