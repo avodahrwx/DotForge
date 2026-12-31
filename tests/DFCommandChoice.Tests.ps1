@@ -233,6 +233,7 @@ Describe 'Turning commands of Microsoft''s coreutils on and off' {
         $script:Installed = $true
         Mock Test-DFToolAvailable { $script:Installed }
         Mock Get-DFSetupScriptPath { }
+        Mock Get-DFAdminProgram { 'dfswitch.cmd' }
         Mock Invoke-DFManagerCommand {
             $verb = $Argv[1]; $names = @($Argv | Select-Object -Skip 2)
             $script:Calls += "$verb $($names -join ' ')"
@@ -309,6 +310,32 @@ Describe 'Turning commands of Microsoft''s coreutils on and off' {
         (Get-DFSetupCommandSwitch -Tool $script:Tool -Entry @{}).Steps | Should -BeNullOrEmpty
         Set-DFTestConfig @{ Commands = @{ sort = 'powershell' } }
         (Get-DFSetupCommandSwitch -Tool $script:Tool -Entry @{} -Repair).Steps | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'What may run as administrator' {
+    It 'refuses a program outside Program Files' {
+        $bin = Join-Path $TestDrive 'planted'
+        $null = New-Item -ItemType Directory -Force $bin
+        Set-Content (Join-Path $bin 'dfplanted.cmd') '@echo off'
+        $saved = $Env:PATH
+        $Env:PATH = $bin + [IO.Path]::PathSeparator + $Env:PATH
+        try { { Get-DFAdminProgram -Executable 'dfplanted.cmd' } | Should -Throw "*isn't in Program Files*" } finally { $Env:PATH = $saved }
+        { Get-DFAdminProgram -Executable 'df-not-there.exe' } | Should -Throw "*wasn't found*"
+    }
+    It 'takes one from Program Files' {
+        $inside = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'x' 'x.exe'
+        Mock Get-Command { [pscustomobject]@{ Source = $inside } }
+        Get-DFAdminProgram -Executable 'x.exe' | Should -Be $inside
+    }
+    It 'passes on only names the program lists, whatever the record says' {
+        Mock Get-DFAdminProgram { 'x.exe' }
+        Mock Get-DFCommandSwitchState { @{ cat = $false } }
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0 } }
+        Mock Import-DFToolDb { @{ x = [pscustomobject]@{ name = 'x'; executable = 'x.exe'; commandSwitch = [pscustomobject]@{ on = @('enable'); off = @('disable') } } } }
+        Undo-DFCommandSwitch -Step ([ordered]@{ path = 'x'; on = @('--evil', 'nope'); off = @('--evil') })
+        { Set-DFCommandSwitch -Tool (Import-DFToolDb)['x'] -On '--evil' } | Should -Throw '*has no command --evil*'
+        Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly
     }
 }
 

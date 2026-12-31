@@ -123,7 +123,7 @@ Describe 'coreutils.setup.ps1' {
     BeforeEach {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig @{ Tools = @('bat', 'eza', 'coreutils') }
         Mock Get-DFCoreutilsShadowSet { @('cat', 'ls', 'la', 'rm', 'touch', 'env') }
-        Mock Get-Command { [pscustomobject]@{ Source = 'C:\cu\coreutils-manager.exe' } } -ParameterFilter { $Name -eq 'coreutils-manager.exe' }
+        Mock Get-Command { [pscustomobject]@{ Source = 'C:\Program Files\cu\coreutils-manager.exe' } } -ParameterFilter { $Name -eq 'coreutils-manager.exe' }
         Mock Get-Command { } -ParameterFilter { $Name -ne 'coreutils-manager.exe' }
         Mock Get-DFElevationMethod { [pscustomobject]@{ Method = 'Direct'; Tool = $null } }
         Mock Complete-DFToolSetup { }
@@ -137,7 +137,7 @@ Describe 'coreutils.setup.ps1' {
     AfterEach { Restore-DFTestXdg; Set-DFTestConfig $null }
     It 'turns off what bat and eza have, and nothing else' {
         . $script:Setup
-        $script:Ran | Should -Be 'C:\cu\coreutils-manager.exe disable cat ls'
+        $script:Ran | Should -Be 'C:\Program Files\cu\coreutils-manager.exe disable cat ls'
         Should -Invoke Complete-DFToolSetup -Times 1 -Exactly
     }
     It 'turns nothing off without them' {

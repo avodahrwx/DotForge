@@ -98,6 +98,30 @@ function Get-DFSetupCommandSwitch {
     $result
 }
 
+function Get-DFAdminProgram {
+    <#
+    .SYNOPSIS
+        The path of a program that may run as administrator: only one in Program Files, where changing it needs those rights too.
+    .DESCRIPTION
+        PATH has folders that any program of yours can write to. A file
+        there with this name must never get administrator rights.
+    .PARAMETER Executable
+        The program's file name.
+    .OUTPUTS
+        System.String. Throws when there is none, or it is elsewhere.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Executable)
+    $program = Get-Command -Name $Executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+    if (-not $program) { throw "$Executable wasn't found" }
+    $path = [IO.Path]::GetFullPath($program.Source)
+    # From Windows, not from a variable that a program could have changed.
+    $safe = [Environment]::GetFolderPath('ProgramFiles') + [IO.Path]::DirectorySeparatorChar
+    if (-not $path.StartsWith($safe, [StringComparison]::OrdinalIgnoreCase)) { throw "$path isn't in Program Files, so DotForge doesn't run it as administrator" }
+    $path
+}
+
 function Set-DFCommandSwitch {
     <#
     .SYNOPSIS
@@ -114,12 +138,15 @@ function Set-DFCommandSwitch {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Invoke-DFToolSetupPlan stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$On = @(), [AllowEmptyCollection()][string[]]$Off = @())
-    $program = Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1
-    if (-not $program) { throw "$($Tool.executable) wasn't found" }
+    $program = Get-DFAdminProgram -Executable $Tool.executable
+    # Names can come from the machine record, a file any program of yours can change: only what the program itself lists goes on.
+    $known = Get-DFCommandSwitchState -Tool $Tool
+    $unknown = @(@($On) + @($Off) | Where-Object { $_ -and (-not $known -or -not $known.ContainsKey($_) -or $_ -notmatch '^[\w\[]') })
+    if ($unknown) { throw "$($Tool.name) has no command $($unknown -join ', ')" }
     $elevation = Get-DFElevationMethod -ToolDb (Import-DFToolDb)
     foreach ($part in @{ Names = $Off; Argv = $Tool.commandSwitch.off }, @{ Names = $On; Argv = $Tool.commandSwitch.on }) {
         if (-not $part.Names) { continue }
-        $run = Invoke-DFManagerCommand -Operation install -Manager $Tool -Argv (@($program.Source) + $part.Argv + $part.Names) -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
+        $run = Invoke-DFManagerCommand -Operation install -Manager $Tool -Argv (@($program) + $part.Argv + $part.Names) -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
         if ($run.ExitCode -ne 0) { throw "$($Tool.executable) $($part.Argv) failed for $($part.Names -join ', ') (exit code $($run.ExitCode))" }
     }
     $state = Get-DFCommandSwitchState -Tool $Tool
@@ -172,7 +199,7 @@ function Undo-DFCommandSwitch {
     $tool = (Import-DFToolDb -Name $Step['path'])[$Step['path']]
     $state = if ($tool) { Get-DFCommandSwitchState -Tool $tool }
     if (-not $state) { return }   # uninstalled, and its list with it
-    $on = @($Step['on'] | Where-Object { $_ -and -not $state[$_] })
+    $on = @($Step['on'] | Where-Object { $_ -and $state.ContainsKey($_) -and -not $state[$_] })
     $off = @($Step['off'] | Where-Object { $_ -and $state[$_] })
     if ($on -or $off) { Set-DFCommandSwitch -Tool $tool -On $on -Off $off }
 }
