@@ -28,7 +28,8 @@ function Import-DFManagerOps {
     # only; define each one at script scope instead.
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
     foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
-        Set-Item -Path "function:script:$($fn.Name)" -Value $fn.Body.GetScriptBlock()
+        # Loading a function changes nothing on the PC, so a caller's -WhatIf doesn't apply to it.
+        Set-Item -Path "function:script:$($fn.Name)" -Value $fn.Body.GetScriptBlock() -WhatIf:$false -Confirm:$false
     }
 }
 
@@ -62,6 +63,8 @@ function Get-DFManagerInstalled {
     )
     $key = "$($Manager.name)|$($Block.from)|$Operation"
     if ($Cache.ContainsKey($key)) { return $Cache[$key] }
+    # Asking changes nothing, so a caller's -WhatIf doesn't apply: under it, scoop's own list comes back empty.
+    $WhatIfPreference = $false
     $function = $Block.$Operation
     $rows = @(if ($function -and (Get-Command $function -ErrorAction Ignore)) {
         try {

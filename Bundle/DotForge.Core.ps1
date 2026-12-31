@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: d317b2196d363f5d383928d6542870cb350dd8d63130b51566157c5e14dc56fc
+# sources-sha256: 35ef9072b68f848a34a36af19359cb72bb53e3c7ccf708cbf4530a8bd3cf10f9
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -7664,7 +7664,8 @@ function Import-DFManagerOps {
     # only; define each one at script scope instead.
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
     foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
-        Set-Item -Path "function:script:$($fn.Name)" -Value $fn.Body.GetScriptBlock()
+        # Loading a function changes nothing on the PC, so a caller's -WhatIf doesn't apply to it.
+        Set-Item -Path "function:script:$($fn.Name)" -Value $fn.Body.GetScriptBlock() -WhatIf:$false -Confirm:$false
     }
 }
 
@@ -7698,6 +7699,8 @@ function Get-DFManagerInstalled {
     )
     $key = "$($Manager.name)|$($Block.from)|$Operation"
     if ($Cache.ContainsKey($key)) { return $Cache[$key] }
+    # Asking changes nothing, so a caller's -WhatIf doesn't apply: under it, scoop's own list comes back empty.
+    $WhatIfPreference = $false
     $function = $Block.$Operation
     $rows = @(if ($function -and (Get-Command $function -ErrorAction Ignore)) {
         try {

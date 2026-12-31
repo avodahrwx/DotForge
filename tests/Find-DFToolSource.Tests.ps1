@@ -136,6 +136,15 @@ Describe 'Get-DFManagerInstalled' {
     }
 }
 
+Describe 'Get-DFManagerInstalled under -WhatIf' {
+    It 'asks the manager for real' {
+        function script:Get-FakePreviewInstalled { param($Manager) if (-not $WhatIfPreference) { [pscustomobject]@{ Id = 'x'; Installed = '1'; Available = $null } } }
+        $block = [pscustomobject]@{ from = 'fake'; list = 'Get-FakePreviewInstalled' }
+        $rows = & { $WhatIfPreference = $true; Get-DFManagerInstalled -Manager ([pscustomobject]@{ name = 'fake' }) -Block $block }
+        $rows.Id | Should -Be 'x'
+    }
+}
+
 Describe 'Import-DFManagerOps' {
     It 'loads the manager''s .manage.ps1 so its functions can be called, once' {
         $dir = Join-Path $TestDrive 'tools'
@@ -143,6 +152,16 @@ Describe 'Import-DFManagerOps' {
         'function Get-DFFakeOpsInstalled { param($Manager) "loaded" }' | Set-Content (Join-Path $dir 'fakeops.manage.ps1')
         Import-DFManagerOps -Manager ([pscustomobject]@{ name = 'fakeops' }) -ToolsPath $dir
         Get-DFFakeOpsInstalled | Should -Be 'loaded'
+    }
+    It 'loads them under a caller''s -WhatIf too, or nothing would count as installed' {
+        $dir = Join-Path $TestDrive 'tools'
+        New-Item -ItemType Directory $dir -Force | Out-Null
+        'function Get-DFFakeWhatIfInstalled { param($Manager) "loaded" }' | Set-Content (Join-Path $dir 'fakewhatif.manage.ps1')
+        & {
+            $WhatIfPreference = $true
+            Import-DFManagerOps -Manager ([pscustomobject]@{ name = 'fakewhatif' }) -ToolsPath $dir
+        }
+        Get-DFFakeWhatIfInstalled | Should -Be 'loaded'
     }
     It 'does nothing for a manager without a manage file' {
         { Import-DFManagerOps -Manager ([pscustomobject]@{ name = 'nomanage' }) -ToolsPath $TestDrive } | Should -Not -Throw

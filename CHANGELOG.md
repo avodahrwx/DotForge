@@ -355,6 +355,7 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **`Update-DFTool -WhatIf` and `Remove-DFTool -WhatIf` find your tools** in a new shell. They said that none were installed.
 - **`Set-DFToolTheme <Tab>` lists your tools again**, not the files in the folder.
 - **Removing a winget package works on a new PC.** Where winget's terms had never been accepted,
   `winget uninstall` asked about them, got no answer and failed.
