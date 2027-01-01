@@ -157,7 +157,7 @@ Describe 'A load and the machine record' {
             Set-DFTestToolReady loada
             Set-LoadEntry loada @{ requestedBy = $_ }; $Env:LOAD_A = $null; Remove-DFTestGlobal -Alias loadax; Reset-DFTestSession
             $said = Start-DFSession -Config @{ Tools = @('plain') } 3>&1 | Out-String
-            Get-DFToolStatus loada | Should -BeNullOrEmpty
+            (Get-DFToolStatus loada).State | Should -Be 'Inactive'
             $Env:LOAD_A | Should -BeNullOrEmpty
             Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
             $said | Should -Not -Match 'loada'

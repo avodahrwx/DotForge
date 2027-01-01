@@ -14,7 +14,7 @@ Describe 'Remove-DFTool' {
             glow  = Rec '{ "name": "glow", "executable": "glow.exe", "xdg": { "method": "env", "vars": { "GLOW_X": "${XDG_CONFIG_HOME}/glow" } }, "packages": { "scoop": "glow" }, "setup": { "seed": { "${XDG_CONFIG_HOME}/glow/glow.yml": "glow/glow.yml" } } }'
         }
         Mock Import-DFToolDb { $script:Db }
-        Mock Get-DFToolStatus { foreach ($n in 'fzf', 'PSFzf', 'glow') { New-DFToolStatus -Name $n -State Active } }
+        Mock Get-DFSessionTool { 'fzf', 'PSFzf', 'glow' }
         Mock Find-DFToolSource {
             $m = $script:Db.scoop
             $id = @($Tool.packages.PSObject.Properties.Value)[0]

@@ -91,8 +91,8 @@ Describe 'requires (tools and role:<name>)' {
             $script:Installed = 'npmx.exe', 'provlow.exe', 'provhigh.exe'
             Start-DFSession -Config @{ Tools = @('npmx'); Defaults = @{ 'js-runtime' = 'provlow' } } -ToolsPath $script:Tools 3>$null
             $global:DFTestOrder | Should -Be @('npmx')
-            Get-DFToolStatus -Name provlow | Should -BeNullOrEmpty
-            Get-DFToolStatus -Name provhigh | Should -BeNullOrEmpty
+            (Get-DFToolStatus -Name provlow).State | Should -Be 'Inactive'
+            (Get-DFToolStatus -Name provhigh).State | Should -Be 'Inactive'
         }
 
         It 'does not block the tool when no member is available (a runtime may come from outside DotForge)' {
@@ -101,7 +101,7 @@ Describe 'requires (tools and role:<name>)' {
             $script:Installed = 'npmx.exe'
             Start-DFSession -Config @{ Tools = @('npmx') } -ToolsPath $script:Tools 3>$null
             (Get-DFToolStatus -Name npmx).State | Should -Be 'Active'
-            Get-DFToolStatus -Name provgone | Should -BeNullOrEmpty
+            (Get-DFToolStatus -Name provgone).State | Should -Be 'Inactive'
         }
 
         It 'tells the user which tools could fill the role when a tool is missing and no member is requested' {

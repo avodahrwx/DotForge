@@ -25,15 +25,19 @@ function Set-DFSetupHold {
 function Get-DFSetupFile {
     <#
     .SYNOPSIS
-        The Setup/ files Install-DFTool dot-sources into its own scope, or nothing when they are loaded already (tests).
+        The Setup/ files a command dot-sources into its own scope, or nothing when they are loaded already (tests).
+    .PARAMETER Name
+        Only these, by their names without .ps1. Default: all of them, as Install-DFTool needs.
     .OUTPUTS
         System.String[].
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
-    param()
+    param([string[]]$Name)
     if (Test-Path function:New-DFSetupStep) { return }
-    [IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../Setup'), '*.ps1') | Sort-Object
+    $folder = Join-Path $PSScriptRoot '../Setup'
+    if ($Name) { return [string[]]@($Name | ForEach-Object { Join-Path $folder "$_.ps1" }) }
+    [IO.Directory]::GetFiles($folder, '*.ps1') | Sort-Object
 }
 
 function Get-DFManualTool {

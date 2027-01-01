@@ -487,7 +487,7 @@ Register-DFTestTool -Name 'testtool' -ToolsPath $script:TmpTools
             Remove-Item Env:ENVKEEP_OPTS
             Reset-DFTestSession
             Register-DFTestTool -Name 'envkeep' -ToolsPath $script:TmpTools
-            (Get-DFToolStatus -Name 'envkeep').Detail | Should -Be ''
+            (Get-DFToolStatus -Name 'envkeep').Detail | Should -Not -Match 'kept'
         }
     }
 }

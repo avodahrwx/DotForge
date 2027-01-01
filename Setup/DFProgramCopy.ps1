@@ -61,7 +61,8 @@ function Find-DFProgramCopy {
         else {
             try {
                 $there = [System.Collections.Generic.HashSet[string]]::new([IO.Directory]::GetFiles($item), $ignoreCase)
-                $there.IntersectWith([string[]]($files -replace '^', "$item\".Replace('\\', '\').Replace('$', '$$')))
+                $start = if ([IO.Path]::EndsInDirectorySeparator($item)) { $item } else { $item + [IO.Path]::DirectorySeparatorChar }
+                $there.IntersectWith([string[]]($files -replace '^', $start.Replace('$', '$$')))
                 $there
             } catch { & $askByName }
         }

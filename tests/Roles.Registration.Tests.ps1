@@ -282,7 +282,7 @@ Describe 'Register-DFTool role behaviors' {
     It 'notes missing words in the tool''s status' {
         Set-DFTestConfig @{ Tools = @('tlsb') }
         Register-DFTool -Name 'tlsb' -ToolsPath $script:Tools 3>$null 6>$null
-        (Get-DFToolStatus -Name 'tlsb').Detail | Should -Contain "tlist: no flag for 'all' (tla)"
+        (Get-DFToolStatus -Name 'tlsb').DetailItems | Should -Contain "tlist: no flag for 'all' (tla)"
     }
 
     It 're-registration keeps one note' {

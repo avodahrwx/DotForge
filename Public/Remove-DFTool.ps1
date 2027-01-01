@@ -63,7 +63,7 @@ function Remove-DFTool {
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @pathArgs
     # Loaded or not: a program on this PC may need the one that goes.
-    $here = @(@(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name }) + @(Get-DFToolOnPC -ToolDb $db) | Select-Object -Unique)
+    $here = @(@(Get-DFSessionTool -State Active) + @(Get-DFToolOnPC -ToolDb $db) | Select-Object -Unique)
     $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
 
     $cache = @{}

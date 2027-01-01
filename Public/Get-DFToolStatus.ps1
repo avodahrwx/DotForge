@@ -1,33 +1,68 @@
 #Requires -Version 7.2
 
+# Whether this shell has read how a status looks on screen (Setup/DFToolStatus.format.ps1xml).
+$script:DFStatusLookRead = $false
+
 function Get-DFToolStatus {
     <#
     .SYNOPSIS
-        Shows what this session's Start-DFSession decided for each requested tool.
+        Shows your tools: what this shell did with each, what is installed, and what a new shell will load.
     .DESCRIPTION
-        One object per requested (or excluded) tool:
-            Name         the tool
-            State        Active, Missing (not installed), Blocked (installed,
-                         but a tool it requires isn't active), Failed (setup or
-                         activation threw), Excluded (by ExcludeTools),
-                         NotSetUp (installed, but not set up, or its setup
-                         failed and was undone; see Install-DFTool -Pending), or
-                         Skipped (you told Install-DFTool to leave it alone)
-            RequestedBy  Tools, the +group that requested it, Install-DFTool
-                         (installed by name, not in Tools), Register-DFTool, or
-                         record (set up, but not in Tools: you deleted it, or
-                         another tool needs it)
-            Roles        roles it won this session, e.g. prompt
+        Without a filter, lists the tools this shell was asked to load, and
+        what came of it. With one of the filters from -Installed to -All, it
+        looks at every tool DotForge knows. Several filters together narrow the
+        list. With names, it shows those tools, asked for or not.
+
+        It only looks: it loads nothing, runs no package manager, and changes
+        nothing on the PC or in this shell.
+
+        State is what this shell did with the tool:
+            Active       loaded
+            Inactive     this shell wasn't asked to load it
+            Missing      not installed
+            NotSetUp     installed, but not set up, or its setup failed and was
+                         undone; see Install-DFTool -Pending
+            Blocked      installed, but a tool it requires isn't active
+            Failed       its activation threw an error
+            Excluded     left out, by ExcludeTools for example
+            Skipped      you told Install-DFTool to leave it alone
+
+        Five facts stand beside it. Each is $true, $false, or $null when it
+        can't be known; the screen shows Yes, No and ?, and Detail says why:
+            Installed    its program or module is on this PC
+            Available    this shell can find it
+            Managed      DotForge set it up here, whoever installed it
+            Enabled      a new shell will ask for it, by your config as it is now
+            Loaded       this shell loaded it
+
+        The other properties:
+            RequestedBy  why this shell was asked for it: Tools, a +group,
+                         Install-DFTool, Register-DFTool, or the tool that
+                         requires or needs it
+            Reasons      every reason a new shell has to ask for it
+            Roles        roles it won in this shell, e.g. prompt
+            Source       where DotForge installed it from. Empty means that
+                         DotForge has no record of installing it
+            Path         its program, or the module's folder
             NeedsAction  for a loaded tool that isn't usable yet, what is missing
                          and how to fix it (also in Detail); otherwise empty
-            Detail       why it is Missing, Failed, or NotSetUp, or the tool standing in for it
-        It reports what the load decided, and adds what a load doesn't look
-        up: links, desktop settings, and whether each tool is usable. Pipe -Missing
-        into Install-DFTool to install those tools.
+            Detail       what else there is to say, and what to do next
     .PARAMETER Name
-        Only these tools.
+        Only these tools. One name shows everything about that tool.
+    .PARAMETER Installed
+        Only tools that are on this PC.
+    .PARAMETER Managed
+        Only tools that DotForge set up here.
+    .PARAMETER Unmanaged
+        Only tools that DotForge didn't set up here.
+    .PARAMETER Enabled
+        Only tools that a new shell will ask for.
+    .PARAMETER Loaded
+        Only tools that this shell loaded.
+    .PARAMETER All
+        Every tool DotForge knows.
     .PARAMETER Missing
-        Only tools that aren't installed.
+        Only tools this shell was asked for that aren't installed.
     .PARAMETER Failed
         Only tools that failed to load.
     .PARAMETER NotSetUp
@@ -37,7 +72,15 @@ function Get-DFToolStatus {
     .EXAMPLE
         Get-DFToolStatus
 
-        Lists every requested tool and what happened to it.
+        Lists every tool this shell was asked for and what happened to it.
+    .EXAMPLE
+        Get-DFToolStatus -Installed -Unmanaged
+
+        Lists the tools you already have that DotForge could set up. A good start on a PC that isn't new.
+    .EXAMPLE
+        Get-DFToolStatus bat
+
+        Shows everything about bat: where it is, whether a new shell loads it, and why.
     .EXAMPLE
         Get-DFToolStatus -Missing
 
@@ -47,35 +90,62 @@ function Get-DFToolStatus {
 
         Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
     .OUTPUTS
-        DotForge.ToolStatus objects.
+        DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
+    .LINK
+        https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Position = 0)][string[]]$Name,
+        [switch]$Installed,
+        [switch]$Managed,
+        [switch]$Unmanaged,
+        [switch]$Enabled,
+        [switch]$Loaded,
+        [switch]$All,
         [switch]$Missing,
         [switch]$Failed,
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
-    if (-not $script:DFSessionStatus -and $script:DFConfigProblem) {
-        Write-Warning (Format-DFConfigProblem -Problem $script:DFConfigProblem -Result 'nothing was loaded' -Then 'open a new shell')
+    $byFact = $Installed -or $Managed -or $Unmanaged -or $Enabled -or $Loaded
+    $wide = $byFact -or $All
+    # These four are about what a load did, so they only ever name this shell's tools.
+    $states = @(if ($Missing) { 'Missing' } if ($Failed) { 'Failed' } if ($NotSetUp) { 'NotSetUp' })
+    $onlySession = $states -or $NeedsAction
+    if (-not $script:DFSessionStatus -and ($onlySession -or -not ($wide -or $Name))) {
+        if ($script:DFConfigProblem) { Write-Warning (Format-DFConfigProblem -Problem $script:DFConfigProblem -Result 'nothing was loaded' -Then 'open a new shell') }
+        else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    if (-not $script:DFSessionStatus) {
-        Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests.'
-        return
-    }
-    Add-DFInstallHint
-    Add-DFSetupNoteDetail
-    Update-DFToolCheckStatus
-    Update-DFToolStatusNote
-    foreach ($s in $script:DFSessionStatus.Values) {
-        if ($Name -and $s.Name -notin $Name) { continue }
-        if ($Missing -and $s.State -ne 'Missing') { continue }
-        if ($Failed -and $s.State -ne 'Failed') { continue }
-        if ($NotSetUp -and $s.State -ne 'NotSetUp') { continue }
-        if ($NeedsAction -and -not $s.NeedsAction) { continue }
-        $s
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFNextShell, DFToolStatusView) { . $setupFile }
+    $lookup = New-DFStatusLookup
+    Write-DFStatusWarning -Lookup $lookup
+    $names = if ($Name) { @(Resolve-DFStatusName -Name $Name -Lookup $lookup) } elseif ($wide) { @($lookup.ToolDb.Keys | Sort-Object) } else { @($script:DFSessionStatus.Keys) }
+
+    # What's cheap to know narrows the list first.
+    $rows = @(foreach ($item in $names) {
+        if ($onlySession -and -not $script:DFSessionStatus.Contains($item)) { continue }
+        $row = New-DFStatusRow -Name $item -Lookup $lookup
+        if (@($states | Where-Object { $_ -ne $row.State })) { continue }
+        if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
+        # A way of installing (script, windows) isn't a tool you'd look for.
+        if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
+        $row
+    })
+    $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
+    if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
+    Add-DFInstallHint -Status $rows
+    Add-DFSetupNoteDetail -Status $rows
+    Update-DFToolCheckStatus -Status $rows
+    Add-DFToolStatusNote -Status $rows
+
+    $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
+    foreach ($row in $rows) {
+        if ($NeedsAction -and -not $row.NeedsAction) { continue }
+        foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
+        Set-DFStatusLook -Row $row -Look $look
+        $row
     }
 }

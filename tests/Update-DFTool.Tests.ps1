@@ -32,7 +32,7 @@ Describe 'Update-DFTool' {
             node    = Rec '{ "name": "node", "executable": "node.exe", "packages": { "fnm": "--lts" } }'
         }
         Mock Import-DFToolDb { $script:Db }
-        Mock Get-DFToolStatus { foreach ($n in 'fzf', 'bat', 'lazygit', 'node') { New-DFToolStatus -Name $n -State Active } }
+        Mock Get-DFSessionTool { 'fzf', 'bat', 'lazygit', 'node' }
         $script:Where = @{ fzf = 'scoop'; bat = 'winget'; lazygit = 'cargo'; node = 'fnm' }
         Mock Find-DFToolSource {
             $m = $script:Db[$script:Where[$Tool.name]]
@@ -108,7 +108,7 @@ Describe 'Update-DFTool' {
         Should -Invoke Invoke-DFManagerBatch -Times 0
     }
     It 'says everything is up to date and runs nothing when nothing has an update' {
-        Mock Get-DFToolStatus { New-DFToolStatus -Name bat -State Active }
+        Mock Get-DFSessionTool { 'bat' }
         $null = Update-DFTool -All -Confirm:$false
         Should -Invoke Invoke-DFManagerBatch -Times 0
         Should -Invoke Write-Host -ParameterFilter { $Object -eq 'Everything is up to date.' }
@@ -133,7 +133,7 @@ Describe 'Update-DFTool' {
     It 'checks each tool again after a batched update fails partway' {
         $script:Db.ripgrep = Rec '{ "name": "ripgrep", "executable": "rg.exe", "packages": { "scoop": "ripgrep" } }'
         $script:Where.ripgrep = 'scoop'
-        Mock Get-DFToolStatus { foreach ($n in 'fzf', 'ripgrep') { New-DFToolStatus -Name $n -State Active } }
+        Mock Get-DFSessionTool { 'fzf', 'ripgrep' }
         $script:AfterUpdate = $false
         Mock Get-DFManagerInstalled {
             if ($script:AfterUpdate) { [pscustomobject]@{ Id = 'ripgrep'; Installed = '1.0'; Available = '1.1' } }

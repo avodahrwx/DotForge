@@ -139,22 +139,21 @@ function Write-DFSetupNoteNotice {
 function Add-DFSetupNoteDetail {
     <#
     .SYNOPSIS
-        Adds each tool's recorded setup notes to its status detail, once, when the status is read.
+        Adds each tool's recorded setup notes to its status detail, when the status is read.
     .DESCRIPTION
         Reads the setup state only when Get-DFToolStatus runs, never at startup.
+    .PARAMETER Status
+        The statuses: copies, as Get-DFToolStatus returns them.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param()
-    if (-not $script:DFSessionStatus) { return }
-    $todo = @($script:DFSessionStatus.Values | Where-Object { -not $_.PSObject.Properties['SetupNoted'] })
-    if (-not $todo) { return }
+    param([AllowEmptyCollection()][object[]]$Status = @())
+    if (-not $Status) { return }
     $state = Get-DFToolSetupState
-    foreach ($status in $todo) {
-        $status | Add-Member -NotePropertyName SetupNoted -NotePropertyValue $true -Force
-        $entry = $state.PSObject.Properties[$status.Name]?.Value
+    foreach ($item in $Status) {
+        $entry = $state.PSObject.Properties[$item.Name]?.Value
         $notes = if ($entry) { $entry.PSObject.Properties['notes']?.Value }
-        foreach ($text in @($notes)) { if ($text) { Add-DFToolStatusDetail -Status $status -Text "setup note: $text" } }
+        foreach ($text in @($notes)) { if ($text) { Add-DFToolStatusDetail -Status $item -Text "setup note: $text" } }
     }
 }

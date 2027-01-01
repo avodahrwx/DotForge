@@ -22,7 +22,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Get-DFRole](#get-dfrole) |  | Lists DotForge's tool roles, which tools fill each, and which one is active. |
 | [Get-DFTool](#get-dftool) |  | Queries the DotForge tool registry. |
 | [Get-DFToolGroup](#get-dftoolgroup) |  | Lists DotForge's predefined tool groups and their members. |
-| [Get-DFToolStatus](#get-dftoolstatus) |  | Shows what this session's Start-DFSession decided for each requested tool. |
+| [Get-DFToolStatus](#get-dftoolstatus) |  | Shows your tools: what this shell did with each, what is installed, and what a new shell will load. |
 | [Get-DFWhich](#get-dfwhich) | `which` | Says what runs when you type a command name: a program's path, or what the alias stands for. |
 | [Install-DFNerdFont](#install-dfnerdfont) |  | Installs a Nerd Font for the current user, so tools can draw their icons. |
 | [Install-DFTool](#install-dftool) |  | Installs tools and sets them up: the named ones, everything the session reported missing (-Missing), or everything not fully set up (-Pending). |
@@ -439,7 +439,7 @@ Get-DFRole [[-Name] <string[]>] [-ToolsPath <string>] [<CommonParameters>]
 
 A role is a job several tools can do, such as pager or prompt. For a single role, one installed tool wins: the one named in Defaults, otherwise the highest-priority installed tool. Only the winner sets the role's variables and aliases and installs its shell hooks. A category role only groups tools; every member works as usual.
 
-After Start-DFSession, it shows the session's view: members, candidates and winners among the tools you requested, as they were decided at load. Before a session (or with -ToolsPath) it considers every tool DotForge knows. Overridden lists role variables whose current value is not the winner's. Source says why: 'outside DotForge' is a value such as a PAGER you set yourself, which DotForge keeps unless you also name a tool in Defaults; 'DotForge (earlier winner)' is a value DotForge wrote for a different winner earlier in this session. Read-only; changes nothing.
+After Start-DFSession, it shows the session's view: members, candidates and winners among the tools you requested, as they were decided at load. Active names the members this shell loaded. Before a session (or with -ToolsPath) it considers every tool DotForge knows. Overridden lists role variables whose current value is not the winner's. Source says why: 'outside DotForge' is a value such as a PAGER you set yourself, which DotForge keeps unless you also name a tool in Defaults; 'DotForge (earlier winner)' is a value DotForge wrote for a different winner earlier in this session. Read-only; changes nothing.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -558,43 +558,69 @@ Shows which tools +core requests.
 
 ### Get-DFToolStatus
 
-Shows what this session's Start-DFSession decided for each requested tool.
+Shows your tools: what this shell did with each, what is installed, and what a new shell will load.
 
 ```text
-Get-DFToolStatus [[-Name] <string[]>] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
+Get-DFToolStatus [[-Name] <string[]>] [-Installed] [-Managed] [-Unmanaged] [-Enabled] [-Loaded] [-All] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
+```
+
+Without a filter, lists the tools this shell was asked to load, and what came of it. With one of the filters from -Installed to -All, it looks at every tool DotForge knows. Several filters together narrow the list. With names, it shows those tools, asked for or not.
+
+It only looks: it loads nothing, runs no package manager, and changes nothing on the PC or in this shell.
+
+```text
+State is what this shell did with the tool:
+    Active       loaded
+    Inactive     this shell wasn't asked to load it
+    Missing      not installed
+    NotSetUp     installed, but not set up, or its setup failed and was
+                 undone; see Install-DFTool -Pending
+    Blocked      installed, but a tool it requires isn't active
+    Failed       its activation threw an error
+    Excluded     left out, by ExcludeTools for example
+    Skipped      you told Install-DFTool to leave it alone
 ```
 
 ```text
-One object per requested (or excluded) tool:
-    Name         the tool
-    State        Active, Missing (not installed), Blocked (installed,
-                 but a tool it requires isn't active), Failed (setup or
-                 activation threw), Excluded (by ExcludeTools),
-                 NotSetUp (installed, but not set up, or its setup
-                 failed and was undone; see Install-DFTool -Pending), or
-                 Skipped (you told Install-DFTool to leave it alone)
-    RequestedBy  Tools, the +group that requested it, Install-DFTool
-                 (installed by name, not in Tools), Register-DFTool, or
-                 record (set up, but not in Tools: you deleted it, or
-                 another tool needs it)
-    Roles        roles it won this session, e.g. prompt
+Five facts stand beside it. Each is $true, $false, or $null when it
+can't be known; the screen shows Yes, No and ?, and Detail says why:
+    Installed    its program or module is on this PC
+    Available    this shell can find it
+    Managed      DotForge set it up here, whoever installed it
+    Enabled      a new shell will ask for it, by your config as it is now
+    Loaded       this shell loaded it
+```
+
+```text
+The other properties:
+    RequestedBy  why this shell was asked for it: Tools, a +group,
+                 Install-DFTool, Register-DFTool, or the tool that
+                 requires or needs it
+    Reasons      every reason a new shell has to ask for it
+    Roles        roles it won in this shell, e.g. prompt
+    Source       where DotForge installed it from. Empty means that
+                 DotForge has no record of installing it
+    Path         its program, or the module's folder
     NeedsAction  for a loaded tool that isn't usable yet, what is missing
                  and how to fix it (also in Detail); otherwise empty
-    Detail       why it is Missing, Failed, or NotSetUp, or the tool standing in for it
-It reports what the load decided, and adds what a load doesn't look
-up: links, desktop settings, and whether each tool is usable. Pipe -Missing
-into Install-DFTool to install those tools.
+    Detail       what else there is to say, and what to do next
 ```
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
-| `-Name` | string[] |  |  |  | Only these tools. |
-| `-Missing` | switch |  |  |  | Only tools that aren't installed. |
+| `-Name` | string[] |  |  |  | Only these tools. One name shows everything about that tool. |
+| `-Installed` | switch |  |  |  | Only tools that are on this PC. |
+| `-Managed` | switch |  |  |  | Only tools that DotForge set up here. |
+| `-Unmanaged` | switch |  |  |  | Only tools that DotForge didn't set up here. |
+| `-Enabled` | switch |  |  |  | Only tools that a new shell will ask for. |
+| `-Loaded` | switch |  |  |  | Only tools that this shell loaded. |
+| `-All` | switch |  |  |  | Every tool DotForge knows. |
+| `-Missing` | switch |  |  |  | Only tools this shell was asked for that aren't installed. |
 | `-Failed` | switch |  |  |  | Only tools that failed to load. |
 | `-NotSetUp` | switch |  |  |  | Only installed tools that weren't loaded because they aren't set up. |
 | `-NeedsAction` | switch |  |  |  | Only loaded tools that aren't usable yet. |
 
-**Outputs:** DotForge.ToolStatus objects.
+**Outputs:** DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
 
 **Example 1**
 
@@ -602,9 +628,25 @@ into Install-DFTool to install those tools.
 Get-DFToolStatus
 ```
 
-Lists every requested tool and what happened to it.
+Lists every tool this shell was asked for and what happened to it.
 
 **Example 2**
+
+```powershell
+Get-DFToolStatus -Installed -Unmanaged
+```
+
+Lists the tools you already have that DotForge could set up. A good start on a PC that isn't new.
+
+**Example 3**
+
+```powershell
+Get-DFToolStatus bat
+```
+
+Shows everything about bat: where it is, whether a new shell loads it, and why.
+
+**Example 4**
 
 ```powershell
 Get-DFToolStatus -Missing
@@ -612,13 +654,15 @@ Get-DFToolStatus -Missing
 
 Lists the requested tools that aren't installed; Install-DFTool -Missing installs them.
 
-**Example 3**
+**Example 5**
 
 ```powershell
 Get-DFToolStatus -NotSetUp
 ```
 
 Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
+
+**See also:** [getting-started](guide/getting-started.md)
 
 ### Get-DFWhich
 

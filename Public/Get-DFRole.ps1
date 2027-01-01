@@ -13,7 +13,7 @@ function Get-DFRole {
 
         After Start-DFSession, it shows the session's view: members, candidates
         and winners among the tools you requested, as they were decided at
-        load. Before a session (or with -ToolsPath) it considers every tool
+        load. Active names the members this shell loaded. Before a session (or with -ToolsPath) it considers every tool
         DotForge knows. Overridden lists
         role variables whose current value is not the winner's. Source says
         why: 'outside DotForge' is a value such as a PAGER you set yourself,
@@ -95,6 +95,7 @@ function Get-DFRole {
             Description = $role.description
             Members     = [string[]]$members
             Candidates  = [string[]]@($candidates)
+            Active      = [string[]]@($members | Where-Object { Test-DFToolActive $_ })
             Winner      = ${w}?.Winner
             Reason      = ${w}?.Reason
             # With no winner, what the role falls back to (pager: PAGER = more).

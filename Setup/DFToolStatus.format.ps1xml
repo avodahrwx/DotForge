@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How PowerShell prints what Get-DFToolStatus returns. Yes, No and ? are only here: the objects keep $true, $false and $null. -->
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>DotForge.ToolStatus.Facts</Name>
+      <ViewSelectedBy><TypeName>DotForge.ToolStatus.Facts</TypeName></ViewSelectedBy>
+      <TableControl>
+        <AutoSize />
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label></TableColumnHeader>
+          <TableColumnHeader><Label>State</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Installed</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Managed</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Enabled</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Loaded</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Detail</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries><TableRowEntry><TableColumnItems>
+          <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>State</PropertyName></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($null -eq $_.Installed) { '?' } elseif ($_.Installed) { 'Yes' } else { 'No' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($null -eq $_.Managed) { '?' } elseif ($_.Managed) { 'Yes' } else { 'No' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($null -eq $_.Enabled) { '?' } elseif ($_.Enabled) { 'Yes' } else { 'No' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($null -eq $_.Loaded) { '?' } elseif ($_.Loaded) { 'Yes' } else { 'No' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><PropertyName>Detail</PropertyName></TableColumnItem>
+        </TableColumnItems></TableRowEntry></TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>DotForge.ToolStatus.Single</Name>
+      <ViewSelectedBy><TypeName>DotForge.ToolStatus.Single</TypeName></ViewSelectedBy>
+      <ListControl><ListEntries><ListEntry><ListItems>
+        <ListItem><PropertyName>Name</PropertyName></ListItem>
+        <ListItem><PropertyName>State</PropertyName></ListItem>
+        <ListItem><Label>Installed</Label><ScriptBlock>if ($null -eq $_.Installed) { '?' } elseif ($_.Installed) { 'Yes' } else { 'No' }</ScriptBlock></ListItem>
+        <ListItem><Label>Available</Label><ScriptBlock>if ($null -eq $_.Available) { '?' } elseif ($_.Available) { 'Yes' } else { 'No' }</ScriptBlock></ListItem>
+        <ListItem><Label>Managed</Label><ScriptBlock>if ($null -eq $_.Managed) { '?' } elseif ($_.Managed) { 'Yes' } else { 'No' }</ScriptBlock></ListItem>
+        <ListItem><Label>Enabled</Label><ScriptBlock>if ($null -eq $_.Enabled) { '?' } elseif ($_.Enabled) { 'Yes' } else { 'No' }</ScriptBlock></ListItem>
+        <ListItem><Label>Loaded</Label><ScriptBlock>if ($null -eq $_.Loaded) { '?' } elseif ($_.Loaded) { 'Yes' } else { 'No' }</ScriptBlock></ListItem>
+        <ListItem><PropertyName>RequestedBy</PropertyName></ListItem>
+        <ListItem><Label>Reasons</Label><ScriptBlock>$_.Reasons -join ', '</ScriptBlock></ListItem>
+        <ListItem><Label>Roles</Label><ScriptBlock>$_.Roles -join ', '</ScriptBlock></ListItem>
+        <ListItem><PropertyName>Source</PropertyName></ListItem>
+        <ListItem><PropertyName>Path</PropertyName></ListItem>
+        <ListItem><PropertyName>Detail</PropertyName></ListItem>
+      </ListItems></ListEntry></ListEntries></ListControl>
+    </View>
+    <View>
+      <Name>DotForge.ToolStatus</Name>
+      <ViewSelectedBy><TypeName>DotForge.ToolStatus</TypeName></ViewSelectedBy>
+      <TableControl>
+        <AutoSize />
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label></TableColumnHeader>
+          <TableColumnHeader><Label>State</Label></TableColumnHeader>
+          <TableColumnHeader><Label>RequestedBy</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Detail</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries><TableRowEntry><TableColumnItems>
+          <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>State</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>RequestedBy</PropertyName></TableColumnItem>
+          <TableColumnItem><PropertyName>Detail</PropertyName></TableColumnItem>
+        </TableColumnItems></TableRowEntry></TableRowEntries>
+      </TableControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>

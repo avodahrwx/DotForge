@@ -39,8 +39,7 @@ Describe 'mux, muxl, fmux and muxk' {
         $script:Ran = [System.Collections.Generic.List[string]]::new()
         $script:Sessions = @()
         $script:Active = 'zellij', 'tmux', 'psmux', 'herdr'
-        Mock Get-DFRole { [pscustomobject]@{ Members = 'herdr', 'psmux', 'tmux', 'zellij'; Winner = 'psmux' } }
-        Mock Get-DFToolStatus { $script:Active | ForEach-Object { [pscustomobject]@{ Name = $_; State = 'Active' } } }
+        Mock Get-DFRole { [pscustomobject]@{ Members = 'herdr', 'psmux', 'tmux', 'zellij'; Active = [string[]]@($script:Active); Winner = 'psmux' } }
         Mock Invoke-DFMuxProgram { $script:Ran.Add("$($Tool.name) $($Argument -join ' ')") }
         Mock Get-DFToolSession { $script:Sessions | Where-Object Multiplexer -eq $Tool.name }
         Mock Get-DFMuxProgram { "C:\x\$($Tool.name).exe" }

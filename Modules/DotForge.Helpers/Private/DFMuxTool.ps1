@@ -10,7 +10,7 @@ function Get-DFMuxTool {
     [CmdletBinding()]
     param()
     $role = Get-DFRole multiplexer
-    $names = @(Get-DFToolStatus 3>$null | Where-Object { $_.State -eq 'Active' -and $_.Name -in $role.Members } | ForEach-Object { $_.Name })
+    $names = @($role.Active)
     if (-not $names) { return }
     $records = Import-DFToolDb -Name $names
     foreach ($name in @($names | Where-Object { $_ -eq $role.Winner }) + @($names | Where-Object { $_ -ne $role.Winner } | Sort-Object)) {

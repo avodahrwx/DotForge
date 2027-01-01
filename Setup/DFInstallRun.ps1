@@ -46,7 +46,7 @@ function Get-DFInstallRequest {
     $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
     $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Selected @($selected | ForEach-Object { $_.Name }) -ToolDb $ToolDb })
     $names = switch ($Mode) {
-        'Missing' { @(Get-DFToolStatus -Missing 3>$null | ForEach-Object { $_.Name }) }
+        'Missing' { @(Get-DFSessionTool -State Missing) }
         'Name' { @(Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' | ForEach-Object { $_.Name }) }
         'Pending' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath) }
         'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }

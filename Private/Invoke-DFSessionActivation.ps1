@@ -366,18 +366,19 @@ function New-DFToolStatus {
     .PARAMETER State
         Active, Missing (not installed), Blocked (installed, but a tool it
         requires isn't active), Failed, Excluded, NotSetUp (installed, but
-        not set up, or its setup failed and was undone) or Skipped (left alone, as chosen).
+        not set up, or its setup failed and was undone), Skipped (left alone, as
+        chosen) or Inactive (this shell wasn't asked to load it).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
         Lines explaining the state (failure message, what blocks it, values kept over the tool's own). Joined with '; ' in Detail.
     .OUTPUTS
-        DotForge.ToolStatus.
+        DotForge.ToolStatus. Get-DFToolStatus fills in the facts (Installed to Loaded), Reasons, Source and Path, on a copy.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped', 'Inactive')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -385,8 +386,16 @@ function New-DFToolStatus {
         PSTypeName  = 'DotForge.ToolStatus'
         Name        = $Name
         State       = $State
+        Installed   = $null
+        Available   = $null
+        Managed     = $null
+        Enabled     = $null
+        Loaded      = $null
         RequestedBy = $RequestedBy
+        Reasons     = [string[]]@()
         Roles       = [string[]]@()
+        Source      = ''
+        Path        = ''
         NeedsAction = ''
         Warned      = $false   # a load's one-time line named it
         DetailItems = [System.Collections.Generic.List[string]]::new()
@@ -429,6 +438,21 @@ function Test-DFToolActive {
     param([Parameter(Mandatory)][string]$Name)
     [bool]($script:DFSessionStatus -and $script:DFSessionStatus.Contains($Name) -and
         $script:DFSessionStatus[$Name].State -eq 'Active')
+}
+
+function Get-DFSessionTool {
+    <#
+    .SYNOPSIS
+        The names of this shell's tools in one state, as the load left them. What a command asks that doesn't need the rest of Get-DFToolStatus.
+    .PARAMETER State
+        The state.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$State)
+    if ($script:DFSessionStatus) { foreach ($status in $script:DFSessionStatus.Values) { if ($status.State -eq $State) { $status.Name } } }
 }
 
 function Set-DFXdgEnvironment {
@@ -700,40 +724,39 @@ function Get-DFRoleRequirementHint {
 function Add-DFInstallHint {
     <#
     .SYNOPSIS
-        Adds to each Missing tool's status detail how Install-DFTool would install it.
+        Adds to each Missing tool's status how Install-DFTool would install it.
     .DESCRIPTION
         Building the install layer reads every tool record, so it runs when the
-        status is read (Get-DFToolStatus), never at startup, and once per tool.
+        status is read (Get-DFToolStatus), never at startup. It looks for the
+        package managers again, and leaves what DotForge remembers of this shell's programs as it was.
         A failure (say, a malformed manager record) is reported with
         Write-Verbose; the status stays usable.
+    .PARAMETER Status
+        The statuses: copies, as Get-DFToolStatus returns them.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param()
-    if (-not $script:DFSessionStatus) { return }
-    $todo = @($script:DFSessionStatus.Values | Where-Object {
-        $_.State -eq 'Missing' -and -not $_.PSObject.Properties['InstallHinted'] -and -not $_.PSObject.Properties['FallbackTool'] })
-    if (-not $todo) { return }
-    foreach ($s in $todo) { $s | Add-Member -NotePropertyName InstallHinted -NotePropertyValue $true -Force }
+    param([AllowEmptyCollection()][object[]]$Status = @())
+    $todo = @{}
+    foreach ($item in $Status) { if ($item.State -eq 'Missing' -and -not $item.PSObject.Properties['FallbackTool']) { $todo[$item.Name] = $item } }
+    if (-not $todo.Count) { return }
+    $remembered = $script:DFToolAvailability
     try {
+        $script:DFToolAvailability = @{}
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $all = Import-DFToolDb @pathArgs
-        $plan = New-DFInstallPlan -Name @($todo | ForEach-Object { $_.Name }) -ToolDb $all `
+        $plan = New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all `
             -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
-        foreach ($it in $plan.Items) {
-            $st = $script:DFSessionStatus[$it.Tool]
-            if (-not $st -or $st -notin $todo) { continue }
-            $how = if ($it.ProvidedBy) { "comes with $($it.ProvidedBy)" } else { "via $($it.Manager.name)" }
-            Add-DFToolStatusDetail -Status $st -Text "Install-DFTool -Missing will install it $how"
+        foreach ($item in $plan.Items) {
+            if (-not $todo.ContainsKey($item.Tool)) { continue }
+            $how = if ($item.ProvidedBy) { "comes with $($item.ProvidedBy)" } else { "via $($item.Manager.name)" }
+            Add-DFToolStatusDetail -Status $todo[$item.Tool] -Text "Install-DFTool -Missing will install it $how"
         }
-        foreach ($g in $plan.Gaps) {
-            $st = $script:DFSessionStatus[$g.Tool]
-            if ($st -and $st -in $todo) { Add-DFToolStatusDetail -Status $st -Text "can't install yet: $($g.Reason)" }
-        }
+        foreach ($gap in $plan.Gaps) { if ($todo.ContainsKey($gap.Tool)) { Add-DFToolStatusDetail -Status $todo[$gap.Tool] -Text "can't install yet: $($gap.Reason)" } }
     } catch {
         Write-Verbose "DotForge: couldn't work out how missing tools would install: $($_.Exception.Message)"
-    }
+    } finally { $script:DFToolAvailability = $remembered }
 }
 
 function Test-DFNewSetupStep {

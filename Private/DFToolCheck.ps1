@@ -73,6 +73,8 @@ function Update-DFToolCheckStatus {
     <#
     .SYNOPSIS
         Sets NeedsAction, and its line in Detail, on the status of each loaded tool, from its checks as they are now.
+    .PARAMETER Status
+        The statuses. Default: this shell's own.
     .PARAMETER Recorded
         Test only tools recorded as needs-action: a load tests no others.
     .OUTPUTS
@@ -80,15 +82,14 @@ function Update-DFToolCheckStatus {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
     [CmdletBinding()]
-    param([switch]$Recorded)
-    if (-not $script:DFSessionStatus) { return }
+    param([AllowEmptyCollection()][object[]]$Status = @(if ($script:DFSessionStatus) { $script:DFSessionStatus.Values }), [switch]$Recorded)
     $entries = if ($Recorded) { (Get-DFMachineRecordState).Tools }
-    foreach ($status in $script:DFSessionStatus.Values) {
-        $tool = $script:DFSessionToolDb[$status.Name]
+    foreach ($item in $Status) {
+        $tool = $script:DFSessionToolDb[$item.Name]
         if (-not $tool -or -not $tool.verify.Count) { continue }
-        if ($Recorded -and -not ($entries -and $entries.ContainsKey($status.Name) -and $entries[$status.Name]['state'] -eq 'needs-action')) { continue }
-        if ($status.NeedsAction) { $null = $status.DetailItems.Remove("needs action: $($status.NeedsAction)") }
-        $status.NeedsAction = if ($status.State -eq 'Active') { @(Get-DFFailedToolCheck -Tool $tool | ForEach-Object { $_.Advice }) -join '. ' } else { '' }
-        if ($status.NeedsAction) { Add-DFToolStatusDetail -Status $status -Text "needs action: $($status.NeedsAction)" }
+        if ($Recorded -and -not ($entries -and $entries.ContainsKey($item.Name) -and $entries[$item.Name]['state'] -eq 'needs-action')) { continue }
+        if ($item.NeedsAction) { $null = $item.DetailItems.Remove("needs action: $($item.NeedsAction)") }
+        $item.NeedsAction = if ($item.State -eq 'Active') { @(Get-DFFailedToolCheck -Tool $tool | ForEach-Object { $_.Advice }) -join '. ' } else { '' }
+        if ($item.NeedsAction) { Add-DFToolStatusDetail -Status $item -Text "needs action: $($item.NeedsAction)" }
     }
 }

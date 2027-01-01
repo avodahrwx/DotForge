@@ -65,7 +65,7 @@ function Update-DFTool {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @pathArgs
-    $targets = if ($Name) { $Name } else { @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name }) }
+    $targets = if ($Name) { $Name } else { @(Get-DFSessionTool -State Active) }
     if (-not $targets) { Write-Host 'DotForge: no active tools. Start-DFSession configures the tools you request.'; return }
     $rows = @(Get-DFToolUpdate -Name $targets -ToolDb $db @pathArgs)
     if ($PSCmdlet.ParameterSetName -eq 'Show') { return $rows }

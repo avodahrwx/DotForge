@@ -70,7 +70,7 @@ Describe 'Start-DFSession' {
         ($w -join "`n") | Should -Match 'Failed to parse broken\.json'
         ($w -join "`n") | Should -Match '1 tool failed to load'
         (Get-DFToolStatus -Name broken).State | Should -Be 'Failed'
-        (Get-DFToolStatus -Name broken).Detail | Should -Be 'its tool record is missing or invalid (see the warning above)'
+        (Get-DFToolStatus -Name broken).DetailItems[0] | Should -Be 'its tool record is missing or invalid (see the warning above)'
         (Get-DFToolStatus -Name alpha).State | Should -Be 'Active'
         $global:DFTestActivated | Should -Be @('alpha')
     }

@@ -118,7 +118,7 @@ Describe 'Install-DFTool: verify, finish and needs-action' {
         Set-DFTestConfig @{ Tools = @('vm') }
         $null = Install-Test @{ Name = 'vm' }
         Remove-Item $script:Default
-        (Get-DFToolStatus vm).Detail | Should -Be 'needs action: vm has no default; Install-DFTool vm can install rt from vm'
+        (Get-DFToolStatus vm).Detail | Should -BeLike 'needs action: vm has no default; Install-DFTool vm can install rt from vm*'
         (Get-TestRow (Install-Test @{ Pending = $true }) rt).Result | Should -Be 'Installed'
         Test-Path $script:Default | Should -BeTrue
     }

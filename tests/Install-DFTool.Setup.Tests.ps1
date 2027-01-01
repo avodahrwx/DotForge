@@ -397,7 +397,7 @@ Describe 'Install-DFTool sets tools up' {
         It 'loads in the next shell with +manual, until Remove-DFTool ends it' {
             $null = Install-Test @{ Name = 'plain' }
             Start-TestShell
-            Get-DFToolStatus plain 3>$null | Should -BeNullOrEmpty
+            (Get-DFToolStatus plain 3>$null).State | Should -Be 'Inactive'
             Start-TestShell '+manual'
             "$((Get-DFToolStatus plain).State) $((Get-DFToolStatus plain).RequestedBy)" | Should -Be 'Active +manual'
 
@@ -410,7 +410,7 @@ Describe 'Install-DFTool sets tools up' {
             (Remove-DFTool plain -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
             (Get-TestEntry plain)?['requestedBy'] | Should -BeNullOrEmpty
             Start-TestShell '+manual'
-            Get-DFToolStatus plain 3>$null | Should -BeNullOrEmpty
+            (Get-DFToolStatus plain 3>$null).State | Should -Be 'Inactive'
         }
         It 'stays out when ExcludeTools names it, without a warning about Tools' {
             $null = Install-Test @{ Name = 'plain' }

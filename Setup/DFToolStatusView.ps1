@@ -1,0 +1,190 @@
+#Requires -Version 7.2
+
+# What Get-DFToolStatus shows beside the load's own result: five facts, why a new shell loads a tool, who installed it, and where it is.
+# Everything here works on copies, so neither looking nor a script that changes what it got changes this shell.
+# See docs/superpowers/specs/2026-12-31-tool-status-design.md.
+
+function New-DFStatusLookup {
+    <#
+    .SYNOPSIS
+        What every tool's facts are read from: the tool records, the machine record, and what a new shell loads.
+    .OUTPUTS
+        pscustomobject: ToolDb; Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
+    [CmdletBinding()]
+    param()
+    $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
+    [pscustomobject]@{
+        ToolDb  = Import-DFToolDb @pathArgs
+        Entries = (Get-DFMachineRecordState).Tools
+        SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFSetUpTool), [StringComparer]::OrdinalIgnoreCase)
+        Next    = Get-DFNextShell @pathArgs
+    }
+}
+
+function Write-DFStatusWarning {
+    <#
+    .SYNOPSIS
+        Says once what keeps facts from being known, and what is wrong in the config.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Lookup)
+    if ($Lookup.Next.Problem) { Write-Warning (Format-DFConfigProblem -Problem $Lookup.Next.Problem -Result "can't tell what a new shell loads" -Then 'ask again') }
+    foreach ($mistake in $Lookup.Next.Mistakes) { Write-Warning "DotForge: $($mistake.Text -replace '(?<![.?!])$', '.')" }
+    if ($null -eq $Lookup.Entries) { Write-Warning "DotForge: can't tell which tools are set up: $(Get-DFMachineRecordError)." }
+}
+
+function Resolve-DFStatusName {
+    <#
+    .SYNOPSIS
+        The tools that were named, each once, in that order and as DotForge spells them. Warns about one it doesn't know.
+    .PARAMETER Name
+        The names.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$Name, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $known = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($tool in @($Lookup.ToolDb.Keys) + @(if ($script:DFSessionStatus) { $script:DFSessionStatus.Keys })) { $known[$tool] = $tool }
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($item in $Name) {
+        if (-not $item -or -not $seen.Add($item)) { continue }
+        if ($known.ContainsKey($item)) { $known[$item]; continue }
+        $like = Get-DFFieldSuggestion -Name $item -Known ([string[]]$known.Values)
+        Write-Warning "DotForge: there's no tool named '$item'$(if ($like) { ". Did you mean '$like'?" } else { '. Get-DFToolStatus -All lists them.' })"
+    }
+}
+
+function New-DFStatusRow {
+    <#
+    .SYNOPSIS
+        One tool's status as a copy, with what the record, the config and this shell say about it.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        DotForge.ToolStatus, without Installed, Available and Path.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $known = if ($script:DFSessionStatus -and $script:DFSessionStatus.Contains($Name)) { $script:DFSessionStatus[$Name] }
+    $row = if ($known) { New-DFToolStatus -Name $known.Name -State $known.State -RequestedBy $known.RequestedBy -Detail $known.DetailItems.ToArray() } else { New-DFToolStatus -Name $Name -State Inactive }
+    if ($known) {
+        $row.Roles = [string[]]@($known.Roles)
+        $row.NeedsAction = $known.NeedsAction
+        $row.Warned = $known.Warned
+        foreach ($more in 'FallbackTool', 'FallbackRole') { if ($known.PSObject.Properties[$more]) { $row | Add-Member -NotePropertyName $more -NotePropertyValue $known.$more } }
+    }
+    $row.Loaded = Test-DFToolActive $Name
+    if ($null -ne $Lookup.Entries) { $row.Managed = $Lookup.SetUp.Contains($Name); $row.Source = "$($Lookup.Entries[$Name]?['source'])" }
+    if (-not $Lookup.Next.Problem) {
+        $reasons = $null
+        $row.Enabled = $Lookup.Next.Tools.TryGetValue($Name, [ref]$reasons)
+        $row.Reasons = [string[]]@($reasons | Where-Object { $_ })
+    }
+    $row
+}
+
+function Add-DFStatusProgram {
+    <#
+    .SYNOPSIS
+        Fills in whether each tool is installed, whether this shell finds it, and where it is. Returns why, for the ones where there is something to say.
+    .PARAMETER Row
+        New-DFStatusRow's objects.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> why.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([AllowEmptyCollection()][object[]]$Row = @(), [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $why = @{}
+    $tools = @($Row | ForEach-Object { $Lookup.ToolDb[$_.Name] } | Where-Object { $_ })
+    $found = @{}
+    foreach ($answer in Get-DFToolInventory -Tool $tools -ToolDb $Lookup.ToolDb) { $found[$answer.Name] = $answer }
+    foreach ($item in $Row) {
+        $answer = $found[$item.Name]
+        if (-not $answer) { $why[$item.Name] = "can't tell whether it's installed without its tool record"; continue }
+        $item.Installed = $answer.Installed; $item.Available = $answer.Available; $item.Path = $answer.Path
+        if ($answer.Why) { $why[$item.Name] = $answer.Why }
+    }
+    $why
+}
+
+function Get-DFStatusLine {
+    <#
+    .SYNOPSIS
+        What Detail says about a tool's facts: each line only when it's true, and when the facts alone don't say it.
+    .PARAMETER Row
+        The tool's status, with its facts.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .PARAMETER Why
+        What Get-DFToolInventory had to say, if anything.
+    .PARAMETER Single
+        It's the only tool that was asked for: also say who installed it.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup, [string]$Why, [switch]$Single)
+    $tool = $Lookup.ToolDb[$Row.Name]
+    $gone = $Row.Installed -eq $false
+    if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $($Row.Source)" }
+    if ($Why) { $Why }
+    if ($gone -and $Row.Loaded) { 'this shell loaded it, and its program is gone' }
+    elseif ($gone -and $Row.Managed -and $Row.State -eq 'Inactive') { 'it was set up here, and its program is gone' }
+
+    if ($Row.Loaded -and $Row.Enabled -eq $false) { "a new shell won't load it" }
+    elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded') { "a new shell won't ask for it" }
+
+    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) {
+        $ready = $Row.Managed -or ($Row.Managed -eq $false -and -not (Test-DFToolNeedsSetup -Tool $tool -ToolsPath $script:DFSessionToolsPath))
+        $install = "Install-DFTool $($Row.Name)"
+        if ($Row.Enabled) {
+            if ($gone) { "a new shell will ask for it, and it isn't installed: $install" }
+            elseif ($ready) { 'a new shell will load it' }
+            elseif ($Row.Managed -eq $false) { "a new shell will ask for it, and it isn't set up: $install" }
+        } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $Row.Managed -eq $false -and $Row.State -eq 'Inactive' -and -not $tool.installerOnly) {
+            if ($ready) { 'nothing to set up: add it to Tools' } else { "can be set up: $install" }
+        }
+    }
+    if ($null -eq $Row.Enabled) { "can't tell whether a new shell loads it, because of the mistake in the config" }
+    if ($null -eq $Row.Managed) { "can't tell whether it's set up, because the record can't be read" }
+    if ($Single -and $Row.Installed -and $null -ne $Row.Managed -and -not $Row.Source) { 'DotForge has no record of installing it' }
+}
+
+function Set-DFStatusLook {
+    <#
+    .SYNOPSIS
+        Chooses how PowerShell prints a status: a table without the facts, one with them, or everything in a list. The object's values stay as they are.
+    .PARAMETER Row
+        The status.
+    .PARAMETER Look
+        Short, Facts or Single.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the object it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][ValidateSet('Short', 'Facts', 'Single')][string]$Look)
+    if (-not $script:DFStatusLookRead) {
+        $script:DFStatusLookRead = $true
+        # Without it PowerShell prints the objects its own way, which is no reason to fail.
+        try { Update-FormatData -PrependPath (Join-Path $PSScriptRoot 'DFToolStatus.format.ps1xml') -ErrorAction Stop } catch { Write-Verbose "DotForge: couldn't read how a status looks: $($_.Exception.Message)" }
+    }
+    if ($Look -ne 'Short') { $Row.PSObject.TypeNames.Insert(0, "DotForge.ToolStatus.$Look") }
+}

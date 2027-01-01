@@ -307,4 +307,12 @@ Describe 'Resolve-DFProgramCopy' {
             foreach ($name in $names) { [bool]$copies[$name].Count | Should -Be (Test-DFExecutableOnPath -Name $name -PathValue "$root\a") -Because "$name, $more more" }
         }
     }
+    It 'finds a program in a folder whose path starts with two backslashes, as a network folder''s does, and in the root of a drive: <More> more programs' -ForEach @{ More = 0 }, @{ More = 40 } {
+        $root = ConvertTo-DFPath (Join-Path $TestDrive 'share'); $null = [IO.Directory]::CreateDirectory($root); [IO.File]::WriteAllText("$root\one.exe", 'x')
+        $names = @('one.exe') + @(1..($More + 1) | ForEach-Object { "none$_.exe" })
+        (Find-DFProgramCopy -Name $names -Folder "\\?\$root")['one.exe'] | Should -Be "\\?\$root\one.exe"
+        $drive = [IO.Path]::GetPathRoot($Env:SystemRoot)
+        $file = [IO.Directory]::GetFiles($drive) | Select-Object -First 1
+        if ($file) { (Find-DFProgramCopy -Name (@([IO.Path]::GetFileName($file)) + $names) -Folder $drive)[[IO.Path]::GetFileName($file)] | Should -Be $file }
+    }
 }

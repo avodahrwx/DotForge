@@ -63,7 +63,7 @@ Describe 'Install-DFTool' {
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
         ($r | Where-Object Tool -eq glow).Result | Should -Be 'NotSetUp'
         ($r | Where-Object Tool -eq glow).Detail | Should -Match 'no themes'
-        Get-DFToolStatus glow 3>$null | Should -BeNullOrEmpty
+        @(Get-DFToolStatus -Loaded 3>$null).Name | Should -Not -Contain 'glow'
     }
     Context 'a named tool that needs another' {
         BeforeEach {

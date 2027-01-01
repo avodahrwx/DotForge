@@ -1,0 +1,279 @@
+#Requires -Version 7.2
+# What you have, and what loads: the status command as a whole, with real files on PATH and nothing mocked.
+# V2 to V9 and the table of cases in docs/superpowers/specs/2026-12-31-tool-status-design.md.
+Set-StrictMode -Version Latest
+BeforeAll {
+    . "$PSScriptRoot/TestSupport.ps1"
+    foreach ($f in Get-DFTestModuleFile) { . $f }
+
+    function Set-TestRecord([string]$Name, [hashtable]$Field = @{}) {
+        $record = @{ name = $Name; executable = "$Name.exe"; packages = @{ scoop = $Name }; xdg = @{ method = 'env'; vars = @{ "$($Name.ToUpper())_HOME" = "`${XDG_CONFIG_HOME}/$Name" }; dirs = @("`${XDG_CONFIG_HOME}/$Name") } }
+        foreach ($key in $Field.Keys) { $record[$key] = $Field[$key] }
+        $record | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json")
+    }
+    function Set-TestConfigFile([string]$Text) { $path = Get-DFConfigFilePath; $null = New-Item -ItemType Directory -Force (Split-Path $path); Set-Content -LiteralPath $path $Text }
+    function Set-TestEntry([hashtable]$Entries) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } } }
+    function New-TestEntry([string]$By = 'config', [hashtable]$More = @{}) { [ordered]@{ state = 'ready'; requestedBy = $By } + $More }
+    function New-TestProgram([string[]]$Name, [string]$Folder = 'bin') { foreach ($item in $Name) { $null = [IO.Directory]::CreateDirectory("$script:Root\$Folder"); [IO.File]::WriteAllText("$script:Root\$Folder\$item.exe", "$Folder $item") } }
+    function Start-TestShell {
+        Reset-DFTestSession; $script:DFSessionConfig = @{}; $script:DFSessionConfigured = $false; $script:DFConfigFromFile = $false
+        Start-DFSession -ToolsPath $script:Tools *> $null
+    }
+    function Get-Word($Value) { if ($null -eq $Value) { '?' } elseif ($Value) { 'Yes' } else { 'No' } }
+    # One tool as a row of V3's table: State, Installed, Available, Managed, Enabled, Loaded.
+    function Get-Row([string]$Name) { $s = Get-DFToolStatus $Name 3>$null; "$($s.State) $((@($s.Installed, $s.Available, $s.Managed, $s.Enabled, $s.Loaded) | ForEach-Object { Get-Word $_ }) -join ' ')" }
+    function Get-Names([hashtable]$With) { @(Get-DFToolStatus @With 3>$null | ForEach-Object { $_.Name }) -join ' ' }
+}
+
+Describe 'Get-DFToolStatus' {
+    BeforeEach {
+        Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
+        Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null; $script:DFToolAvailability = @{}
+        $script:SavedPath = $Env:Path
+        $script:Root = ConvertTo-DFPath (Join-Path $TestDrive 'pc'); $null = [IO.Directory]::CreateDirectory("$script:Root\bin")
+        $Env:Path = "$script:Root\bin;$Env:SystemRoot\System32"
+        $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
+        foreach ($tool in 'bat', 'btop', 'glow', 'lsd', 'ripgrep', 'zoxide', 'pip') { Set-TestRecord $tool }
+        Set-TestRecord yq @{ xdg = $null }
+        Set-TestRecord scoop @{ packages = @{}; xdg = $null; installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}') } }
+        Set-TestRecord rustup
+        Set-TestRecord cargo @{ packages = @{}; xdg = $null; requires = @('rustup'); installs = @{ from = 'crates'; install = @('cargo', 'install', '{id}'); foundAfterLoad = $true } }
+        foreach ($tool in 'hexyl', 'sd') { Set-TestRecord $tool @{ packages = @{ crates = $tool } } }
+        foreach ($tool in 'tealdeer', 'tlrc') { Set-TestRecord $tool @{ executable = 'tldr.exe' } }
+        Set-TestRecord script @{ executable = 'cmd.exe'; packages = @{}; xdg = $null; installerOnly = $true }
+        New-TestProgram bat, btop, glow, lsd, ripgrep, yq, scoop, rustup
+        Mock Write-DFConflictNotice {}
+        Set-TestEntry @{ bat = (New-TestEntry); lsd = (New-TestEntry); glow = (New-TestEntry) }
+        Set-TestConfigFile "@{ Tools = @('bat', 'ripgrep', 'zoxide'); SkipConflictCheck = `$true }"
+        Start-TestShell
+    }
+    AfterEach { $Env:Path = $script:SavedPath; $script:DFToolAvailability = @{}; Set-DFTestConfig $null; Reset-DFTestSession; Restore-DFTestXdg }
+
+    Context 'the state and the facts (V3)' {
+        It 'loaded, as the config asks' { Get-Row bat | Should -Be 'Active Yes Yes Yes Yes Yes' }
+        It 'set up, and not in Tools' { Get-Row lsd | Should -Be 'Inactive Yes Yes Yes No No' }
+        It 'taken out of Tools while this shell is open, or added' {
+            Set-TestConfigFile "@{ Tools = @('glow', 'btop', 'yq') }"
+            Get-Row bat | Should -Be 'Active Yes Yes Yes No Yes'; (Get-DFToolStatus bat).Detail | Should -Be "a new shell won't load it; DotForge has no record of installing it"
+            Get-Row glow | Should -Be 'Inactive Yes Yes Yes Yes No'; (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
+            (Get-DFToolStatus btop).Detail | Should -Match "a new shell will ask for it, and it isn't set up: Install-DFTool btop"
+            (Get-DFToolStatus yq).Detail | Should -Match '^a new shell will load it'
+            (Get-DFToolStatus zoxide).Detail | Should -Match "a new shell won't ask for it"
+        }
+        It 'tried with Register-DFTool' {
+            Register-DFTool -Name lsd -ToolsPath $script:Tools *> $null
+            Get-Row lsd | Should -Be 'Active Yes Yes Yes No Yes'
+            (Get-DFToolStatus lsd).RequestedBy | Should -Be 'Register-DFTool'
+        }
+        It 'installed by DotForge from a manager that isn''t loaded' {
+            New-TestProgram hexyl -Folder cargo
+            $path = "$script:Root\cargo\hexyl.exe"
+            Set-TestEntry @{ hexyl = (New-TestEntry config @{ source = 'crates'; needs = @('cargo'); program = [ordered]@{ path = $path; stamp = (Get-DFFileStamp -Path $path) } }) }
+            Get-Row hexyl | Should -Be 'Inactive Yes No Yes No No'
+            $status = Get-DFToolStatus hexyl
+            $status.Path | Should -Be $path; $status.Source | Should -Be 'crates'
+            $status.Detail | Should -Be "DotForge installed it from crates; this shell can't find it, because cargo isn't loaded"
+        }
+        It 'in Tools, never set up' { Get-Row ripgrep | Should -Be 'NotSetUp Yes Yes No Yes No' }
+        It 'here, never asked for: what you can do' {
+            Get-Row btop | Should -Be 'Inactive Yes Yes No No No'; (Get-DFToolStatus btop).Detail | Should -Be 'can be set up: Install-DFTool btop; DotForge has no record of installing it'
+            (Get-DFToolStatus yq).Detail | Should -Be 'nothing to set up: add it to Tools; DotForge has no record of installing it'
+        }
+        It 'in Tools, not installed' { Get-Row zoxide | Should -Be 'Missing No No No Yes No'; (Get-DFToolStatus zoxide).Detail | Should -Match 'Install-DFTool -Missing will install it via scoop' }
+        It 'uninstalled after this shell loaded it' {
+            Remove-Item "$script:Root\bin\bat.exe"
+            Get-Row bat | Should -Be 'Active No No Yes Yes Yes'; (Get-DFToolStatus bat).Detail | Should -Be 'this shell loaded it, and its program is gone'
+        }
+        It 'set up, then uninstalled' { Remove-Item "$script:Root\bin\lsd.exe"; Get-Row lsd | Should -Be 'Inactive No No Yes No No'; (Get-DFToolStatus lsd).Detail | Should -Be 'it was set up here, and its program is gone' }
+        It 'not found, with a manager on the PC that isn''t loaded' { Get-Row sd | Should -Be 'Inactive ? No No No No'; (Get-DFToolStatus sd).Detail | Should -Be "cargo may have installed it, and isn't loaded in this shell" }
+        It 'a program that two tools could have' { New-TestProgram tldr; Get-Row tlrc | Should -Be 'Inactive ? ? No No No' }
+        It 'in ExcludeTools' {
+            Set-TestConfigFile "@{ Tools = @('bat', 'pip'); ExcludeTools = @('pip') }"; Start-TestShell
+            Get-Row pip | Should -Be 'Excluded No No No No No'; (Get-DFToolStatus pip).Detail | Should -Be 'excluded by ExcludeTools'
+            (Get-DFToolStatus pip).Reasons.Count | Should -Be 0
+        }
+        It 'every reason, and a new shell''s can differ from this one''s' {
+            Set-TestEntry @{ bat = (New-TestEntry manual) }
+            Set-TestConfigFile "@{ Tools = @('bat', '+managed', '+manual') }"
+            (Get-DFToolStatus bat).Reasons | Should -Be 'Tools', '+managed', '+manual'
+            Set-TestConfigFile "@{ Tools = @('+manual') }"
+            $status = Get-DFToolStatus bat
+            $status.RequestedBy | Should -Be 'Tools'; $status.Reasons | Should -Be '+manual'; $status.Enabled | Should -BeTrue
+        }
+    }
+
+    Context 'the lists (V4, V5)' {
+        It 'without a filter: this shell''s tools, in the order it loaded them' { Get-Names @{} | Should -Be (@($script:DFSessionStatus.Keys) -join ' '); Get-Names @{} | Should -Not -Match 'btop' }
+        It '<Filter> looks at every tool' -ForEach @(
+            @{ Filter = 'Installed'; Expected = 'bat btop glow lsd ripgrep rustup scoop yq' }
+            @{ Filter = 'Managed'; Expected = 'bat glow lsd' }
+            @{ Filter = 'Unmanaged'; Expected = 'btop cargo hexyl pip ripgrep rustup scoop sd tealdeer tlrc yq zoxide' }
+            @{ Filter = 'Enabled'; Expected = 'bat ripgrep zoxide' }
+            @{ Filter = 'Loaded'; Expected = 'bat' }
+            @{ Filter = 'All'; Expected = 'bat btop cargo glow hexyl lsd pip ripgrep rustup scoop script sd tealdeer tlrc yq zoxide' }
+        ) { Get-Names @{ $Filter = $true } | Should -Be $Expected }
+        It 'two filters together: only the tools that fit both, each once: <First>, <Second>' -ForEach @(
+            foreach ($first in 'Installed', 'Managed', 'Unmanaged', 'Enabled', 'Loaded', 'All', 'NotSetUp') { foreach ($second in 'Installed', 'Managed', 'Unmanaged', 'Enabled', 'Loaded', 'Missing') { if ($first -ne $second) { @{ First = $first; Second = $second } } } }
+        ) {
+            $one = (Get-Names @{ $First = $true }) -split ' '; $two = (Get-Names @{ $Second = $true }) -split ' '
+            Get-Names @{ $First = $true; $Second = $true } | Should -Be (@($one | Where-Object { $_ -and $_ -in $two }) -join ' ')
+        }
+        It 'the filters for what a load did only name this shell''s tools' { Get-Names @{ Missing = $true } | Should -Be 'zoxide'; Get-Names @{ NotSetUp = $true } | Should -Be 'ripgrep'; Get-Names @{ Missing = $true; Name = 'pip' } | Should -Be '' }
+        It 'unknown fits no filter, and is there with -All and by name' {
+            New-TestProgram tldr
+            Get-Names @{ Installed = $true } | Should -Not -Match '\b(tlrc|sd)\b'
+            Set-TestConfigFile '@{ Tools = '
+            Get-Names @{ Enabled = $true } | Should -Be ''
+            Get-Names @{ All = $true } | Should -Match 'tlrc'; Get-Names @{ Name = 'tlrc' } | Should -Be 'tlrc'
+        }
+        It 'a way of installing is only there with -All, by name, or when a new shell asks for it' {
+            Get-Names @{ Installed = $true } | Should -Not -Match 'script'; Get-Names @{ Name = 'script' } | Should -Be 'script'
+            (Get-DFToolStatus script).Detail | Should -Not -Match 'set up'
+            Set-TestConfigFile "@{ Tools = @('script') }"
+            Get-Names @{ Installed = $true } | Should -Match 'script'
+        }
+        It 'a tool record of your own is one like any other, also when it replaces a shipped one' {
+            Set-TestRecord mine @{ xdg = $null }; Set-TestRecord bat @{ executable = 'mybat.exe' }; New-TestProgram mine, mybat
+            Get-Names @{ Installed = $true } | Should -Match '^bat .*mine'
+            (Get-DFToolStatus bat).Path | Should -Be "$script:Root\bin\mybat.exe"
+        }
+    }
+
+    Context 'by name' {
+        It 'in your order, as DotForge spells them, each once; and one warning for one it doesn''t know' {
+            (Get-DFToolStatus YQ, batt, Bat, yq, bat, batt -WarningVariable warned 3>$null).Name | Should -Be 'yq', 'bat'
+            $warned.Count | Should -Be 1
+            "$warned" | Should -Be "DotForge: there's no tool named 'batt'. Did you mean 'bat'?"
+        }
+        It 'nothing like it: says how to list them' { $null = Get-DFToolStatus nothinglikeit -WarningVariable warned 3>$null; "$warned" | Should -Match '-All lists them' }
+    }
+
+    Context 'before Start-DFSession' {
+        BeforeEach { Reset-DFTestSession; $script:DFSessionStatus = $null; $script:DFSessionConfigured = $false; $script:DFSessionToolsPath = $script:Tools }
+        It 'names and filters work' {
+            Get-Names @{ Installed = $true; Unmanaged = $true } | Should -Be 'btop ripgrep rustup scoop yq'
+            Get-Row bat | Should -Be 'Inactive Yes Yes Yes Yes No'
+            Get-Names @{ Loaded = $true } | Should -Be ''
+        }
+        It 'without one, or with a filter for what a load did: says so, and how to see what is here: <Case>' -ForEach @{ Case = 'none'; With = @{} }, @{ Case = 'Missing'; With = @{ Missing = $true } } {
+            Get-DFToolStatus @With -WarningVariable warned 3>$null | Should -BeNullOrEmpty
+            "$warned" | Should -Match 'no session yet.*-Installed'
+        }
+    }
+
+    Context 'the config and the record as they are now' {
+        It 'a config that can''t be used: unknown for every tool, one warning with the line, and why in Detail' {
+            Set-TestConfigFile "@{`n  Tools = @('bat'`n}"
+            $status = @(Get-DFToolStatus -All -WarningVariable warned 3>$null)
+            $warned.Count | Should -Be 1; "$warned" | Should -Match "can't tell what a new shell loads[\s\S]*line \d"
+            @($status | Where-Object { $null -ne $_.Enabled }).Count | Should -Be 0
+            $status[0].Detail | Should -Match 'mistake in the config'
+            $status[0].Reasons.Count | Should -Be 0
+        }
+        It 'an unknown name, or another mistake: right, with a warning each time' {
+            Set-TestConfigFile "@{ Tools = @('lsd', 'yqq'); Themee = 'x' }"
+            foreach ($time in 1, 2) {
+                $null = Get-DFToolStatus -WarningVariable warned 3>$null
+                $warned.Count | Should -Be 2
+                "$warned" | Should -Match "Did you mean 'Theme'\?.*Tools names yqq, which DotForge doesn't know\. Did you mean 'yq'\?"
+            }
+            Get-Names @{ Enabled = $true } | Should -Be 'lsd'
+        }
+        It 'a record that can''t be read: Managed is unknown, and it says why' {
+            Set-Content (Get-DFMachineRecordPath) '{ "schema": 1, "tools": {{'
+            $status = Get-DFToolStatus bat -WarningVariable warned 3>$null
+            Get-Word $status.Managed | Should -Be '?'
+            "$warned" | Should -Match "can't tell which tools are set up: .*tools\.json can't be read"
+            $status.Detail | Should -Be "can't tell whether it's set up, because the record can't be read"
+            Get-Names @{ Managed = $true } | Should -Be ''; Get-Names @{ Unmanaged = $true } | Should -Be ''
+        }
+        It 'asked twice, with a change in between: the second answer is fresh, and no note is there twice' {
+            $first = (Get-DFToolStatus zoxide).Detail
+            (Get-DFToolStatus zoxide).Detail | Should -Be $first
+            Remove-Item "$script:Root\bin\scoop.exe"
+            (Get-DFToolStatus zoxide).Detail | Should -Match "can't install yet"
+            New-TestProgram scoop, zoxide
+            $status = Get-DFToolStatus zoxide
+            "$($status.State) $($status.Installed)" | Should -Be 'Missing True'
+            (Get-DFToolStatus zoxide).Detail | Should -Be $status.Detail
+        }
+    }
+
+    Context 'looking changes nothing' {
+        It 'gives copies: what a script does to one stays there' {
+            $script:DFSessionStatus['bat'].Roles = [string[]]@('pager')
+            $before = Get-DFToolStatus bat | ConvertTo-Json -Depth 4
+            foreach ($status in Get-DFToolStatus bat) { $status.State = 'Failed'; $status.Roles[0] = 'x'; if ($status.Reasons.Count) { $status.Reasons[0] = 'x' }; $status.DetailItems.Add('x'); $status.Enabled = $false; $status.Name = 'x' }
+            Get-DFToolStatus bat | ConvertTo-Json -Depth 4 | Should -Be $before
+            Test-DFToolActive bat | Should -BeTrue
+            $script:DFSessionStatus['bat'].Roles | Should -Be 'pager'
+        }
+        It 'leaves the shell, the session and every file as they were: <Case>' -ForEach @(
+            @{ Case = 'plain'; With = @{} }, @{ Case = 'every tool'; With = @{ All = $true } }, @{ Case = 'installed'; With = @{ Installed = $true; Unmanaged = $true } }
+            @{ Case = 'one tool'; With = @{ Name = 'sd' } }, @{ Case = 'missing'; With = @{ Missing = $true } }, @{ Case = 'needs action'; With = @{ NeedsAction = $true } }
+        ) {
+            New-TestProgram tldr
+            Set-TestConfigFile "@{ Tools = @('glow', 'nosuch'); Theme = 'other'; Defaults = @{ pager = 'glow' } }"
+            $null = Get-DFToolStatus -All 3>$null   # PowerShell's own first-time work
+            $state = {
+                $session = @($script:DFSessionStatus, $script:DFSessionConfig, $script:DFSessionConfigured, $script:DFConfigFromFile, $script:DFConfigProblem, $script:DFConfigMistake, $script:DFSessionRoleWinners,
+                    @($script:DFSessionToolDb.Keys | Sort-Object), $script:DFSessionToolsPath, $script:DFToolAvailability, $script:DFMachineRecordWarned) | ConvertTo-Json -Depth 5 -WarningAction Ignore
+                $shell = @(Get-ChildItem Env: | ForEach-Object { "$($_.Name)=$($_.Value)" }) + @(Get-Alias | ForEach-Object { "$($_.Name)>$($_.Definition)" }) + @(Get-ChildItem function: | ForEach-Object { $_.Name }) + @(Get-Module | ForEach-Object { $_.Name })
+                $files = @(Get-ChildItem $TestDrive -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" })
+                $session, ($shell -join "`n"), ($files -join "`n")
+            }
+            $before = & $state
+            $null = Get-DFToolStatus @With 3>$null
+            & $state | Should -Be $before
+        }
+        It 'starts no program' {
+            Mock Invoke-DFManagerCommand { throw 'started' }; Mock Invoke-DFBoundedProcess { throw 'started' }; Mock Invoke-DFFolderCheck { throw 'started' }
+            { Get-DFToolStatus -All 3>$null } | Should -Not -Throw
+        }
+        It 'reads only the setup files it uses' {
+            $all = @([IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../Setup'), '*.ps1')).Count
+            Mock Test-Path { $false } -ParameterFilter { $Path -eq 'function:New-DFSetupStep' }
+            @(Get-DFSetupFile -Name DFNextShell, DFProgramCopy | ForEach-Object { [IO.Path]::GetFileName($_) }) | Should -Be 'DFNextShell.ps1', 'DFProgramCopy.ps1'
+            @(Get-DFSetupFile).Count | Should -Be $all
+        }
+    }
+
+    Context 'the facts in a script, and the look (V9)' {
+        It 'stay true, false or null: sorted, filtered, as JSON and as PowerShell''s own XML' {
+            $sd = @(Get-DFToolStatus -All 3>$null | Sort-Object Installed, Name | Where-Object { $null -eq $_.Installed } | Where-Object Name -eq 'sd')
+            $sd.Count | Should -Be 1
+            $json = $sd[0] | ConvertTo-Json -Depth 4 | ConvertFrom-Json
+            $file = Join-Path $TestDrive 'status.xml'; $sd[0] | Export-Clixml $file; $xml = Import-Clixml $file
+            foreach ($copy in $json, $xml) {
+                , $copy.Installed | Should -BeNullOrEmpty; $copy.Available | Should -BeOfType [bool]; $copy.Available | Should -BeFalse
+                $copy.Detail | Should -Be $sd[0].Detail
+            }
+        }
+        It 'and through a PowerShell job' {
+            $job = Start-ThreadJob { param($status) $status } -ArgumentList (Get-DFToolStatus sd)
+            $null -eq ($job | Receive-Job -Wait -AutoRemoveJob).Installed | Should -BeTrue
+        }
+        It 'keeps every property there was before' {
+            $names = (Get-DFToolStatus bat).PSObject.Properties.Name
+            foreach ($name in 'Name', 'State', 'RequestedBy', 'Roles', 'NeedsAction', 'Warned', 'DetailItems', 'Detail') { $names | Should -Contain $name }
+            (Get-DFToolStatus bat).PSObject.TypeNames | Should -Contain 'DotForge.ToolStatus'
+        }
+        It 'a list is a table with one line for each tool, and a long Detail is cut off' {
+            $script:DFSessionStatus['bat'].DetailItems.Add('long ' * 60)
+            $lines = @((Get-DFToolStatus | Out-String -Width 120) -split "`r?`n" | Where-Object { $_.Trim() })
+            $lines[0] -replace ' +', ' ' | Should -Match '^Name State RequestedBy Detail'
+            $lines.Count | Should -Be 5
+            @($lines | Where-Object { $_.Length -gt 120 }).Count | Should -Be 0
+        }
+        It 'a filtered list shows the facts as Yes, No and ?' {
+            $lines = @((Get-DFToolStatus -All | Out-String -Width 120) -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { ($_ -replace ' +', ' ').Trim() })
+            $lines[0] | Should -Be 'Name State Installed Managed Enabled Loaded Detail'
+            $lines | Should -Contain 'btop Inactive Yes No No No can be set up: Install-DFTool btop'
+            $lines | Should -Contain "sd Inactive ? No No No cargo may have installed it, and isn't loaded in this shell"
+        }
+        It 'one tool by name shows everything' {
+            $text = (Get-DFToolStatus sd | Out-String -Width 120) -split "`r?`n" | Where-Object { $_ -match '^\w' } | ForEach-Object { ($_ -replace ' *: *', '=').Trim() }
+            $text | Should -Be 'Name=sd', 'State=Inactive', 'Installed=?', 'Available=No', 'Managed=No', 'Enabled=No', 'Loaded=No', 'RequestedBy=', 'Reasons=', 'Roles=', 'Source=', 'Path=', "Detail=cargo may have installed it, and isn't loaded in this shell"
+        }
+    }
+}

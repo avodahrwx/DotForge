@@ -147,18 +147,18 @@ Detail      : a new shell won't load it; DotForge has no record of installing it
 **Files:** `Public/Get-DFToolStatus.ps1`, `Private/Invoke-DFSessionActivation.ps1`, new `Setup/DFToolStatusView.ps1` and `Setup/DFToolStatus.format.ps1xml`.
 **Tests:** new `Get-DFToolStatus`; `New-DFToolStatus`, `Activation.Record`, `UserTools.Files`.
 
-- [ ] **The object:** today's properties, with the facts, `Reasons`, `Source` and `Path` added. It's a copy, and so are the lists in it. Test by changing the state, and by adding to `Roles`, `Reasons` and `DetailItems`
-- [ ] **The state `Inactive`,** for a tool this shell wasn't asked to load. Every row of V3's table is a test
-- [ ] **The lists (V4, V5):** without a new filter, the same tools in the same order as today. Each new filter looks at all tool records, and they narrow each other. Unknown never fits a filter
-- [ ] **By name:** any tool DotForge knows, in the order you gave them. An unknown one gives a warning with the closest name, found the way the config's warning finds it
-- [ ] **Before `Start-DFSession`:** the filters and names work. Without either, today's message, with `-Installed` added
-- [ ] **`Detail`:** what `Why` says; what a new shell will do when that differs from now; how to set up a tool that isn't; and for one tool by name, V8's sentence. Each only when it's true
-- [ ] **The look (V9):** two tables and one list, described in the format file, which is read the first time the command runs. Yes, No and `?` are only in the look. Test the three layouts as text
-- [ ] The facts stay `$true`, `$false` or `$null` through sorting, filtering, JSON, PowerShell's own XML and a job
-- [ ] Compare everything before and after each form of the command: `PATH`, variables, aliases, functions, loaded modules, roles, and every file DotForge keeps
-- [ ] Correct the help: `RequestedBy` can't be "record". Add the facts, what an empty `Source` means, and an example for a PC that already has tools
-- [ ] Test 4 and 5 from "Watch for these"
-- [ ] Rebuild the bundle and the reference, and commit
+- [x] **The object:** today's properties, with the facts, `Reasons`, `Source` and `Path` added. It's a copy, and so are the lists in it. Test by changing the state, and by adding to `Roles`, `Reasons` and `DetailItems`
+- [x] **The state `Inactive`,** for a tool this shell wasn't asked to load. Every row of V3's table is a test
+- [x] **The lists (V4, V5):** without a new filter, the same tools in the same order as today. Each new filter looks at all tool records, and they narrow each other. Unknown never fits a filter
+- [x] **By name:** any tool DotForge knows, in the order you gave them. An unknown one gives a warning with the closest name, found the way the config's warning finds it
+- [x] **Before `Start-DFSession`:** the filters and names work. Without either, today's message, with `-Installed` added
+- [x] **`Detail`:** what `Why` says; what a new shell will do when that differs from now; how to set up a tool that isn't; and for one tool by name, V8's sentence. Each only when it's true
+- [x] **The look (V9):** two tables and one list, described in the format file, which is read the first time the command runs. Yes, No and `?` are only in the look. Test the three layouts as text
+- [x] The facts stay `$true`, `$false` or `$null` through sorting, filtering, JSON, PowerShell's own XML and a job
+- [x] Compare everything before and after each form of the command: `PATH`, variables, aliases, functions, loaded modules, roles, and every file DotForge keeps
+- [x] Correct the help: `RequestedBy` can't be "record". Add the facts, what an empty `Source` means, and an example for a PC that already has tools
+- [x] Test 4 and 5 from "Watch for these"
+- [x] Rebuild the bundle and the reference, and commit
 
 ## Task 6: review, documents, a real trial, merge
 
@@ -204,3 +204,7 @@ Task 1, on 2026-12-31, before building:
 Task 3, on this PC: 95 tools here, 14 not, 2 unknown (tealdeer and tlrc). `script` and `windows` are among the 95. The inventory of all 111 tools takes 0.2 s, and 0.3 s the first time.
 
 Task 4, on this PC: the same 57 tools that this shell loaded, in 0.07 to 0.1 s. The plan's estimate was 0.03 s, for reading and judging the config alone.
+
+Task 5, on this PC: the plain list takes 0.35 s, where it took 0.14 s before. Of that, 0.15 s is the code from before, which looks at links and folders. The first time in a shell
+it takes 0.8 s, where it took 0.3 s. One tool by name: 0.14 s. `Update-DFTool`, `Remove-DFTool` and `mux` only need the names of what is loaded. They no longer ask the status
+command, so they didn't get slower.
