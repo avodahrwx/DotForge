@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: fbeca2fa384a5be8d9d28a20e5eb0f1febf2aacbc388fa3a615e99c2e1ac3085
+# sources-sha256: 1dd4d6b27c085e04cb419d8e6c8511e3473498c5d79dd661b697d24761cb0c3f
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1916,6 +1916,57 @@ function Get-DFToolLinkTarget {
     if ($target) { ConvertTo-DFPath $target }
 }
 
+function Resolve-DFProgramFolderLink {
+    <#
+    .SYNOPSIS
+        A file's path without folder links in it: where it really is, whatever folder led there.
+    .DESCRIPTION
+        fnm gives each shell a folder of its own that leads to the real one,
+        and scoop's `current` leads to a version's.
+    .PARAMETER Path
+        A full path.
+    .OUTPUTS
+        System.String; empty when the links go round in a circle.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    for ($round = 0; $round -lt 40; $round++) {
+        $root = [IO.Path]::GetPathRoot($Path)
+        $parts = @($Path.Substring($root.Length) -split '[\\/]' | Where-Object { $_ })
+        $current = $root; $next = ''
+        for ($n = 0; $n -lt $parts.Count - 1; $n++) {
+            $current = [IO.Path]::Combine($current, $parts[$n])
+            $folder = [IO.DirectoryInfo]::new($current)
+            if (-not ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) -or [int]$folder.Attributes -eq -1) { continue }
+            # OneDrive's folders are marked like links, and lead nowhere else.
+            $target = try { $folder.ResolveLinkTarget($false) } catch { $null }
+            if (-not $target) { continue }
+            $next = [IO.Path]::Combine([string[]](@($target.FullName) + @($parts[($n + 1)..($parts.Count - 1)])))
+            break
+        }
+        if (-not $next) { return $Path }
+        $Path = $next
+    }
+    ''
+}
+
+function Get-DFRealPath {
+    <#
+    .SYNOPSIS
+        Where a file or folder really is: its path with every link in it followed, its own too.
+    .PARAMETER Path
+        A full path. It doesn't have to exist.
+    .OUTPUTS
+        System.String; empty when the links go round in a circle.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    # Links above a path are followed, so it gets one more part to look at.
+    "$([IO.Path]::GetDirectoryName((Resolve-DFProgramFolderLink -Path ([IO.Path]::Combine($Path, 'x')))))"
+}
+
 function Remove-DFToolLink {
     <#
     .SYNOPSIS
@@ -2033,6 +2084,9 @@ function Get-DFNativeRoot {
     .SYNOPSIS
         The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA}, ${PROGRAMFILES} or ${SCOOP} template names, or $null when it's unset.
     .DESCRIPTION
+        SCOOP is only a variable for some people. Without it the folder is the
+        one scoop's own command is in, or else its default one.
+
         The one place those roots are read. The test suite's loader sets the
         script variable DFTestNativeRoot (tests/TestSupport.ps1), so no test
         looks in the developer's real home. It is a script variable, never an
@@ -2047,8 +2101,12 @@ function Get-DFNativeRoot {
     param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP')][string]$Name)
     $testRoot = Get-Variable -Name DFTestNativeRoot -Scope Script -ValueOnly -ErrorAction Ignore
     if ($testRoot) { return Join-Path $testRoot $Name }
-    # Every root but HOME is the environment variable of that name.
-    if ($Name -eq 'HOME') { $HOME } else { [Environment]::GetEnvironmentVariable($Name) }
+    if ($Name -eq 'HOME') { return $HOME }
+    # Every other root is the environment variable of that name.
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ($value -or $Name -ne 'SCOOP') { return $value }
+    $shims = foreach ($command in Get-Command -Name 'scoop.cmd' -CommandType Application -ErrorAction Ignore | Select-Object -First 1) { [IO.Path]::GetDirectoryName($command.Source) }
+    if ($shims -and [IO.Path]::GetFileName($shims) -eq 'shims') { [IO.Path]::GetDirectoryName($shims) } else { Join-Path $HOME 'scoop' }
 }
 
 function Expand-DFNativePath {
@@ -2226,6 +2284,14 @@ function Find-DFToolConflict {
     $sep = [IO.Path]::DirectorySeparatorChar
     $written = $Written
     $inside = { param($path, $target) $path -eq $target -or $path.StartsWith($target + $sep, [StringComparison]::OrdinalIgnoreCase) }
+    $overlap = { param($one, $other) (& $inside $one $other) -or (& $inside $other $one) }
+    # Two paths to the same data, through a link of yours: dotfiles are often kept like that. Setting one aside would take the only copy.
+    $same = {
+        param($old, $target)
+        if ((Get-DFToolLinkTarget -Path $target) -eq $old) { return $false }   # the link itself: see below
+        $real = (Get-DFRealPath -Path $old), (Get-DFRealPath -Path $target)
+        $real[0] -and $real[1] -and (& $overlap $real[0] $real[1])
+    }
     # A native root itself ($HOME, %APPDATA%, ...) is never existing data to link to, whatever a record says.
     $roots = @(foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP') { $r = Get-DFNativeRoot -Name $root; if ($r) { ConvertTo-DFPath $r } })
     $conflicts = foreach ($reloc in @(Get-DFToolRelocation -Tool $Tool)) {
@@ -2240,7 +2306,7 @@ function Find-DFToolConflict {
             if ($value) {
                 $outside = ConvertTo-DFPath $value
                 # Never a folder that contains the target (a junction into its own parent).
-                if (-not (& $inside $outside $reloc.Target) -and -not (& $inside $reloc.Target $outside) -and (Test-Path -LiteralPath $outside)) { $found = @($outside) }
+                if (-not (& $overlap $outside $reloc.Target) -and (Test-Path -LiteralPath $outside) -and -not (& $same $outside $reloc.Target)) { $found = @($outside) }
                 else {
                     # The user's own choice, not checked against the native paths: not a complete check.
                     $complete = $false
@@ -2251,8 +2317,8 @@ function Find-DFToolConflict {
         if (-not $found -and $reloc.Native) {
             $found = @(foreach ($template in $reloc.Native.paths) {
                 $old = Expand-DFNativePath $template
-                if (-not $old -or $old -in $roots -or (& $inside $old $reloc.Target) -or (& $inside $reloc.Target $old)) { continue }
-                if (Test-DFPathHasContent -Path $old -Ignore $ignore) { $old }
+                if (-not $old -or $old -in $roots -or (& $overlap $old $reloc.Target)) { continue }
+                if ((Test-DFPathHasContent -Path $old -Ignore $ignore) -and -not (& $same $old $reloc.Target)) { $old }
             })
         }
         if (-not $found) { continue }
@@ -6923,7 +6989,11 @@ function Open-DFRepairLock {
 function Get-DFPieceStamp {
     <#
     .SYNOPSIS
-        When a file or link was made, and a file last written, as one text: another file with the same content has other dates.
+        When a file or link was made, a file last written, and where it really is, as one text: another file with the same content has other dates.
+    .DESCRIPTION
+        The place without links counts too. A folder keeps its files' dates when
+        you move it into your dotfiles and leave a link in its place, and then
+        the files are yours to change.
     .PARAMETER Path
         A full path. The dates are the link's own when it is one.
     .PARAMETER Link
@@ -6936,8 +7006,10 @@ function Get-DFPieceStamp {
     param([Parameter(Mandatory)][string]$Path, [switch]$Link)
     $file = [IO.FileInfo]::new($Path)
     if ([int]$file.Attributes -eq -1) { return '' }
+    # Its folder's: what the link itself leads to is compared on its own.
+    $folder = Get-DFRealPath -Path ([IO.Path]::GetDirectoryName($Path))
     # Never a date alone: read back from JSON, that would be a date and not this text.
-    if ($Link) { "made $($file.CreationTimeUtc.ToString('o'))" } else { "$($file.CreationTimeUtc.ToString('o')) $($file.LastWriteTimeUtc.ToString('o'))" }
+    "$(if ($Link) { "made $($file.CreationTimeUtc.ToString('o'))" } else { "$($file.CreationTimeUtc.ToString('o')) $($file.LastWriteTimeUtc.ToString('o'))" }) in $folder"
 }
 
 function Get-DFPieceOrigin {
@@ -6996,7 +7068,7 @@ function Format-DFPieceOrigin {
     $it, $was, $them = if ($Many) { 'they', 'were', 'them' } else { 'it', 'was', 'it' }
     switch ($Origin) {
         'Found' { "$it $was there when DotForge set $Tool up" }
-        'Replaced' { "$it $was replaced after DotForge put $them there" }
+        'Replaced' { "$it $was moved or replaced after DotForge put $them there" }
         'Edited' { "$it $was changed after DotForge put $them there" }
         default { "it isn't noted who made $them" }
     }
@@ -8140,7 +8212,8 @@ function Get-DFMissingPiece {
         The pieces of a tool's setup that aren't as they were. Changes nothing.
     .DESCRIPTION
         Never lists what is yours: a default config file, a copy you edited, a
-        link that wasn't made, or a link that now leads elsewhere. Nor what you
+        file that was there before DotForge, a link that wasn't made, or a link
+        that now leads elsewhere. Nor what you
         told DotForge to leave alone (SkipSetup, DesktopConfig).
     .PARAMETER Tool
         A normalized tool record.
@@ -8164,7 +8237,8 @@ function Get-DFMissingPiece {
                 # A tool that finds its folder gone makes an empty one.
                 if (Test-DFPathHasContent $key) { 'replaced' } elseif ((Test-Path -LiteralPath $key) -or (Test-DFPathGone $key)) { 'gone' }
             }
-            'deployed' { if (-not $skipsSetup -and (Test-DFPathGone $key)) { 'gone' } }
+            # $false: it was yours. An older note doesn't say, and then what it names was DotForge's text.
+            'deployed' { if (-not $skipsSetup -and $false -ne $artifact['made'] -and (Test-DFPathGone $key)) { 'gone' } }
             'gitConfig' {
                 if ($skipsSetup) { break }
                 $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)
@@ -11228,6 +11302,9 @@ function Invoke-DFInstallPlan {
           - its feeds are added if missing (listed first, added once);
           - the batch runs as one command when the manager supports batch,
             else one command per tool;
+          - the manager is asked first what it has (Get-DFPackageBefore): many
+            answer "already installed" with exit code 0, and what was there
+            before is yours, so it's never noted or uninstalled as DotForge's;
           - a batch with an Elevation runs the way it says (an elevator such
             as gsudo, Windows' sudo, or a separate admin window), or is
             reported as failed when no one can answer the admin prompt;
@@ -11241,10 +11318,10 @@ function Invoke-DFInstallPlan {
           - managers with installs.reactivate that installed something are
             re-activated (Register-DFTool -Name), so new runtimes reach PATH;
           - each tool is re-checked with no cached answer;
-          - the record notes each installed program's file (Save-DFProgramNote);
+          - the record notes the file of each program this run installed (Save-DFProgramNote);
           - each installed tool in -Setup is set up, so the next stage's
             commands find it in its place.
-        A tool in -Setup that can't be set up is uninstalled again (Failed).
+        A tool in -Setup that can't be set up is uninstalled again (Failed), if this run installed it.
         A tool whose dependency failed, was skipped or couldn't be set up is skipped, naming it.
     .PARAMETER Plan
         From New-DFInstallPlan.
@@ -11295,6 +11372,7 @@ function Invoke-DFInstallPlan {
         # Not through a manager whose launchers can't be followed: the program behind them can't be told.
         $notable = @($stage.Batches | Where-Object { -not $_.Block.launchers } | ForEach-Object { $_.Items } | Where-Object { $Setup.ContainsKey($_.Tool) } | ForEach-Object { $ToolDb[$_.Tool] })
         $programs = if ($notable) { Get-DFProgramBefore -Tool $notable }
+        $earlier = @{}   # tool -> There, New or Unknown
         foreach ($batch in $stage.Batches) {
             $m = $batch.Manager
             $blk = $batch.Block
@@ -11327,8 +11405,10 @@ function Invoke-DFInstallPlan {
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
+            $had = Get-DFPackageBefore -Item $ready -Manager $m -Block $blk -ToolDb $ToolDb @pathArgs
+            foreach ($it in $ready) { $earlier[$it.Tool] = $had[$it.Tool] }
             # Recorded first, so a run that is cut off here can be backed out.
-            foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
+            foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) -and $earlier[$_.Tool] -ne 'There' }) {
                 Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) })
             }
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
@@ -11338,8 +11418,17 @@ function Invoke-DFInstallPlan {
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
                 $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolFound -Tool $t -Force }))
-                if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
-                if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
+                if ($ok -and $Setup.ContainsKey($it.Tool) -and $earlier[$it.Tool] -eq 'New') { Confirm-DFSetupInstall -Name $it.Tool }
+                # Set-DFEntryInstalled notes this for what DotForge installed.
+                elseif ($ok -and $Setup.ContainsKey($it.Tool)) { Set-DFSetupRunNeed -Name $it.Tool -Manager @(if ($blk.foundAfterLoad) { $m.name }) }
+                if ($ok) {
+                    $detail = switch ($earlier[$it.Tool]) {
+                        'There' { "$($m.name) had it already" }
+                        'Unknown' { "via $($m.name). It couldn't say first whether you had it, so DotForge doesn't count it as its own" }
+                        default { "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
+                    }
+                    & $set $it.Tool 'Installed' $detail
+                }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
             }
             if (@($results | Where-Object ExitCode -eq 0).Count -and $blk.reactivate -and -not $reactivate.Contains($m.name)) { $reactivate.Add($m.name) }
@@ -11356,10 +11445,11 @@ function Invoke-DFInstallPlan {
             $t = $ToolDb[$it.Tool]
             if ($t.notBeside) { if (Get-DFNamedProgram -Tool $t) { continue } }
             if ($t.notBeside -or -not (Test-DFToolFound -Tool $t -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
-                & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
+                # One that was there before wouldn't be found in a new shell either.
+                & $set $it.Tool 'NotFound' $(if ($earlier[$it.Tool] -eq 'There') { "$($it.Source) had it already, and '$($t.executable)' isn't found. That installation may be damaged" } else { "installed, but '$($t.executable)' isn't found yet: open a new shell" })
             }
         }
-        if ($programs) { Save-DFProgramNote -Tool @($notable | Where-Object { $result[$_.name].Result -eq 'Installed' }) -Before $programs }
+        if ($programs) { Save-DFProgramNote -Tool @($notable | Where-Object { $result[$_.name].Result -eq 'Installed' -and $earlier[$_.name] -eq 'New' }) -Before $programs }
         foreach ($name in $toSetUp) {
             if ($result[$name].Result -ne 'Installed') { Clear-DFSetupUndo -Name $name; continue }
             $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] -ToolDb $ToolDb @pathArgs
@@ -11368,6 +11458,44 @@ function Invoke-DFInstallPlan {
         }
     }
     @($result.Values)
+}
+
+function Get-DFPackageBefore {
+    <#
+    .SYNOPSIS
+        Whether a package manager had some packages before it was asked to install them.
+    .DESCRIPTION
+        fnm and mise can't list a tool by its package. They count as New:
+        DotForge has no command to uninstall with them, so nothing of yours can
+        go because of it.
+    .PARAMETER Item
+        The batch's items: Tool, and Ref with Id and Feed.
+    .PARAMETER Manager
+        The manager's tool record.
+    .PARAMETER Block
+        Its installs block for the source.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        System.Collections.Hashtable: tool -> There (it had the package), New, or Unknown (its list failed, or it has none).
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][object[]]$Item, [Parameter(Mandatory)][pscustomobject]$Manager, [Parameter(Mandatory)][pscustomobject]$Block, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $before = @{}
+    if (-not $Block.list) { foreach ($it in $Item) { $before[$it.Tool] = if ($Block.remove) { 'Unknown' } else { 'New' } }; return $before }
+    Import-DFManagerOps -Manager $Manager @pathArgs
+    $cache = @{}
+    $listed = @(Get-DFManagerInstalled -Manager $Manager -Block $Block -Cache $cache -ToolDb $ToolDb | ForEach-Object { $_.Id })
+    $failed = [bool](@($cache.Keys) -like '*|failed')
+    foreach ($it in $Item) {
+        $ids = @(Get-DFPackageListId -Id $it.Ref.Id -Feed ($it.Ref.Feed?.name) -Block $Block)
+        $before[$it.Tool] = if (@($ids | Where-Object { $_ -in $listed })) { 'There' } elseif ($failed) { 'Unknown' } else { 'New' }
+    }
+    $before
 }
 
 # ---- Private/Invoke-DFManagerBatch.ps1

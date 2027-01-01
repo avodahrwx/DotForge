@@ -189,7 +189,7 @@ function Get-DFSetupPlacement {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
         foreach ($link in @($Entry['unlink'] | Where-Object { $_ })) { $steps.Add((New-DFSetupStep -Action Unlink -Path $link.Path -Target $link.Target)) }
         $lost = @($Entry['lost'] | Where-Object { $_ })
-        if ($lost) { $place.Problem = "$(Format-DFHomePath $lost[0].Path) is a link to $(Format-DFHomePath $lost[0].Target), which is gone, and it isn't one that DotForge made. Delete the link, then run it again"; return $place }
+        if ($lost) { $place.Problem = "$(Format-DFHomePath $lost[0].Path) is a link to $(Format-DFHomePath $lost[0].Target), which is gone, and DotForge didn't note that it made the link. Delete the link, then run it again"; return $place }
         # Recorded but never made: it waited for Developer Mode, or failed.
         $toLink = @($place.Links | Where-Object { -not $_.made })
     } else {

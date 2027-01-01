@@ -18,6 +18,8 @@ Describe 'Remove-DFTool' {
         Mock Find-DFToolSource {
             $m = $script:Db.scoop
             $id = @($Tool.packages.PSObject.Properties.Value)[0]
+            # A manager no longer lists what it uninstalled.
+            if ($id -in $script:Removed) { if (-not $All) { [pscustomobject]@{ Tool = $Tool.name; Source = $null; Manager = $null; Block = $null; Id = $null; Installed = $null; Detail = 'not installed through any of: scoop' } }; return }
             [pscustomobject]@{ Tool = $Tool.name; Source = 'scoop'; Manager = $m; Block = $m.installs[0]; Id = $id; Installed = '1'; Detail = 'via scoop' }
         }
         Mock Get-DFManagerInstalled { }

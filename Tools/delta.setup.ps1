@@ -15,7 +15,9 @@
 
 $_deployedPath = Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig'
 
-$_existing = git config --global --get-all include.path 2>$null
+# The same file in any way git takes it: ~/…, forward slashes, or from the folder of the config file.
+$_from = [IO.Path]::GetDirectoryName((ConvertTo-DFPath (Get-DFGitConfigFile)))
+$_existing = @(git config --global --get-all include.path 2>$null | Where-Object { $_ } | ForEach-Object { ConvertTo-DFPath $(if ($_ -match '^(~?[\\/]|[A-Za-z]:)') { $_ } else { [IO.Path]::Combine($_from, $_) }) })
 # Yours, when it was there already: DotForge removes only a line it added.
 $_added = $_existing -notcontains $_deployedPath
 if ($_added) {

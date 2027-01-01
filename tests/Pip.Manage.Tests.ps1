@@ -20,10 +20,14 @@ Describe 'pip manager operations' {
         foreach ($row in $rows) { ($row.PSObject.Properties.Name | Sort-Object) -join ',' | Should -Be 'Available,Id,Installed' }
         Should -Invoke Invoke-DFManagerCommand -ParameterFilter { $Operation -eq 'outdated' -and ($Argv -join ' ') -eq 'pip list --user --outdated --format=json' }
     }
-    It 'returns no rows for empty garbage or failed output' {
+    It 'returns no rows when nothing is installed: pip answers [] then' {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = '[]' } }
+        @(Get-DFPipInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+    }
+    It 'says so when it fails or answers something else: no answer is not an empty list' {
         foreach ($result in @([pscustomobject]@{ ExitCode = 0; Output = '' }, [pscustomobject]@{ ExitCode = 0; Output = 'error: something' }, [pscustomobject]@{ ExitCode = 1; Output = 'failed' })) {
             Mock Invoke-DFManagerCommand { $result }
-            @(Get-DFPipInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+            { Get-DFPipInstalled -Manager $script:Mgr } | Should -Throw "pip couldn't list its packages*"
         }
     }
 }

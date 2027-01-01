@@ -34,8 +34,10 @@ function Get-DFPSResourceInstalled {
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
-    try { $resources = @(Get-DFPSResourceInstalledRaw) } catch { return }
-    if (-not $resources -or @($resources | Where-Object { $_.Name -isnot [string] -or -not $_.Name -or -not $_.Version }).Count) { return }
+    $resources = @(Get-DFPSResourceInstalledRaw -ErrorAction SilentlyContinue -ErrorVariable failure)
+    # An error without one module is a failure, and never "nothing installed".
+    if (-not $resources -and $failure) { throw "PSResourceGet couldn't list its modules: $($failure[0])" }
+    if (@($resources | Where-Object { $_.Name -isnot [string] -or -not $_.Name -or -not $_.Version }).Count) { throw "PSResourceGet couldn't list its modules: one has no name or version" }
     foreach ($resource in $resources | Group-Object Name | ForEach-Object { $_.Group | Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1 }) {
         [pscustomobject]@{ Id = $resource.Name; Installed = [string]$resource.Version; Available = $null }
     }

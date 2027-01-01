@@ -32,7 +32,7 @@ Describe 'What a new shell loads' {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
         foreach ($name in 'bat', 'glow', 'zoxide') { Set-TestRecord $name }
-        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}') } }
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-TestInstalled' } }
         # cargo comes with rustup, and its programs are only found once it has loaded.
         Set-TestRecord rustup
         $cargo = @{ name = 'cargo'; executable = 'cargo.exe'; packages = @{}; requires = @('rustup')
@@ -49,6 +49,7 @@ Describe 'What a new shell loads' {
         $script:Calls = [System.Collections.Generic.List[string]]::new()
         Mock Test-DFToolAvailable { $Executable -in $script:Installed }
         Mock Import-DFManagerOps {}
+        function script:Get-TestInstalled { foreach ($file in $script:Installed) { [pscustomobject]@{ Id = [IO.Path]::GetFileNameWithoutExtension($file); Installed = '1.0'; Available = $null } } }
         Mock Invoke-DFManagerCommand { $script:Calls.Add($Argv -join ' '); $script:Installed += "$($Argv[2]).exe"; [pscustomobject]@{ ExitCode = 0; Output = '' } }
         Mock Update-DFPathFromRegistry {}
         Mock Test-DFElevated { $false }

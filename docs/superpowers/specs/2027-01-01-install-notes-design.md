@@ -36,7 +36,8 @@ Nothing was lost by it. But it means that "still the same as DotForge's file" do
 
 | | Decision | Status | Choice |
 | --- | --- | --- | --- |
-| C8 | A file you replaced with one of the same content | proposed | The file's dates are noted too, so DotForge notices |
+| C12 | A package you had before DotForge "installed" it | proposed | DotForge asks the package manager first. What was there stays yours |
+| C8 | A file you replaced or moved, with the same content | proposed | The file's dates and its real place are noted too, so DotForge notices |
 | C9 | When DotForge can't see whether another installation stays | proposed | Your settings stay, and it says why |
 | C10 | What ends the waiting for an adoption | proposed | Only naming the tool |
 | C11 | A package manager that doesn't answer | proposed | An uninstall that isn't certain stops |
@@ -82,8 +83,12 @@ There are three answers, and they stay apart through installing, adopting, updat
 - **Older notes stay as they are.** On this PC that's 27 files, delta's line in your git settings, one default config file and two links.
 - **Links and delta's line follow the same rule.** `Remove-DFTool` leaves a link alone that DotForge didn't make. `-Redo` stops at such a link when what it leads to is gone, and asks you to delete it.
 - **The list of what stays after an uninstall** only says "DotForge's file" when that's certain.
+- **Repairing after an update puts back only what DotForge had put there.** A file that was yours and is gone stays gone. One from an older note is put back, because nothing is overwritten by it, and it was DotForge's text either way.
+- **A default config file is yours from the start.** DotForge writes the first version when there is none, and never changes or removes it. So "DotForge seeded" in the list only tells where it came from, also after you replaced it.
+- **Your own link isn't a conflict.** When DotForge's folder is a link of yours to the data you already have, both are the same files, and nothing is asked or set aside. The trial found that DotForge set the only copy aside.
+- **Delta's line in your git settings counts as yours in any spelling:** with `/` or `\`, with `~`, or relative to the settings file.
 
-### C8. A file you replaced with one of the same content
+### C8. A file you replaced or moved, with the same content
 
 DotForge made a file. You replace it with your own, which is the same, for example because you put it in your dotfiles. My draft called that harmless. It isn't: from then on you rely on your file, and a newer version would overwrite it.
 
@@ -94,10 +99,33 @@ DotForge made a file. You replace it with your own, which is the same, for examp
 
 With other dates the file counts as yours, like one you edited: it stays, and nothing else changes.
 
+**Its real place counts too.** When you move a whole folder into your dotfiles and leave a link in its place, every file in it keeps its dates. The review found that DotForge would then have changed the files in your dotfiles. So the place without links is noted with the dates.
+
 **What DotForge still can't notice,** and then treats as its own:
 
 - **A file deleted and created again within about 15 seconds,** with the date of its last change set back as well. Windows gives the new file the old one's creation date in that time.
 - **A git line, a git setting or a variable** that you removed and then added again with exactly the same value. They have no date.
+
+### C12. A package you had before DotForge "installed" it
+
+The review found the worst gap here. A program can be on your PC without the shell finding it. `Install-DFTool` then asks the package manager to install it, which answers "already installed", and DotForge noted that as its own work. A setup that failed afterwards uninstalled your
+program, and `-Prune` offered to.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **Ask the package manager first what it has** _(proposed)_ | The only moment at which it can be known. It works for every package manager that can list | One more question to the package manager, a second or two for each one |
+| Read it from the answer ("already installed") | No extra question | Every package manager says it in other words, and some say it only in some languages |
+| Look whether the program's file is older than the installation | No extra question | An installer keeps the dates from its package |
+
+| The package manager said | DotForge |
+| --- | --- |
+| It has the package already | Sets the tool up. It doesn't count as installed by DotForge, and a failed setup leaves it |
+| It doesn't | Installs it, and notes that, as before |
+| Nothing, or it can't list | Installs it, and says that it can't tell whether you had it. A failed setup leaves it, and `-Prune` keeps it |
+
+A package manager that can neither list nor uninstall (fnm, mise) counts as "doesn't have it": DotForge can't take anything away there.
+
+**What DotForge can't notice:** it installed a package, you uninstalled it, and then installed the same one again yourself with the same package manager. `-Prune` then still counts it as DotForge's. It asks before it uninstalls, and names the package.
 
 ### C1. The package DotForge installed
 
@@ -188,6 +216,7 @@ My draft had one question, "which installation is this package?". It had two row
 | One program is here, and it's in another package manager's folder | Stops: the package is something else | Keeps it |
 | Several are here, and it can't tell which one it is | Stops | Keeps it |
 | Several packages are listed for the same program | Stops, and names them | Keeps it |
+| One package manager has the same package in two places (scoop's own folder and the one for all users) | Stops, and names both | Keeps it |
 
 What an uncertain one looks like before the question:
 
@@ -199,13 +228,16 @@ What an uncertain one looks like before the question:
        No jq was found on this PC. Uninstalling removes what winget still has of it.
 ```
 
-**GnuPG stops, for now.** winget lists Gpg4win and GnuPG for your one `gpg.exe`, and nobody knows what uninstalling one does to the other. My draft went on with Gpg4win. DotForge names both packages and winget's commands. Which packages overlap is in the tool's record,
+**GnuPG stops, for now.** winget lists Gpg4win and GnuPG for your one `gpg.exe`. My draft went on with Gpg4win. DotForge names both packages and winget's commands. The trial showed what they have to do with each other: Gpg4win brings GnuPG, so winget lists both even when you only installed Gpg4win, and
+Gpg4win's uninstaller takes both away. So DotForge can't uninstall a Gpg4win that it installed itself. Going on when that's certain is T-117. Which packages overlap is in the tool's record,
 because no package manager says it.
 
 **Two things that the uninstall says before the question, and that the draft didn't have:**
 
 - **A package manager that DotForge has no uninstall command for** (fnm, mise, Python's install manager): it says so, and asks nothing.
-- **A PowerShell module goes with all its versions** in your own module folder, because that's what the command for it does. The plan lists them.
+- **A PowerShell module goes with all its versions** in your own module folder, because that's what the command for it does. The plan lists them. Versions you only saved there (`Save-PSResource`) aren't known to PowerShell's list and stay. Then DotForge says that the module is still here, and keeps its settings.
+
+**A package with two tools goes as a whole or not at all.** When one of them stays, because a tool that stays needs it or because its plan stopped, the other one stays too. The order you name them in makes no difference.
 
 **What you agreed to is what goes.** Right before each uninstall DotForge asks the package manager again and looks at the program again. If the package, its version, the program or the other installations are no longer what you saw, it stops:
 
@@ -253,14 +285,15 @@ This is the safeguard you asked for. Piece 5 replaces it.
 
 ### C9. When DotForge can't see whether another installation stays
 
-After the uninstall a drive may be unplugged, or another package manager may list the tool while this shell doesn't find it.
+After the uninstall a drive may be unplugged, or another package manager may list the tool while this shell doesn't find it. **Not finding a program proves nothing:** an ordinary installer's folder can be missing from this shell's `Path`. So whenever no program is found, DotForge asks
+every package manager that knows the tool. Only when each one answers, none lists it, and the noted file is gone, is the tool gone. The same holds before an uninstall: a tool is only called "not on this PC" on that condition, and otherwise nothing is changed.
 
 | Option | For | Against |
 | --- | --- | --- |
 | **The settings stay, as with C6's second row, and it says why** _(proposed)_ | Nothing is taken away because of something DotForge can't see | If there was none after all, you clean up yourself |
 | Counts as none | Cleaned up at once | Takes settings away that another installation may use |
 
-**An uninstaller can go on for a moment after the package manager is done.** DotForge waits up to ten seconds for its program to go, and says so. One that takes longer counts as still here. Then your settings stay, and the next `Get-DFToolStatus` tells you that the program is gone.
+**An uninstaller can go on for a moment after the package manager is done.** DotForge waits up to ten seconds for its program to go, and says so. One that takes longer counts as still here, also when this shell doesn't find it. Then your settings stay, and the next `Get-DFToolStatus` tells you that the program is gone.
 
 ### C10. What ends the waiting for an adoption
 
@@ -271,7 +304,7 @@ After the uninstall a drive may be unplugged, or another package manager may lis
 
 ### C11. A package manager that doesn't answer
 
-DotForge asks every package manager that knows the tool, so that it notices two packages for one program.
+DotForge asks every package manager that knows the tool, so that it notices two packages for one program. **A list that fails is no empty list.** The review found that winget, scoop, cargo, uv, pip, npm, Chocolatey and PowerShell's own modules could fail without saying so, and that DotForge then took it for "has nothing". Now each of them fails aloud.
 
 | Option | For | Against |
 | --- | --- | --- |

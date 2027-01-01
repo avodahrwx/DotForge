@@ -18,8 +18,15 @@ Describe 'uv manager operations' {
         foreach ($row in $rows) { ($row.PSObject.Properties.Name | Sort-Object) -join ',' | Should -Be 'Available,Id,Installed' }
         Should -Invoke Invoke-DFManagerCommand -ParameterFilter { $Operation -eq 'list' -and ($Argv -join ' ') -eq 'uv tool list' }
     }
-    It 'returns no rows for empty garbage or failed output' {
-        foreach ($result in @([pscustomobject]@{ ExitCode = 0; Output = '' }, [pscustomobject]@{ ExitCode = 0; Output = 'error: something' }, [pscustomobject]@{ ExitCode = 1; Output = 'failed' })) { Mock Invoke-DFManagerCommand { $result }; @(Get-DFUvInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty }
+    It 'returns no rows when nothing is installed: it prints nothing then' {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        @(Get-DFUvInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+    }
+    It 'says so when it fails or answers something else: no answer is not an empty list' {
+        foreach ($result in @([pscustomobject]@{ ExitCode = 0; Output = 'error: something' }, [pscustomobject]@{ ExitCode = 1; Output = 'failed' }, [pscustomobject]@{ ExitCode = 101; Output = '' })) {
+            Mock Invoke-DFManagerCommand { $result }
+            { Get-DFUvInstalled -Manager $script:Mgr } | Should -Throw "uv couldn't list its packages*"
+        }
     }
 }
 

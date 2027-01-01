@@ -4,6 +4,7 @@ BeforeAll {
     . "$PSScriptRoot/TestSupport.ps1"
     foreach ($f in Get-DFTestModuleFile) { . $f }
     function Set-TestRecord([string]$Name, [hashtable]$Field = @{}) { (@{ name = $Name; executable = "$Name.exe"; packages = @{ scoop = $Name } } + $Field) | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json") }
+    function Get-TestInstalled { foreach ($file in $script:Installed) { [pscustomobject]@{ Id = [IO.Path]::GetFileNameWithoutExtension($file); Installed = '1.0'; Available = $null } } }
     function Install-Test([hashtable]$With = @{}) { Install-DFTool svcd @With -PassThru -ToolsPath $script:Tools 3>$null 6>$null }
     foreach ($file in Get-DFSetupFile) { . $file }
 }
@@ -13,7 +14,7 @@ Describe 'A tool that brings a service' {
         Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
-        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}') } }
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-TestInstalled' } }
         Set-TestRecord svcd @{ setup = @{ service = @{ name = 'svcd'; text = 'starts the server' } } }
         $script:Installed = @('scoop.exe')
         $script:Calls = [System.Collections.Generic.List[string]]::new()
@@ -88,7 +89,7 @@ Describe 'A tool that brings a service' {
         $null = Install-Test
         $script:Service = [pscustomobject]@{ Status = $status; StartType = 'Automatic' }; $script:ServiceExit = $exit
         $script:Calls.Clear()
-        Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'svcd'; Source = 'scoop'; Id = 'svcd'; Manager = [pscustomobject]@{ name = 'scoop' }; Block = [pscustomobject]@{ remove = @('scoop', 'uninstall', '{id}'); batch = $false; elevate = $false; restartCode = $null } } }
+        Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'svcd'; Source = 'scoop'; Id = 'svcd'; Manager = [pscustomobject]@{ name = 'scoop' }; Block = [pscustomobject]@{ remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeList'; batch = $false; elevate = $false; restartCode = $null } } }
         $said = Remove-DFTool svcd -Confirm:$false -ToolsPath $script:Tools 3>&1 6>$null
         ($said | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] }).Result | Should -Be 'Removed'
         $script:Calls.Count | Should -Be $calls

@@ -41,7 +41,7 @@ Describe 'Sync-DFTool' {
         Mock Get-DFManagerInstalled { foreach ($id in $script:Listed) { [pscustomobject]@{ Id = $id; Installed = '1' } } }
         Mock Invoke-DFManagerCommand {
             $script:Calls.Add($Argv -join ' ')
-            if ($Argv[1] -eq 'install') { $script:Installed += "$($Argv[2]).exe" } else { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }); $script:Listed = @($script:Listed | Where-Object { $_ -ne $Argv[2] }); $folder = Join-Path $script:Apps $Argv[2]; if (Test-Path $folder) { [IO.Directory]::Delete($folder, $true) } }
+            if ($Argv[1] -eq 'install') { $script:Installed += "$($Argv[2]).exe"; $script:Listed += $Argv[2] } else { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }); $script:Listed = @($script:Listed | Where-Object { $_ -ne $Argv[2] }); $folder = Join-Path $script:Apps $Argv[2]; if (Test-Path $folder) { [IO.Directory]::Delete($folder, $true) } }
             [pscustomobject]@{ ExitCode = 0; Output = '' }
         }
         Mock Update-DFPathFromRegistry {}
@@ -60,7 +60,7 @@ Describe 'Sync-DFTool' {
     Context 'adding' {
         It 'installs and sets up what the config asks for, reading the file as it is now' {
             Start-DFSession -ToolsPath $script:Tools 3>$null 6>$null
-            $script:Installed = @('scoop.exe', 'keep.exe')
+            $script:Installed = @('scoop.exe', 'keep.exe'); $script:Listed = @('keep')
             Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"
             (Sync-Test).Result | Should -Be 'Installed'
             $script:Calls | Should -Be 'scoop install ours'
@@ -84,7 +84,7 @@ Describe 'Sync-DFTool' {
         }
         It 'installs it when the other one is gone as well, and then it''s used again' {
             Set-TestEntry @{ ours = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config'; uninstalledAt = '2027-01-01T12:00:00Z' } }
-            Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"; $script:Installed = @('scoop.exe', 'keep.exe')
+            Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"; $script:Installed = @('scoop.exe', 'keep.exe'); $script:Listed = @('keep')
             (Sync-Test).Result | Should -Be 'Installed'
             "$((Get-TestEntry ours)['state']) $((Get-TestEntry ours)['source'])$((Get-TestEntry ours)['uninstalledAt'])" | Should -Be 'ready scoop'
         }

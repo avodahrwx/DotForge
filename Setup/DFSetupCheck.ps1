@@ -73,7 +73,8 @@ function Set-DFSetupCheckResult {
         if (-not $tool.verify.Count) { continue }
         $failed = @(Get-DFFailedToolCheck -Tool $tool)
         $before = (Get-DFSetupEntry -Name $tool.name)['state']
-        if ($before -eq 'not-set-up' -or (-not $failed -and $before -ne 'needs-action')) { continue }
+        # Nor does it end the wait for another installation (needs-adoption): only adopting does.
+        if ($before -in 'not-set-up', 'needs-adoption' -or (-not $failed -and $before -ne 'needs-action')) { continue }
         $reason = @($failed | ForEach-Object { $_.Message }) -join '. '
         $same = $failed -and $before -eq 'needs-action' -and (Get-DFSetupEntry -Name $tool.name)['problem']?['reason'] -eq $reason
         try {

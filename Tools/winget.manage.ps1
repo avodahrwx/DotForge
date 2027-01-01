@@ -2,8 +2,11 @@
 
 function Get-DFWingetRows {
     param([pscustomobject]$Result, [switch]$Outdated)
-    if ($Result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($Result.Output)) { return }
+    # 0x8A150014: no installed package matches, so there is none from this source.
+    if ($Result.ExitCode -eq -1978335212) { return }
     $header = $null
+    if (-not $Outdated -and ($Result.ExitCode -ne 0 -or $Result.Output -notmatch '(?m)^Name\s+Id\s+Version')) { throw "winget couldn't list its packages (exit code $($Result.ExitCode))" }
+    if ($Result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($Result.Output)) { return }
     foreach ($line in $Result.Output -split "`r?`n") {
         if ($line -match '^Name\s+Id\s+Version') { $header = $line; continue }
         if (-not $header -or $line -match '^-+' -or $line -match '^\d+ upgrades available') { continue }
@@ -36,7 +39,11 @@ function Get-DFWingetInstalled {
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][pscustomobject]$Manager)
     if (Get-Command Get-WinGetPackage -ErrorAction Ignore) {
-        try { Get-WinGetPackage 2>$null | Where-Object Source -eq 'winget' | ForEach-Object { [pscustomobject]@{ Id = [string]$_.Id; Installed = [string]$_.InstalledVersion; Available = $null } }; return } catch { return }
+        # An error without one package is a failure, and never "nothing installed".
+        $packages = @(Get-WinGetPackage -ErrorAction SilentlyContinue -ErrorVariable failure)
+        if (-not $packages -and $failure) { throw "winget couldn't list its packages: $($failure[0])" }
+        $packages | Where-Object Source -eq 'winget' | ForEach-Object { [pscustomobject]@{ Id = [string]$_.Id; Installed = [string]$_.InstalledVersion; Available = $null } }
+        return
     }
     Get-DFWingetRows (Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('winget', 'list', '--source', 'winget'))
 }

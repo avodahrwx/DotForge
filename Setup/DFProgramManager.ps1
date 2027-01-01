@@ -107,8 +107,7 @@ function Resolve-DFManagerTemplate {
     $root, $rest = if ($Template -match '^\$\{(\w+)\}[\\/]*(.*)$') { @(Get-DFFolderSetting -Name $Matches[1] -Manager $Manager -Finder $Finder), $Matches[2] } else { @($Template), '' }
     foreach ($folder in $root | Where-Object { $_ }) {
         $path = ConvertTo-DFPath ([IO.Path]::Combine($folder, $rest))
-        # It follows the links above a file, so it gets one to look at.
-        if ([IO.Path]::IsPathRooted($path)) { [IO.Path]::GetDirectoryName((Resolve-DFProgramFolderLink -Path (Join-Path -Path $path -ChildPath 'x'))) }
+        if ([IO.Path]::IsPathRooted($path)) { Get-DFRealPath -Path $path }
     }
 }
 

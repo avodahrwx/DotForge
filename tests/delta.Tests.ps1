@@ -86,6 +86,26 @@ Describe 'delta tool sidecar' {
         (Get-DFToolSetupState).delta.actions[0].path | Should -Be $deployed
     }
 
+    It 'adds no second line when yours leads to the same file: <Case>' -ForEach @(
+        @{ Case = 'as it writes it'; Line = { $args[0] } }
+        @{ Case = 'forward slashes'; Line = { $args[0].Replace('\', '/') } }
+        @{ Case = 'other letters'; Line = { $args[0].ToUpperInvariant() } }
+        @{ Case = 'from the folder of the config file'; Line = { [IO.Path]::GetRelativePath($TestDrive, $args[0]).Replace('\', '/') } }
+        @{ Case = 'from your home folder'; Line = { "~/$([IO.Path]::GetRelativePath($HOME, $args[0]).Replace('\', '/'))" } }
+    ) {
+        $mine = & $Line (Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig')
+        # Written as a file: PowerShell itself expands a ~ that it passes to a program.
+        [IO.File]::WriteAllText($Env:GIT_CONFIG_GLOBAL, "[include]`n`tpath = $($mine.Replace('\', '\\'))`n")
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
+        @(git config --global --get-all include.path) | Should -Be $mine
+        Get-DFPieceOrigin -Artifact @((Get-DFMachineRecordState).Tools['delta']['artifacts'] | Where-Object { $_['type'] -eq 'gitInclude' })[0] | Should -Be 'Found'
+    }
+    It 'adds its line next to one for another file' {
+        git config --global include.path '~/other.gitconfig'
+        Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
+        @(git config --global --get-all include.path) | Should -Be '~/other.gitconfig', (Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig')
+    }
+
     It 'does not re-invoke git config on a second registration (state entry short-circuits it)' {
         Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools
         $deployed = Join-Path $Env:XDG_CONFIG_HOME 'delta' 'catppuccin.gitconfig'

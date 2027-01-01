@@ -20,10 +20,11 @@ function Get-DFCargoInstalled {
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
     $result = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('cargo', 'install', '--list')
-    if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Output)) { return }
+    if ($result.ExitCode -ne 0) { throw "cargo couldn't list its packages (exit code $($result.ExitCode))" }
+    if ([string]::IsNullOrWhiteSpace($result.Output)) { return }
     $rows = foreach ($line in $result.Output -split "`r?`n" | Where-Object { $_.Trim() }) {
         if ($line -match '^\s') { continue }
-        if ($line -notmatch '^(?<Id>\S+) v(?<Version>[^\s:]+)(?:\s.*)?:$') { return }
+        if ($line -notmatch '^(?<Id>\S+) v(?<Version>[^\s:]+)(?:\s.*)?:$') { throw "cargo couldn't list its packages: $line" }
         [pscustomobject]@{ Id = $Matches.Id; Installed = $Matches.Version; Available = $null }
     }
     $rows

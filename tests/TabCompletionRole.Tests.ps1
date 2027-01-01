@@ -33,6 +33,7 @@ Describe 'core plugin invariant' {
         $allowlist = @(
             [pscustomobject]@{ File = 'DFCatalog.Base.ps1'; Literal = 'scoop'; Reason = 'Scoop catalog bucket-qualified identity key' }
             [pscustomobject]@{ File = 'Find-DFPackage.ps1'; Literal = 'scoop'; Reason = 'Scoop catalog bucket-qualified query' }
+            [pscustomobject]@{ File = 'DFToolOwnership.ps1'; Literal = 'SCOOP'; Reason = 'the ${SCOOP} root of path templates, like ${HOME}, and not the tool' }
         )
         $occurrences = foreach ($file in Get-ChildItem (Get-DFTestSourceDir) -Filter '*.ps1') {
             $tokens = $null; $errors = $null

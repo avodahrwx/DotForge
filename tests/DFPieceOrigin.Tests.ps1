@@ -18,6 +18,8 @@ BeforeAll {
     function Get-TestOrigin([string]$File = 'a.yaml') { Get-DFPieceOrigin -Artifact (Get-TestArtifact $File) }
     # As an older DotForge wrote it: nothing about who made the file.
     function Remove-TestAnswer { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($artifact in $Tools['dep']['artifacts']) { $artifact.Remove('made'); $artifact.Remove('stamp') } } }
+    # The tool's folder goes into a repository of yours, and a link takes its place: every file keeps its dates.
+    function Move-TestFolder { $folder = Split-Path $script:Dest; $repo = Join-Path $TestDrive 'dotfiles/dep'; $null = [IO.Directory]::CreateDirectory((Split-Path $repo)); [IO.Directory]::Move($folder, $repo); $null = New-Item -ItemType Junction -Path $folder -Target $repo }
     function Get-TestText([string]$File) { (Get-Content -LiteralPath (Join-Path $script:Dest $File) -Raw).Trim() }
 }
 
@@ -76,7 +78,8 @@ Describe 'Whose a file of DotForge''s is' {
         It 'never overwrites <Case>, and says how to take the newer one' -ForEach @(
             @{ Case = 'one that was there before'; Origin = 'Found'; Before = { $null = New-TestFile $script:File 'a1' }; After = {}; Why = 'it was there when DotForge set dep up' }
             @{ Case = 'one from an older note'; Origin = 'Unknown'; Before = {}; After = { Remove-TestAnswer }; Why = "it isn't noted who made it" }
-            @{ Case = 'one you replaced with the same content'; Origin = 'Replaced'; Before = {}; After = { Set-TestReplacement $script:File }; Why = 'it was replaced after DotForge put it there' }
+            @{ Case = 'one you replaced with the same content'; Origin = 'Replaced'; Before = {}; After = { Set-TestReplacement $script:File }; Why = 'it was moved or replaced after DotForge put it there' }
+            @{ Case = 'one you moved into your dotfiles, with a link in its place'; Origin = 'Replaced'; Before = {}; After = { Move-TestFolder }; Why = 'it was moved or replaced after DotForge put it there' }
         ) {
             & $Before; Invoke-TestRun; & $After
             Publish-TestUpdate
@@ -189,13 +192,14 @@ Describe 'Whose a link is' -Skip:(-not $IsWindows) {
         Remove-DFToolLink -Path $script:Xdg
         Get-DFPieceOrigin -Artifact (Get-TestLink) | Should -Be 'Gone'
     }
-    It '-Redo removes a link whose data is gone only when it made it: <Made>' -ForEach @(@{ Made = $true }, @{ Made = $false }) {
-        if (-not $Made) { $null = New-Item -ItemType Junction -Path $script:Xdg -Target $script:Old }
+    It '-Redo removes a link whose data is gone only when it made it: <Case>' -ForEach @(@{ Case = 'made'; Made = $true }, @{ Case = 'yours'; Made = $false }, @{ Case = 'an older note doesn''t say'; Made = $false }) {
+        if ($Case -eq 'yours') { $null = New-Item -ItemType Junction -Path $script:Xdg -Target $script:Old }
         $null = Invoke-TestFollow
+        if ($Case -like 'an older*') { Update-DFMachineRecord { param([hashtable]$Tools) $Tools['runa']['artifacts'][0].Remove('stamp') } }
         Remove-Item -LiteralPath $script:Old -Recurse -Force
         $plan = Get-DFToolSetupPlan -Tool $script:Tool -Redo
         if ($Made) { $plan.Steps[0].Action | Should -Be 'Unlink'; $plan.Problem | Should -BeNullOrEmpty }
-        else { $plan.Problem | Should -Be "$(Format-DFHomePath $script:Xdg) is a link to $(Format-DFHomePath $script:Old), which is gone, and it isn't one that DotForge made. Delete the link, then run it again" }
+        else { $plan.Problem | Should -Be "$(Format-DFHomePath $script:Xdg) is a link to $(Format-DFHomePath $script:Old), which is gone, and DotForge didn't note that it made the link. Delete the link, then run it again" }
     }
     It 'Remove-DFTool removes the one it made, and leaves one that is yours' {
         foreach ($yours in $false, $true) {

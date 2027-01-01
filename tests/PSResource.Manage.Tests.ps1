@@ -14,9 +14,11 @@ Describe 'psresource manager operations' {
         foreach ($row in $rows) { ($row.PSObject.Properties.Name | Sort-Object) -join ',' | Should -Be 'Available,Id,Installed' }
         Should -Invoke Get-DFPSResourceInstalledRaw -Times 1 -Exactly
     }
-    It 'returns no rows for empty garbage or failed output' {
+    It 'returns no rows when no module is installed' {
         Mock Get-DFPSResourceInstalledRaw { @() }; @(Get-DFPSResourceInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
-        Mock Get-DFPSResourceInstalledRaw { throw 'error: something' }; { @(Get-DFPSResourceInstalled -Manager $script:Mgr) } | Should -Not -Throw
-        @(Get-DFPSResourceInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+    }
+    It 'says so when it fails: no answer is not an empty list' {
+        Mock Get-DFPSResourceInstalledRaw { throw 'error: something' }; { Get-DFPSResourceInstalled -Manager $script:Mgr } | Should -Throw '*error: something*'
+        Mock Get-DFPSResourceInstalledRaw { [pscustomobject]@{ Name = ''; Version = '1.0' } }; { Get-DFPSResourceInstalled -Manager $script:Mgr } | Should -Throw "*couldn't list its modules*"
     }
 }

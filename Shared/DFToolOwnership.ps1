@@ -11,6 +11,9 @@ function Get-DFNativeRoot {
     .SYNOPSIS
         The folder a ${HOME}, ${APPDATA}, ${LOCALAPPDATA}, ${PROGRAMFILES} or ${SCOOP} template names, or $null when it's unset.
     .DESCRIPTION
+        SCOOP is only a variable for some people. Without it the folder is the
+        one scoop's own command is in, or else its default one.
+
         The one place those roots are read. The test suite's loader sets the
         script variable DFTestNativeRoot (tests/TestSupport.ps1), so no test
         looks in the developer's real home. It is a script variable, never an
@@ -25,8 +28,12 @@ function Get-DFNativeRoot {
     param([Parameter(Mandatory)][ValidateSet('HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP')][string]$Name)
     $testRoot = Get-Variable -Name DFTestNativeRoot -Scope Script -ValueOnly -ErrorAction Ignore
     if ($testRoot) { return Join-Path $testRoot $Name }
-    # Every root but HOME is the environment variable of that name.
-    if ($Name -eq 'HOME') { $HOME } else { [Environment]::GetEnvironmentVariable($Name) }
+    if ($Name -eq 'HOME') { return $HOME }
+    # Every other root is the environment variable of that name.
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ($value -or $Name -ne 'SCOOP') { return $value }
+    $shims = foreach ($command in Get-Command -Name 'scoop.cmd' -CommandType Application -ErrorAction Ignore | Select-Object -First 1) { [IO.Path]::GetDirectoryName($command.Source) }
+    if ($shims -and [IO.Path]::GetFileName($shims) -eq 'shims') { [IO.Path]::GetDirectoryName($shims) } else { Join-Path $HOME 'scoop' }
 }
 
 function Expand-DFNativePath {
@@ -204,6 +211,14 @@ function Find-DFToolConflict {
     $sep = [IO.Path]::DirectorySeparatorChar
     $written = $Written
     $inside = { param($path, $target) $path -eq $target -or $path.StartsWith($target + $sep, [StringComparison]::OrdinalIgnoreCase) }
+    $overlap = { param($one, $other) (& $inside $one $other) -or (& $inside $other $one) }
+    # Two paths to the same data, through a link of yours: dotfiles are often kept like that. Setting one aside would take the only copy.
+    $same = {
+        param($old, $target)
+        if ((Get-DFToolLinkTarget -Path $target) -eq $old) { return $false }   # the link itself: see below
+        $real = (Get-DFRealPath -Path $old), (Get-DFRealPath -Path $target)
+        $real[0] -and $real[1] -and (& $overlap $real[0] $real[1])
+    }
     # A native root itself ($HOME, %APPDATA%, ...) is never existing data to link to, whatever a record says.
     $roots = @(foreach ($root in 'HOME', 'APPDATA', 'LOCALAPPDATA', 'SCOOP') { $r = Get-DFNativeRoot -Name $root; if ($r) { ConvertTo-DFPath $r } })
     $conflicts = foreach ($reloc in @(Get-DFToolRelocation -Tool $Tool)) {
@@ -218,7 +233,7 @@ function Find-DFToolConflict {
             if ($value) {
                 $outside = ConvertTo-DFPath $value
                 # Never a folder that contains the target (a junction into its own parent).
-                if (-not (& $inside $outside $reloc.Target) -and -not (& $inside $reloc.Target $outside) -and (Test-Path -LiteralPath $outside)) { $found = @($outside) }
+                if (-not (& $overlap $outside $reloc.Target) -and (Test-Path -LiteralPath $outside) -and -not (& $same $outside $reloc.Target)) { $found = @($outside) }
                 else {
                     # The user's own choice, not checked against the native paths: not a complete check.
                     $complete = $false
@@ -229,8 +244,8 @@ function Find-DFToolConflict {
         if (-not $found -and $reloc.Native) {
             $found = @(foreach ($template in $reloc.Native.paths) {
                 $old = Expand-DFNativePath $template
-                if (-not $old -or $old -in $roots -or (& $inside $old $reloc.Target) -or (& $inside $reloc.Target $old)) { continue }
-                if (Test-DFPathHasContent -Path $old -Ignore $ignore) { $old }
+                if (-not $old -or $old -in $roots -or (& $overlap $old $reloc.Target)) { continue }
+                if ((Test-DFPathHasContent -Path $old -Ignore $ignore) -and -not (& $same $old $reloc.Target)) { $old }
             })
         }
         if (-not $found) { continue }

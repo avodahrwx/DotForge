@@ -20,9 +20,11 @@ function Get-DFPipInstalled {
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
     $result = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('pip', 'list', '--user', '--format=json')
-    if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Output)) { return }
-    try { $packages = @($result.Output | ConvertFrom-Json) } catch { return }
-    if (-not $packages -or @($packages | Where-Object { $_.name -isnot [string] -or $_.version -isnot [string] -or -not $_.name -or -not $_.version }).Count) { return }
+    # Without packages pip answers [], so anything else is a failure, not an empty list.
+    $failed = "pip couldn't list its packages (exit code $($result.ExitCode))"
+    if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Output)) { throw $failed }
+    try { $packages = @($result.Output | ConvertFrom-Json) } catch { throw $failed }
+    if (@($packages | Where-Object { $_.name -isnot [string] -or $_.version -isnot [string] -or -not $_.name -or -not $_.version }).Count) { throw $failed }
     foreach ($package in $packages) { [pscustomobject]@{ Id = $package.name; Installed = $package.version; Available = $null } }
 }
 

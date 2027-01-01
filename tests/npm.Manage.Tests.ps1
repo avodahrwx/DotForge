@@ -50,19 +50,9 @@ Describe 'Get-DFNpmInstalled' {
         }
     }
 
-    It 'returns no rows on empty output' {
-        Mock Invoke-DFManagerCommand {
-            [pscustomobject]@{ ExitCode = 0; Output = '' }
-        }
+    It 'returns no rows when nothing is installed: npm answers without dependencies' {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = "{`n  `"name`": `"npm`"`n}" } }
         @(Get-DFNpmInstalled -Manager $script:Mgr).Count | Should -Be 0
-    }
-
-    It 'returns no rows and does not throw on garbage output' {
-        Mock Invoke-DFManagerCommand {
-            [pscustomobject]@{ ExitCode = 0; Output = 'error: something' }
-        }
-        { $rows = @(Get-DFNpmInstalled -Manager $script:Mgr) } | Should -Not -Throw
-        $rows.Count | Should -Be 0
     }
 
     It 'reads the JSON even when npm exits 1 (it does when packages are outdated, or the tree has problems)' {
@@ -71,9 +61,11 @@ Describe 'Get-DFNpmInstalled' {
         }
         @(Get-DFNpmInstalled -Manager $script:Mgr).Count | Should -BeGreaterThan 0
     }
-    It 'returns no rows when npm fails without JSON' {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'npm ERR! code E404' } }
-        @(Get-DFNpmInstalled -Manager $script:Mgr).Count | Should -Be 0
+    It 'says so when it fails or answers something else: no answer is not an empty list' -ForEach @(
+        @{ Code = 0; Text = '' }, @{ Code = 0; Text = 'error: something' }, @{ Code = 1; Text = 'npm ERR! code E404' }, @{ Code = 1; Text = '{ "error": { "code": "EACCES", "summary": "no" } }' }
+    ) {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = $Code; Output = $Text } }
+        { Get-DFNpmInstalled -Manager $script:Mgr } | Should -Throw "npm couldn't list its packages*"
     }
 }
 

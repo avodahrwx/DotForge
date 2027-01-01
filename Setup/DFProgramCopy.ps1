@@ -165,41 +165,6 @@ function Get-DFUnreadableFolder {
     try { $null = [IO.Directory]::EnumerateFileSystemEntries($folder).GetEnumerator().MoveNext(); '' } catch [UnauthorizedAccessException] { $folder } catch { '' }
 }
 
-function Resolve-DFProgramFolderLink {
-    <#
-    .SYNOPSIS
-        A file's path without folder links in it: where it really is, whatever folder led there.
-    .DESCRIPTION
-        fnm gives each shell a folder of its own that leads to the real one,
-        and scoop's `current` leads to a version's.
-    .PARAMETER Path
-        A full path.
-    .OUTPUTS
-        System.String; empty when the links go round in a circle.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Path)
-    for ($round = 0; $round -lt 40; $round++) {
-        $root = [IO.Path]::GetPathRoot($Path)
-        $parts = @($Path.Substring($root.Length) -split '[\\/]' | Where-Object { $_ })
-        $current = $root; $next = ''
-        for ($n = 0; $n -lt $parts.Count - 1; $n++) {
-            $current = [IO.Path]::Combine($current, $parts[$n])
-            $folder = [IO.DirectoryInfo]::new($current)
-            if (-not ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) -or [int]$folder.Attributes -eq -1) { continue }
-            # OneDrive's folders are marked like links, and lead nowhere else.
-            $target = try { $folder.ResolveLinkTarget($false) } catch { $null }
-            if (-not $target) { continue }
-            $next = [IO.Path]::Combine([string[]](@($target.FullName) + @($parts[($n + 1)..($parts.Count - 1)])))
-            break
-        }
-        if (-not $next) { return $Path }
-        $Path = $next
-    }
-    ''
-}
-
 function Test-DFOtherToolProgram {
     <#
     .SYNOPSIS

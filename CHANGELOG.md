@@ -53,6 +53,11 @@ All notable changes to DotForge are documented here.
   yours that was the same as DotForge's (delta's theme, a completion spec, a btop theme) was overwritten when a newer one came, and a link
   of yours that led to the right place was removed with the tool. Now they stay, and `Install-DFTool` says when there is a newer version and
   how to take it. Files from before this version stay too, because it isn't noted who made them.
+- **A program you installed yourself never counts as DotForge's.** When your shell didn't find it, `Install-DFTool` asked the package manager to
+  install it again, took "already installed" for its own work, and uninstalled your program when the setup failed. Now it asks the package
+  manager first. What you had stays, and is never offered by `Sync-DFTool -Prune`.
+- **A package manager that can't say what it installed is no longer taken for one that has nothing.** `Update-DFTool`, `Remove-DFTool` and
+  `Sync-DFTool -Prune` name the one that didn't answer, and a tool is only called gone when every one has.
 - **When another installation stays, so do your settings.** Uninstalling scoop's curl used to take DotForge's links, git settings and notes with it,
   also while Windows' curl was the one you use. Now DotForge goes on managing that one. If the one in use went, it keeps your settings and leaves
   the tool out of new shells until you adopt the other one with `Initialize-DFTool curl`. `Get-DFToolStatus` calls that `NeedsAdoption`.

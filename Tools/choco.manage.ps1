@@ -4,6 +4,8 @@ function Get-DFChocoRows {
     param([pscustomobject]$Result, [switch]$Outdated)
     # choco outdated exits 2 when it finds outdated packages (enhanced exit codes); only a real failure stops parsing.
     $ok = $Result.ExitCode -eq 0 -or ($Outdated -and $Result.ExitCode -eq 2)
+    # choco lists itself, so a list without one package is a failure, and never "nothing installed".
+    if (-not $Outdated -and (-not $ok -or $Result.Output -notmatch '(?m)^[^|\r\n]+\|[^|\r\n]+\r?$')) { throw "choco couldn't list its packages (exit code $($Result.ExitCode))" }
     if (-not $ok -or [string]::IsNullOrWhiteSpace($Result.Output)) { return }
     foreach ($line in $Result.Output -split "`r?`n") {
         $parts = $line -split '\|'

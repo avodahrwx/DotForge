@@ -163,6 +163,17 @@ Describe 'Another installation stays after an uninstall' -Skip:(-not $IsWindows)
             (Get-TestEntry).state | Should -Be 'needs-adoption'
             $script:Shown[-3] | Should -Be 'store uninstalled jq. Another one may be here. crate lists jq-rs 2.0.0.'
         }
+        It 'keeps them when <Case>' -ForEach @(
+            @{ Case = 'another package manager lists one, and every place was looked in'; Lists = { $null = New-TestProgram 'Program Files/jq/jq.exe'; $script:Listed.wing['Test.jq'] = '1.8' }; Why = 'wing lists Test.jq 1.8.' }
+            @{ Case = 'another package manager can''t say what it installed'; Lists = { Mock Get-WingList { throw 'not now' } }; Why = "wing couldn't say what it installed." }
+            @{ Case = 'one that isn''t loaded can''t either'; Lists = { $null = New-TestProgram 'crate/bin/jq.exe'; Mock Get-CrateList { throw 'not now' } }; Why = "crate couldn't say what it installed.*" }
+        ) {
+            Set-TestManaged $script:Installed; . $Lists
+            Remove-Test jq | Should -Be 'jq Removed'
+            $script:Undone | Should -BeNullOrEmpty
+            (Get-TestEntry).state | Should -Be 'needs-adoption'
+            $script:Shown -like "store uninstalled jq. Another one may be here. $Why" | Should -HaveCount 1
+        }
         It 'doesn''t, when those package managers say they have none' {
             Set-TestManaged $script:Installed; $null = Remove-Test jq
             $script:Undone | Should -Contain 'links'
@@ -185,6 +196,26 @@ Describe 'Another installation stays after an uninstall' -Skip:(-not $IsWindows)
         $script:Waited | Should -Be 3
         $script:Undone | Should -Contain 'links'
         $script:Shown | Should -Contain "Waiting for wing's uninstaller to finish"
+    }
+    It 'keeps everything while the program is still there, also when this shell doesn''t find it' {
+        # Its folder isn't in PATH, and it was adopted, so there is no note about its file.
+        Remove-Item (Join-Path $script:Pc 'windows/jq.exe'); Remove-Item (Join-Path $script:Pc 'apps/jq') -Recurse; $script:Listed.store.Remove('jq')
+        $file = New-TestProgram 'portable/Test.jq_x/jq.exe'; $script:Listed.wing['Test.jq'] = '1.7'
+        Set-TestManaged
+        Remove-Test jq | Should -Be 'jq Removed'
+        $script:Undone | Should -BeNullOrEmpty
+        (Get-TestEntry).state | Should -Be 'ready'
+        $script:Shown | Should -Contain "wing says it uninstalled Test.jq, and $(Format-DFHomePath $file) is still here."
+    }
+    It 'never calls the one that should have gone another one' {
+        Remove-Item (Join-Path $script:Pc 'windows/jq.exe')
+        Mock Invoke-DFManagerCommand { $script:Ran.Add($Argv -join ' '); [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        $script:Look = ${function:Get-DFInstallationHere}
+        Mock Get-DFInstallationHere { $real = & $script:Look -Tool $Tool -Lookup $Lookup; $real.InUse = ''; $real }
+        Set-TestManaged $script:Installed
+        $null = Remove-Test jq
+        $script:Shown | Should -Contain "store says it uninstalled jq, and $script:Store is still here."
+        (Get-TestEntry).state | Should -Be 'ready'
     }
     It 'doesn''t wait when the program is gone' { Set-TestManaged; $null = Remove-Test jq; Should -Invoke Start-Sleep -Times 0 -Exactly }
     It 'judges each tool by itself: <Name> first' -ForEach @(@{ Name = 'jq'; Names = 'jq', 'rg' }, @{ Name = 'rg'; Names = 'rg', 'jq' }) {
@@ -217,5 +248,77 @@ Describe 'Another installation stays after an uninstall' -Skip:(-not $IsWindows)
         # As it's read again, whatever JSON makes of a date.
         Format-DFAdoptionWait -Name jq -Entry (Get-TestEntry) | Should -Be "the installation it used was uninstalled on $([DateTime]::Now.ToString('yyyy-MM-dd')). DotForge kept its settings, and leaves it out until you adopt the one that's here: Initialize-DFTool jq"
         Format-DFAdoptionWait -Name jq -Entry @{ state = 'needs-adoption' } | Should -BeLike 'the installation it used was uninstalled. DotForge kept *'
+    }
+}
+
+Describe 'A tool this shell doesn''t find' -Skip:(-not $IsWindows) {
+    BeforeEach {
+        Start-TestUninstall
+        Mock Undo-DFGitRole { $script:Undone = $true }
+        $script:Undone = $false
+        foreach ($path in 'windows/jq.exe', 'apps/jq') { Remove-Item (Join-Path $script:Pc $path) -Recurse }
+        $script:Listed.store.Remove('jq')
+    }
+    AfterEach { Stop-TestUninstall }
+
+    It 'isn''t called gone when <Case>, and its git settings stay' -ForEach @(
+        @{ Case = 'its package manager can''t say what it installed'; Before = { }; Detail = "this shell doesn't find it, and it may still be here. wing couldn't say what it installed" }
+        @{ Case = 'its file is where DotForge noted it'; Before = { $script:File = New-TestProgram 'other2/jq.exe' }; Detail = "FILE is here, and no package manager lists it. wing couldn't say what it installed" }
+    ) {
+        $script:File = ''; . $Before
+        $entry = @{ state = 'ready'; requestedBy = 'manual'; source = 'wing'; package = @{ id = 'Test.jq' }; gitRoles = @{ 'commit-signing' = @(@{ name = 'gpg.program'; was = '' }) } }
+        if ($script:File) { $entry.program = @{ path = $script:File; stamp = Get-DFFileStamp -Path $script:File } }
+        Set-TestEntry jq $entry
+        Mock Get-WingList { throw 'not now' }
+        Remove-Test jq | Should -Be "jq Refused: $($Detail.Replace('FILE', "$(if ($script:File) { Format-DFHomePath $script:File })"))"
+        $script:Undone | Should -BeFalse
+        $script:Shown | Should -BeNullOrEmpty
+        (Get-DFMachineRecordState).Tools.jq.state | Should -Be 'ready'
+    }
+    It 'is gone when every package manager answers and its file is, and then its git settings come back' {
+        Set-TestEntry jq @{ state = 'ready'; requestedBy = 'manual'; gitRoles = @{ 'commit-signing' = @(@{ name = 'gpg.program'; was = '' }) } }
+        Remove-Test jq | Should -Be "jq NotInstalled: it isn't on this PC"
+        $script:Undone | Should -BeTrue
+    }
+}
+
+Describe 'Two tools in one package, one of them needed by a tool that stays' -Skip:(-not $IsWindows) {
+    BeforeEach {
+        Start-TestUninstall
+        Add-TestTool '{ "name": "client", "executable": "client.exe", "packages": { "store": "pair" } }'
+        Add-TestTool '{ "name": "server", "executable": "server.exe", "packages": { "store": "pair" } }'
+        Add-TestTool '{ "name": "app", "executable": "app.exe", "requires": ["server"], "packages": { "store": "app" } }'
+        foreach ($name in 'client', 'server') { $null = New-TestProgram "apps/pair/current/$name.exe" }
+        $script:Listed.store['pair'] = '1.0'; $script:Listed.store['app'] = '1.0'
+        Set-TestPath managers, windows, apps/pair/current, apps/app/current, other
+    }
+    AfterEach { Stop-TestUninstall }
+
+    It 'the package stays as a whole when the plan stops for <Names>' -ForEach @(@{ Names = 'app', 'server', 'client' }, @{ Names = 'client', 'server', 'app' }, @{ Names = 'server', 'client', 'app' }) {
+        # Two of them outside the package's folder: nobody can tell which one is the store's.
+        foreach ($folder in 'windows', 'other') { $null = New-TestProgram "$folder/app.exe" }
+        $rows = Remove-Test $Names
+        $script:Ran | Should -BeNullOrEmpty
+        $rows | Should -Contain 'server Refused: app needs it, and stays'
+        $rows | Should -Contain "client Refused: it's in the same package as server, which stays"
+    }
+    It 'the package stays as a whole when the other one changed after the plan: <Names>' -ForEach @(@{ Names = 'app', 'server', 'client' }, @{ Names = 'client', 'server', 'app' }) {
+        $null = New-TestProgram 'apps/app/current/app.exe'
+        Mock Write-DFUninstallPlan { $script:Listed.store['app'] = '2.0' }
+        $rows = Remove-Test $Names
+        $script:Ran | Should -BeNullOrEmpty
+        $rows | Should -Contain "server Refused: app needs it, and wasn't uninstalled"
+        $rows | Should -Contain "client Refused: it's in the same package as server, which stays"
+    }
+    It 'a tool that one of them needs stays too' {
+        foreach ($folder in 'windows', 'other') { $null = New-TestProgram "$folder/app.exe" }
+        Add-TestTool '{ "name": "client", "executable": "client.exe", "requires": ["rg"], "packages": { "store": "pair" } }'
+        Remove-Test rg, client, server, app | Should -Contain 'rg Refused: client needs it, and stays'
+        $script:Ran | Should -BeNullOrEmpty
+    }
+    It 'all go when nothing stops them, the package once' {
+        $null = New-TestProgram 'apps/app/current/app.exe'
+        Remove-Test client, server, app | Sort-Object | Should -Be 'app Removed', 'client Removed', 'server Removed'
+        $script:Ran | Should -Be 'store uninstall app', 'store uninstall pair'
     }
 }

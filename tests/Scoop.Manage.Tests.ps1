@@ -13,12 +13,12 @@ Describe 'Scoop manager inventory' {
         $rows[0].Id | Should -Be '7zip'; $rows[0].Installed | Should -Be '26.04'; $rows[0].Available | Should -BeNullOrEmpty
         Should -Invoke Invoke-DFManagerCommand -ParameterFilter { $Operation -eq 'list' -and ($Argv -join ' ') -eq 'scoop list' }
     }
-    It 'returns no rows for empty, garbage, or failed output' -ForEach @('', 'error: something') {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = $_ } }
-        @(Get-DFScoopInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+    It 'says so when it fails or answers something else: no answer is not an empty list' -ForEach @(@{ Code = 0; Text = '' }, @{ Code = 0; Text = 'error: something' }, @{ Code = 1; Text = 'failed' }) {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = $Code; Output = $Text } }
+        { Get-DFScoopInstalled -Manager $script:Mgr } | Should -Throw "scoop couldn't list its packages*"
     }
-    It 'returns no rows when the manager fails' {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'failed' } }
+    It 'returns no rows when nothing is installed: scoop says so, and exits with 1' {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = "WARN  There aren't any apps installed.`r`n" } }
         @(Get-DFScoopInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
     }
 }

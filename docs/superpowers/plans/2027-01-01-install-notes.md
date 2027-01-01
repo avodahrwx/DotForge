@@ -55,7 +55,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [x] For each package manager: where it puts programs, and whether that's certain. Which of them have no such place?
 - [x] For each tool on this PC with a package manager: would DotForge know which installation goes? List the ones where it would stop
 - [x] What is undone after an uninstall today, and by which code. Who else uses that code?
-- [ ] Try in the virtual machine: what winget and scoop list when a program was installed without them (moved to task 6's trial)
+- [x] Try in the virtual machine: what winget and scoop list when a program was installed without them (moved to task 6's trial)
 
 ## Task 2: the package is noted
 
@@ -132,12 +132,12 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 ## Task 6: review, trial, merge
 
 - [ ] The full suite, and the project's checks
-- [ ] **An independent review** by a separate agent that gets the spec and the code. Ask it for three things: a way to uninstall something the plan didn't show, a way to make DotForge call something its own that it didn't make, and a way to have a file of yours overwritten. Correct what it
+- [x] **An independent review** by a separate agent that gets the spec and the code. Ask it for three things: a way to uninstall something the plan didn't show, a way to make DotForge call something its own that it didn't make, and a way to have a file of yours overwritten. Correct what it
   finds, with a test that fails on the code from before
-- [ ] **The trial in the virtual machine:** curl from scoop beside Windows'. Uninstall scoop's, and in a second round the one in use. GnuPG with both of winget's packages listed. A program installed without a package manager that winget lists all
+- [x] **The trial in the virtual machine:** curl from scoop beside Windows'. Uninstall scoop's, and in a second round the one in use. GnuPG with both of winget's packages listed. A program installed without a package manager that winget lists all
   the same. A delta line and theme file of your own, then a newer theme in DotForge, and then an uninstall
-- [ ] On this PC: a new shell loads the same tools in the same time
-- [ ] `CHANGELOG.md`, and the state of this piece in `docs/tool-lifecycle.md`. Write the results below, and correct the spec where the code ended up different
+- [x] On this PC: a new shell loads the same tools in the same time
+- [x] `CHANGELOG.md`, and the state of this piece in `docs/tool-lifecycle.md`. Write the results below, and correct the spec where the code ended up different
 - [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 - [ ] Ask whether to install the new development build on this PC. Tools set up before that don't get the better notes. It isn't installed without a yes
 
@@ -161,3 +161,30 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 **Task 5.** 22 of the 27 tests for what stays failed on the code from before, and so did those for a new shell, adopting and the status. Found on the way: `-Prune` promised to put back your git settings also when another installation stays, and a program that always uses its own folder would have
 passed that folder on to the next one.
+
+**Task 6, the review.** It found ten problems, and a failing test for each. All are corrected, with a test that fails on the code from before:
+
+1. A program you already had counted as DotForge's when the package manager answered "already installed". A failed setup uninstalled it. That's the new decision C12.
+2. Eight package managers' lists could fail without a word, and counted as empty.
+3. After an uninstall, settings were taken away when no program was found, though another package manager still listed one or hadn't answered.
+4. The same before an uninstall: a tool was called gone, and its git settings were put back.
+5. A program that should have gone and was still there wasn't noticed when the shell doesn't find it, or was called another installation.
+6. A package with two tools was uninstalled for one of them while the other was still needed.
+7. One package manager can have the same package twice, for you and for all users. The plan showed one of them.
+8. A folder that you moved into your dotfiles, with a link in its place, still counted as DotForge's.
+9. A repair put back a file that had been yours.
+10. A link from an older note was called "not made by DotForge", though nobody knows that.
+
+One more came from correcting the first: an older note that a tool needs cargo stayed when the program now came from somewhere else. Once, while trying something, the reviewer asked this PC's real winget for its list. That changed nothing. No test does that: a full run with a log showed none.
+
+**Task 6, the virtual machine.**
+
+- **curl:** scoop's goes, and Windows' stays with the settings. When the one in use goes, DotForge waits for you to adopt the other one.
+- **Files of your own:** your theme and your line in git's settings stay, also when a newer theme comes. The line first came a second time when yours was written with `~`. That's corrected.
+- **A link of your own (glow):** DotForge called your only config a conflict and set it aside. Corrected, and tried again: link and file stay, also after the uninstall.
+- **Installed by hand:** winget lists a gh that came from GitHub's installer. So DotForge says that it can't tell where winget put it, and `-Prune` keeps it.
+- **A package that scoop had and the shell didn't find (hyperfine):** it stays, and isn't noted as DotForge's.
+- **A PowerShell module in three versions:** all go, as the plan says. Versions that were only saved there stay, and DotForge says so.
+- **GnuPG:** it stops, with both commands. What the trial showed about the two packages is in the spec's C5 and in T-117.
+
+**Task 6, this PC.** A new shell loads the same 57 tools, in the same time as before (2.9 s in both, the middle of five runs each). `-WhatIf` for curl, less, nano, 7zip, bat and gh shows the right installations, and the record didn't change.

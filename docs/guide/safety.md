@@ -114,6 +114,8 @@ DotForge knows which installation a package is in two cases: the program is wher
 
 When it uninstalls nothing, it says why and shows the package manager's own command. `-Force` doesn't change that.
 
+**What you had stays yours.** Before `Install-DFTool` has a package installed, it asks the package manager whether it's there already, perhaps where your shell didn't find it. Then DotForge sets the tool up and never counts the installation as its own: a setup that fails leaves it, and `-Prune` keeps it.
+
 **What you agreed to is what goes.** Right before each uninstall DotForge looks again. If the package, its version, the program or the other installations are no longer what you saw, that tool stays.
 
 For a PowerShell module, all its versions in your own module folder go. A copy for all users stays.
@@ -124,7 +126,7 @@ For a PowerShell module, all its versions in your own module folder go. A copy f
 | --- | --- |
 | The one you use | Goes on managing it, with the same settings. New shells load it as before |
 | Only another one | Keeps the settings, links and git settings. New shells leave the tool out until you adopt the other one: `Initialize-DFTool curl` |
-| It can't tell, because a drive isn't connected or another package manager lists one that this shell doesn't find | The same: it keeps them, and says why |
+| It can't tell: a drive isn't connected, a package manager couldn't say what it has, or one lists the tool and this shell doesn't find it | The same: it keeps them, and says why |
 | None | Takes away its links, desktop variables and `PATH` entries, and puts back your git settings. It lists the files that stay |
 
 DotForge never goes over to another installation by itself: that one can be another version, or a build that can't use the same settings folder. `Initialize-DFTool curl` looks whether it's suitable before you agree. `Get-DFToolStatus` calls the state `NeedsAdoption`, and a new shell says it in one line.
@@ -161,7 +163,7 @@ Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's reb
 
 When DotForge has a newer version of a file it leaves alone, `Install-DFTool` and `Initialize-DFTool` say so and change nothing. To use the newer one, delete the file and run the command again. From then on DotForge keeps it up to date.
 
-To tell its own file from one you put in its place with the same content, DotForge compares the dates of the file. Two cases look alike to it. Restoring a backup can give the file another date, so DotForge leaves it alone from then on. And when you replace a file and give the new one exactly the old one's dates, DotForge can't tell them apart.
+To tell its own file from one you put in its place with the same content, DotForge compares the dates of the file. Two cases look alike to it. Restoring a backup can give the file another date, so DotForge leaves it alone from then on. The same goes for a file that you moved into your dotfiles, with a link in its place. And when you replace a file and give the new one exactly the old one's dates, DotForge can't tell them apart.
 
 ## Your global git config
 

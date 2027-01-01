@@ -66,6 +66,14 @@ Describe 'Install-DFTool: verify, finish and needs-action' {
         (Get-TestRow (Install-Test @{ Name = 'vm' }) vm).Result | Should -Be 'SetUp'
         $script:Calls | Should -Be 'vm install lts'
     }
+    It 'a check that fails doesn''t end the wait for you to adopt another installation' {
+        $db = Import-DFToolDb -ToolsPath $script:Tools
+        foreach ($result in 'NotActive', 'Ready') {
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['vm'] = [ordered]@{ state = 'needs-adoption'; requestedBy = 'manual' } }
+            Set-DFSetupCheckResult -Result @([pscustomobject]@{ Tool = 'vm'; Result = $result; Detail = '' }) -ToolDb $db
+            (Get-TestEntry)['state'] | Should -Be 'needs-adoption'
+        }
+    }
     It 'declined: loaded, recorded as needs-action, and offered again by -Pending' {
         Mock Read-DFInstallChoice { if ($Prompt -like '*Also install*') { 'n' } else { $Default } }
         $row = Install-Test @{ Name = 'vm' }

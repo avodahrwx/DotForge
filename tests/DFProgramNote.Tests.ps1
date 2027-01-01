@@ -41,8 +41,8 @@ Describe 'The program DotForge installed' {
         $Env:Path = $script:Other, $script:Shims, $script:Links, $script:Crates -join ';'
         foreach ($manager in 'scoop', 'winget', 'cargo', 'npm') { $null = New-TestProgram (Join-Path $script:Other "$manager.exe") }
         Set-TestRecord scoop @{ packages = @{}; installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); update = @('scoop', 'update', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeInstalled'; batch = $true } }
-        Set-TestRecord winget @{ packages = @{}; installs = @{ from = 'winget'; install = @('winget', 'install', '{id}'); remove = @('winget', 'uninstall', '{id}') } }
-        Set-TestRecord cargo @{ packages = @{}; installs = @{ from = 'crates'; install = @('cargo', 'install', '{id}'); remove = @('cargo', 'uninstall', '{id}') } }
+        Set-TestRecord winget @{ packages = @{}; installs = @{ from = 'winget'; install = @('winget', 'install', '{id}'); remove = @('winget', 'uninstall', '{id}'); list = 'Get-FakeInstalled' } }
+        Set-TestRecord cargo @{ packages = @{}; installs = @{ from = 'crates'; install = @('cargo', 'install', '{id}'); remove = @('cargo', 'uninstall', '{id}'); list = 'Get-FakeInstalled' } }
         Set-TestRecord npm @{ packages = @{}; installs = @{ from = 'npm'; install = @('npm', 'install', '{id}'); launchers = $true } }
         Set-TestRecord tealdeer @{ executable = 'tldr.exe'; packages = @{ scoop = 'tealdeer'; crates = 'tealdeer'; npm = 'tealdeer' } }
         Set-TestRecord tlrc @{ executable = 'tldr.exe'; packages = @{ winget = 'tlrc'; scoop = 'tlrc' } }
@@ -55,11 +55,15 @@ Describe 'The program DotForge installed' {
             'npm install tealdeer'   = { New-TestProgram (Join-Path $script:Links 'tldr.exe') 'launcher' }
         }
         $script:ExitCode = 0
-        function script:Get-FakeInstalled { param($Manager) $null = $Manager; foreach ($id in 'tealdeer') { [pscustomobject]@{ Id = $id; Installed = '1.0'; Available = '2.0' } } }
+        # A manager lists what it installed, and nothing before that.
+        $script:Has = [System.Collections.Generic.HashSet[string]]::new()
+        function script:Get-FakeInstalled { param($Manager) foreach ($line in $script:Has) { $name, $id = $line -split ' '; if ($name -eq $Manager.name) { [pscustomobject]@{ Id = $id; Installed = '1.0'; Available = '2.0' } } } }
         Mock Import-DFManagerOps {}
         Mock Invoke-DFManagerCommand {
             $line = $Argv -join ' '
-            foreach ($key in $script:Does.Keys) { if ($line -eq $key) { $null = & $script:Does[$key] } }
+            foreach ($key in $script:Does.Keys) { if (-not $script:ExitCode -and $line -eq $key) { $null = & $script:Does[$key] } }
+            if (-not $script:ExitCode -and $Argv[1] -eq 'install') { $null = $script:Has.Add("$($Argv[0]) $(($Argv[2] -split '/')[-1])") }
+            if (-not $script:ExitCode -and $Argv[1] -eq 'uninstall') { $null = $script:Has.Remove("$($Argv[0]) $($Argv[2])") }
             [pscustomobject]@{ ExitCode = $script:ExitCode; Output = '' }
         }
         Mock Get-DFRegistryPath { '' }
@@ -178,7 +182,7 @@ Describe 'The program DotForge installed' {
             Update-DFMachineRecord { param([hashtable]$Tools) $Tools['tealdeer'] = [ordered]@{ state = 'ready'; requestedBy = 'config' } }
         }
         It 'notes the updated program of a tool you had already, and never who installed it' {
-            $null = New-TestProgram (Join-Path $script:Other 'tldr.exe') 'not ours'
+            $null = New-TestProgram (Join-Path $script:Other 'tldr.exe') 'not ours'; $null = $script:Has.Add('scoop tealdeer')
             (Update-DFTool tealdeer -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Updated'
             (Get-TestNote tealdeer)['path'] | Should -Be (Get-TestPath 'scoop/apps/tealdeer/2.0/tldr.exe')
             (Get-DFMachineRecordState).Tools['tealdeer'].Contains('source') | Should -BeFalse

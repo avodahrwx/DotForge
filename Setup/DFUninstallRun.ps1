@@ -144,7 +144,10 @@ function New-DFUninstallRun {
         if (-not $plan) { $plan = Get-DFUninstallPlan -Tool $tool -Lookup $lookup -Cache $cache @pathArgs }
         if ($toolName -in $wanted.Absent -or -not $plan.Found.Manager) {
             $present = $toolName -notin $wanted.Absent -and (Test-DFToolInstalled -Tool $tool)
-            if ($present) { $stays += $toolName }
+            # Gone is only said of a tool that nobody lists and that isn't where DotForge noted it.
+            $doubt = if (-not $present -and $toolName -notin $wanted.Absent) { Get-DFGoneDoubt -Tool $tool -Lookup $lookup -Cache $cache @pathArgs }
+            if ($present -or $doubt) { $stays += $toolName }
+            if ($doubt) { $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = $doubt }; continue }
             # Uninstalled another way: git may still have its settings.
             if (-not $present -and (Get-DFSetupEntry -Name $toolName)['gitRoles']) { $run.Gone += $toolName; $run.Order += $toolName }
             else { $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $(if ($toolName -in $wanted.Absent) { "it isn't on this PC" } else { $plan.Found.Detail }) } }
@@ -154,18 +157,80 @@ function New-DFUninstallRun {
         $answer = if ($Approved) { [pscustomobject]@{ Go = $true; Text = '' } } else { Get-DFUninstallAnswer -Plan $plan -For Remove }
         if ($answer.Go -and -not $needs) { $run.Plans[$toolName] = $plan; $run.Order += $toolName; continue }
         $stays += $toolName
-        if ($needs) { $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = "$($needs -join ', ') $(if ($needs.Count -eq 1) { 'needs it, and stays' } else { 'need it, and stay' })" }; continue }
-        $stopped["$($plan.Found.Manager.name)|$($plan.Found.Id)"] = $toolName
+        $stopped[(Get-DFPlanPackage -Plan $plan)] = $toolName
+        if ($needs) { $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = Format-DFNeededBy -Name $needs }; continue }
         Write-DFUninstallStop -Plan $plan -Text $answer.Text
         $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = $answer.Text }
     }
-    foreach ($toolName in @($run.Plans.Keys)) {
-        $other = $stopped["$($run.Plans[$toolName].Found.Manager.name)|$($run.Plans[$toolName].Found.Id)"]
-        if (-not $other) { continue }
-        $run.Plans.Remove($toolName); $run.Order = [string[]]@($run.Order | Where-Object { $_ -ne $toolName })
-        $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = "it's in the same package as $other, which stays" }
-    }
+    # One that stays keeps its package and what it needs, and those keep theirs: until nothing changes any more.
+    do {
+        $kept = foreach ($toolName in @($run.Order | Where-Object { $run.Plans[$_] })) {
+            $package = Get-DFPlanPackage -Plan $run.Plans[$toolName]
+            $needs = @(if (-not $Force -and $stays) { Get-DFToolDependent -Name $toolName -ToolDb $ToolDb -Active $stays -Transitive })
+            if (-not $needs -and -not $stopped[$package]) { continue }
+            $run.Result += [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = $(if ($needs) { Format-DFNeededBy -Name $needs } else { "it's in the same package as $($stopped[$package]), which stays" }) }
+            $run.Plans.Remove($toolName); $stays += $toolName
+            if (-not $stopped[$package]) { $stopped[$package] = $toolName }
+            $toolName
+        }
+        $run.Order = [string[]]@($run.Order | Where-Object { $_ -notin $kept })
+    } while ($kept)
     $run
+}
+
+function Get-DFPlanPackage {
+    <#
+    .SYNOPSIS
+        The package a plan is about, as one text. Two tools can share one, and it goes as a whole or not at all.
+    .PARAMETER Plan
+        Get-DFUninstallPlan's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Plan)
+    "$($Plan.Found.Manager.name)|$($Plan.Found.Id)"
+}
+
+function Format-DFNeededBy {
+    <#
+    .SYNOPSIS
+        Why a tool stays that others need, as part of a sentence.
+    .PARAMETER Name
+        The tools that need it, and stay.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string[]]$Name)
+    "$($Name -join ', ') $(if ($Name.Count -eq 1) { 'needs it, and stays' } else { 'need it, and stay' })"
+}
+
+function Get-DFGoneDoubt {
+    <#
+    .SYNOPSIS
+        Why a tool that this shell doesn't find may still be on this PC.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Lookup
+        New-DFUninstallLookup's result.
+    .PARAMETER Cache
+        The package managers' lists of one moment.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        System.String: a sentence without a period; empty when it's gone.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup, [Parameter(Mandatory)][hashtable]$Cache, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $here = Get-DFInstallationHere -Tool $Tool -Lookup $Lookup
+    $why = Get-DFHiddenInstallation -Tool $Tool -Here $here -ToolDb $Lookup.ToolDb -Cache $Cache @pathArgs
+    if ($here.Copies) { return "$(Format-DFHomePath $here.Copies[0].Path) is here, and no package manager lists it$(if ($why) { ". $($why.TrimEnd('.'))" })" }
+    if ($why) { "this shell doesn't find it, and it may still be here. $($why.TrimEnd('.'))" }
 }
 
 function Get-DFUninstallNote {
@@ -186,7 +251,7 @@ function Get-DFUninstallNote {
         $notes[$toolName] = [string[]]@(
             if ($extra) { "The same package holds $(Join-DFNameList -Name $extra), which $(if ($extra.Count -eq 1) { 'goes' } else { 'go' }) too" }
             # With another installation here, they stay.
-            if ((Get-DFSetupEntry -Name $toolName)['gitRoles'] -and -not ${Run}.Plans[$toolName]?.Others) { 'The git settings you had before it come back' }
+            if ((Get-DFSetupEntry -Name $toolName)['gitRoles'] -and -not ${Run}.Plans[$toolName]?.Others) { 'When none is left, the git settings you had before it come back' }
         )
     }
     $notes
@@ -257,6 +322,33 @@ function Test-DFInstallationThere {
     [IO.File]::Exists($Path) -or (Test-DFModuleFolder -Path $Path)
 }
 
+function Get-DFNextUninstall {
+    <#
+    .SYNOPSIS
+        The tool whose package goes next: one after the tools that need it, and that need another tool in its package.
+    .PARAMETER Run
+        New-DFUninstallRun's result.
+    .PARAMETER Waiting
+        The tools still to come, each after the ones that need it.
+    .PARAMETER ToolDb
+        Every tool record.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Run, [Parameter(Mandatory)][string[]]$Waiting, [Parameter(Mandatory)][hashtable]$ToolDb)
+    foreach ($name in $Waiting) {
+        if (-not $Run.Plans[$name]) { return $name }
+        $package = Get-DFPlanPackage -Plan $Run.Plans[$name]
+        $together = @($Waiting | Where-Object { $Run.Plans[$_] -and (Get-DFPlanPackage -Plan $Run.Plans[$_]) -eq $package })
+        if ($together.Count -eq 1) { return $name }
+        $others = @($Waiting | Where-Object { $_ -notin $together })
+        if (-not $others -or -not @($together | ForEach-Object { Get-DFToolDependent -Name $_ -ToolDb $ToolDb -Active $others -Transitive })) { return $name }
+    }
+    $Waiting[0]
+}
+
 function Invoke-DFUninstallRun {
     <#
     .SYNOPSIS
@@ -280,21 +372,34 @@ function Invoke-DFUninstallRun {
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $done = @{}   # package -> what its manager said, or why it stayed
     $stays = @()
-    foreach ($toolName in $Run.Order) {
+    $waiting = [System.Collections.Generic.List[string]]::new($Run.Order)
+    while ($waiting.Count) {
+        $toolName = Get-DFNextUninstall -Run $Run -Waiting $waiting.ToArray() -ToolDb $ToolDb
+        $null = $waiting.Remove($toolName)
         $tool = $ToolDb[$toolName]
         if ($toolName -in $Run.Gone) { Undo-DFGitRole -Tool $tool; [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = "it isn't on this PC" }; continue }
         $plan = $Run.Plans[$toolName]
-        $needs = @(if (-not $Force -and $stays) { Get-DFToolDependent -Name $toolName -ToolDb $ToolDb -Active $stays -Transitive })
-        if ($needs) { $stays += $toolName; [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = "$($needs -join ', ') $(if ($needs.Count -eq 1) { 'needs' } else { 'need' }) it, and wasn't uninstalled" }; continue }
-        # The package of two tools named together is removed once. Its other tool's service is stopped too.
-        $package = "$($plan.Found.Manager.name)|$($plan.Found.Id)"
+        # The package of two tools named together is removed once, and only when neither is needed. Its other tool's service is stopped too.
+        $package = Get-DFPlanPackage -Plan $plan
+        $together = @($Run.Order | Where-Object { $Run.Plans[$_] -and (Get-DFPlanPackage -Plan $Run.Plans[$_]) -eq $package } | ForEach-Object { $Run.Plans[$_] })
+        if (-not $done[$package] -and -not $Force -and $stays) {
+            $needed = @{}
+            foreach ($member in $together) { $needs = @(Get-DFToolDependent -Name $member.Tool -ToolDb $ToolDb -Active $stays -Transitive); if ($needs) { $needed[$member.Tool] = $needs } }
+            if ($needed.Count) { $done[$package] = [pscustomobject]@{ Change = ''; Needed = $needed; Outcome = $null } }
+        }
+        if ($done[$package].Needed) {
+            $stays += $toolName
+            $needs = $done[$package].Needed[$toolName]
+            $why = if ($needs) { "$($needs -join ', ') $(if ($needs.Count -eq 1) { 'needs' } else { 'need' }) it, and wasn't uninstalled" } else { "it's in the same package as $(@($done[$package].Needed.Keys)[0]), which stays" }
+            [pscustomobject]@{ Tool = $toolName; Result = 'Refused'; Detail = $why }
+            continue
+        }
         if (-not $done[$package]) {
-            $together = @($Run.Order | Where-Object { $Run.Plans[$_] -and "$($Run.Plans[$_].Found.Manager.name)|$($Run.Plans[$_].Found.Id)" -eq $package } | ForEach-Object { $Run.Plans[$_] })
             $change = Get-DFUninstallChange -Plan $together -ToolDb $ToolDb @pathArgs
-            $done[$package] = if ($change) { [pscustomobject]@{ Change = $change; Outcome = $null } } else {
+            $done[$package] = if ($change) { [pscustomobject]@{ Change = $change; Needed = $null; Outcome = $null } } else {
                 $next = @($Run.Order | Where-Object { $Run.Plans[$_] -and $Run.Plans[$_] -notin $together } | ForEach-Object { $Run.Plans[$_] })
                 $before = @($next | ForEach-Object { $_.Others } | Where-Object { Test-DFInstallationThere -Path $_ } | Select-Object -Unique)
-                [pscustomobject]@{ Change = ''; Outcome = @(Invoke-DFManagerOperation -Operation remove -Found $plan.Found -Tool (@($tool) + @($Run.Along[$toolName] | Where-Object { $_ })) -Ids @($plan.Found.Id) -ToolDb $ToolDb)[0] }
+                [pscustomobject]@{ Change = ''; Needed = $null; Outcome = @(Invoke-DFManagerOperation -Operation remove -Found $plan.Found -Tool (@($tool) + @($Run.Along[$toolName] | Where-Object { $_ })) -Ids @($plan.Found.Id) -ToolDb $ToolDb)[0] }
                 Update-DFUninstallPlan -Plan $next -Before $before
             }
         }

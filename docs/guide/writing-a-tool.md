@@ -214,7 +214,7 @@ Two tools can come from one package: both list the same id for that source. The 
 
 ### `Tools/<manager>.manage.ps1`
 
-Add this companion when a manager supports `list` or `outdated`. It defines the functions named by those fields. Each function accepts `-Manager` and returns objects with `Id`, `Installed`, and `Available`. `Id` must exactly match the value that the manager's `packages` source writes. Use an empty `Available` value for `list`.
+Add this companion when a manager supports `list` or `outdated`. It defines the functions named by those fields. Each function accepts `-Manager` and returns objects with `Id`, `Installed`, and `Available`. `Id` must exactly match the value that the manager's `packages` source writes. Use an empty `Available` value for `list`. **A list that can't be read must throw.** Return nothing only when the manager answered and has nothing: DotForge decides from it whether a program is yours and whether it's gone.
 
 Run the manager only through `Invoke-DFManagerCommand`. Never throw when its output cannot be parsed. Return no rows for output that you cannot parse. DotForge loads these companions on demand, not at startup. Test each parser against recorded manager output in `tests/fixtures/managers/<manager>/`.
 

@@ -13,13 +13,9 @@ Describe 'Chocolatey manager inventory' {
         $rows[0].Id | Should -Be 'chocolatey'; $rows[0].Installed | Should -Be '2.7.4'; $rows[0].Available | Should -BeNullOrEmpty
         Should -Invoke Invoke-DFManagerCommand -ParameterFilter { $Operation -eq 'list' -and ($Argv -join ' ') -eq 'choco list --limit-output' }
     }
-    It 'returns no rows for empty, garbage, or failed output' -ForEach @('', 'error: something') {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = $_ } }
-        @(Get-DFChocoInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
-    }
-    It 'returns no rows when the manager fails' {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'failed' } }
-        @(Get-DFChocoInstalled -Manager $script:Mgr) | Should -BeNullOrEmpty
+    It 'says so when it fails or answers something else: no answer is not an empty list' -ForEach @(@{ Code = 0; Text = '' }, @{ Code = 0; Text = 'error: something' }, @{ Code = 1; Text = 'failed' }) {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = $Code; Output = $Text } }
+        { Get-DFChocoInstalled -Manager $script:Mgr } | Should -Throw "choco couldn't list its packages*"
     }
 }
 

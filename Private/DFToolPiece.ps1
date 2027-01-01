@@ -96,7 +96,8 @@ function Get-DFMissingPiece {
         The pieces of a tool's setup that aren't as they were. Changes nothing.
     .DESCRIPTION
         Never lists what is yours: a default config file, a copy you edited, a
-        link that wasn't made, or a link that now leads elsewhere. Nor what you
+        file that was there before DotForge, a link that wasn't made, or a link
+        that now leads elsewhere. Nor what you
         told DotForge to leave alone (SkipSetup, DesktopConfig).
     .PARAMETER Tool
         A normalized tool record.
@@ -120,7 +121,8 @@ function Get-DFMissingPiece {
                 # A tool that finds its folder gone makes an empty one.
                 if (Test-DFPathHasContent $key) { 'replaced' } elseif ((Test-Path -LiteralPath $key) -or (Test-DFPathGone $key)) { 'gone' }
             }
-            'deployed' { if (-not $skipsSetup -and (Test-DFPathGone $key)) { 'gone' } }
+            # $false: it was yours. An older note doesn't say, and then what it names was DotForge's text.
+            'deployed' { if (-not $skipsSetup -and $false -ne $artifact['made'] -and (Test-DFPathGone $key)) { 'gone' } }
             'gitConfig' {
                 if ($skipsSetup) { break }
                 $setting = Get-DFGitSetting -Name @((Get-DFGitDeclaration -Tool $Tool -Name $key).Names ?? $key)

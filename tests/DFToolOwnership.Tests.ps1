@@ -42,6 +42,22 @@ Describe 'Config ownership detection' {
         (Get-DFToolRelocation -Tool $tool).Target | Should -Be (ConvertTo-DFPath (Join-Path $script:FakeHome '.w.yml'))
         (Find-DFToolConflict -Tool $tool -Ownership @{}).Conflicts | Should -BeNullOrEmpty
     }
+    It 'takes one file for one file when a link of yours leads from one place to the other: <Case>' -Skip:(-not $IsWindows) -ForEach @(
+        @{ Also = $null; Case = 'the XDG folder leads to the old one'; Link = { Join-Path $Env:XDG_CONFIG_HOME 'w' }; To = { Join-Path $script:FakeApp 'w' } }
+        @{ Also = $null; Case = 'the old folder leads to the XDG one'; Link = { Join-Path $script:FakeApp 'w' }; To = { Join-Path $Env:XDG_CONFIG_HOME 'w' } }
+        @{ Case = 'both lead to your dotfiles'; Link = { Join-Path $script:FakeApp 'w' }; To = { Join-Path $script:FakeHome 'dotfiles/w' }; Also = { Join-Path $Env:XDG_CONFIG_HOME 'w' } }
+        @{ Also = $null; Case = 'a folder higher up'; Link = { $Env:XDG_CONFIG_HOME }; To = { $script:FakeApp } }
+    ) {
+        $tool = ConvertTo-DFToolRecord ([pscustomobject]@{ name = 'w'; executable = 'w.exe'; xdg = [pscustomobject]@{ method = 'env'
+            vars = [pscustomobject]@{ T_CONF = '${XDG_CONFIG_HOME}/w/w.yml' }; native = [pscustomobject]@{ T_CONF = @('${APPDATA}/w/w.yml') } } })
+        $folder = & $To; $null = [IO.Directory]::CreateDirectory($folder)
+        $links = @(foreach ($place in $Link, $Also) { if ($place) { & $place } })
+        foreach ($path in $links) { $null = [IO.Directory]::CreateDirectory((Split-Path $path)); $null = New-Item -ItemType Junction -Path $path -Target $folder }
+        $file = Join-Path $script:FakeApp 'w/w.yml'; $null = [IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file, 'mine')
+        [IO.File]::ReadAllText((Join-Path $Env:XDG_CONFIG_HOME 'w/w.yml')) | Should -Be 'mine'
+        try { (Find-DFToolConflict -Tool $tool -Ownership @{}).Conflicts | Should -BeNullOrEmpty }
+        finally { foreach ($path in $links) { [IO.Directory]::Delete($path) } }
+    }
     It 'finds no conflict when the old locations are absent' {
         (Find-DFToolConflict -Tool $script:Tool -Ownership @{}).Conflicts | Should -BeNullOrEmpty
     }
@@ -176,6 +192,22 @@ Describe 'Get-DFNativeRoot outside the test suite' {
             if ($null -ne $savedVar) { $script:DFTestNativeRoot = $savedVar }
         }
     }
+}
+
+Describe 'Where scoop is, when SCOOP isn''t set' {
+    BeforeEach {
+        $script:SavedRoot = $script:DFTestNativeRoot; $script:DFTestNativeRoot = $null
+        $script:SavedScoop = $Env:SCOOP; $script:SavedPath = $Env:Path
+        Set-DFProcessVariable -Name SCOOP -Value $null; $Env:Path = Join-Path $TestDrive 'none'
+    }
+    AfterEach { $script:DFTestNativeRoot = $script:SavedRoot; Set-DFProcessVariable -Name SCOOP -Value $script:SavedScoop; $Env:Path = $script:SavedPath }
+    It 'is its own default folder' { Expand-DFNativePath '${SCOOP}/persist/x' | Should -Be (ConvertTo-DFPath (Join-Path $HOME 'scoop/persist/x')) }
+    It 'is the folder its command is in: another one can be chosen in scoop''s own settings' {
+        $shims = Join-Path $TestDrive 'my scoop/shims'; $null = New-Item -ItemType Directory $shims; Set-Content (Join-Path $shims 'scoop.cmd') ''
+        $Env:Path = $shims
+        Get-DFNativeRoot -Name SCOOP | Should -Be (Join-Path $TestDrive 'my scoop')
+    }
+    It 'is what the variable says when it''s set' { $Env:SCOOP = 'C:\s'; Get-DFNativeRoot -Name SCOOP | Should -Be 'C:\s' }
 }
 
 Describe 'The test suite never looks in the real old config locations' {

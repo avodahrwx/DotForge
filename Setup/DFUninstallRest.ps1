@@ -54,8 +54,8 @@ function Get-DFUninstallRest {
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
-        pscustomobject: Kind (InUse: the one in use is still here; Other: another one is, and the one in use went or isn't known; Unsure: none was found, and there may be one; None);
-        Path (the installations here, the one in use first); Late (InUse, and it's what the package manager said it uninstalled); Why (for Unsure, sentences).
+        pscustomobject: Kind (InUse: the one in use, or the one that should have gone, is still here; Other: another one is, and the one in use went or isn't known; Unsure: none was found, and there may be one; None);
+        Path (the installations here, the one in use first); Late (it's what the package manager said it uninstalled, and it's still here); Why (for Unsure, sentences).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Says why the command takes a moment.')]
     [CmdletBinding()]
@@ -70,19 +70,51 @@ function Get-DFUninstallRest {
     $lookup = New-DFUninstallLookup -ToolDb $ToolDb
     $here = Get-DFInstallationHere -Tool $Tool -Lookup $lookup
     $rest = [pscustomobject]@{ Kind = 'None'; Path = [string[]]@($here.Copies | ForEach-Object { $_.Path }); Late = $false; Why = '' }
+    if ($target -and (Test-DFInstallationThere -Path $target)) {
+        # Whether this shell finds it or not, and whichever was in use: nothing went yet.
+        $known = @($here.Copies | Where-Object { $target -in $_.Path, $_.Real } | ForEach-Object { $_.Path }) + $target
+        $rest.Kind = 'InUse'; $rest.Late = $true; $rest.Path = [string[]]@(@($known[0]) + @($rest.Path) | Select-Object -Unique)
+        return $rest
+    }
     $inUse = @(if ($Plan.InUse) { $here.Copies | Where-Object { $Plan.InUse -in $_.Path, $_.Real } })
-    if ($inUse) {
-        $rest.Kind = 'InUse'; $rest.Path = [string[]]@(@($inUse[0].Path) + $rest.Path | Select-Object -Unique)
-        $rest.Late = [bool]$target -and $target -in $inUse[0].Path, $inUse[0].Real
-    } elseif ($rest.Path) { $rest.Kind = 'Other' }
-    elseif ($here.Unknown) {
-        $cache = @{}
-        $listed = @(Find-DFToolSource -Tool $Tool -ToolDb $ToolDb -Cache $cache -All @pathArgs | Where-Object { $_.Installed } | ForEach-Object { "$($_.Manager.name) lists $(Format-DFListedPackage -Package $_)" })
-        $unknown = (Get-DFUnaskedPlace -Tool $Tool -Unknown $here.Unknown -ToolDb $ToolDb -Cache $cache).Unknown
-        $rest.Why = (@($listed) + @($unknown) | Where-Object { $_ } | ForEach-Object { "$_." }) -join ' '
+    if ($inUse) { $rest.Kind = 'InUse'; $rest.Path = [string[]]@(@($inUse[0].Path) + $rest.Path | Select-Object -Unique) }
+    elseif ($rest.Path) { $rest.Kind = 'Other' }
+    else {
+        $rest.Why = Get-DFHiddenInstallation -Tool $Tool -Here $here -ToolDb $ToolDb -Cache @{} @pathArgs
         if ($rest.Why) { $rest.Kind = 'Unsure' }
     }
     $rest
+}
+
+function Get-DFHiddenInstallation {
+    <#
+    .SYNOPSIS
+        What speaks for an installation that this shell doesn't find: a package manager lists one, couldn't say what it installed, or a place can't be looked in.
+    .DESCRIPTION
+        Only when this is empty, a tool is known to be gone. Not finding its
+        program proves nothing: an ordinary installer's folder can be missing
+        from this shell's PATH.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Here
+        Get-DFInstallationHere's result, without Copies.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Cache
+        The package managers' lists of one moment.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        System.String: sentences; empty when no installation is left.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Here, [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][hashtable]$Cache, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $listed = @(Find-DFToolSource -Tool $Tool -ToolDb $ToolDb -Cache $Cache -All @pathArgs | Where-Object { $_.Installed } | ForEach-Object { "$($_.Manager.name) lists $(Format-DFListedPackage -Package $_)" })
+    $asked = Get-DFUnaskedPlace -Tool $Tool -Unknown $Here.Unknown -ToolDb $ToolDb -Cache $Cache
+    $silent = if ($asked.Silent) { "$(Join-DFNameList -Name $asked.Silent) couldn't say what $(if ($asked.Silent.Count -eq 1) { 'it' } else { 'they' }) installed" }
+    (@($listed) + @($silent) + @($asked.Unknown) | Where-Object { $_ } | ForEach-Object { "$_." }) -join ' '
 }
 
 function Update-DFUninstalledEntry {

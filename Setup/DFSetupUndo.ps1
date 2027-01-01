@@ -374,7 +374,7 @@ function Undo-DFSetupPath {
         $null = [IO.Directory]::CreateDirectory((Split-Path $path))
         [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes($backup))
         # Its dates too: they tell DotForge's own file from one that took its place.
-        $made, $written = "$($Step['dates'])" -split ' ' | Where-Object { $_ } | ForEach-Object { [datetime]::Parse($_, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) }
+        $made, $written = "$($Step['dates'])" -split ' ' | Where-Object { $_ } | Select-Object -First 2 | ForEach-Object { [datetime]::Parse($_, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) }
         if ($written) { [IO.File]::SetCreationTimeUtc($path, $made); [IO.File]::SetLastWriteTimeUtc($path, $written) }
         return
     }

@@ -22,17 +22,18 @@ function Get-DFNpmInstalled {
 
     $r = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('npm', 'ls', '-g', '--depth=0', '--json')
     # Exit codes are ignored: npm and pnpm exit 1 when something is outdated (and npm ls when the tree
-    # has problems) while still printing valid JSON. Output that is not JSON gives no rows.
-    if ([string]::IsNullOrWhiteSpace($r.Output)) { return @() }
+    # has problems) while still printing valid JSON. Output that is not JSON is a failure, not an empty list.
+    if ([string]::IsNullOrWhiteSpace($r.Output)) { throw "npm couldn't list its packages (exit code $($r.ExitCode))" }
 
     $json = $null
     try {
         $json = $r.Output | ConvertFrom-Json
     } catch {
-        return @()
+        throw "npm couldn't list its packages: $(($r.Output.Trim() -split '\r?\n')[0])"
     }
-
-    if (-not $json -or -not $json.dependencies) { return @() }
+    # A failed npm answers with JSON too: { "error": … }.
+    if (-not $json -or ($json.PSObject.Properties['error'] -and -not $json.PSObject.Properties['dependencies'])) { throw "npm couldn't list its packages (exit code $($r.ExitCode))" }
+    if (-not $json.PSObject.Properties['dependencies']) { return @() }
 
     $rows = [System.Collections.Generic.List[pscustomobject]]::new()
     foreach ($prop in $json.dependencies.PSObject.Properties) {

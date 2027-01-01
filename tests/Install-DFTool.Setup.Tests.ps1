@@ -6,6 +6,7 @@ BeforeAll {
     function New-TestFile([string]$Path, [string]$Text = 'data') { $null = New-Item -ItemType File -Force $Path; Set-Content -LiteralPath $Path $Text }
     function Set-TestRecord([string]$Name, [hashtable]$Field = @{}) { (@{ name = $Name; executable = "$Name.exe"; packages = @{ scoop = $Name } } + $Field) | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json") }
     function Get-TestEntry([string]$Name = 'runa') { (Get-DFMachineRecordState).Tools[$Name] }
+    function Get-TestInstalled { foreach ($file in $script:Installed) { [pscustomobject]@{ Id = [IO.Path]::GetFileNameWithoutExtension($file); Installed = '1.0'; Available = $null } } }
     function Install-Test([hashtable]$With = @{}) { Install-DFTool @With -PassThru -ToolsPath $script:Tools -WarningVariable script:Warned 3>$null 6>$null }
     # What a new shell knows: the config and the machine record, nothing from this session.
     function Start-TestShell([string[]]$Tools = @(), [hashtable]$With = @{}) {
@@ -306,7 +307,7 @@ Describe 'Install-DFTool sets tools up' {
 
     Context 'a program this run installed' {
         BeforeEach {
-            Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}') } }
+            Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-TestInstalled' } }
             Mock Invoke-DFManagerCommand {
                 $script:Calls.Add($Argv -join ' ')
                 if ($Operation -eq 'remove') { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }) } else { $script:Installed += "$($Argv[2]).exe" }
@@ -401,12 +402,14 @@ Describe 'Install-DFTool sets tools up' {
             Start-TestShell '+manual'
             "$((Get-DFToolStatus plain).State) $((Get-DFToolStatus plain).RequestedBy)" | Should -Be 'Active +manual'
 
+            $script:Gone = $false
             Mock Find-DFToolSource {
-                $scoop = (Import-DFToolDb -ToolsPath $script:Tools)['scoop']
+                if ($script:Gone) { return }
+                $scoop = (Import-DFToolDb -ToolsPath $script:Tools)['scoop']; $scoop.installs[0].list = 'Get-FakeList'; $scoop.installs[0].remove = @('scoop', 'uninstall', '{id}')
                 [pscustomobject]@{ Tool = 'plain'; Source = 'scoop'; Manager = $scoop; Block = $scoop.installs[0]; Id = 'plain'; Installed = '1'; Detail = 'via scoop' }
             }
             Mock Get-DFManagerPackage {}
-            Mock Invoke-DFManagerBatch { [pscustomobject]@{ Id = 'plain'; ExitCode = 0; Output = '' } }
+            Mock Invoke-DFManagerBatch { $script:Gone = $true; [pscustomobject]@{ Id = 'plain'; ExitCode = 0; Output = '' } }
             (Remove-DFTool plain -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
             (Get-TestEntry plain)?['requestedBy'] | Should -BeNullOrEmpty
             Start-TestShell '+manual'

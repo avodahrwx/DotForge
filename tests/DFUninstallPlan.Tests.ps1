@@ -84,6 +84,20 @@ Describe 'What an uninstall takes' -Skip:(-not $IsWindows) {
             Get-TestAnswer -For $For | Should -Be "stays: wing lists Test.jq 1.8, and there are 2 installations of jq here. DotForge can't tell which one that is"
             (Get-TestPlan).Here | Should -HaveCount 2
         }
+        It 'the same package twice, for you and for everyone: both stop, and name them: <Case>' -ForEach @(
+            @{ Case = 'both found'; Path = 'apps/jq/current', 'all/apps/jq/current' }
+            @{ Case = 'the other one first'; Path = 'all/apps/jq/current', 'apps/jq/current' }
+            @{ Case = 'this shell finds only one'; Path = , 'all/apps/jq/current' }
+            @{ Case = 'this shell finds neither'; Path = , 'windows' }
+        ) {
+            $script:Db.store.installs[0].putsIn = @($script:Db.store.installs[0].putsIn) + "$($script:Pc.Replace('\', '/'))/all/apps/{id}"
+            $both = (New-TestProgram 'apps/jq/current/jq.exe'), (New-TestProgram 'all/apps/jq/current/jq.exe'); $script:Listed.store.jq = '1.8'
+            Set-TestPath (@('managers') + $Path)
+            foreach ($for in 'Remove', 'Prune') { Get-TestAnswer -For $for | Should -Be "stays: store lists jq 1.8, and there are 2 installations of jq here. DotForge can't tell which one that is" }
+            $plan = Get-TestPlan
+            $plan.Program | Should -BeNullOrEmpty
+            $plan.Others | Sort-Object | Should -Be ($both | Sort-Object)
+        }
         It 'leaving out the one that is another package''s would be a guess' {
             $null = New-TestProgram 'windows/jq.exe'; $null = New-TestProgram 'apps/jq/current/jq.exe'; $script:Listed.wing['Test.jq'] = '1.8'
             (Get-TestPlan).State | Should -Be 'Several'

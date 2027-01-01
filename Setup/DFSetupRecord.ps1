@@ -123,6 +123,24 @@ function Add-DFSetupRunNote {
     foreach ($name in $names) { $notes[$name] = [pscustomobject]@{ Mark = "$($Mark[$name])"; Need = $need[$name] } }
 }
 
+function Set-DFSetupRunNeed {
+    <#
+    .SYNOPSIS
+        Says which package manager has to load with a tool, for one that the manager had already: nothing else notes that.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Manager
+        The package manager; none when its programs are found without it. Then what an earlier installation needed is forgotten.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only this run, after an install.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [AllowEmptyCollection()][string[]]$Manager = @())
+    $note = (Get-DFSetupRun).Notes[$Name]
+    if ($note) { $note.Need = $Manager }
+}
+
 function Set-DFEntryNote {
     <#
     .SYNOPSIS

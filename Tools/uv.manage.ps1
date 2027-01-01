@@ -20,9 +20,10 @@ function Get-DFUvInstalled {
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
     $result = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('uv', 'tool', 'list')
-    if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Output)) { return }
+    if ($result.ExitCode -ne 0) { throw "uv couldn't list its packages (exit code $($result.ExitCode))" }
+    if ([string]::IsNullOrWhiteSpace($result.Output)) { return }
     $rows = foreach ($line in $result.Output -split "`r?`n" | Where-Object { $_.Trim() -and $_ -notmatch '^- ' }) {
-        if ($line -notmatch '^(?<Id>\S+) v(?<Version>\S+)$') { return }
+        if ($line -notmatch '^(?<Id>\S+) v(?<Version>\S+)$') { throw "uv couldn't list its packages: $line" }
         [pscustomobject]@{ Id = $Matches.Id; Installed = $Matches.Version; Available = $null }
     }
     $rows

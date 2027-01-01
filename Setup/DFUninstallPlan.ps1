@@ -51,7 +51,7 @@ function Get-DFPackageOfPath {
     .PARAMETER Lookup
         New-DFUninstallLookup's result.
     .OUTPUTS
-        pscustomobject: Manager; Folder (the package's, by name); End; Name (the package, as far as the folder's name says). Nothing when it lies in none.
+        pscustomobject: Manager; Root (the folder that holds the packages' folders); Folder (the package's, by name); End; Name (the package, as far as the folder's name says). Nothing when it lies in none.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][pscustomobject]$Lookup)
@@ -60,7 +60,7 @@ function Get-DFPackageOfPath {
         $root = "$($place.Root.TrimEnd($separator))$separator"
         if (-not $Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { continue }
         $folder = $Path.Substring($root.Length).Split($separator)[0]
-        return [pscustomobject]@{ Manager = $place.Manager; Folder = $folder; End = $place.End; Name = $(if ($place.End -match '^(.)\*$' -and $folder.IndexOf($Matches[1]) -gt 0) { $folder.Substring(0, $folder.IndexOf($Matches[1])) } else { $folder }) }
+        return [pscustomobject]@{ Manager = $place.Manager; Root = $place.Root; Folder = $folder; End = $place.End; Name = $(if ($place.End -match '^(.)\*$' -and $folder.IndexOf($Matches[1]) -gt 0) { $folder.Substring(0, $folder.IndexOf($Matches[1])) } else { $folder }) }
     }
 }
 
@@ -108,7 +108,7 @@ function Get-DFInstallationHere {
             if (-not [IO.Directory]::Exists($place)) { Get-DFUnreachableRoot -Path $place; continue }
             if (-not (Test-DFModuleFolder -Path $folder)) { continue }
             $versions = @([IO.Directory]::GetDirectories($folder) | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $_ -as [version] } | Sort-Object { [version]$_ } -Descending)
-            & $add $folder ([IO.Path]::GetDirectoryName((Resolve-DFProgramFolderLink -Path ([IO.Path]::Combine($folder, 'x'))))) $(if ($versions.Count -gt 1) { "versions $(Join-DFNameList -Name $versions)" } elseif ($versions) { "version $versions" })
+            & $add $folder (Get-DFRealPath -Path $folder) $(if ($versions.Count -gt 1) { "versions $(Join-DFNameList -Name $versions)" } elseif ($versions) { "version $versions" })
         }) | Where-Object { $_ } | Select-Object -Unique
         return [pscustomobject]@{ Copies = $copies.ToArray(); InUse = $(if ($copies.Count) { $copies[0].Path } else { '' }); Unknown = @(if ($lost -and -not $copies.Count) { [pscustomobject]@{ Why = Get-DFLostPlaceText -Root @($lost); By = @() } }) }
     }
@@ -138,21 +138,38 @@ function Find-DFPackageFolderProgram {
     .PARAMETER Lookup
         New-DFUninstallLookup's result.
     .OUTPUTS
-        System.String: its real path, the newest when there are several. Nothing when there is none.
+        System.String: its real path, the newest in each of those folders. Nothing when there is none.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Found, [Parameter(Mandatory)][pscustomobject]$Lookup)
     if ($Tool.type -eq 'module') { return }
     $name = if ([IO.Path]::HasExtension($Tool.executable)) { $Tool.executable } else { "$($Tool.executable).exe" }
-    $files = foreach ($place in Get-DFPackagePlace -Lookup $Lookup | Where-Object Manager -eq $Found.Manager.name) {
+    $newest = { param($Files) foreach ($file in $Files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1) { Resolve-DFProgramFolderLink -Path $file.FullName } }
+    foreach ($place in Get-DFPackagePlace -Lookup $Lookup | Where-Object Manager -eq $Found.Manager.name) {
         foreach ($folder in Get-ChildItem -LiteralPath $place.Root -Directory -ErrorAction Ignore | Where-Object { Test-DFPackageFolderName -Folder $_.Name -Id $Found.Id -End $place.End }) {
-            Get-ChildItem -LiteralPath $folder.FullName -Filter $name -File -Recurse -Depth 4 -ErrorAction Ignore
+            & $newest (Get-ChildItem -LiteralPath $folder.FullName -Filter $name -File -Recurse -Depth 4 -ErrorAction Ignore)
         }
     }
-    if (-not $files) { $files = foreach ($folder in Get-DFManagerFolder -Manager ([pscustomobject]@{ Tool = $Found.Manager; Block = $Found.Block }) -Finder $Lookup.Finder) { Get-ChildItem -LiteralPath $folder -Filter $name -File -ErrorAction Ignore } }
-    $file = $files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-    if ($file) { Resolve-DFProgramFolderLink -Path $file.FullName }
+    foreach ($folder in Get-DFManagerFolder -Manager ([pscustomobject]@{ Tool = $Found.Manager; Block = $Found.Block }) -Finder $Lookup.Finder) { & $newest (Get-ChildItem -LiteralPath $folder -Filter $name -File -ErrorAction Ignore) }
+}
+
+function Get-DFInstallationFolder {
+    <#
+    .SYNOPSIS
+        What tells one installation from another: the package's own folder, or the folder the program is in. Several files in one are one installation.
+    .PARAMETER Path
+        The program's real path, without links.
+    .PARAMETER Lookup
+        New-DFUninstallLookup's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $owner = Get-DFPackageOfPath -Path $Path -Lookup $Lookup
+    if ($owner) { [IO.Path]::Combine($owner.Root, $owner.Folder) } else { [IO.Path]::GetDirectoryName($Path) }
 }
 
 function Test-DFCopyFromPackage {
@@ -220,13 +237,22 @@ function Get-DFUninstallPlan {
     $here = Get-DFInstallationHere -Tool $Tool -Lookup $Lookup
     $plan.InUse = $here.InUse; $plan.Here = $here.Copies
     $mine = @($here.Copies | Where-Object { Test-DFCopyFromPackage -Copy $_ -Tool $Tool -Found $found -Lookup $Lookup })
-    $hidden = if (-not $mine) { Find-DFPackageFolderProgram -Tool $Tool -Found $found -Lookup $Lookup }
+    # Also those this shell doesn't find: a package can be there for you and for everyone, and the manager may take the other one.
+    $hidden = @(Find-DFPackageFolderProgram -Tool $Tool -Found $found -Lookup $Lookup | Where-Object { $_ -notin @($mine | ForEach-Object { $_.Real }) })
     $rest = @($here.Copies | Where-Object { $_ -notin $mine })
     $overlaps = @((Get-DFPackageRef $Tool.packages?.PSObject.Properties[$found.Source]?.Value).Overlaps)
     $plan.Listed = @(if ($overlaps) { Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Cache $Cache -ToolDb $Lookup.ToolDb | Where-Object Id -in $overlaps | ForEach-Object { [pscustomobject]@{ Manager = $found.Manager; Id = $_.Id; Installed = $_.Installed; Block = $found.Block } } })
+    $spots = @(@($mine | ForEach-Object { $_.Real }) + $hidden | ForEach-Object { Get-DFInstallationFolder -Path $_ -Lookup $Lookup } | Select-Object -Unique)
+    if ($spots.Count -gt 1) {
+        $known = @($here.Copies | ForEach-Object { $_.Real })
+        $plan.Here = @($here.Copies) + @($hidden | Where-Object { $_ -notin $known } | ForEach-Object { [pscustomobject]@{ Path = $_; Real = $_; Owner = $null; Version = '' } })
+        $plan.Others = [string[]]@($plan.Here | ForEach-Object { $_.Path })
+        $plan.State = 'Several'
+        return $plan
+    }
     if ($mine -or $hidden) {
         # Without a folder of its own for the package, the real path says more: fnm gives each shell another link to the same Node.
-        $plan.Program = if (-not $mine) { $hidden } elseif ($mine[0].Owner) { $mine[0].Path } else { $mine[0].Real }
+        $plan.Program = if (-not $mine) { $hidden[0] } elseif ($mine[0].Owner) { $mine[0].Path } else { $mine[0].Real }
         if ($mine -and $plan.InUse -in @($mine | ForEach-Object { $_.Path })) { $plan.InUse = $plan.Program }
         $plan.Version = if ($mine) { $mine[0].Version } else { '' }
         $plan.Others = [string[]]@($rest | ForEach-Object { $_.Path })
@@ -240,9 +266,8 @@ function Get-DFUninstallPlan {
     }
     $unasked = Get-DFUnaskedPlace -Tool $Tool -Unknown $here.Unknown -ToolDb $Lookup.ToolDb -Cache $Cache
     $plan.Silent = $unasked.Silent; $plan.Unknown = $unasked.Unknown
-    # Several files in one package's folder are one installation.
     $elsewhere = @($rest | Where-Object Owner)
-    $places = @($rest | ForEach-Object { if ($_.Owner) { "$($_.Owner.Manager)|$($_.Owner.Folder)" } else { $_.Real } } | Select-Object -Unique)
+    $places = @($rest | ForEach-Object { if ($_.Owner) { Get-DFInstallationFolder -Path $_.Real -Lookup $Lookup } else { $_.Real } } | Select-Object -Unique)
     $plan.State = if (-not $found.Block.list) { 'Unlisted' }
         elseif ($rest -and $elsewhere.Count -eq $rest.Count) { 'Elsewhere' }
         elseif ($places.Count -gt 1) { 'Several' }

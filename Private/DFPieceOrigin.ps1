@@ -7,7 +7,11 @@
 function Get-DFPieceStamp {
     <#
     .SYNOPSIS
-        When a file or link was made, and a file last written, as one text: another file with the same content has other dates.
+        When a file or link was made, a file last written, and where it really is, as one text: another file with the same content has other dates.
+    .DESCRIPTION
+        The place without links counts too. A folder keeps its files' dates when
+        you move it into your dotfiles and leave a link in its place, and then
+        the files are yours to change.
     .PARAMETER Path
         A full path. The dates are the link's own when it is one.
     .PARAMETER Link
@@ -20,8 +24,10 @@ function Get-DFPieceStamp {
     param([Parameter(Mandatory)][string]$Path, [switch]$Link)
     $file = [IO.FileInfo]::new($Path)
     if ([int]$file.Attributes -eq -1) { return '' }
+    # Its folder's: what the link itself leads to is compared on its own.
+    $folder = Get-DFRealPath -Path ([IO.Path]::GetDirectoryName($Path))
     # Never a date alone: read back from JSON, that would be a date and not this text.
-    if ($Link) { "made $($file.CreationTimeUtc.ToString('o'))" } else { "$($file.CreationTimeUtc.ToString('o')) $($file.LastWriteTimeUtc.ToString('o'))" }
+    "$(if ($Link) { "made $($file.CreationTimeUtc.ToString('o'))" } else { "$($file.CreationTimeUtc.ToString('o')) $($file.LastWriteTimeUtc.ToString('o'))" }) in $folder"
 }
 
 function Get-DFPieceOrigin {
@@ -80,7 +86,7 @@ function Format-DFPieceOrigin {
     $it, $was, $them = if ($Many) { 'they', 'were', 'them' } else { 'it', 'was', 'it' }
     switch ($Origin) {
         'Found' { "$it $was there when DotForge set $Tool up" }
-        'Replaced' { "$it $was replaced after DotForge put $them there" }
+        'Replaced' { "$it $was moved or replaced after DotForge put $them there" }
         'Edited' { "$it $was changed after DotForge put $them there" }
         default { "it isn't noted who made $them" }
     }

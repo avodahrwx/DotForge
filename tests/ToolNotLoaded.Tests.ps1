@@ -22,6 +22,9 @@ BeforeAll {
         $path = Get-DFConfigFilePath; $null = New-Item -ItemType Directory -Force (Split-Path $path); Set-Content -LiteralPath $path $Config
         Start-DFSession -ToolsPath $script:Tools 3>$null 6>$null
     }
+    # The programs as files, where each package manager puts them. PATH leads nowhere: the PC the tests run on may have these tools.
+    function New-TestProgram([string]$Path) { $null = New-Item -ItemType File -Force (Join-Path $TestDrive $Path) }
+    function Hide-TestPath { $script:SavedPath = $Env:Path; $Env:Path = Join-Path $TestDrive 'none' }
     function Get-TestActive { @($script:DFSessionStatus.Values | Where-Object State -EQ 'Active' | ForEach-Object { $_.Name }) }
     function Get-TestText([scriptblock]$Do) { & $Do 6>&1 3>&1 | Out-String -Width 300 }
 }
@@ -31,10 +34,12 @@ Describe 'A program that is only found once its package manager has loaded' {
         Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
+        Hide-TestPath
+        foreach ($path in 'apps/rustup/rustup.exe', 'apps/bun/bun.exe', 'crates/hexyl.exe') { New-TestProgram $path }
         Set-TestRecord bat
-        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoop' } }
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoop'; putsIn = @("$($TestDrive.Replace('\', '/'))/apps/{id}") } }
         Set-TestRecord rustup
-        Set-TestRecord cargo @{ packages = @{}; requires = @('rustup'); installs = @{ from = 'crates'; install = @('cargo', 'install', '{id}'); update = @('cargo', 'install', '{id}'); remove = @('cargo', 'uninstall', '{id}'); list = 'Get-FakeCargo'; foundAfterLoad = $true } }
+        Set-TestRecord cargo @{ packages = @{}; requires = @('rustup'); installs = @{ from = 'crates'; install = @('cargo', 'install', '{id}'); update = @('cargo', 'install', '{id}'); remove = @('cargo', 'uninstall', '{id}'); list = 'Get-FakeCargo'; foundAfterLoad = $true; putsIn = @("$($TestDrive.Replace('\', '/'))/crates") } }
         Set-TestRecord hexyl @{ packages = @{ crates = 'hexyl'; scoop = 'hexyl' } }
         $script:Installed = @('scoop.exe', 'bat.exe', 'rustup.exe')
         $script:Crates = @('hexyl')
@@ -46,7 +51,7 @@ Describe 'A program that is only found once its package manager has loaded' {
         Mock Import-DFManagerOps {}
         Mock Invoke-DFManagerCommand {
             $script:Calls.Add($Argv -join ' ')
-            if ($Argv[0] -eq 'cargo' -and $Argv[1] -eq 'uninstall') { $script:Crates = @($script:Crates | Where-Object { $_ -ne $Argv[2] }) }
+            if ($Argv[0] -eq 'cargo' -and $Argv[1] -eq 'uninstall') { $script:Crates = @($script:Crates | Where-Object { $_ -ne $Argv[2] }); [IO.File]::Delete((Join-Path $TestDrive "crates/$($Argv[2]).exe")) }
             [pscustomobject]@{ ExitCode = 0; Output = '' }
         }
         Mock Update-DFPathFromRegistry {}
@@ -62,6 +67,7 @@ Describe 'A program that is only found once its package manager has loaded' {
         Get-TestActive | Should -Be 'bat'
     }
     AfterEach {
+        $Env:Path = $script:SavedPath
         foreach ($name in 'Get-FakeScoop', 'Get-FakeCargo') { Remove-Item "function:$name" -ErrorAction Ignore }
         $script:DFSessionConfigured = $false; $script:DFConfigFromFile = $false
         Set-DFTestConfig $null; Restore-DFTestXdg
@@ -69,7 +75,7 @@ Describe 'A program that is only found once its package manager has loaded' {
 
     It 'a sync names it after you took it out, and -Prune uninstalls it through that manager' {
         Get-TestText { Sync-DFTool -ToolsPath $script:Tools } | Should -Match 'still installed: hexyl'
-        Get-TestText { Sync-DFTool -Prune -WhatIf -ToolsPath $script:Tools } | Should -Match 'hexyl\s+uninstall\s+DotForge installed it from crates'
+        Get-TestText { Sync-DFTool -Prune -WhatIf -ToolsPath $script:Tools } | Should -Match "hexyl\s+uninstall\s+cargo's hexyl 1, which DotForge installed: \S.*hexyl\.exe"
         $script:Calls | Should -BeNullOrEmpty
         (Sync-DFTool -Prune -PassThru -ToolsPath $script:Tools 6>$null).Result | Should -Be 'Removed'
         $script:Calls | Should -Be 'cargo uninstall hexyl'
@@ -124,8 +130,10 @@ Describe 'A package manager you took out of Tools' {
         Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
+        Hide-TestPath
+        foreach ($path in 'apps/rustup/rustup.exe', 'apps/bun/bun.exe', 'crates/hexyl.exe') { New-TestProgram $path }
         Set-TestRecord bat
-        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoop' } }
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoop'; putsIn = @("$($TestDrive.Replace('\', '/'))/apps/{id}") } }
         foreach ($name in 'bun.json', 'bun.manage.ps1') { Copy-Item "$PSScriptRoot/../Tools/$name" $script:Tools }
         $script:SavedBun = $Env:BUN_INSTALL; $Env:BUN_INSTALL = $null
         $script:Packages = 1; $script:BunFails = $false
@@ -135,7 +143,7 @@ Describe 'A package manager you took out of Tools' {
         function script:Get-FakeScoop { param($Manager) foreach ($id in 'bat', 'bun') { [pscustomobject]@{ Id = $id; Installed = '1' } } }
         # As bun answers: BUN_INSTALL says where the global packages are, else ~/.bun. None is an answer too, with exit code 0.
         Mock Invoke-DFManagerCommand {
-            if ($Operation -ne 'list') { $script:Calls.Add($Argv -join ' '); return [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            if ($Operation -ne 'list') { $script:Calls.Add($Argv -join ' '); [IO.File]::Delete((Join-Path $TestDrive 'apps/bun/bun.exe')); return [pscustomobject]@{ ExitCode = 0; Output = '' } }
             if ($script:BunFails) { return [pscustomobject]@{ ExitCode = 1; Output = 'error' } }
             $count = if ($Env:BUN_INSTALL -eq (Join-Path $Env:XDG_DATA_HOME 'bun')) { $script:Packages } else { 0 }
             [pscustomobject]@{ ExitCode = 0; Output = "global node_modules ($count installed)$(if ($count) { "`n+-- cowsay@1.6.0" })" }
@@ -151,6 +159,7 @@ Describe 'A package manager you took out of Tools' {
         Start-TestShell "@{ Tools = @('bat') }"
     }
     AfterEach {
+        $Env:Path = $script:SavedPath
         $Env:BUN_INSTALL = $script:SavedBun; Remove-Item function:Get-FakeScoop -ErrorAction Ignore
         $script:DFSessionConfigured = $false; $script:DFConfigFromFile = $false
         Set-DFTestConfig $null; Restore-DFTestXdg

@@ -161,6 +161,13 @@ Describe 'The pieces DotForge made for a tool' -Skip:(-not $IsWindows) {
             $never = @{ artifacts = @(@{ type = 'link'; path = "$script:Data-2"; target = $script:Old; made = $false }) }
             Get-DFMissingPiece -Tool $script:Tool -Entry $never | Should -BeNullOrEmpty
         }
+        It 'a file you deleted only when it was DotForge''s: <Case>' -ForEach @(@{ Case = 'made'; Found = $false; Older = $false; Missing = 1 }, @{ Case = 'yours, and there before'; Found = $true; Older = $false; Missing = 0 }, @{ Case = 'an older note doesn''t say'; Found = $false; Older = $true; Missing = 1 }) {
+            if ($Found) { New-TestFile "$script:Themes/one.theme" 'one' }
+            Initialize-TestTool
+            if ($Older) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($artifact in $Tools['piece']['artifacts']) { $artifact.Remove('made'); $artifact.Remove('stamp') } } }
+            Remove-Item "$script:Themes/one.theme"
+            @(Get-DFMissingPiece -Tool $script:Tool -Entry (Get-TestEntry)) | Should -HaveCount $Missing
+        }
         It 'never what you told DotForge to leave alone' {
             Initialize-TestTool
             Remove-Item $script:Themes -Recurse; Remove-DFDesktopEnvValue -Name PIECE_DIR; Set-DFUserPathValue -Value ''

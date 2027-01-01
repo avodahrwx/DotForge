@@ -9,7 +9,8 @@ function Get-DFScoopRows {
         names can hold spaces ("Installed Version") and so can values (the
         Updated date). Each run of dashes under the header marks a column.
         Outdated rows are the ones with a Latest Version; a row with only an
-        Info note (a held package) is skipped.
+        Info note (a held package) is skipped. Throws when scoop list failed or
+        printed something else: that isn't "nothing installed".
     .PARAMETER Result
         Invoke-DFManagerCommand's result.
     .PARAMETER Outdated
@@ -18,10 +19,13 @@ function Get-DFScoopRows {
         PSCustomObject: Id, Installed, Available, and Feed (the bucket) for scoop list.
     #>
     param([pscustomobject]$Result, [switch]$Outdated)
-    if ($Result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($Result.Output)) { return }
+    # With nothing installed, scoop list says so and exits with 1.
+    if ($Result.Output -match "There aren't any apps installed") { return }
+    $unread = { if (-not $Outdated) { throw "scoop couldn't list its packages (exit code $($Result.ExitCode))" } }
+    if ($Result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($Result.Output)) { & $unread; return }
     $lines = @($Result.Output -split "`r?`n")
     $dashAt = [Array]::FindIndex([string[]]$lines, [Predicate[string]] { param($l) $l -match '^-+( +-+)*\s*$' })
-    if ($dashAt -lt 1) { return }
+    if ($dashAt -lt 1) { & $unread; return }
     $spans = @([regex]::Matches($lines[$dashAt], '-+'))
     $cell = {
         param($line, $n)
@@ -36,7 +40,7 @@ function Get-DFScoopRows {
     $installedAt = if ($Outdated) { & $column 'Installed Version' } else { & $column 'Version' }
     $latestAt = & $column 'Latest Version'
     $feedAt = & $column 'Source'
-    if ($nameAt -lt 0 -or $installedAt -lt 0 -or ($Outdated -and $latestAt -lt 0)) { return }
+    if ($nameAt -lt 0 -or $installedAt -lt 0 -or ($Outdated -and $latestAt -lt 0)) { & $unread; return }
     foreach ($line in $lines | Select-Object -Skip ($dashAt + 1)) {
         $id = & $cell $line $nameAt
         if (-not $id) { continue }
