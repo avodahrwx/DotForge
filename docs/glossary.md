@@ -12,6 +12,11 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Tool:** a program or PowerShell module that DotForge knows how to install and configure.
 - **Config:** what you ask for. Your settings, including the `Tools` list. You own it, and DotForge never edits it.
 - **Record:** what you have on this PC. DotForge's own list of the tools it manages and what it did for each.
+- **Distribution:** a particular edition of a tool, such as Gpg4win for gnupg. Only mentioned when a tool has more than one.
+- **Package:** what a tool, or one distribution of it, is called in a source, such as `GnuPG.Gpg4win` in winget. It describes an installation, and never identifies it: two packages can describe the same one.
+- **Installation:** one copy of a tool on this PC. There can be several. Nobody may know where one came from.
+- **In use:** the installation DotForge uses for a tool on this PC. The one your shell finds first is usually the same, but doesn't have to be.
+- **Settings and data:** what you configured and what a tool keeps for you, such as keys, history and sign-ins. They belong to you, and outlive any installation. (_Config_ is only for DotForge's own settings.)
 - **Source:** where a tool is installed from, such as winget, scoop or npm. In a tool's status it's where DotForge installed it from; empty means that DotForge didn't install it, or doesn't know.
 - **Plan:** the list of steps a command is about to run. You see it before anything changes.
 - **Step:** one change in a plan, such as making a link or copying a file.
@@ -27,6 +32,8 @@ Specs, plans, messages and help all use these words, and only these, for these t
 
 ### What you can do with a tool
 
+[The tool lifecycle](tool-lifecycle.md) explains how a tool and its installations belong together, and which parts aren't built yet.
+
 These come in pairs: install and uninstall, adopt and release, enable and disable. DotForge can be told one without the other, so a tool can be installed and not managed, or managed and
 not loaded.
 
@@ -40,8 +47,12 @@ not loaded.
 - **Load:** use a tool's variables, aliases, functions and theme in one shell. That happens when a shell opens, for the enabled tools, or with `Register-DFTool` for the shell you're in. It changes nothing on
   the PC.
 - **Disable:** stop loading a tool in new shells, by taking it out of `Tools` or naming it in `ExcludeTools`. It stays installed and managed.
-- **Release:** end DotForge's management of a tool, and leave the program where it is. Not built yet.
-- **Uninstall:** remove the program from the PC (`Remove-DFTool`). DotForge forgets the tool too.
+- **Release:** end DotForge's management of a tool. The program stays, and so do your settings and data. It holds for the whole tool, whichever installations there are, until you adopt it again. Not built yet.
+- **Switch:** use another installation of a tool, and keep your settings and data. Not built yet.
+- **Uninstall:** remove one installation of a tool from the PC (`Remove-DFTool`). If it was the last one, DotForge stops managing the tool, and a release still holds. If another one stays, so do your settings, and DotForge goes on managing the tool. When
+  the one in use was uninstalled, it waits until you adopt the one that stays.
+
+**Install or adopt?** You install a package. You adopt an installation that is there.
 
 **Adopt or set up?** Adopt says what you want: DotForge takes care of a tool you have. Set up says what work that takes, which can be none.
 
@@ -67,6 +78,7 @@ A tool is always in exactly one of these.
 | **Ready** | Everything is done | yes |
 | **Needs action** | DotForge's part is done, but the tool needs one more thing, such as fnm without a default Node | yes |
 | **Skipped** | You told DotForge to leave it alone on this PC | no |
+| **Released** | You ended DotForge's management of it. Not built yet | no |
 
 ### What the status says about a tool
 
@@ -87,10 +99,12 @@ A tool is always in exactly one of these.
 - **Own folder:** where a program keeps its files whatever it is told, as portable builds do. DotForge leaves them there.
 - **Existing data:** files a tool already had at its native location before DotForge set it up.
 - **Default config file:** a starting config DotForge copies once, only if you have none. From then on it's yours.
-- **DotForge's file:** a file DotForge copies and keeps up to date, such as delta's theme. If you edit it, DotForge
-  leaves it alone.
+- **DotForge's file:** a file DotForge copies and keeps up to date, such as delta's theme. If you edit or replace it, DotForge
+  leaves it alone. One that was there before DotForge is yours, also when it's the same.
 - **Piece:** something DotForge made for a tool and still counts as its own: a link, one of DotForge's files, a desktop
-  setting it wrote. A default config file isn't one.
+  setting it wrote. A default config file isn't one, and neither is a file that was there before DotForge.
+- **Made, found, unknown:** who made a file, link or setting that a tool uses. DotForge made it, it was there already, or an older note doesn't say. Only what DotForge made is
+  ever changed or removed.
 - **Desktop settings:** variables and Path folders saved in your Windows account, for programs that don't start from a
   shell.
 - **Set aside:** rename a file or folder so it's no longer used. Nothing is deleted.

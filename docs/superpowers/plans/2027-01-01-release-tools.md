@@ -1,0 +1,217 @@
+# Releasing tools: plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to work through the tasks in order.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** `Reset-DFTool` ends DotForge's management of a tool. The program and your files stay, you're told how to keep using your settings, and the tool stays released until you adopt it again.
+
+**How:** first DotForge learns to remember a release and to respect it everywhere. Then the plan is built: what can be undone, what stays and why. The command shows it before it can do anything. Undoing comes last, and puts itself back when a step
+fails.
+
+**Built with:** PowerShell 7.2+, Pester 6.
+
+**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R14), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
+[The tool lifecycle](../../tool-lifecycle.md). The words are in the [glossary](../../glossary.md).
+
+**Comes after:** [the corrections](2027-01-01-install-notes.md), merged. This plan uses their notes about who made a change.
+
+**Waits for your answer to R12.** Tasks 2 and 3 are written for what the spec recommends.
+
+## The tasks
+
+| Task | What you get | Decisions | What changes for you |
+| --- | --- | --- | --- |
+| 1 | The assumptions are checked | | nothing |
+| 2 | DotForge remembers a release, and a new shell respects it | R2, R11 | nothing yet |
+| 3 | Nothing brings a released tool back by itself | R2, R12 | nothing yet |
+| 4 | What can be undone, and what stays | R4, R9, R14 | nothing yet |
+| 5 | How each program finds your settings afterwards | R1 | nothing yet |
+| 6 | `Reset-DFTool`, as a preview only | R3, R8, R10, R13 | **you can look at what it would do** |
+| 7 | It really releases, and puts itself back when a step fails | R6, R7, R13 | **the command works** |
+| 8 | Messages, guide and glossary | R2, R3 | "Undo everything" in the guide |
+| 9 | Review, trial, merge | | nothing new |
+
+Built in a worktree, `../DotForge-release`, and merged once, after task 9. Tasks 4 and 5 don't depend on 2 and 3.
+
+## Rules for every task
+
+- Each test is written first and seen to fail. Tests use `tests/TestSupport.ps1`, and none runs a real package manager.
+- **You say what you want, and never need to know how DotForge keeps track** (`CLAUDE.md`, "Design Around User Intent"). No message talks about the record or its marks.
+- **The same tools give the same result,** whichever way they come in. Nothing may ask how a name was passed.
+- **DotForge undoes only what it knows it made.** Not known is never a yes, and a test that needs "made" says so in its own setup.
+- **Nothing looks inside a folder** to plan or carry out a release. Whether something is there is enough. This holds for trying things out on this PC too.
+- No tool or manager name in core code (`Private/`, `Public/`, `Shared/`, `Setup/`).
+- **A new shell does nothing more than now.** Only task 2 touches code that runs then, and it measures it.
+- After a change in `Tools/*.json` or a setup script: rebuild the registry. In `Shared/`, `Private/` or `Public/`: the bundle. In help text: the reference.
+- On this PC nothing is released. Real releases only in an isolated folder, and with git's settings and the registry redirected as the tests do. Everything else in the virtual machine.
+
+## Watch for these
+
+The spec doesn't mention them, and they could easily go wrong. Each has its test in the task named.
+
+1. **Your profile sets the variable already, before or after DotForge starts.** Then you get no line, and a second one isn't suggested. (Task 5)
+2. **A path with an apostrophe, a space or a `$` in it.** The line works when it's pasted. (Task 5)
+3. **Two shells at once:** one releases a tool while the other sets it up. The second leaves it alone and says why. (Task 7)
+4. **A shell that was open before the release** and still has the tool loaded. A repair or an update started there doesn't bring it back. (Task 3)
+5. **The program was uninstalled by you** before the release. The tool can still be released, and the plan doesn't say that the program stays. (Task 6)
+
+## Task 1: check the assumptions
+
+No code changes. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
+
+- [ ] **Every way a tool becomes managed.** Go through each place that writes the reason, or "ready", and say what it has to do with a released tool. Compare with R2's table. Is one missing from it?
+- [ ] Where a new shell decides what loads, and whether "released" fits beside "skipped". What an older DotForge does with such a note
+- [ ] **For each kind of change:** is the note enough to undo it, and to put it back? Try each in an isolated folder, with a record from the code before the corrections, and one from after
+- [ ] Does any program keep a path through one of DotForge's links, so that removing the link breaks it? Look at what uv's tools and Bitwarden store, without opening anything secret
+- [ ] **The line for each of the 12 tools, and the command for the Windows account:** does the program find its settings with only that? Try it in an isolated folder. Which programs need more than a variable, such as an argument their wrapper adds?
+- [ ] Which of the five programs that "may look there by themselves" really do
+- [ ] What undoing uses today (`Undo-DFSetupStep`, `Undo-DFGitRole`, the desktop settings, coreutils' commands), and which of it can start a package manager
+- [ ] Save, for task 9: the time a new shell takes, and every file, git setting and variable after adopting ten tools in the virtual machine
+
+## Task 2: remembering a release
+
+**You'll notice:** nothing. A test writes the note, because the command doesn't exist yet.
+
+**Files:** `Shared/DFMachineRecord.Views.ps1`, `Private/DFToolSetupState.ps1`, `Private/Invoke-DFSessionActivation.ps1`, `Setup/DFNextShell.ps1`, `Setup/DFToolStatusView.ps1`, `Public/Get-DFToolStatus.ps1`.
+**Tests:** `Activation.Record`, `DFNextShell`, `Get-DFToolStatus`, `DFMachineRecord`.
+
+- [ ] The note: when, what stayed and why, and the variables with their paths. It replaces everything else DotForge noted about the tool, the claim to its installations included
+- [ ] A new shell loads no released tool, with or without something to set up, and says it in one line for all of them. Nothing is said when your config doesn't ask for it
+- [ ] `+managed` and `+manual` don't include it
+- [ ] The status has the three separate answers, the date, and the two things you can do, as in R2. It names the group, or the line in `Tools`
+- [ ] `-Released` lists them. `-Unmanaged` still means exactly "not managed", and has them too. Test it against every tool's `Managed` (R12)
+- [ ] `-Adoptable`: installed, not managed or waiting for adoption, and neither released nor skipped. Each state is a test (R12)
+- [ ] `Register-DFTool` loads one for this shell when it needs no setup, and changes no note
+- [ ] Measure a new shell with four released tools: no difference from task 1
+- [ ] Commit
+
+**Later tasks use:** one function that says whether a tool is released, one that writes the note, and one that ends it.
+
+## Task 3: nothing brings it back by itself
+
+**You'll notice:** nothing yet.
+
+**Files:** `Setup/DFInstallRun.ps1`, `Setup/DFInitializeRun.ps1`, `Setup/DFSetupSync.ps1`, `Setup/DFSetupRecord.ps1`, `Private/DFOutsideUpdate.ps1`, `Public/Update-DFTool.ps1`, `Private/DFGitRole.ps1`, `Public/Remove-DFTool.ps1`.
+**Tests:** `Sync-DFTool`, `Initialize-DFTool`, `Install-DFTool`, `Remove-DFTool`, `ToolsDecide`, the tests of repairs and roles.
+
+- [ ] Each row of R2's table is a test, written first
+- [ ] **A group, `-Requested` and `Sync-DFTool`** leave it, in the plan too, and name it once
+- [ ] **A name** adopts or installs it again after your yes, however it's passed. Released tools have a part of their own in the plan, and the question counts them
+- [ ] **With `-Confirm:$false`** it stays released, typed or piped, and the result says so. The other tools go on
+- [ ] **A tool that needs a released one** waits, and the line names both. That holds for a package manager that has to load first, too
+- [ ] **The note ends only when the tool is ready.** Test a setup that fails, your no, a run that is cut off, and a download that isn't possible
+- [ ] The claim to an installation doesn't come back. Test: installed by DotForge, released, adopted, taken out of `Tools`, and `-Prune`
+- [ ] One place refuses to make a released tool managed unless it was named. So a new command can't forget to ask
+- [ ] Uninstalling a released tool works, and it stays released
+- [ ] Test 4 from "Watch for these"
+- [ ] Commit
+
+## Task 4: what can be undone
+
+**You'll notice:** nothing yet.
+
+**Files:** new `Setup/DFReleasePlan.ps1`.
+**Tests:** new `DFReleasePlan`.
+
+- [ ] **The rule from the lifecycle page in one function.** It gets the facts about one change and answers: undo, or stay with a reason. Each row is a test, for each kind of change
+- [ ] The facts come from the notes and from looking at the thing itself: the link's target, the file's hash, the setting's value
+- [ ] Each change is marked as the tool's, the installation's, or both, as in the lifecycle page's table. Nothing uses it yet. A test goes through every kind, and fails for a new one without a mark
+- [ ] **Still needed (R14):** another managed tool's notes or record, a git line that stays, a variable that leads to your data. When another managed tool needs it, the note goes to that tool, with who made it unchanged
+- [ ] What always stays is listed with its reason: default config files, copies that were renamed, what setup scripts did, and the service
+- [ ] Older notes: every kind, with the command to remove it yourself when there is one
+- [ ] Commit
+
+**Later tasks use:** for each tool a list of changes, each with what it is, whose it is, undo or stay, and the reason.
+
+## Task 5: how programs find your settings afterwards
+
+**You'll notice:** nothing yet.
+
+**Files:** new `Setup/DFReleaseAccess.ps1`; tool records where task 1 found that a variable isn't enough.
+**Tests:** new `DFReleaseAccess`.
+
+- [ ] For each tool: its variables, the real path on this PC, and whether the program finds it without DotForge. Custom XDG folders, a folder chosen with `Get-DFToolLocation`, and a link each have a test
+- [ ] No line when the variable is saved in the Windows account or for the whole PC, when it came from outside DotForge, when it only leads to a cache, when nothing is there, or when the program looks there by itself
+- [ ] The desktop settings that stay are in the plan, with the command that removes them
+- [ ] **Whether a place is there has three answers:** yes, no, and can't be reached. Only a certain no lets a setting go. Test without access, with a drive that isn't there, and with a network name that doesn't answer, and measure how long that one takes
+- [ ] A program that only this shell finds, through a folder DotForge puts on `PATH`: the plan names the folder
+- [ ] The line and the command are made in one place, and a test runs both in a fresh PowerShell. Tests 1 and 2 from "Watch for these"
+- [ ] A test makes a folder that can't be read, for a made-up tool and for GnuPG's record, and plans a release. Nothing tries to open it
+- [ ] Commit
+
+## Task 6: `Reset-DFTool`, as a preview
+
+**You'll notice:** `Reset-DFTool +managed -WhatIf` shows what leaving DotForge would change. Without `-WhatIf` it says that it isn't finished, until task 7.
+
+**Files:** new `Public/Reset-DFTool.ps1`, `Setup/Invoke-DFReleaseCommand.ps1`; `DotForge.psd1`.
+**Tests:** new `Reset-DFTool`.
+
+- [ ] Names, groups and piped tools end in one list, by the same code as `Initialize-DFTool`. What can be piped in is the same
+- [ ] An empty list, no name at all, the same tool twice, an unknown name, a tool that isn't managed, one that is skipped, and one that only loads because it needs no setup
+- [ ] **Tools that need each other (R10):** every managed tool on the PC counts, directly and through others, and with what its installation needs. Named together they go in the right order
+- [ ] The plan as in the spec: every tool has a line, then the block with instructions, what your config still asks for, and the closing sentences. What changes at once for other programs is said when there is such a thing
+- [ ] An earlier run that was cut off is looked at first. When finishing it can take a package manager, that tool isn't released, and the line names the command
+- [ ] `-WhatIf` changes no file, variable, git setting or note, and saves no page. It does say where the page would be
+- [ ] Test 5 from "Watch for these"
+- [ ] Try it on this PC from the worktree: all 57 tools, with `-WhatIf`. Compare with the spec's table, and check that nothing changed
+- [ ] Complete help, the reference, and commit
+
+## Task 7: releasing for real
+
+**You'll notice:** the command works.
+
+**Files:** `Setup/Invoke-DFReleaseCommand.ps1`, new `Setup/DFReleaseRun.ps1`, `Setup/DFSetupUndo.ps1`, `Private/Invoke-DFManagerCommand.ps1`.
+**Tests:** `Reset-DFTool`, `DFSetupUndo`.
+
+- [ ] One question for the whole list. None with `-Confirm:$false`. Nobody to answer: nothing changes
+- [ ] **It can't install or uninstall, even by mistake.** The same refusal as for adopting holds while it runs
+- [ ] **Before each change, it's noted how to put it back,** with the code that setting up uses. Just before, the thing is looked at again: changed since the plan means that it stays
+- [ ] **A step that fails** puts that tool back, and it stays managed. The tools it needs stay managed too, and the others go on. Test a failure at every step, for every kind of change
+- [ ] **Putting back fails too:** it says what is missing, doesn't call the tool restored, and the tool doesn't load. Both commands it names finish it. Test each
+- [ ] A release that is cut off at any step is put back by each of the four commands in R6
+- [ ] The note is written in the same moment the tool stops being managed
+- [ ] Nothing in this shell changes: variables, aliases, functions, keys, roles, and the list of loaded tools
+- [ ] **The result:** what was released, the instructions, and the page with its six parts (R13). Test that the page reads well as Markdown, that its profile block works in a fresh PowerShell, that it never replaces a file, and that nothing from inside a file gets
+  into it. When it can't be saved, the release counts, and the instructions are on the screen and in the status
+- [ ] **Something shared goes last,** when every tool that needs it has really been released. Test two tools with one file: both work, either one fails, and putting back (R14)
+- [ ] `-PassThru`, with the results in R8
+- [ ] Test 3 from "Watch for these"
+- [ ] Try it in an isolated folder: adopt bat, delta, btop and PSFzf, release them, and compare with before. Then the same with notes from before the corrections
+- [ ] Commit
+
+## Task 8: messages, guide and glossary
+
+**You'll notice:** the guide says how to let go of a tool, and how to leave DotForge.
+
+**Files:** the guide's pages on getting started, safety, configuration and troubleshooting; `README.md`, `examples/`, `docs/glossary.md`, `docs/tool-lifecycle.md`, `CHANGELOG.md`, `CLAUDE.md`, `TODO.md`; `Shared/Get-DFNextCommand.ps1`.
+**Tests:** the documentation tests, `Get-DFNextCommand`.
+
+- [ ] "Release" and "adopt" in every message and help text. The help says early that the program, your settings and your data stay
+- [ ] "Undo everything" starts with `Reset-DFTool +managed`, then the page with the instructions, then the rest
+- [ ] A table with what you want and what to type: stop loading, release, uninstall
+- [ ] The configuration page says that a release holds against `Tools`, which narrows what piece 1 said. `CLAUDE.md` too
+- [ ] The glossary's "not built yet" goes for release, and **Released** is one of the states
+- [ ] The guide, `README.md`, `examples/`, the help and the messages show `Get-DFToolStatus -Adoptable` where they now have `-Installed -Unmanaged` for adopting
+- [ ] T-112 leaves `TODO.md`. Pieces 5 to 7 get an item each, which points to the lifecycle page
+- [ ] Commit (`Closes T-112`)
+
+## Task 9: review, trial, merge
+
+- [ ] The full suite, and the project's checks
+- [ ] **An independent review** by a separate agent that gets the spec, the lifecycle page, the guideline and the code, and not this plan's reasoning. Ask it for four things: a way to lose or change something that is yours; a way for a released tool to
+  come back without being named; a program that loses your settings without a word about it; and a message that needs knowledge of how DotForge works. Correct what it finds, with a test that fails on the code from before
+- [ ] **The trial in the virtual machine:**
+  - [ ] Adopt ten tools on a PC that had its own settings, release them, and compare every file, git setting and variable with before
+  - [ ] The same with tools DotForge installed, and with one from each kind of change
+  - [ ] Leave DotForge: release everything, follow the guide to the end, uninstall the module, and start each program from PowerShell and from the Start menu. Are the settings there?
+  - [ ] GnuPG with a throwaway key: the key is still listed after the release
+  - [ ] `Sync-DFTool`, the lists from `-Adoptable` and from `-Installed`, both with and without somebody to answer, and a new shell after a release
+  - [ ] Close the window in the middle of a release, then open a new one
+- [ ] On this PC: the same tools load as before, in the same time. `Reset-DFTool +managed -WhatIf` shows what the spec shows
+- [ ] Write the results below, and correct the spec where the code ended up different
+- [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
+- [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
+
+## What was checked
+
+_Filled in by task 1 and after each task._
