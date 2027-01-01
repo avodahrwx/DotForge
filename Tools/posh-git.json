@@ -8,6 +8,7 @@
     "module"
   ],
   "executable": "posh-git",
+  "start": "Import-Module posh-git",
   "requires": ["git"],
   "packages": {
     "psgallery": "posh-git",

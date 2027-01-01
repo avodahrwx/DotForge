@@ -39,7 +39,7 @@ function Set-DFToolXdgConfig {
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }
-                if ($location -and $location['how'] -in 'link', 'program') { continue }
+                if ($location -and $location['how'] -in 'link', 'program', 'inPlace') { continue }
                 Set-DFEnv -Name $var.Name -Value $(if ($location) { $location['path'] } else { Expand-DFXdgPath $var.Value }) -Tool $Tool.name
             }
         }

@@ -113,6 +113,100 @@ Describe 'Invoke-DFToolSetupPlan' {
         }
     }
 
+    Context 'one file of yours, in a folder that a variable names, without Developer Mode' {
+        BeforeEach {
+            $script:Cfg = ConvertTo-DFPath (Join-Path $script:Old 'cfg')
+            New-TestFile $script:Cfg
+            New-TestFile (Join-Path $script:Folder 'seed.conf') 'seeded'
+            $script:File = @{ desktop = @('RUN_A'); setup = @{ seed = @{ '${XDG_CONFIG_HOME}/runa/other.conf' = 'seed.conf' } }
+                xdg = @{ method = 'env'; vars = @{ RUN_A = '${XDG_CONFIG_HOME}/runa' }; dirs = @('${XDG_CONFIG_HOME}/runa'); native = @{ RUN_A = @(); '${XDG_CONFIG_HOME}/runa/cfg' = @('${HOME}/.runa/cfg') } } }
+            Mock Test-DFDeveloperMode { $false }
+        }
+        It 'the variable stays unset, here, for desktop apps and in a new shell, so the program finds the file' {
+            $tool = New-TestTool $script:File
+            $run = Invoke-TestRun $tool Follow
+            $run.State | Should -Be 'ready'
+            $run.Notes | Should -Not -Match 'Developer Mode' -Because 'nothing waits for it'
+            $Env:RUN_A | Should -BeNullOrEmpty
+            Get-DFDesktopEnvValue -Name RUN_A | Should -BeNullOrEmpty
+            (Get-TestEntry)['locations']['RUN_A']['how'] | Should -Be 'inPlace'
+            (Get-TestEntry)['locations']['RUN_A']['path'] | Should -Be $script:Old
+            Test-Path $script:Xdg | Should -BeFalse -Because 'nothing reads a folder that the variable doesn''t name'
+            Set-DFToolXdgConfig -Tool $tool -Skip (Get-DFToolLinkedVar -Name runa)
+            $Env:RUN_A | Should -BeNullOrEmpty
+            Get-DFToolLocation -Name runa -Key RUN_A | Should -Be $script:Old
+            (Get-DFInstallEnvironment -Manager $tool -ToolDb @{ runa = $tool }).Keys | Should -Not -Contain 'RUN_A'
+        }
+        It 'it stays so when Developer Mode is turned on: what the program wrote beside the file since then would be hidden' {
+            $tool = New-TestTool $script:File
+            $null = Invoke-TestRun $tool Follow
+            Mock Test-DFDeveloperMode { $true }
+            (Get-DFToolSetupPlan -Tool $tool).Done | Should -BeTrue
+        }
+        It 'a variable that names the file itself' {
+            $script:File.xdg.vars = @{ RUN_A = '${XDG_CONFIG_HOME}/runa/cfg' }
+            $null = Invoke-TestRun (New-TestTool $script:File) Follow
+            $Env:RUN_A | Should -BeNullOrEmpty
+            (Get-TestEntry)['locations']['RUN_A']['path'] | Should -Be $script:Cfg
+        }
+        It 'set aside in favor of yours: that copy isn''t a reason to keep the variable' {
+            New-TestFile "$script:Xdg/cfg" 'other'
+            $null = Invoke-TestRun (New-TestTool $script:File) Follow
+            $Env:RUN_A | Should -BeNullOrEmpty
+            (Get-ChildItem $script:Xdg).Count | Should -Be 1 -Because 'it has another name now'
+        }
+        It 'the folder has other files: the variable is set, and it says that the program doesn''t see yours' {
+            New-TestFile "$script:Xdg/mine.conf"
+            $tool = New-TestTool $script:File
+            $plan = Get-DFToolSetupPlan -Tool $tool -Choice Follow
+            $plan.Notes | Should -Match 'doesn''t see'
+            (Invoke-TestRun $tool Follow).Notes | Should -Match 'Developer Mode'
+            $Env:RUN_A | Should -Be $script:Xdg
+            (Get-TestEntry)['locations']['RUN_A']['how'] | Should -Be 'variable'
+            Get-DFToolStatusNote -Tool $tool -Status ([pscustomobject]@{ State = 'Active' }) | Should -Contain "doesn't see your existing ${script:Cfg}: a link to it needs Developer Mode"
+            Get-DFAdoptionWork -Plan $plan | Should -Not -Match 'uses your existing'
+        }
+        It 'without a variable, a program that looks only in the XDG folder: it says that it doesn''t see yours' {
+            $key = '${XDG_CONFIG_HOME}/runa/cfg'; $script:File.Remove('desktop'); $script:File.Remove('setup')
+            $script:File.xdg = @{ method = 'default'; native = @{ $key = @('${HOME}/.runa/cfg') }; without = @{ $key = @{ looks = @($key) } } }
+            $tool = New-TestTool $script:File
+            Get-DFAdoptionWork -Plan (Get-DFToolSetupPlan -Tool $tool -Choice Follow) | Should -Not -Match 'uses your existing'
+            (Invoke-TestRun $tool Follow).Notes | Should -Match 'Developer Mode'
+            Get-DFToolStatusNote -Tool $tool -Status ([pscustomobject]@{ State = 'Active' }) | Should -Contain "doesn't see your existing ${script:Cfg}: a link to it needs Developer Mode"
+        }
+        It 'a setup from before is corrected by the next one' {
+            $tool = New-TestTool $script:File
+            $null = Invoke-TestRun $tool Follow
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['runa']['locations']['RUN_A'] = [ordered]@{ path = 'x'; how = 'variable' } }
+            (Get-DFToolSetupPlan -Tool $tool).Done | Should -BeFalse
+            (Invoke-TestRun $tool).State | Should -Be 'ready'
+            (Get-TestEntry)['locations']['RUN_A']['how'] | Should -Be 'inPlace'
+        }
+        It 'a setup that fails leaves no trace of it' {
+            $script:File.setup.changes = @('does it')
+            Set-TestScript "throw 'no network'"
+            (Invoke-TestRun (New-TestTool $script:File) Follow).State | Should -Not -Be 'ready'
+            (Get-TestEntry)['locations'] | Should -BeNullOrEmpty
+        }
+        It 'your file is gone and it''s set up again: in the XDG folder' {
+            $tool = New-TestTool $script:File
+            $null = Invoke-TestRun $tool Follow
+            Remove-Item $script:Old -Recurse
+            $null = Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Redo) -ChosenBy asked
+            $Env:RUN_A | Should -Be $script:Xdg
+            Get-Content "$script:Xdg/other.conf" | Should -Be 'seeded'
+        }
+        It 'without a variable, a companion reads the place of the file, until it''s linked' {
+            $script:File.xdg.Remove('vars'); $script:File.Remove('desktop')
+            $tool = New-TestTool $script:File
+            (Invoke-TestRun $tool Follow).State | Should -Be 'ready'
+            Get-DFToolLocation -Name runa -Key '${XDG_CONFIG_HOME}/runa/cfg' | Should -Be $script:Cfg
+            Mock Test-DFDeveloperMode { $true }
+            (Get-DFToolSetupPlan -Tool $tool).Steps[0].Action | Should -Be 'Link'
+            (Get-DFSetupLocation -Tool $tool -Entry (Get-TestEntry)).Count | Should -Be 0
+        }
+    }
+
     Context 'a step that fails' {
         It 'puts everything back, says why, and the next run starts over: <Step>' -ForEach @(
             @{ Step = 'Aside'; Says = 'rename'; Data = $true; Break = { Mock Rename-DFOldCopy { throw 'in use' } }; Repair = { Mock Rename-DFOldCopy { Rename-Item -LiteralPath $Path -NewName 'aside'; Join-Path (Split-Path $Path) 'aside' } } }

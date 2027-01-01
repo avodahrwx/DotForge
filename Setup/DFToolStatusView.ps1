@@ -10,7 +10,7 @@ function New-DFStatusLookup {
         What every tool's facts are read from: the tool records, the machine record, and what a new shell loads.
     .OUTPUTS
         pscustomobject: ToolDb; Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result);
-        Unsure (the tools whose program could be another tool's: Add-DFStatusProgram fills it).
+        Unsure (the tools whose program could be another tool's: Add-DFStatusProgram fills it); Profile (Get-DFProfileUse's result, once a released tool needs it).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
@@ -22,6 +22,7 @@ function New-DFStatusLookup {
         SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFManagedTool), [StringComparer]::OrdinalIgnoreCase)
         Next    = Get-DFNextShell @pathArgs
         Unsure  = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        Profile = $null
     }
 }
 
@@ -212,7 +213,13 @@ function Get-DFReleasedLine {
     if (-not $Full) { return }
     $note = $Lookup.Entries[$Row.Name]['released']
     if ($note['files']) { "your settings and data stay in $(Join-DFNameList -Name @($note['files'] | ForEach-Object { Format-DFHomePath $_ }))" }
-    if ($note['lines']) { "to keep using it as before, your PowerShell profile needs: $($note['lines'] -join '; ')" }
+    # What you have done since isn't left to do.
+    if ($note['lines'] -and -not $Lookup.Profile) { $Lookup.Profile = Get-DFProfileUse }
+    $lines = @($note['lines'] | Where-Object { $_ -and -not (Test-DFProfileLine -Line $_ -Use $Lookup.Profile -Start) })
+    if ($lines) { "to use it without DotForge, your PowerShell profile needs: $($lines -join '; ')" }
+    $account = @($note['account'] | Where-Object { $_ -and -not ($_ -match "SetEnvironmentVariable\('(\w+)'" -and (Get-DFDesktopEnvValue -Name $Matches[1])) })
+    if ($account) { "for programs you don't start from PowerShell, run this once: $($account -join '; ')" }
+    $note['notes'] | Where-Object { $_ }
     foreach ($stay in $note['stayed'] | Where-Object { $_ }) { "$($stay['what']) stayed: $($stay['why'])" }
     $tool = $Lookup.ToolDb[$Row.Name]
     if ($Row.Installed -eq $false) { "to install it again: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }

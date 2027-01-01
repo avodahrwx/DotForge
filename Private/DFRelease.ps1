@@ -49,20 +49,27 @@ function Set-DFEntryReleased {
     .PARAMETER File
         Your settings and data, as paths.
     .PARAMETER Line
-        What to add to your PowerShell profile, so that the program finds them without DotForge.
+        What to add to your PowerShell profile, so that the program finds them, and starts, without DotForge.
+    .PARAMETER Account
+        The commands that do it for programs you don't start from PowerShell.
+    .PARAMETER Note
+        What no line can do, as sentences.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @())
-    $note = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
-    if ($Stayed) { $note['stayed'] = $Stayed }
-    if ($File) { $note['files'] = $File }
-    if ($Line) { $note['lines'] = $Line }
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @(),
+        [AllowEmptyCollection()][string[]]$Account = @(), [AllowEmptyCollection()][string[]]$Note = @())
+    $released = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
+    if ($Stayed) { $released['stayed'] = $Stayed }
+    if ($File) { $released['files'] = $File }
+    if ($Line) { $released['lines'] = $Line }
+    if ($Account) { $released['account'] = $Account }
+    if ($Note) { $released['notes'] = $Note }
     $Entry.Clear()
     $Entry['state'] = 'released'
-    $Entry['released'] = $note
+    $Entry['released'] = $released
 }
 
 function Format-DFNotedDate {

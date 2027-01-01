@@ -55,6 +55,19 @@ Describe 'psreadline tool sidecar' {
         (Get-PSReadLineOption).HistorySavePath | Should -Be (Join-Path $Env:XDG_STATE_HOME 'psreadline' 'history')
     }
 
+    It 'a history of yours that can''t be linked yet is used where it is' {
+        Set-DFTestXdg -Root (Join-Path $TestDrive 'own'); Reset-DFTestSession   # the tests above set it up already
+        Mock Test-DFDeveloperMode { $false }
+        $mine = ConvertTo-DFPath (Join-Path $script:DFTestNativeRoot 'APPDATA/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt')
+        try {
+            $null = [IO.Directory]::CreateDirectory((Split-Path $mine)); [IO.File]::WriteAllText($mine, 'dir')
+            $tool = (Import-DFToolDb -ToolsPath $script:RealTools -Name psreadline)['psreadline']
+            $null = Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Choice Follow) -ChosenBy asked
+            Start-DFSession -Config @{ Tools = @('psreadline') } -ToolsPath $script:RealTools
+            (Get-PSReadLineOption).HistorySavePath | Should -Be $mine
+        } finally { [IO.File]::Delete($mine) }
+    }
+
     It 'creates the $XDG_STATE_HOME/psreadline directory' {
         Register-DFTestTool -Name 'psreadline' -ToolsPath $script:RealTools
         Test-Path (Join-Path $Env:XDG_STATE_HOME 'psreadline') | Should -BeTrue

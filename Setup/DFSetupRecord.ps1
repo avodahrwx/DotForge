@@ -15,19 +15,24 @@ function Get-DFSetupLocation {
         Its machine record entry, with its links.
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary: variable -> { path; how }. how is variable (DotForge sets it),
-        link (your existing data, reached through a link: the variable stays unset), yours (a value you set)
-        or program (the program's own folder, which it can't change: the variable stays unset too).
+        link (your existing data, reached through a link: the variable stays unset), yours (a value you set),
+        program (the program's own folder, which it can't change: the variable stays unset too) or inPlace (the
+        same, for a file of yours that can't be linked: Get-DFSetupInPlace). A file that no variable leads to has
+        its xdg.native key instead, while it waits for its link.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
     $locations = [ordered]@{}
+    $links = @((Get-DFEntryOwnership -Entry $Entry)?.links | Where-Object { $_ })
+    foreach ($link in $links) {
+        if ($link.key -cmatch '^\$\{' -and (Test-DFLinkWaiting -Path $link.path -Target $link.target) -and -not (Get-DFHidingVariable -Tool $Tool -Path $link.path)) { $locations[$link.key] = [ordered]@{ path = $link.target; how = 'inPlace' } }
+    }
     if ($Tool.xdg?.method -ne 'env' -or -not $Tool.xdg.vars) { return $locations }
-    $links = @((Get-DFEntryOwnership -Entry $Entry)?.links)
-    foreach ($variable in $Tool.xdg.vars.PSObject.Properties) {
+    foreach ($variable in $Tool.xdg.vars.PSObject.Properties | Where-Object { $_ }) {
         $recorded = if ($Entry['locations']) { $Entry['locations'][$variable.Name] }
         if ($recorded) { $locations[$variable.Name] = $recorded; continue }
         $path = ConvertTo-DFPath (Expand-DFXdgPath $variable.Value)
-        $link = $links | Where-Object { $_ -and $_.key -eq $variable.Name } | Select-Object -First 1
+        $link = $links | Where-Object { $_.key -eq $variable.Name } | Select-Object -First 1
         $locations[$variable.Name] = if ($link) { [ordered]@{ path = $link.target; how = 'link' } }
             elseif (Test-DFEnvSetOutside -Name $variable.Name -Value $path) { [ordered]@{ path = ConvertTo-DFPath ([Environment]::GetEnvironmentVariable($variable.Name, 'Process')); how = 'yours' } }
             else { [ordered]@{ path = $path; how = 'variable' } }

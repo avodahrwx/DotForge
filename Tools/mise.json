@@ -24,7 +24,7 @@
       }
     ]
   },
-  "roles": { "project-env": { "priority": 30 }, "version-manager": {} },
+  "roles": { "project-env": { "priority": 30, "start": "mise activate pwsh | Out-String | Invoke-Expression" }, "version-manager": {} },
   "aliases": {},
   "picker": null
 }

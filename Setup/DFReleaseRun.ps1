@@ -154,13 +154,18 @@ function Complete-DFRelease {
     param([Parameter(Mandatory)][pscustomobject]$Item, [AllowEmptyCollection()][object[]]$Change = @(), [AllowEmptyCollection()][string[]]$Managed = @())
     $stayed = @(foreach ($stay in Get-DFReleaseStay -Change $Change) { [ordered]@{ what = $stay.What; why = $stay.Reason } })
     # Under another name: in the block, $Change would be Update-DFMachineRecord's own.
+    $needs = @{
+        Line = @($Item.Access | Where-Object Line | ForEach-Object { $_.Line } | Select-Object -Unique)
+        Account = @($Item.Access | Where-Object Account | ForEach-Object { $_.Account } | Select-Object -Unique)
+        Note = @($Item.Access | Where-Object { $_ } | ForEach-Object { Get-DFAccessNote -Item $_ } | Select-Object -Unique)
+    }
     $shared = @($Change | Where-Object { $_.Do -eq 'Stay' -and $_.Artifact -and $_.To -and $_.To -in $Managed })
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = $Tools[$Item.Tool]
         Assert-DFReleasable -Name $Item.Tool -Entry $entry
         foreach ($one in $shared | Where-Object { $Tools[$_.To] }) { Move-DFArtifactNote -Artifact $one.Artifact -Entry $Tools[$one.To] }
-        Set-DFEntryReleased -Entry $entry -Stayed $stayed -File $Item.Files -Line @($Item.Access | Where-Object Line | ForEach-Object { $_.Line } | Select-Object -Unique)
+        Set-DFEntryReleased -Entry $entry -Stayed $stayed -File $Item.Files @needs
     }
     Remove-DFSetupBackup -Tool $Item.Tool
 }

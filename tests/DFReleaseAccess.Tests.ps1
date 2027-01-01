@@ -73,6 +73,20 @@ Describe 'How a program finds your settings without DotForge' -Skip:(-not $IsWin
         It 'when DotForge linked to what you had, or the program has a folder of its own: <How>' -ForEach @(@{ How = 'link' }, @{ How = 'program' }) {
             Get-Access runa (New-TestEntry @{ RUN_A = @{ path = $script:Folder; how = $How } }) | Should -BeNullOrEmpty
         }
+        It 'when it uses a file of yours that can''t be linked, where the program finds it: <Title>' -ForEach @(
+            @{ Title = 'as setup records it'; Location = @{ RUN_A = @{ path = 'C:\x'; how = 'inPlace' } } }, @{ Title = 'from before, when the variable was set all the same'; Location = @{ RUN_A = @{ path = ''; how = 'variable' } } }
+        ) {
+            if ($Location.RUN_A.how -eq 'variable') { $Location.RUN_A.path = $script:Folder }
+            Mock Test-DFDeveloperMode { $false }
+            $mine = New-TestFile "$script:Root/mine/runa.conf"
+            $entry = New-TestEntry $Location @(@{ type = 'link'; key = '${XDG_CONFIG_HOME}/runa/runa.conf'; path = $script:Settings; target = $mine; made = $false }) @{ choice = 'Follow'; chosenAt = 'x' }
+            [IO.File]::Delete($script:Settings)
+            Get-Access runa $entry | Should -BeNullOrEmpty -Because 'a line would hide your file'
+            if ($Location.RUN_A.how -eq 'variable') {
+                $null = New-TestFile "$script:Folder/other.conf"
+                @(Get-Access runa $entry).Count | Should -Be 1 -Because 'it has used that folder, and there is something in it'
+            }
+        }
         It 'when it''s a link to what you had' { Get-Access runa (New-TestEntry @{} @(@{ type = 'link'; key = 'RUN_A'; path = $script:Folder; target = 'C:\x' })) | Should -BeNullOrEmpty }
         It 'when the release removes it' { Get-Access runa (New-TestEntry) @([pscustomobject]@{ Do = 'Undo'; Key = $script:Folder }) | Should -BeNullOrEmpty }
         It 'when the variable is in the Windows account, or set for the whole PC' {

@@ -27,7 +27,7 @@ function Save-DFReleasePage {
         try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
         $path
     } catch {
-        Write-Warning "DotForge: the instructions couldn't be saved$(if ($path) { " to $(Format-DFHomePath $path)" }): $($_.Exception.Message) The release itself is done. What you need is shown here, and Get-DFToolStatus -Released shows it again."
+        Write-Warning "DotForge: the instructions couldn't be saved$(if ($path) { " to $(Format-DFHomePath $path)" }): $($_.Exception.Message -replace '(?<![.?!])$', '.') The release itself is done. What you need is shown here: copy it. Get-DFToolStatus -Released shows what belongs to each tool again."
         ''
     }
 }
@@ -49,7 +49,7 @@ function Format-DFReleasePage {
     $parts = [System.Collections.Generic.List[string]]::new()
     $add = { param([string]$Title, [string[]]$Text) if ($Text) { $parts.Add("## $Title"); foreach ($block in $Text) { $parts.Add($block.TrimEnd()) } } }
     $parts.Add("# $(if ($one) { "$($Outcome.Order[0]) without DotForge" } else { "$($Outcome.Order.Count) tools without DotForge" })")
-    $parts.Add("On $([datetime]::Now.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) you released $(if ($one) { 'this tool' } else { 'these tools' }). DotForge doesn't manage $(if ($one) { 'it' } else { 'them' }) on this PC anymore. It removed no software, and your files are where they were.")
+    $parts.Add("On $([datetime]::Now.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) you released $(if ($one) { 'this tool' } else { 'these tools' }). DotForge doesn't manage $(if ($one) { 'it' } else { 'them' }) on this PC anymore. It removed no software, and your files are where they were.$(if ($Outcome.Loads) { " $(Get-DFReleaseLossText -Release $Outcome)" })")
     & $add 'Released tools' (@($Outcome.Items | Sort-Object Tool | ForEach-Object { "- $(ConvertTo-DFMarkdown $_.Tool)$(if ($_.Gone) { ' (its program isn''t installed anymore)' })" }) -join "`n")
     & $add 'Your settings and data' (@($Outcome.Items | Where-Object Files | Sort-Object Tool | ForEach-Object { $tool = $_.Tool; foreach ($file in $_.Files) { "- $(ConvertTo-DFMarkdown $tool): $(Format-DFMarkdownCode -Text (Format-DFHomePath $file))" } }) -join "`n")
     & $add 'What DotForge changed and left in place' (@($Outcome.Items | Sort-Object Tool | ForEach-Object { Get-DFReleasePageStay -Item $_ }) -join "`n")

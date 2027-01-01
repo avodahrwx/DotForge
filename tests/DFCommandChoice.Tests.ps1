@@ -127,6 +127,12 @@ Describe 'Commands in the config' {
             Get-DFCommandPending | Sort-Object | Should -Be 'cat', 'sort'
             "$($script:Warned)" | Should -BeLike '*disagree about cat, sort. Run Initialize-DFTool coreutils*'
         }
+        It 'says nothing about a coreutils that you released' {
+            Mock Get-DFCoreutilsShadowSet { [string[]]@('cat', 'ls', 'la', 'sort') }
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['coreutils'] = @{}; Set-DFEntryReleased -Entry $Tools['coreutils'] }
+            Start-Fake @{ cat = 'pagr'; sort = 'powershell' }
+            Get-DFCommandPending | Should -BeNullOrEmpty; "$($script:Warned)" | Should -Not -BeLike '*coreutils*'
+        }
         It 'can''t split la from ls' {
             Mock Get-DFCoreutilsShadowSet { [string[]]@('ls', 'la') }
             Start-Fake @{ ls = 'coreutils'; la = 'one' }

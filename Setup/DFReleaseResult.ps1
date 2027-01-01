@@ -27,7 +27,7 @@ function New-DFReleaseOutcome {
         $real
     })
     $staying = [string[]]@($Release.Staying) + @($Release.Order | Where-Object { $_ -notin $names })
-    $asked = [pscustomobject]@{ Unknown = $Release.Asked.Unknown; Tools = [ordered]@{}; Others = [ordered]@{} }
+    $asked = [pscustomobject]@{ Unknown = $Release.Asked.Unknown; Tools = [ordered]@{}; Others = [ordered]@{}; Switches = [string[]]@($Release.Asked.Switches | Where-Object { $_ -in $names }) }
     foreach ($tool in $Release.Asked.Tools.Keys | Where-Object { $_ -in $names }) { $asked.Tools[$tool] = $Release.Asked.Tools[$tool] }
     foreach ($tool in $Release.Asked.Others.Keys) {
         $needs = [string[]]@($Release.Asked.Others[$tool] | Where-Object { $_ -in $names })
@@ -35,7 +35,7 @@ function New-DFReleaseOutcome {
     }
     [pscustomobject]@{
         Items = $items; Order = [string[]]$names; Staying = $staying; Lookup = $Release.Lookup; ToolDb = $Release.ToolDb
-        Leaving = [object[]]@(if (-not $staying) { $Release.Leaving }); Asked = $asked; Page = ''; Surprise = $surprise.ToArray()
+        Leaving = [object[]]@(if (-not $staying) { $Release.Leaving }); Asked = $asked; Page = ''; Loads = [string[]]@($Release.Loads | Where-Object { $_ -in $names }); Surprise = $surprise.ToArray()
     }
 }
 
@@ -103,8 +103,12 @@ function Get-DFReleaseReminder {
     $todo = Get-DFReleaseInstruction -Release $Outcome
     if (-not $Outcome.Page) { Format-DFReleaseInstruction -Instruction $todo; return }
     if (-not $todo.Profile) { $todo.Notes; return }
-    $why = if ($todo.Tools.Count -eq 1 -and -not $todo.Programs -and -not $todo.Leaving) { "To keep using $($todo.Tools[0])'s settings" } else { 'So that your programs go on as they are' }
-    "$why, add this to your PowerShell profile:`n$(@($todo.Profile | ForEach-Object { "  $_" }) -join "`n")"
+    $uses = @(
+        if ($todo.Tools.Count -eq 1 -and -not $todo.Leaving) { "keep using $($todo.Tools[0])'s settings" } elseif ($todo.Tools -or $todo.Leaving) { 'keep using your settings' }
+        if ($todo.Programs) { "find $(if ($todo.Programs.Count -gt 8) { 'your programs' } else { Join-DFNameList -Name $todo.Programs })" }
+        if ($todo.Starts) { "start $(Join-DFNameList -Name $todo.Starts) in each shell" }
+    )
+    "To $(Join-DFNameList -Name $uses), add this to your PowerShell profile:`n$(@($todo.Profile | ForEach-Object { "  $_" }) -join "`n")"
     if ($todo.Account -or $todo.Notes) { 'The page below also says what to do for programs you don''t start from PowerShell, and what else is left.' }
 }
 
@@ -121,7 +125,7 @@ function Get-DFReleaseNextStep {
     param([Parameter(Mandatory)][pscustomobject]$Outcome)
     $one = $Outcome.Order.Count -eq 1
     if ($Outcome.Page) { [pscustomobject]@{ What = 'Saved for you to read:'; How = Format-DFHomePath $Outcome.Page } }
-    [pscustomobject]@{ What = 'To see this again:'; How = 'Get-DFToolStatus -Released' }
+    [pscustomobject]@{ What = 'To see it per tool:'; How = 'Get-DFToolStatus -Released' }
     [pscustomobject]@{ What = "To adopt $(if ($one) { 'it' } else { 'one' }) again:"; How = Get-DFReleaseBackCommand -Outcome $Outcome }
     $stop = Get-DFStopAskingText -Asked $Outcome.Asked
     if ($stop) { [pscustomobject]@{ What = "To stop asking for $(if ($Outcome.Asked.Tools.Count -eq 1) { 'it' } else { 'them' }):"; How = $stop } }

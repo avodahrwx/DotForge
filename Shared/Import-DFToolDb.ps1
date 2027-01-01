@@ -400,6 +400,20 @@ function ConvertTo-DFTypedMap {
     [pscustomobject]$map
 }
 
+function ConvertTo-DFStartLine {
+    <#
+    .SYNOPSIS
+        Normalizes start, the line that starts a tool in a profile without DotForge, to a list of { line; ifFile }.
+    .PARAMETER RawStart
+        A line, or a list of such objects.
+    #>
+    param($RawStart)
+    , [object[]]@(foreach ($entry in @($RawStart | Where-Object { $_ })) {
+            if ($entry -is [string]) { [pscustomobject]@{ line = $entry; ifFile = '' } }
+            else { [pscustomobject]@{ line = [string](Get-DFToolRecordProperty $entry 'line' ''); ifFile = [string](Get-DFToolRecordProperty $entry 'ifFile' '') } }
+        })
+}
+
 function ConvertTo-DFRoleMap {
     <#
     .SYNOPSIS
@@ -431,6 +445,7 @@ function ConvertTo-DFRoleMap {
                 typed    = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $role.Value 'typed' $null)
                 # How a multiplexer lists, opens and ends its sessions, read by Shared/DFToolSession.ps1.
                 sessions = Get-DFToolRecordProperty $role.Value 'sessions' $null
+                start    = ConvertTo-DFStartLine (Get-DFToolRecordProperty $role.Value 'start' $null)
                 legacy   = $false
             }
         }
@@ -441,7 +456,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; sessions = $null; legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; sessions = $null; start = [object[]]@(); legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -744,6 +759,7 @@ function ConvertTo-DFToolRecord {
             programFolders @() (path templates), notBeside @() (file names), appAlias $null, installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
+            start @() (each { line; ifFile }: what starts it in a profile without DotForge; also in a role, for its winner),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
@@ -813,6 +829,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        start             = ConvertTo-DFStartLine (Get-DFToolRecordProperty $Tool 'start' $null)
         appAlias          = ConvertTo-DFAppAlias (Get-DFToolRecordProperty $Tool 'appAlias' $null)
         installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)

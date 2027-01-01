@@ -7,6 +7,7 @@
     "navigation"
   ],
   "executable": "broot.exe",
+  "start": "broot --print-shell-function powershell | Out-String | Invoke-Expression",
   "roles": { "directory-jump": { "priority": 3 } },
   "packages": {
     "scoop": "broot",

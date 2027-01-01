@@ -67,6 +67,7 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 | `notBeside` | | For a program whose name another tool uses too: `["psmux.exe"]` in tmux's record says that a `tmux.exe` beside a `psmux.exe` is psmux's. `Install-DFTool` passes that copy over, also looks in `programFolders`, and records the right one's folder; a load puts it first on `PATH`. |
 | `appAlias` | | For a program that Windows has an empty file for, in `%LOCALAPPDATA%\Microsoft\WindowsApps`: which Windows apps make one that isn't the tool. `{ "placeholder": ["Microsoft.DesktopAppInstaller"] }` in python's record says that App Installer's `python.exe` only opens the Store. `launcher` names apps whose file may have no program behind it; the tool is then unknown, unless another app has it too. App names are those of the folders beside the file, without the part after the last `_`. `Get-DFToolStatus` uses it. |
 | `installerOnly` | | `true` for a record that stands for a way of installing, not for a program you'd ask for (`script` runs pwsh, `windows` runs dism). Its program's name then never counts as shared with another tool's. |
+| `start` | | The line of PowerShell that starts the program in each shell without DotForge, for when the user releases the tool: `"zoxide init powershell \| Out-String \| Invoke-Expression"`. In a role block when only the role's winner is started. See [Starting without DotForge](#starting-without-dotforge). |
 | `desktopPath` | | Folders desktop apps need on the Windows user `PATH`: `[{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "commands": ["node", "npm", "npx"] }]`. `path` starts with `${XDG_CONFIG_HOME}`, `${XDG_DATA_HOME}`, `${XDG_STATE_HOME}` or `${XDG_CACHE_HOME}`, or is a full path: a relative folder is a schema error. `commands` (optional) are the command names the folder provides; DotForge looks for another copy of them on the `PATH` before it adds the folder. Written by `Install-DFTool`, never at load. See [Desktop apps](configuration.md#desktop-apps). |
 | `aliases` | | `{ "<alias>": { "command": "...", "args": [ ... ], "ifFree": true } }`; `args` is optional. `ifFree` skips the alias, with a status note, when a program of that name is on PATH (claude-code's `cc` never hides a C compiler). A role's aliases (`ls`, `ll`, …) go in the role block instead. |
 | `picker` | | A declarative fzf picker, or a list of them; see below. |
@@ -281,6 +282,29 @@ glow takes it as an argument, from a style file it ships in `Tools/glow/` or a n
 
 The theme comes from the per-tool key (`BatTheme`), then the shared `Theme`, then `default`. An
 explicit per-tool key, or `Set-DFToolTheme <tool> <theme>`, overrides a variable set outside DotForge.
+
+### Starting without DotForge
+
+Some tools work only because a companion script starts something in each shell: a prompt, a hook, a completer. When the user releases such a tool, DotForge gives them the line for their own profile. Declare it as `start`, at the top level, or in the role block when the script starts it only for the role's winner:
+
+<!-- fragment -->
+
+```json
+"roles": { "navigation": { "start": "zoxide init --hook pwd --cmd cd powershell | Out-String | Invoke-Expression" } }
+```
+
+When the line depends on a file, give a list. The first entry whose `ifFile` exists counts, and `{file}` is that file, in quotes. `ifFile` starts with an `${XDG_…_HOME}` token, and its last part may be a pattern:
+
+<!-- fragment -->
+
+```json
+"start": [
+  { "ifFile": "${XDG_CONFIG_HOME}/oh-my-posh/*.omp.*", "line": "oh-my-posh init pwsh --config {file} | Out-String | Invoke-Expression" },
+  { "line": "oh-my-posh init pwsh | Out-String | Invoke-Expression" }
+]
+```
+
+Write what the program's own documentation says, and try the line in a PowerShell without DotForge. Steps are separated by `; `. Leave `start` out when the program works without it.
 
 ## Joining a role
 

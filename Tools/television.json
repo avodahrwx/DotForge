@@ -3,7 +3,7 @@
   "description": "Fast, hackable fuzzy finder with channels for files, git, env and more",
   "tags": ["fuzzy", "picker", "search"],
   "executable": "tv.exe",
-  "roles": { "history-search": { "priority": 20 }, "path-insert": { "priority": 20 }, "fuzzy-finder": {} },
+  "roles": { "history-search": { "priority": 20, "start": "tv init power-shell | Out-String | Invoke-Expression" }, "path-insert": { "priority": 20, "start": "tv init power-shell | Out-String | Invoke-Expression" }, "fuzzy-finder": {} },
   "packages": {
     "scoop": { "id": "television", "feed": { "name": "extras", "url": "https://github.com/ScoopInstaller/Extras" } },
     "winget": "alexpasmantier.television",

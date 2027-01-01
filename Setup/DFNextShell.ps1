@@ -14,14 +14,15 @@ function Get-DFNextShell {
         Tools folder. Default: the module's Tools/.
     .OUTPUTS
         pscustomobject: Problem (New-DFConfigProblem's result when nobody can know which tools you want; $null otherwise); Mistakes (the ones a new
-        shell works around); Tools (name -> its reasons, without regard to case); Icons (the NerdFont setting; $null when a new shell looks for a font).
+        shell works around); Tools (name -> its reasons, without regard to case); Icons (the NerdFont setting; $null when a new shell looks for a font);
+        Config (its settings; $null when there are none).
         Without a config file, Tools is empty and Problem is $null: nothing is asked for.
     #>
     [CmdletBinding()]
     param([string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $next = [pscustomobject]@{ Problem = $null; Mistakes = @(); Icons = $null; Tools = [System.Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::OrdinalIgnoreCase) }
     $settings = Read-DFNextConfig
+    $next = [pscustomobject]@{ Problem = $null; Mistakes = @(); Icons = $null; Config = $settings.Config; Tools = [System.Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::OrdinalIgnoreCase) }
     $next.Problem = $settings.Problem
     if (-not $settings.Config) { return $next }
     $next.Icons = $settings.Config['NerdFont']

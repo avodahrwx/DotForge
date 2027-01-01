@@ -7,6 +7,7 @@
     "productivity"
   ],
   "executable": "carapace.exe",
+  "start": "carapace _carapace powershell | Out-String | Invoke-Expression",
   "roles": { "completion": {}, "tab-completion": { "priority": 10 } },
   "packages": {
     "scoop": "carapace-bin",

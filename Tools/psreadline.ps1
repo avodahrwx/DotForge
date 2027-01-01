@@ -64,7 +64,8 @@ if ($_settings) {
 
 # 2. Relocate the history file under $XDG_STATE_HOME (PowerShell otherwise
 #    keeps it at its AppData default). xdg.dirs already created the directory.
-Set-PSReadLineOption -HistorySavePath (Join-Path (Get-DFXdgPath State) 'psreadline' 'history')
+#    A history of yours that can't be linked yet is used where it is: setup recorded its place.
+Set-PSReadLineOption -HistorySavePath ((Get-DFToolLocation -Name psreadline -Key '${XDG_STATE_HOME}/psreadline/history') ?? (Join-Path (Get-DFXdgPath State) 'psreadline' 'history'))
 
 # 3. History-search key handlers: Ctrl+p/Ctrl+n cycle history matching what's
 #    already typed (vs. the default Up/Down, which cycle the whole history).

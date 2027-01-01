@@ -254,7 +254,7 @@ Each `Tools/*.json` must have at minimum:
   by the `xdg.vars` variable, seed target, or target template; roots `${HOME}`, `${APPDATA}`,
   `${LOCALAPPDATA}`, `${SCOOP}`), so a user's existing data is never hidden: with the XDG location
   empty, setup links it to the existing data (junction; file symlink with Developer Mode) and leaves
-  that variable unset; with content in both, `Install-DFTool` asks (`Follow` keeps the
+  that variable unset (also for good when it names the folder of a single file that can't be linked: `how: inPlace`, `Setup/DFSetupInPlace.ps1`); with content in both, `Install-DFTool` asks (`Follow` keeps the
   existing copy, `KeepXdg` sets it aside). Never moves data; caches are never linked; links are recorded in `tools.json` and
   removed with the tool, never their targets (`Shared/DFToolLink.ps1`). `[]` when the default is the
   XDG location; `{ paths, guide }` adds what to do before keeping the XDG copy. `tests/ToolNative.Coverage.Tests.ps1`
@@ -289,6 +289,8 @@ Each `Tools/*.json` must have at minimum:
   (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
 - `appAlias` (optional): `{ placeholder, launcher }`, the Windows apps whose empty file with this program's name isn't the tool (python: App Installer's only opens
   the Store). Windows keeps each such file again in a folder named after its app, so `Get-DFAppAliasKind` can tell without starting anything.
+- `start` (optional; also in a role block, for its winner): the line of PowerShell that starts the program in each shell without DotForge, given to the user when they release the tool (`Setup/DFReleaseStart.ps1`);
+  or a list of `{ line, ifFile }`, where the first whose `ifFile` exists counts (`{file}`). Add it when a companion starts something in the shell (a prompt, a hook, a completer), and try the line in a PowerShell without DotForge.
 - `installerOnly` (optional): `true` for a record that stands for a way of installing (`script`, `windows`). Its program's name never counts as shared,
   and the status shows it only by name, with `-All`, or when asked for. `xdg.folderCheck.notBeside` names files that only lie beside a copy that can't
   use a Windows folder (Git's GnuPG), because the status never starts a program to ask.

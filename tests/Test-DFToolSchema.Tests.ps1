@@ -4,6 +4,21 @@ BeforeAll {
 }
 
 Describe 'Test-DFToolSchema' {
+    Context 'start' {
+        BeforeAll { function Get-StartError($Start) { (Test-DFToolSchema -Tool ([pscustomobject]@{ name = 't'; executable = 't.exe'; start = $Start })).Errors; (Test-DFToolSchema -Tool ([pscustomobject]@{ name = 't'; executable = 't.exe'; roles = [pscustomobject]@{ prompt = [pscustomobject]@{ start = $Start } } })).Errors } }
+        It 'takes a line, or a list of lines that each need a file' {
+            Get-StartError 't init | iex' | Should -BeNullOrEmpty
+            Get-StartError @([pscustomobject]@{ ifFile = '${XDG_CONFIG_HOME}/t/*.json'; line = 't init {file}' }, [pscustomobject]@{ line = 't init' }) | Should -BeNullOrEmpty
+        }
+        It 'refuses <Title>' -ForEach @(
+            @{ Title = 'an empty line'; Start = ' '; Text = '*start must be one line of PowerShell' }
+            @{ Title = 'two lines in one'; Start = "a`nb"; Text = '*start must be one line of PowerShell' }
+            @{ Title = 'something else'; Start = 5; Text = '*must be one line of PowerShell, or a list of { line, ifFile }' }
+            @{ Title = 'an entry without a line'; Start = @([pscustomobject]@{ ifFile = '${XDG_CONFIG_HOME}/x' }); Text = '*each entry needs a line*' }
+            @{ Title = 'a file outside the XDG folders'; Start = @([pscustomobject]@{ ifFile = 'C:/x'; line = 'a' }); Text = '*ifFile must be a path starting with*' }
+            @{ Title = '{file} without ifFile'; Start = @([pscustomobject]@{ line = 'a {file}' }); Text = '*{file} needs ifFile' }
+        ) { $errors = @(Get-StartError $Start); $errors | Should -HaveCount 2; $errors[0] | Should -BeLike $Text; $errors[1] | Should -BeLike "roles.prompt.*$($Text.TrimStart('*'))" }
+    }
     Context 'valid records' {
         It 'passes a minimal valid tool record' {
             $tool = [PSCustomObject]@{

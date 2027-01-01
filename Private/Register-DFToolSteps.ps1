@@ -180,6 +180,8 @@ function Get-DFRoleWinners {
         The tools being registered in this call.
     .PARAMETER RoleDb
         Role definitions (Get-DFRoleDb).
+    .PARAMETER Defaults
+        The choices from the config. Default: this session's.
     .OUTPUTS
         System.Collections.Hashtable. Role name -> @{ Role; Winner; Reason; Candidates (by name); Ranked (by priority); Preferred }.
     #>
@@ -188,10 +190,10 @@ function Get-DFRoleWinners {
     param(
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [AllowEmptyCollection()][object[]]$Tools = @(),
-        [hashtable]$RoleDb = (Get-DFRoleDb)
+        [hashtable]$RoleDb = (Get-DFRoleDb),
+        [hashtable]$Defaults = (Get-DFConfig Defaults -Default @{})
     )
     $winners = @{}
-    $defaults = Get-DFConfig Defaults -Default @{}
 
     Write-DFDefaultsRoleWarning -Defaults $defaults -RoleDb $RoleDb
 
@@ -374,7 +376,7 @@ function Write-DFConflictNotice {
         One consolidated warning rather than one per tool. Costs nothing when
         coreutils is absent, and stops once the conflict is resolved. Resolving
         it needs elevation and is the user's choice, so this only prints the
-        commands.
+        commands. Says nothing once you released coreutils.
     .PARAMETER Tools
         The tool records whose command names to check (the session's active tools).
     .OUTPUTS
@@ -383,7 +385,7 @@ function Write-DFConflictNotice {
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Tools = @())
     $conflicts = @(Get-DFCommandConflict -Tools $Tools -ErrorAction Ignore)
-    if (-not $conflicts) { return }
+    if (-not $conflicts -or (Test-DFShadowReleased)) { return }
     $names = @($conflicts.Command | Sort-Object)
     $offers = @(Get-DFCommandOffer)
     $line = { param($Owner) "Commands = @{ $(@($names | ForEach-Object { "$_ = '$(& $Owner $_)'" }) -join '; ') }" }

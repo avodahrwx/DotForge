@@ -248,8 +248,9 @@ function Invoke-DFSetupPlacement {
         }
         # Said once, with the choice itself: the tool uses these files where they are, and a later plan links them when it can.
         $now = @($Plan.Steps | Where-Object Action -eq 'Link' | ForEach-Object { $_.Path })
-        foreach ($link in $Plan.Links) { if ($link.path -notin $now) { $Run.Notes += "turn on Developer Mode to let DotForge link $($link.path) to $($link.target)" } }
+        foreach ($link in $Plan.Links) { if ($link.path -notin $now -and -not (Test-DFPathInLink -Path $link.path -Links $Plan.InPlace)) { $Run.Notes += "turn on Developer Mode to let DotForge link $($link.path) to $($link.target)" } }
     }
+    Set-DFSetupInPlace -Name $Tool.name -InPlace $Plan.InPlace
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Link') {
         Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind link -Path $step.Path -Target $step.Target -Tool $Tool.name)
         $link = Invoke-DFSetupRetry { New-DFToolLink -Path $step.Path -Target $step.Target }
@@ -261,7 +262,7 @@ function Invoke-DFSetupPlacement {
         if (-not (Test-Path -LiteralPath $step.Path -PathType Container)) { throw "couldn't create $($step.Path)" }
     }
     # A setup script and the next manager's command read these, as they would in a session that loaded the tool.
-    Set-DFToolLinkState -Name $Tool.name -Links $Plan.Links
+    Set-DFToolLinkState -Name $Tool.name -Links (@($Plan.Links) + @($Plan.InPlace))
     if ($Tool.xdg -and $Tool.xdg.method -eq 'env') { Set-DFToolXdgConfig -Tool $Tool -Skip (Get-DFToolLinkedVar -Name $Tool.name) }
 }
 

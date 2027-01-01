@@ -122,10 +122,30 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                 if ($enter -and ($enter.Value -isnot [string] -or -not $enter.Value)) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
+                Get-DFStartSchemaError -Block $r.Value -Path "roles.$($r.Name).start"
                 Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
                 Get-DFSessionSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
+    }
+}
+
+function Get-DFStartSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in start: the line that starts a tool in a PowerShell profile without DotForge, for the whole tool or for a role's winner.
+    #>
+    $present = $Block.PSObject.Properties['start']
+    if (-not $present) { return }
+    $start = $present.Value
+    if ($start -is [string]) { if (-not $start.Trim() -or $start -match '[\r\n]') { "$Path must be one line of PowerShell" }; return }
+    if ($start -isnot [array] -or -not $start.Count) { return "$Path must be one line of PowerShell, or a list of { line, ifFile }" }
+    foreach ($entry in $start) {
+        $line = if ($entry -is [pscustomobject]) { $entry.PSObject.Properties['line']?.Value }
+        $file = if ($entry -is [pscustomobject]) { $entry.PSObject.Properties['ifFile']?.Value }
+        if ($line -isnot [string] -or -not $line.Trim() -or $line -match '[\r\n]') { "${Path}: each entry needs a line, one line of PowerShell"; continue }
+        if ($null -ne $file -and "$file" -cnotmatch '^\$\{XDG_[A-Z]+_HOME\}/') { "$Path.ifFile must be a path starting with `${XDG_..._HOME}" }
+        if ($line.Contains('{file}') -and -not $file) { "${Path}: {file} needs ifFile" }
     }
 }
 
@@ -760,7 +780,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch', 'start'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck', 'without'
@@ -771,7 +791,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         appAlias = 'placeholder', 'launcher'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'putsIn', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions', 'start'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))
@@ -846,6 +866,7 @@ function Test-DFToolSchema {
         Get-DFCoreFieldSchemaError $Tool
         Get-DFPackagesSchemaError $Tool
         Get-DFRolesSchemaError $Tool
+        Get-DFStartSchemaError -Block $Tool -Path 'start'
         Get-DFAliasAndMapSchemaError $Tool
         Get-DFThemeSchemaError $Tool
         Get-DFWrapperSchemaError $Tool

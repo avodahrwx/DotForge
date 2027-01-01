@@ -18,8 +18,8 @@ All notable changes to DotForge are documented here.
   shell you're in alone. `Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf` shows what adopting everything you have would
   change. Whether a tool loads is still up to `Tools` in your config.
 - **Let go of a tool, and keep it: `Reset-DFTool`.** DotForge stops managing the tool and undoes what it made for it, if you didn't change it and
-  nothing else needs it. The program, your settings and your data stay. When a program only finds your settings through DotForge, you get the line
-  for your PowerShell profile, on the screen and saved as a page in your home folder. A step that fails is put back. A released tool stays
+  nothing else needs it. The program, your settings and your data stay. When a program only finds your settings through DotForge, or DotForge starts it
+  in each shell (zoxide, starship, fnm), you get the line for your PowerShell profile, on the screen and saved as a page in your home folder. A step that fails is put back. A released tool stays
   released until you name it and say yes, also when your config still asks for it. `Reset-DFTool +managed` is how you leave DotForge: see
   [Undo everything](docs/guide/safety.md#undo-everything).
 - **`Get-DFToolStatus -Adoptable` and `-Released`** list the tools you have and could adopt, and the ones you released.
@@ -372,7 +372,7 @@ All notable changes to DotForge are documented here.
   `Tools` whose own default location already holds your config or data (bat's `%APPDATA%\bat\config`,
   zoxide's database, an existing Rust toolchain, a Bitwarden vault in scoop's folder, …) keeps it
   there: `Install-DFTool` links the XDG location to it (a junction; a single file gets a symlink when
-  Developer Mode is on), leaves the variable that would hide it unset, and loads the tool, so it works
+  Developer Mode is on, and is used where it is without it), leaves the variable that would hide it unset, and loads the tool, so it works
   the same inside and outside DotForge's shells. A variable you or a package manager set (scoop's
   `env_set`) is kept, and the XDG location linked to where it points. Links are listed in
   `Get-DFToolStatus` and removed by `Remove-DFTool` (never their targets). Tool

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 65d585a45649fbff3c98a43a6d7d21a8b625101107a4919da47f0d6a8bfe935a
+# sources-sha256: 08698d9fa730acfcf094eae552e99dfdc9dda725bfe96096a258636b489309a9
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3240,6 +3240,20 @@ function ConvertTo-DFTypedMap {
     [pscustomobject]$map
 }
 
+function ConvertTo-DFStartLine {
+    <#
+    .SYNOPSIS
+        Normalizes start, the line that starts a tool in a profile without DotForge, to a list of { line; ifFile }.
+    .PARAMETER RawStart
+        A line, or a list of such objects.
+    #>
+    param($RawStart)
+    , [object[]]@(foreach ($entry in @($RawStart | Where-Object { $_ })) {
+            if ($entry -is [string]) { [pscustomobject]@{ line = $entry; ifFile = '' } }
+            else { [pscustomobject]@{ line = [string](Get-DFToolRecordProperty $entry 'line' ''); ifFile = [string](Get-DFToolRecordProperty $entry 'ifFile' '') } }
+        })
+}
+
 function ConvertTo-DFRoleMap {
     <#
     .SYNOPSIS
@@ -3271,6 +3285,7 @@ function ConvertTo-DFRoleMap {
                 typed    = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $role.Value 'typed' $null)
                 # How a multiplexer lists, opens and ends its sessions, read by Shared/DFToolSession.ps1.
                 sessions = Get-DFToolRecordProperty $role.Value 'sessions' $null
+                start    = ConvertTo-DFStartLine (Get-DFToolRecordProperty $role.Value 'start' $null)
                 legacy   = $false
             }
         }
@@ -3281,7 +3296,7 @@ function ConvertTo-DFRoleMap {
     # loser's top-level aliases that the role reserves are left out.
     $legacyRole = Get-DFToolRecordProperty $Tool 'role' $null
     if ($legacyRole -and -not $roles.Contains($legacyRole)) {
-        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; sessions = $null; legacy = $true }
+        $roles[$legacyRole] = [pscustomobject]@{ priority = 0; optIn = $false; aliases = $null; env = $null; flags = $null; directories = $null; directoriesScored = $false; enter = $null; directoryScan = $null; gitConfig = $null; key = $null; notes = [string[]]@(); typed = $null; sessions = $null; start = [object[]]@(); legacy = $true }
     }
 
     [pscustomobject]$roles
@@ -3584,6 +3599,7 @@ function ConvertTo-DFToolRecord {
             programFolders @() (path templates), notBeside @() (file names), appAlias $null, installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
+            start @() (each { line; ifFile }: what starts it in a profile without DotForge; also in a role, for its winner),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
             folder / source $null (the loader sets them: where the JSON was
             read from, and 'builtin' or 'user')
@@ -3653,6 +3669,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        start             = ConvertTo-DFStartLine (Get-DFToolRecordProperty $Tool 'start' $null)
         appAlias          = ConvertTo-DFAppAlias (Get-DFToolRecordProperty $Tool 'appAlias' $null)
         installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
@@ -4092,10 +4109,30 @@ function Get-DFRolesSchemaError ([PSCustomObject]$Tool) {
                 if ($enter -and ($enter.Value -isnot [string] -or -not $enter.Value)) {
                     "roles.$($r.Name).enter must be a non-empty string"
                 }
+                Get-DFStartSchemaError -Block $r.Value -Path "roles.$($r.Name).start"
                 Get-DFGitRoleSchemaError -Block $r.Value -Path "roles.$($r.Name)"
                 Get-DFSessionSchemaError -Block $r.Value -Path "roles.$($r.Name)"
             }
         }
+    }
+}
+
+function Get-DFStartSchemaError ([object]$Block, [string]$Path) {
+    <#
+    .SYNOPSIS
+        Schema errors in start: the line that starts a tool in a PowerShell profile without DotForge, for the whole tool or for a role's winner.
+    #>
+    $present = $Block.PSObject.Properties['start']
+    if (-not $present) { return }
+    $start = $present.Value
+    if ($start -is [string]) { if (-not $start.Trim() -or $start -match '[\r\n]') { "$Path must be one line of PowerShell" }; return }
+    if ($start -isnot [array] -or -not $start.Count) { return "$Path must be one line of PowerShell, or a list of { line, ifFile }" }
+    foreach ($entry in $start) {
+        $line = if ($entry -is [pscustomobject]) { $entry.PSObject.Properties['line']?.Value }
+        $file = if ($entry -is [pscustomobject]) { $entry.PSObject.Properties['ifFile']?.Value }
+        if ($line -isnot [string] -or -not $line.Trim() -or $line -match '[\r\n]') { "${Path}: each entry needs a line, one line of PowerShell"; continue }
+        if ($null -ne $file -and "$file" -cnotmatch '^\$\{XDG_[A-Z]+_HOME\}/') { "$Path.ifFile must be a path starting with `${XDG_..._HOME}" }
+        if ($line.Contains('{file}') -and -not $file) { "${Path}: {file} needs ifFile" }
     }
 }
 
@@ -4730,7 +4767,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch', 'start'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck', 'without'
@@ -4741,7 +4778,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         appAlias = 'placeholder', 'launcher'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'putsIn', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
-        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
+        role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions', 'start'
     }
     $sections = [System.Collections.Generic.List[object]]::new()
     $sections.Add(@('', $Tool, ''))
@@ -4816,6 +4853,7 @@ function Test-DFToolSchema {
         Get-DFCoreFieldSchemaError $Tool
         Get-DFPackagesSchemaError $Tool
         Get-DFRolesSchemaError $Tool
+        Get-DFStartSchemaError -Block $Tool -Path 'start'
         Get-DFAliasAndMapSchemaError $Tool
         Get-DFThemeSchemaError $Tool
         Get-DFWrapperSchemaError $Tool
@@ -5964,6 +6002,20 @@ function Write-DFCommandWarning {
     if ($script:DFCommandWarned.Add($Text)) { Write-Warning "DotForge: $Text." }
 }
 
+function Test-DFShadowReleased {
+    <#
+    .SYNOPSIS
+        Whether you released the tool whose own code in your profile takes names. Its commands are yours to turn on and off then, and no new shell asks you to adopt it.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+    $entry = (Get-DFMachineRecordState).Tools?[$script:DFShadowTool]
+    [bool]($entry -and (Test-DFReleasedEntry -Entry $entry))
+}
+
 function Get-DFCommandPending {
     <#
     .SYNOPSIS
@@ -5974,6 +6026,7 @@ function Get-DFCommandPending {
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    if (Test-DFShadowReleased) { return }
     $recorded = (Get-DFMachineRecordState).Tools?[$script:DFShadowTool]?['commands']
     $chosen = $script:DFCommandChosen
     if ((-not $chosen -or -not $chosen.Count) -and -not $recorded) { return }
@@ -7208,20 +7261,27 @@ function Set-DFEntryReleased {
     .PARAMETER File
         Your settings and data, as paths.
     .PARAMETER Line
-        What to add to your PowerShell profile, so that the program finds them without DotForge.
+        What to add to your PowerShell profile, so that the program finds them, and starts, without DotForge.
+    .PARAMETER Account
+        The commands that do it for programs you don't start from PowerShell.
+    .PARAMETER Note
+        What no line can do, as sentences.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @())
-    $note = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
-    if ($Stayed) { $note['stayed'] = $Stayed }
-    if ($File) { $note['files'] = $File }
-    if ($Line) { $note['lines'] = $Line }
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @(),
+        [AllowEmptyCollection()][string[]]$Account = @(), [AllowEmptyCollection()][string[]]$Note = @())
+    $released = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
+    if ($Stayed) { $released['stayed'] = $Stayed }
+    if ($File) { $released['files'] = $File }
+    if ($Line) { $released['lines'] = $Line }
+    if ($Account) { $released['account'] = $Account }
+    if ($Note) { $released['notes'] = $Note }
     $Entry.Clear()
     $Entry['state'] = 'released'
-    $Entry['released'] = $note
+    $Entry['released'] = $released
 }
 
 function Format-DFNotedDate {
@@ -8212,7 +8272,7 @@ function Set-DFToolLinkState {
 function Get-DFToolLinkedVar {
     <#
     .SYNOPSIS
-        The variables of a tool that registration must not set: they point at linked existing data, or its program ignores them.
+        The variables of a tool that registration must not set: they point at linked existing data, would hide a file of yours, or its program ignores them.
     .PARAMETER Name
         The tool.
     .OUTPUTS
@@ -8225,8 +8285,47 @@ function Get-DFToolLinkedVar {
     $locations = (Get-DFMachineRecordState).Tools?[$Name]?['locations']
     [string[]]@(
         $links | ForEach-Object { $_.key } | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
-        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -eq 'program' } }
+        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -in 'program', 'inPlace' } }
     )
+}
+
+function Get-DFHidingVariable {
+    <#
+    .SYNOPSIS
+        The variables of a tool that lead its program to an XDG place, or to the folder it's in: set, they hide the program's own place.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Path
+        The XDG place, a canonical path.
+    .OUTPUTS
+        pscustomobject: Name, Path (what it names).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Path)
+    if ($Tool.xdg?.method -ne 'env' -or -not $Tool.xdg.vars) { return }
+    foreach ($variable in $Tool.xdg.vars.PSObject.Properties | Where-Object { $_ }) {
+        $place = ConvertTo-DFPath (Expand-DFXdgPath $variable.Value)
+        if (Test-DFPathInLink -Path $Path -Links @([pscustomobject]@{ path = $place })) { [pscustomobject]@{ Name = $variable.Name; Path = $place } }
+    }
+}
+
+function Test-DFLooksOnlyInXdg {
+    <#
+    .SYNOPSIS
+        Whether a program looks for a file only in the XDG folder while that XDG variable is set, which DotForge does in every shell: without a link it doesn't see one of yours elsewhere.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Key
+        The file's key in xdg.native.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Key)
+    $without = if ($Tool.xdg?.without) { $Tool.xdg.without.PSObject.Properties[$Key]?.Value }
+    $looks = @(${without}?.looks | Where-Object { $_ })
+    $looks.Count -gt 0 -and -not @($looks | Where-Object { $_ -cnotmatch '^\$\{XDG_' })
 }
 
 function Test-DFInLinkedPath {
@@ -9038,6 +9137,7 @@ function Get-DFToolStatusNote {
             elseif (-not (Test-Path -LiteralPath $link.target)) { "$($link.target) is gone, and $($Tool.name) was set up to use it; Install-DFTool $($Tool.name) -Redo sets it up in the XDG folder" }
             elseif ($link.path -in $missing.Key) { continue }
             elseif ($link.made) { "linked $($link.path) to your existing $($link.target)" }
+            elseif (-not (Test-Path -LiteralPath $link.path) -and ((Test-DFLooksOnlyInXdg -Tool $Tool -Key $link.key) -or (Get-DFHidingVariable -Tool $Tool -Path $link.path | Where-Object { $entry['locations'] -and $entry['locations'][$_.Name] -and $entry['locations'][$_.Name]['how'] -eq 'variable' }))) { "doesn't see your existing $($link.target): a link to it needs Developer Mode" }
             else { "uses your existing $($link.target)" }
         }
         if ($missing) { Get-DFToolPieceNote -Tool $Tool -Entry $entry -Piece $missing }
@@ -10123,7 +10223,7 @@ function Get-DFInstallPlacement {
     $tools = (Get-DFMachineRecordState).Tools
     $entry = if ($tools -and $tools.ContainsKey($Name)) { $tools[$Name] }
     $owned = if ($entry) { Get-DFEntryOwnership -Entry $entry }
-    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) }
+    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) + @($Setup[$Name].Plan.InPlace) }
     elseif ($entry -and $entry['state'] -eq 'skipped') { $relocated = $false }
     elseif ($owned) { if ($owned.how -eq 'linked') { $links = @($owned.links) } }
     else {
@@ -15210,6 +15310,8 @@ function Get-DFRoleWinners {
         The tools being registered in this call.
     .PARAMETER RoleDb
         Role definitions (Get-DFRoleDb).
+    .PARAMETER Defaults
+        The choices from the config. Default: this session's.
     .OUTPUTS
         System.Collections.Hashtable. Role name -> @{ Role; Winner; Reason; Candidates (by name); Ranked (by priority); Preferred }.
     #>
@@ -15218,10 +15320,10 @@ function Get-DFRoleWinners {
     param(
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [AllowEmptyCollection()][object[]]$Tools = @(),
-        [hashtable]$RoleDb = (Get-DFRoleDb)
+        [hashtable]$RoleDb = (Get-DFRoleDb),
+        [hashtable]$Defaults = (Get-DFConfig Defaults -Default @{})
     )
     $winners = @{}
-    $defaults = Get-DFConfig Defaults -Default @{}
 
     Write-DFDefaultsRoleWarning -Defaults $defaults -RoleDb $RoleDb
 
@@ -15404,7 +15506,7 @@ function Write-DFConflictNotice {
         One consolidated warning rather than one per tool. Costs nothing when
         coreutils is absent, and stops once the conflict is resolved. Resolving
         it needs elevation and is the user's choice, so this only prints the
-        commands.
+        commands. Says nothing once you released coreutils.
     .PARAMETER Tools
         The tool records whose command names to check (the session's active tools).
     .OUTPUTS
@@ -15413,7 +15515,7 @@ function Write-DFConflictNotice {
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Tools = @())
     $conflicts = @(Get-DFCommandConflict -Tools $Tools -ErrorAction Ignore)
-    if (-not $conflicts) { return }
+    if (-not $conflicts -or (Test-DFShadowReleased)) { return }
     $names = @($conflicts.Command | Sort-Object)
     $offers = @(Get-DFCommandOffer)
     $line = { param($Owner) "Commands = @{ $(@($names | ForEach-Object { "$_ = '$(& $Owner $_)'" }) -join '; ') }" }
@@ -16039,7 +16141,7 @@ function Set-DFToolXdgConfig {
             foreach ($var in @($xdg.vars?.PSObject.Properties)) {
                 if (-not $var -or $var.Name -in $Skip) { continue }
                 $location = if ($recorded) { $recorded[$var.Name] }
-                if ($location -and $location['how'] -in 'link', 'program') { continue }
+                if ($location -and $location['how'] -in 'link', 'program', 'inPlace') { continue }
                 Set-DFEnv -Name $var.Name -Value $(if ($location) { $location['path'] } else { Expand-DFXdgPath $var.Value }) -Tool $Tool.name
             }
         }
@@ -17742,7 +17844,7 @@ function Get-DFToolStatus {
         else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFToolStatusView) { . $setupFile }
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFProfileUse, DFToolStatusView) { . $setupFile }
     # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
     $result = @(Invoke-DFWithRecordAsIs -Do {
         $lookup = New-DFStatusLookup

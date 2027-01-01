@@ -34,7 +34,7 @@ function Stop-DFSetupRun {
     $back = (Get-DFSetupRun).Back
     foreach ($name in @($back.Keys)) { if ($back[$name] -eq 'Yes') { $back.Remove($name) } }
     $tools = (Get-DFMachineRecordState).Tools
-    $open = @($tools.Keys | Where-Object { $tools[$_]['undo'] -and $tools[$_]['undo']['run'] -eq $run })
+    $open = @(if ($tools) { $tools.Keys | Where-Object { $tools[$_]['undo'] -and $tools[$_]['undo']['run'] -eq $run } })
     if (-not $open) { return }
     try {
         Update-DFMachineRecord {

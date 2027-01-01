@@ -316,7 +316,7 @@ There are three ways, and each one leaves your settings and data where they are:
 | Keep it, and look after it yourself | `Reset-DFTool bat` | stays | stops managing it, and undoes what it made |
 | Get rid of it | `Remove-DFTool bat` | goes | stops managing it, unless another installation stays |
 
-**To release a tool,** look at the plan first. It says what DotForge undoes, what stays and why, and whether the program needs a line in your profile to find your settings:
+**To release a tool,** look at the plan first. It says what DotForge undoes, what stays and why, and whether the program needs a line in your profile, to find your settings or to start in each shell:
 
 ```powershell
 Import-Module DotForge

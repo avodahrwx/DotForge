@@ -7,7 +7,7 @@
     "display"
   ],
   "executable": "starship.exe",
-  "roles": { "prompt": { "priority": 10 } },
+  "roles": { "prompt": { "priority": 10, "start": "starship init powershell | Out-String | Invoke-Expression" } },
   "packages": {
     "scoop": "starship",
     "winget": "Starship.Starship"

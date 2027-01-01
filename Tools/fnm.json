@@ -8,6 +8,7 @@
     "dev"
   ],
   "executable": "fnm.exe",
+  "start": "fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression",
   "roles": { "version-manager": {} },
   "packages": {
     "scoop": "fnm",

@@ -44,6 +44,7 @@ function Get-DFToolStatusNote {
             elseif (-not (Test-Path -LiteralPath $link.target)) { "$($link.target) is gone, and $($Tool.name) was set up to use it; Install-DFTool $($Tool.name) -Redo sets it up in the XDG folder" }
             elseif ($link.path -in $missing.Key) { continue }
             elseif ($link.made) { "linked $($link.path) to your existing $($link.target)" }
+            elseif (-not (Test-Path -LiteralPath $link.path) -and ((Test-DFLooksOnlyInXdg -Tool $Tool -Key $link.key) -or (Get-DFHidingVariable -Tool $Tool -Path $link.path | Where-Object { $entry['locations'] -and $entry['locations'][$_.Name] -and $entry['locations'][$_.Name]['how'] -eq 'variable' }))) { "doesn't see your existing $($link.target): a link to it needs Developer Mode" }
             else { "uses your existing $($link.target)" }
         }
         if ($missing) { Get-DFToolPieceNote -Tool $Tool -Entry $entry -Piece $missing }

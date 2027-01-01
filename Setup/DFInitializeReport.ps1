@@ -96,10 +96,12 @@ function Get-DFAdoptionWork {
     param([Parameter(Mandatory)][pscustomobject]$Plan)
     $steps = @($Plan.Steps)
     $files = @($steps | Where-Object Action -in 'Seed', 'Deploy')
-    # One that waits for Developer Mode has no step, and the tool uses that data all the same.
-    $links = @($Plan.Links | Where-Object { $_ -and -not $_.made })
+    # One that waits for Developer Mode has no step, and the tool mostly uses that data all the same.
+    $links = @($Plan.Links | Where-Object { $_ -and -not $_.made -and $_.path -notin $Plan.Unseen })
+    $unseen = @($Plan.Links | Where-Object { $_ -and $_.path -in $Plan.Unseen })
     if (@($steps | Where-Object Action -notin 'Folder', 'Seed', 'Deploy', 'Link')) { 'The configuration changes above were made.' }
     elseif ($links) { "It uses your existing data in $(Format-DFHomePath $links[0].target)$(if ($files) { ', and its other configuration files were created' })." }
+    elseif ($unseen) { "It doesn't see your existing data in $(Format-DFHomePath $unseen[0].target) yet$(if ($files) { ', and its other configuration files were created' })." }
     elseif (-not $steps) { 'No configuration changes were needed.' }
     elseif ($files) { "Its configuration file$(if ($files.Count -gt 1) { 's were' } else { ' was' }) created." }
     elseif ($steps.Count -gt 1) { 'Its folders were created.' }

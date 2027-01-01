@@ -245,6 +245,16 @@ Describe 'What a release may undo' -Skip:(-not $IsWindows) {
             Set-TestNote runa (New-TestNote link $link Made @{ key = '${XDG_DATA_HOME}/run/state.json'; target = $script:Data }) @{ locations = @{ RUN_A = @{ path = (ConvertTo-DFPath "$Env:XDG_DATA_HOME/run"); how = 'xdg' } } }
             Get-Answer runa | Should -Be 'link Stay Inside'
         }
+        It 'to a file stays when the program looks nowhere else while the XDG variable is set, and says so' {
+            if (-not $script:CanLinkFiles) { Set-ItResult -Skipped -Because 'this PC can''t make links to files' ; return }
+            $key = '${XDG_CONFIG_HOME}/runa/cfg'; $link = New-TestLink "$Env:XDG_CONFIG_HOME/runa/cfg" $script:Data -File; $note = New-TestNote link $link Made @{ key = $key; target = $script:Data }
+            $null = New-TestTool runa @{ xdg = @{ method = 'default'; without = @{ $key = @{ looks = @($key) } } } }
+            Set-TestNote runa $note; Get-Answer runa | Should -Be 'link Stay Only'; (Get-Change runa).Reason | Should -Be 'runa may look for its settings only there'
+            $null = New-TestTool runa @{ xdg = @{ method = 'default'; without = @{ $key = @{ looks = @($key, '${HOME}/.runa') } } } }; Get-Answer runa | Should -Be 'link Undo'
+        }
+        It '<Name> is such a program' -ForEach @(@{ Name = 'lazygit'; Key = 'LG_CONFIG_FILE' }, @{ Name = 'herdr'; Key = '${XDG_CONFIG_HOME}/herdr/config.toml' }) {
+            Test-DFLooksOnlyInXdg -Tool (Import-DFToolDb -Name $Name)[$Name] -Key $Key | Should -BeTrue
+        }
     }
 
     Context 'a setting for desktop apps' {

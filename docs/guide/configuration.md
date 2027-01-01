@@ -411,7 +411,7 @@ DotForge never moves or hides it:
 
 1. A tool you don't list in `Tools` is never touched.
 2. A tool you list isn't loaded until you adopt it with `Initialize-DFTool`, or set it up with `Install-DFTool`. Until then it works as it did before DotForge.
-3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on, and is used where it is until then), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
+3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on, and is used where it is until then, or for good when the tool's variable names the folder it's in), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
 4. A new shell never looks for data and never makes links. It uses what was decided at setup.
 
 ### Deciding what happens to your data
@@ -574,6 +574,7 @@ Set these in your profile, before or after importing DotForge:
 | `<tools> can each fill the <role> role; using <tool>` | two tools that would conflict are installed and `Defaults` doesn't choose | Add the `Defaults` line the warning shows. |
 | `PAGER was '<value>' but $DFConfig.Defaults.pager is '<tool>'` | you set the variable and also chose a different tool | Remove one of the two settings. |
 | `turn on Developer Mode to let DotForge link <path> to <target>` | the tool's existing config is a single file, and file links need Developer Mode | Turn on Developer Mode (Settings > System > For developers); the tool works meanwhile, from its existing file. |
+| `doesn't see your existing <file>: a link to it needs Developer Mode` in the status | the tool's variable names DotForge's folder, which already had other files in it, so your file somewhere else isn't used | Turn on Developer Mode, then run `Install-DFTool <tool>`, which makes the link. |
 | No drive lines in the banner | smartmontools isn't installed, or isn't in `Tools` | `Install-DFTool smartmontools`, and keep `+core` (or `smartmontools`) in `Tools`. |
 | `@DF:...` text from fastfetch, or no Public IP line | an older fastfetch config without the placeholders, or one run outside DotForge | Add the placeholder entries shown in [Startup banner](#startup-banner). |
 | Tab completion stopped working after changing keys | `Set-PSReadLineOption -EditMode` ran after session start | Use `PSReadLineEditMode` in the session configuration. |

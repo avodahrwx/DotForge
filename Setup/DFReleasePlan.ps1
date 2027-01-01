@@ -135,6 +135,7 @@ function Format-DFStayReason {
         'Used' { "$Detail uses $them" }
         'Unread' { "DotForge can't read $Detail, so it can't tell whether $them is used there" }
         'Inside' { 'it''s in a folder that the program goes on using' }
+        'Only' { "$Detail may look for its settings only there" }
         'Folder' { 'programs may have stored a path that goes through it' }
         'Leads' { 'programs you don''t start from PowerShell find your files with it' }
         'NotReached' { "$Detail can't be reached right now, so DotForge can't tell whether it's still needed" }
@@ -411,7 +412,9 @@ function Get-DFReleaseOrigin {
 function Get-DFReleaseLink {
     <#
     .SYNOPSIS
-        Links to data you had already. One to a folder stays; one to a file goes, unless it's in a folder that the program goes on using.
+        Links to data you had already. One to a folder stays; one to a file goes, unless the program goes on using it.
+    .PARAMETER Tool
+        A normalized tool record.
     .PARAMETER Entry
         The tool's machine record entry.
     .PARAMETER Need
@@ -420,7 +423,7 @@ function Get-DFReleaseLink {
         New-DFReleaseChange's results.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][hashtable]$Need)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][hashtable]$Need)
     $notes = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' })
     foreach ($note in $notes) {
         $path = $note['path']
@@ -428,8 +431,10 @@ function Get-DFReleaseLink {
         # Where the tool's other variables lead: a line in your profile or the Windows account keeps the program there.
         $places = @(foreach ($key in @($Entry['locations']?.Keys)) { if ($key -and $key -ne $note['key']) { "$($Entry['locations'][$key]['path'])" } })
         $inside = @($places | Where-Object { $_ -and $path.StartsWith($_ + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) })
+        # lazygit looks nowhere else while XDG_CONFIG_HOME is set: by DotForge, as long as your profile starts it, or by the line you get when you leave.
+        $only = Test-DFLooksOnlyInXdg -Tool $Tool -Key "$($note['key'])"
         New-DFReleaseChange -Kind link -Key $path -What "the link $(Format-DFHomePath $path), which leads to $(Format-DFHomePath $note['target'])" -Origin (Get-DFReleaseOrigin -Artifact $note) -Artifact $note `
-            -Always $(if ($folder) { 'Folder' }) -Need (Select-DFReleaseNeed -Need (Get-DFToolUse -Need $Need -Key "file $path"), $(if ($inside) { New-DFReleaseNeed -Needed Yes -Why Inside })) `
+            -Always $(if ($folder) { 'Folder' }) -Need (Select-DFReleaseNeed -Need (Get-DFToolUse -Need $Need -Key "file $path"), $(if ($inside) { New-DFReleaseNeed -Needed Yes -Why Inside } elseif ($only) { New-DFReleaseNeed -Needed Yes -Why Only -Detail $Tool.name })) `
             -Command "[IO.$(if ($folder) { 'Directory' } else { 'File' })]::Delete($(ConvertTo-DFPowerShellLiteral $path -Quoted))"
     }
 }
@@ -561,7 +566,7 @@ function Get-DFReleaseChange {
     $signing
     Get-DFReleaseGitSetting -Tool $Tool -Entry $Entry -Need $Need -After $after
     Get-DFReleaseFile -Tool $Tool -Entry $Entry -Need $Need -After $after -ToolsPath $ToolsPath
-    Get-DFReleaseLink -Entry $Entry -Need $Need
+    Get-DFReleaseLink -Tool $Tool -Entry $Entry -Need $Need
     Get-DFReleaseDesktop -Entry $Entry -Need $Need
     Get-DFReleaseCommand -Tool $Tool -Entry $Entry
     Get-DFReleaseRest -Tool $Tool -Entry $Entry | Sort-Object -Property Key -Unique -Stable

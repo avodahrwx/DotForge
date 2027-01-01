@@ -103,7 +103,7 @@ function Get-DFInstallPlacement {
     $tools = (Get-DFMachineRecordState).Tools
     $entry = if ($tools -and $tools.ContainsKey($Name)) { $tools[$Name] }
     $owned = if ($entry) { Get-DFEntryOwnership -Entry $entry }
-    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) }
+    if ($Setup.ContainsKey($Name)) { $links = @($Setup[$Name].Plan.Links) + @($Setup[$Name].Plan.InPlace) }
     elseif ($entry -and $entry['state'] -eq 'skipped') { $relocated = $false }
     elseif ($owned) { if ($owned.how -eq 'linked') { $links = @($owned.links) } }
     else {

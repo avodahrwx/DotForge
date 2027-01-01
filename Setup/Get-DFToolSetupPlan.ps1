@@ -29,7 +29,7 @@ function Get-DFToolSetupPlan {
     .OUTPUTS
         DotForge.SetupPlan: Tool; Steps (New-DFSetupStep); Question
         (Find-DFToolConflict's items, undecided); Links (the links in effect
-        once it has run); OwnFolder (the folder the program always uses, when it
+        once it has run); InPlace (Get-DFSetupInPlace's: variables that stay unset for a file of yours); Unseen (the paths of links that can't be made, to files the tool doesn't see without them); OwnFolder (the folder the program always uses, when it
         ignores the one it is given); Unrecorded (the machine record needs an entry even if
         nothing else changes); Folder (the program's, when it isn't on PATH and new shells don't know it yet); Notes (what of yours is kept); Remarks (what to know about the change); Newer (DotForge has a newer version of a file it keeps, which Notes and Remarks say: worth showing when there is nothing else to do); Download (what it downloads,
         in words; empty when it downloads nothing or has it already); Problem (why it
@@ -46,7 +46,7 @@ function Get-DFToolSetupPlan {
     )
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
-        Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
+        Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); InPlace = [object[]]@(); Unseen = [string[]]@(); OwnFolder = ''
         Unrecorded = $false; Folder = ''; Notes = [string[]]@(); Remarks = [string[]]@(); Newer = $false; Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
@@ -66,13 +66,17 @@ function Get-DFToolSetupPlan {
     $place = Get-DFSetupPlacement -Tool $Tool -Entry $entry -Choice $Choice
     $plan.Question = [object[]]@($place.Question)
     $plan.Links = [object[]]@($place.Links)
+    $plan.InPlace = [object[]]@($place.InPlace)
+    $plan.Unseen = [string[]]@($place.Unseen)
     $plan.OwnFolder = $place.OwnFolder
     $plan.Problem = $place.Problem
     if ($plan.Problem -or $plan.Question.Count) { return $plan }
 
-    $deploy = Get-DFSetupDeploy -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
-    $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $plan.Links -ToolsPath $ToolsPath
-    $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $plan.Links -Unset @(if ($plan.OwnFolder) { $Tool.xdg.folderCheck.variable })
+    # Nothing goes into a folder that the tool doesn't use, whether it's linked or its variable stays unset.
+    $unused = [object[]]@($plan.Links) + @($plan.InPlace)
+    $deploy = Get-DFSetupDeploy -Tool $Tool -Entry $entry -Links $unused -ToolsPath $ToolsPath
+    $configure = Get-DFSetupConfiguration -Tool $Tool -Entry $entry -Links $unused -ToolsPath $ToolsPath
+    $desktop = Get-DFSetupDesktop -Tool $Tool -Entry $entry -Links $unused -Unset @(if ($plan.OwnFolder) { $Tool.xdg.folderCheck.variable })
     $git = Get-DFSetupGitConfig -Tool $Tool -Entry $entry
     if ($git.Problem) { $plan.Problem = $git.Problem; return $plan }
     $role = Get-DFSetupGitRole -Tool $Tool -Entry $entry -Repair:($null -ne $Repair)
@@ -157,7 +161,7 @@ function Get-DFSetupPlacement {
     .PARAMETER Choice
         Get-DFToolSetupPlan's Choice.
     .OUTPUTS
-        pscustomobject: Steps, Question, Links, OwnFolder, Notes, Unrecorded, Problem.
+        pscustomobject: Steps, Question, Links, InPlace, Unseen, OwnFolder, Notes, Unrecorded, Problem.
     #>
     [CmdletBinding()]
     param(
@@ -165,7 +169,7 @@ function Get-DFSetupPlacement {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Entry,
         [string]$Choice
     )
-    $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); OwnFolder = ''; Notes = @(); Unrecorded = $false; Problem = '' }
+    $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); InPlace = @(); Unseen = @(); OwnFolder = ''; Notes = @(); Unrecorded = $false; Problem = '' }
     $owned = Get-DFEntryOwnership -Entry $Entry
     if ($Tool.xdg?.folderCheck) {
         # Another copy than the one that was set up has to answer for itself.
@@ -185,6 +189,7 @@ function Get-DFSetupPlacement {
         if ($place.OwnFolder) { $place.Unrecorded = -not $owned; return $place }
     }
     $steps = [System.Collections.Generic.List[object]]::new()
+    $aside = @()
     if ($owned) {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
         foreach ($link in @($Entry['unlink'] | Where-Object { $_ })) { $steps.Add((New-DFSetupStep -Action Unlink -Path $link.Path -Target $link.Target)) }
@@ -208,16 +213,24 @@ function Get-DFSetupPlacement {
         $place.Links = $toLink
         $place.Unrecorded = [bool]@(Get-DFToolRelocation -Tool $Tool).Count
     }
+    $place.InPlace = @(Get-DFSetupInPlace -Tool $Tool -Entry $Entry -Links $place.Links -Aside $aside)
+    if ($place.InPlace | Where-Object { -not $Entry['locations'] -or -not $Entry['locations'][$_.key] -or $Entry['locations'][$_.key]['how'] -ne 'inPlace' }) { $place.Unrecorded = $true }
     foreach ($link in $toLink) {
         # A link of yours that leads there already does the same. It stays yours.
         if ((Get-DFToolLinkTarget -Path $link.path) -eq (ConvertTo-DFPath $link.target)) { continue }
-        if (Test-DFLinkWaiting -Path $link.path -Target $link.target) { $place.Notes += "$(Format-DFHomePath $link.target) where it is. A link to it needs Developer Mode" }
+        if (Test-DFPathInLink -Path $link.path -Links $place.InPlace) { $place.Notes += "$(Format-DFHomePath $link.target) where it is" }
+        elseif (Test-DFLinkWaiting -Path $link.path -Target $link.target) {
+            $hides = @(Get-DFHidingVariable -Tool $Tool -Path $link.path | Where-Object { $_.Name -notin $place.Links.key })
+            $uses = if ($hides) { $hides[0].Path } elseif (Test-DFLooksOnlyInXdg -Tool $Tool -Key $link.key) { $link.path }
+            if ($uses) { $place.Unseen += $link.path }
+            $place.Notes += "$(Format-DFHomePath $link.target) where it is$(if ($uses) { ", but $($Tool.name) doesn't see it, because it uses $(Format-DFHomePath $uses)" }). A link to it needs Developer Mode"
+        }
         else { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) }
     }
     if ($Tool.xdg -and $Tool.xdg.method -eq 'env') {
         foreach ($folder in @($Tool.xdg.dirs | Where-Object { $_ })) {
             $path = ConvertTo-DFPath (Expand-DFXdgPath $folder)
-            if ((Test-DFPathInLink -Path $path -Links $place.Links) -or ((Test-Path -LiteralPath $path) -and $path -notin @($Entry['unlink'] | ForEach-Object { ${_}?.Path }))) { continue }
+            if ((Test-DFPathInLink -Path $path -Links (@($place.Links) + @($place.InPlace))) -or ((Test-Path -LiteralPath $path) -and $path -notin @($Entry['unlink'] | ForEach-Object { ${_}?.Path }))) { continue }
             $steps.Add((New-DFSetupStep -Action Folder -Path $path))
         }
     }

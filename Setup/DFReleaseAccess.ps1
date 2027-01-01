@@ -69,56 +69,6 @@ function Get-DFPlaceState {
     'Gone'
 }
 
-function Get-DFSystemEnvValue {
-    <#
-    .SYNOPSIS
-        A variable's value as it's set for the whole PC; read only, and a seam tests mock.
-    .PARAMETER Name
-        The variable.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Name)
-    [Environment]::GetEnvironmentVariable($Name, 'Machine')
-}
-
-function Get-DFProfileUse {
-    <#
-    .SYNOPSIS
-        What your PowerShell profile does already: the variables it sets, and its lines. Reads the files and runs nothing.
-    .DESCRIPTION
-        PowerShell's own four profile files. What a profile loads from other
-        files isn't followed: then you may get a line that you have already.
-    .OUTPUTS
-        pscustomobject: Variables (names), Lines (trimmed).
-    #>
-    [CmdletBinding()]
-    param()
-    $files = Get-Variable -Name DFTestProfilePath -Scope Script -ValueOnly -ErrorAction Ignore
-    if (-not $files) {
-        $own = Get-Variable -Name PROFILE -Scope Global -ValueOnly -ErrorAction Ignore
-        $files = foreach ($kind in 'AllUsersAllHosts', 'AllUsersCurrentHost', 'CurrentUserAllHosts', 'CurrentUserCurrentHost') { ${own}?.PSObject.Properties[$kind]?.Value }
-    }
-    $variables = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $lines = foreach ($file in $files | Where-Object { $_ } | Select-Object -Unique) {
-        $text = try { [IO.File]::ReadAllText($file) } catch { continue }
-        $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$errors)
-        if ($errors) { continue }   # PowerShell doesn't run such a file either
-        # Not inside functions: those may never run.
-        foreach ($node in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.AssignmentStatementAst] -or $args[0] -is [System.Management.Automation.Language.InvokeMemberExpressionAst] }, $false)) {
-            if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                $left = $node.Left
-                if ($left -is [System.Management.Automation.Language.VariableExpressionAst] -and $left.VariablePath.DriveName -eq 'env') { $null = $variables.Add(($left.VariablePath.UserPath -split ':', 2)[1]) }
-            } elseif ("$($node.Member)" -eq 'SetEnvironmentVariable' -and $node.Arguments -and $node.Arguments[0] -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $null = $variables.Add($node.Arguments[0].Value) }
-        }
-        $text -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
-    }
-    [pscustomobject]@{ Variables = $variables; Lines = [string[]]@($lines) }
-}
-
 function New-DFAccessView {
     <#
     .SYNOPSIS
@@ -278,7 +228,7 @@ function New-DFAccessItem {
     .PARAMETER Tool
         The tool's name.
     .PARAMETER Kind
-        variable, function, command, copy, unknown, folder or loads.
+        variable, function, command, copy, unknown, folder, loads or start.
     .PARAMETER Name
         The variable or the function.
     .PARAMETER Path
@@ -349,13 +299,16 @@ function New-DFFolderItem {
         Instead of a folder: what has to be loaded first.
     .PARAMETER What
         With Manager: what PowerShell finds then.
+    .PARAMETER Start
+        With Manager: the line that loads it, when its record has one.
     .OUTPUTS
         pscustomobject.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Tool, [string]$Folder, [switch]$First, [string]$Manager, [string]$What)
+    param([Parameter(Mandatory)][string]$Tool, [string]$Folder, [switch]$First, [string]$Manager, [string]$What, [string]$Start)
     if ($Manager) {
+        if ($Start) { return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -Line $Start }
         return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -Text "PowerShell only finds $What after $Manager has loaded. Without DotForge, your profile has to do that, as $Manager's documentation says"
     }
     $line = if ($First) { "`$Env:Path = $(Format-DFProfilePath -Path $Folder) + ';' + `$Env:Path" } else { "`$Env:Path += $(Format-DFProfilePath -Path $Folder -Before ';')" }
@@ -386,14 +339,14 @@ function Get-DFManagerPlace {
     .PARAMETER View
         New-DFAccessView's result.
     .OUTPUTS
-        pscustomobject: Folders; Known (one of them is on the Path without DotForge). Nothing for a tool that isn't such a manager.
+        pscustomobject: Folders; Start (the line that loads it, when its record has one); Known (one of them is on the Path without DotForge). Nothing for a tool that isn't such a manager.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][pscustomobject]$View)
     $managers = @($View.Finder.Source.Values | ForEach-Object { $_ } | Where-Object { $_.Tool.name -eq $Name })
     if (-not $managers) { return }
     $folders = [string[]]@($managers | ForEach-Object { Get-DFManagerFolder -Manager $_ -Finder $View.Finder } | Where-Object { $_ } | Select-Object -Unique)
-    [pscustomobject]@{ Folders = $folders; Known = @($View.Folders | Where-Object { Test-DFPathWithin -Path $_ -Folder $folders }).Count -gt 0 }
+    [pscustomobject]@{ Folders = $folders; Start = "$(@($managers[0].Tool.start)[0]?.line)"; Known = @($View.Folders | Where-Object { Test-DFPathWithin -Path $_ -Folder $folders }).Count -gt 0 }
 }
 
 function Test-DFPathWithin {
@@ -444,7 +397,7 @@ function Get-DFReleaseProgramFolder {
             if (-not $place -or $place.Known) { continue }
             $folder = $place.Folders | Where-Object { (Get-DFPlaceState -Path ([IO.Path]::Combine($_, $Tool.executable))) -eq 'There' } | Select-Object -First 1
             if ($folder) { return New-DFFolderItem -Tool $Tool.name -Folder $folder }
-            return New-DFFolderItem -Tool $Tool.name -Manager $manager -What $Tool.name
+            return New-DFFolderItem -Tool $Tool.name -Manager $manager -What $Tool.name -Start $place.Start
         }
         return
     }
@@ -452,7 +405,7 @@ function Get-DFReleaseProgramFolder {
     # PowerShell finds another copy then, unless setup chose this one because the other can't be used.
     if ($known) { if ($copies[0] -eq $noted) { New-DFFolderItem -Tool $Tool.name -Folder $noted -First }; return }
     if (-not (Test-DFShellFolder -Path $copies[0])) { return New-DFFolderItem -Tool $Tool.name -Folder $copies[0] }
-    if ($needs) { New-DFFolderItem -Tool $Tool.name -Manager $needs[0] -What $Tool.name } else { New-DFFolderItem -Tool $Tool.name -Folder (Get-DFRealPath -Path $copies[0]) }
+    if ($needs) { New-DFFolderItem -Tool $Tool.name -Manager $needs[0] -What $Tool.name -Start (Get-DFManagerPlace -Name $needs[0] -View $View)?.Start } else { New-DFFolderItem -Tool $Tool.name -Folder (Get-DFRealPath -Path $copies[0]) }
 }
 
 function Get-DFReleaseManagerFolder {
@@ -475,7 +428,7 @@ function Get-DFReleaseManagerFolder {
     foreach ($folder in $here | Where-Object { -not (Test-DFShellFolder -Path $_) }) { New-DFFolderItem -Tool $Tool.name -Folder $folder }
     # Not loaded in this shell: its folder alone doesn't say where in it the programs are.
     $unloaded = -not $here -and @($place.Folders | Where-Object { (Get-DFPlaceState -Path $_) -ne 'Gone' })
-    if ($unloaded -or @($here | Where-Object { Test-DFShellFolder -Path $_ })) { New-DFFolderItem -Tool $Tool.name -Manager $Tool.name -What "what you installed with $($Tool.name)" }
+    if ($unloaded -or @($here | Where-Object { Test-DFShellFolder -Path $_ })) { New-DFFolderItem -Tool $Tool.name -Manager $Tool.name -What "what you installed with $($Tool.name)" -Start $place.Start }
 }
 
 function Get-DFReleaseAccess {
@@ -505,11 +458,13 @@ function Get-DFReleaseAccess {
         [pscustomobject]$View = (New-DFAccessView -ToolDb $ToolDb))
     $linked = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' } | ForEach-Object { $_['key'] })
     $gone = @($Change | Where-Object Do -eq 'Undo' | ForEach-Object { $_.Key })
+    # A setup from before set the variable all the same. Without it the program finds your file.
+    $inPlace = @(Get-DFSetupInPlace -Tool $Tool -Entry $Entry -Links @((Get-DFEntryOwnership -Entry $Entry)?.links | Where-Object { $_ }) | ForEach-Object { $_.key })
     $items = @(
         foreach ($place in Get-DFSettingsPlace -Tool $Tool) {
             $location = if ($Entry['locations']) { $Entry['locations'][$place.Key] }
-            # Linked to what you had, or a folder that the program uses whatever it's told: it finds those alone.
-            if ($place.Key -in $linked -or ($location -and $location['how'] -in 'link', 'program')) { continue }
+            # Linked to what you had, a file of yours that it uses where it is, or a folder that it uses whatever it's told: it finds those alone.
+            if ($place.Key -in $linked -or $place.Key -in $inPlace -or ($location -and $location['how'] -in 'link', 'program', 'inPlace')) { continue }
             $path = if ($location) { ConvertTo-DFPath $location['path'] } else { $place.Path }
             $way = Get-DFSettingsWay -Tool $Tool -Place $place -Path $path
             if ($path -in $gone -or $way.Kind -eq 'none' -or (Test-DFLooksThere -Looks $way.Looks -Path $path -View $View)) { continue }
@@ -522,7 +477,23 @@ function Get-DFReleaseAccess {
     )
     # Once each: a package manager's own program can be in the folder with what it installs.
     $seen = [Collections.Generic.HashSet[string]]::new()
-    $items | Where-Object { $seen.Add("$($_.Line)$($_.Text)") -and (-not $_.Line -or $_.Line -notin $View.Profile.Lines) }
+    $items | Where-Object { $seen.Add("$($_.Line)$($_.Text)") -and -not ($_.Line -and ($_.Line -in $View.Profile.Lines -or ($_.Kind -eq 'loads' -and (Test-DFProfileLine -Line $_.Line -Use $View.Profile -Start)))) }
+}
+
+function Get-DFAccessNote {
+    <#
+    .SYNOPSIS
+        What to know about one thing that you have to do yourself, as a sentence; nothing when its line says it all.
+    .PARAMETER Item
+        New-DFAccessItem's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Item)
+    if ($Item.Text) { "$($Item.Text)." }
+    elseif ($Item.State -eq 'Unreachable') { "$(Format-DFHomePath $Item.Path) can't be reached right now. The line for it is there in case you still use it." }
 }
 
 function Get-DFLeavingAccess {

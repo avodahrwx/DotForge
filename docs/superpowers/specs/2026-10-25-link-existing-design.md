@@ -61,7 +61,10 @@ the XDG folders natively. Links are for what was there before.
    `Resolve-DFToolConflict` hasn't been released, so nothing breaks for users.
 5. **A single-file location** gets a file symlink when Developer Mode is on (the bootstrap turns it
    on); otherwise the tool's status says where the file is and that Developer Mode lets DotForge link
-   it.
+   it. _Corrected 2027-01-01:_ when a variable names the folder that file would be in (glow, komorebi, claude-code,
+   television, tealdeer, tlrc), the variable stays unset too, or the tool would look in an empty folder. It then stays unset
+   for good: turning on Developer Mode later doesn't move the tool away from what it wrote beside your file since. If the XDG
+   folder already has other files, the variable is set, and the status says that the tool doesn't see your file.
 6. **Never link caches.**
 
 ## Design

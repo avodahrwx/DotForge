@@ -43,12 +43,34 @@ function Invoke-DFRelease {
     .OUTPUTS
         See Invoke-DFReleaseCommand.
     #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([AllowEmptyCollection()][string[]]$Name = @(), [switch]$PassThru, [switch]$SkipConfirm, [string]$ToolsPath)
+    Start-DFSetupRun
+    # Also after Ctrl+C: until the run has ended, every other window takes this one for still busy with the tool.
+    try { Invoke-DFReleaseStep @PSBoundParameters } finally { Stop-DFSetupRun }
+}
+
+function Invoke-DFReleaseStep {
+    <#
+    .SYNOPSIS
+        Invoke-DFRelease's work, inside a setup run.
+    .PARAMETER Name
+        See Invoke-DFReleaseCommand.
+    .PARAMETER PassThru
+        See Invoke-DFReleaseCommand.
+    .PARAMETER SkipConfirm
+        See Invoke-DFReleaseCommand.
+    .PARAMETER ToolsPath
+        See Invoke-DFReleaseCommand.
+    .OUTPUTS
+        See Invoke-DFReleaseCommand.
+    #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Reset-DFTool.')]
     [CmdletBinding()]
     [OutputType([object[]])]
     param([AllowEmptyCollection()][string[]]$Name = @(), [switch]$PassThru, [switch]$SkipConfirm, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    Start-DFSetupRun
     if ($null -eq (Get-DFMachineRecordState).Tools) {
         Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was released, because it couldn't be recorded. Fix that file, then try again."
         return
@@ -247,7 +269,7 @@ function New-DFRelease {
         Tools folder, when not the module's.
     .OUTPUTS
         pscustomobject: Items (one per named tool, in the order they were named; see New-DFReleaseItem); Order (the tools that are released, each after those that need it); Staying (the tools that stay managed); Lookup (New-DFNeedLookup's result);
-        ToolDb; Leaving (New-DFAccessItem's results for your other programs, when nothing stays managed); Asked (New-DFReleaseAsked's result); Page (where the instructions are saved; empty when there are none).
+        ToolDb; Leaving (New-DFAccessItem's results for your other programs, when nothing stays managed); Asked (New-DFReleaseAsked's result); Loads (the released tools that new shells load now); Page (where the instructions are saved; empty when there are none).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
@@ -263,6 +285,7 @@ function New-DFRelease {
 
     $view = New-DFAccessView -ToolDb $ToolDb -Running:([bool]$staying)
     $need = Get-DFStayingNeed -Name $staying -ToolDb $ToolDb @pathArgs
+    $shell = Get-DFReleaseShell -Name $choice.Order -Next $next -ToolDb $ToolDb -View $view @pathArgs
     $here = @{}
     foreach ($presence in Get-DFToolInventory -Tool @($choice.Order | ForEach-Object { $ToolDb[$_] }) -ToolDb $ToolDb) { $here[$presence.Name] = $presence.Installed }
     $items = @(foreach ($tool in $names) {
@@ -273,13 +296,13 @@ function New-DFRelease {
         if ($choice.Needed.Contains($tool)) { New-DFReleaseItem -Tool $tool -Kind Needed -Text (Format-DFReleaseNeeded -Name $tool -By $choice.Needed[$tool]); continue }
         $entry = Get-DFReleaseEntry -Name $tool
         $changes = @(Get-DFReleaseChange -Tool $ToolDb[$tool] -Entry $entry -Need $need @pathArgs)
-        $access = @(Get-DFReleaseAccess -Tool $ToolDb[$tool] -Entry $entry -Change $changes -ToolDb $ToolDb -View $view)
+        $access = @(Get-DFReleaseAccess -Tool $ToolDb[$tool] -Entry $entry -Change $changes -ToolDb $ToolDb -View $view) + @($shell.Starts | Where-Object Tool -eq $tool)
         New-DFReleaseItem -Tool $tool -Kind Release -Entry $entry -Change $changes -Access $access -Gone:($here[$tool] -eq $false) -First:([bool](Get-DFSetupEntry -Name $tool)['undo'])
     })
     $release = [pscustomobject]@{
         Items = $items; Order = [string[]]$choice.Order; Staying = [string[]]$staying; Lookup = $lookup; ToolDb = $ToolDb
         Leaving = [object[]]@(if ($choice.Order -and -not $staying) { Get-DFLeavingAccess -View $view })
-        Asked = New-DFReleaseAsked -Name $choice.Order -Staying $staying -Next $next -ToolDb $ToolDb; Page = ''
+        Asked = New-DFReleaseAsked -Name $choice.Order -Staying $staying -Next $next -ToolDb $ToolDb; Loads = $shell.Loads; Page = ''
     }
     if (Test-DFReleaseInstruction -Release $release) { $release.Page = Get-DFReleasePagePath }
     $release
@@ -314,7 +337,7 @@ function New-DFReleaseItem {
         [Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][ValidateSet('Release', 'NotManaged', 'Needed', 'Failed')][string]$Kind, [string]$Text,
         [System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Change = @(), [AllowEmptyCollection()][object[]]$Access = @(), [switch]$Gone, [switch]$First
     )
-    $places = @($Access | Where-Object { $_.Kind -notin 'folder', 'loads' } | ForEach-Object { $_.Path } | Select-Object -Unique)
+    $places = @($Access | Where-Object { $_.Path -and $_.Kind -notin 'folder', 'loads' } | ForEach-Object { $_.Path } | Select-Object -Unique)
     $seeds = @($Change | Where-Object { $_.Kind -eq 'seed' -and $_.Say } | ForEach-Object { $_.Key } | Where-Object { -not (Test-DFPathWithin -Path $_ -Folder $places) })
     [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Text = $Text; Entry = $Entry; Changes = $Change; Access = [object[]]@(if (-not $Gone) { $Access }); Files = [string[]]@($places + $seeds); Gone = [bool]$Gone; First = [bool]$First }
 }
@@ -332,7 +355,7 @@ function New-DFReleaseAsked {
     .PARAMETER ToolDb
         Every tool record.
     .OUTPUTS
-        pscustomobject: Unknown (the config has a mistake, so nobody can tell); Tools (released tool -> what in the config asks for it: Tools, or a group); Others (a tool DotForge doesn't manage, which your config asks for -> the released tools it needs).
+        pscustomobject: Unknown (the config has a mistake, so nobody can tell); Tools (released tool -> what in the config asks for it: Tools, or a group); Others (a tool DotForge doesn't manage, which your config asks for -> the released tools it needs); Switches (the released tools whose commands Commands in the config turned on or off).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
@@ -348,7 +371,9 @@ function New-DFReleaseAsked {
         $needs = @(Get-DFToolWithNeed -Name $tool -ToolDb $ToolDb | Where-Object { $_ -in $Name } | Sort-Object)
         if ($needs) { $others[$tool] = [string[]]$needs }
     }
-    [pscustomobject]@{ Unknown = [bool]$Next.Problem; Tools = $tools; Others = $others }
+    $commands = if ($Next.Config) { $Next.Config['Commands'] }
+    $switches = [string[]]@(if ($commands -is [System.Collections.IDictionary] -and $commands.Count) { $Name | Where-Object { $ToolDb[$_].commandSwitch } | Sort-Object })
+    [pscustomobject]@{ Unknown = [bool]$Next.Problem; Tools = $tools; Others = $others; Switches = $switches }
 }
 
 function Get-DFReleaseRow {

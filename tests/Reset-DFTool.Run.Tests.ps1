@@ -104,7 +104,7 @@ Describe 'Reset-DFTool, for real' -Skip:(-not $IsWindows) {
             Set-TestConfig @{ Tools = @('files') }; $null = Invoke-Test files
             $page = Format-DFHomePath (ConvertTo-DFPath "$script:Home_/dotforge-released-$script:Day.md")
             $script:After | Should -Match ([regex]::Escape("1 tool released: files.`n`nTo keep using files's settings, add this to your PowerShell profile:`n  $script:Line`n"))
-            $script:After | Should -Match ([regex]::Escape("Saved for you to read: $page")); $script:After | Should -Match 'To see this again: +Get-DFToolStatus -Released'
+            $script:After | Should -Match ([regex]::Escape("Saved for you to read: $page")); $script:After | Should -Match 'To see it per tool: +Get-DFToolStatus -Released'
             $script:After | Should -Match 'To adopt it again: +Initialize-DFTool files'; $script:After | Should -Match "To stop asking for it: +take 'files' out of Tools in "
             $script:Rows[0].Lines | Should -Be $script:Line
         }
@@ -144,7 +144,10 @@ Describe 'Reset-DFTool, for real' -Skip:(-not $IsWindows) {
         It 'can''t be saved: it''s released all the same, and everything is on the screen and in the status' {
             Mock Get-DFReleasePagePath { "$script:Pc\none\page.md" }; Invoke-Test files | Should -Be 'files Released'
             $script:After | Should -Match "the instructions couldn't be saved to "; $script:After | Should -Match ([regex]::Escape("[Environment]::SetEnvironmentVariable('INIT_FILES'")); $script:After | Should -Not -Match 'Saved for you'
-            $script:DFSessionToolsPath = $script:Tools; $status = Get-DFToolStatus -Released; $status.DetailItems | Should -Contain "to keep using it as before, your PowerShell profile needs: $script:Line"; $status.DetailItems | Should -Contain "your settings and data stay in $(Format-DFHomePath $script:Folder)"
+            $script:DFSessionToolsPath = $script:Tools; $status = Get-DFToolStatus -Released; $status.DetailItems | Should -Contain "to use it without DotForge, your PowerShell profile needs: $script:Line"; $status.DetailItems | Should -Contain "your settings and data stay in $(Format-DFHomePath $script:Folder)"
+        }
+        It 'no name is free: says so in whole sentences' {
+            Mock Get-DFReleasePagePath { '' }; $null = Invoke-Test files; $script:After | Should -Match "couldn't be saved: there are too many of them already\. The release itself is done\."
         }
         It 'the status says what stayed and why' {
             $made = New-TestMade "$Env:XDG_CONFIG_HOME/plain/a.txt"; [IO.File]::WriteAllText($made['path'], 'mine'); Set-TestManaged plain @{ artifacts = @($made) }; $null = Invoke-Test plain

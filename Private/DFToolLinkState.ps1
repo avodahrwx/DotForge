@@ -23,7 +23,7 @@ function Set-DFToolLinkState {
 function Get-DFToolLinkedVar {
     <#
     .SYNOPSIS
-        The variables of a tool that registration must not set: they point at linked existing data, or its program ignores them.
+        The variables of a tool that registration must not set: they point at linked existing data, would hide a file of yours, or its program ignores them.
     .PARAMETER Name
         The tool.
     .OUTPUTS
@@ -36,8 +36,47 @@ function Get-DFToolLinkedVar {
     $locations = (Get-DFMachineRecordState).Tools?[$Name]?['locations']
     [string[]]@(
         $links | ForEach-Object { $_.key } | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
-        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -eq 'program' } }
+        if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -in 'program', 'inPlace' } }
     )
+}
+
+function Get-DFHidingVariable {
+    <#
+    .SYNOPSIS
+        The variables of a tool that lead its program to an XDG place, or to the folder it's in: set, they hide the program's own place.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Path
+        The XDG place, a canonical path.
+    .OUTPUTS
+        pscustomobject: Name, Path (what it names).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Path)
+    if ($Tool.xdg?.method -ne 'env' -or -not $Tool.xdg.vars) { return }
+    foreach ($variable in $Tool.xdg.vars.PSObject.Properties | Where-Object { $_ }) {
+        $place = ConvertTo-DFPath (Expand-DFXdgPath $variable.Value)
+        if (Test-DFPathInLink -Path $Path -Links @([pscustomobject]@{ path = $place })) { [pscustomobject]@{ Name = $variable.Name; Path = $place } }
+    }
+}
+
+function Test-DFLooksOnlyInXdg {
+    <#
+    .SYNOPSIS
+        Whether a program looks for a file only in the XDG folder while that XDG variable is set, which DotForge does in every shell: without a link it doesn't see one of yours elsewhere.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Key
+        The file's key in xdg.native.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Key)
+    $without = if ($Tool.xdg?.without) { $Tool.xdg.without.PSObject.Properties[$Key]?.Value }
+    $looks = @(${without}?.looks | Where-Object { $_ })
+    $looks.Count -gt 0 -and -not @($looks | Where-Object { $_ -cnotmatch '^\$\{XDG_' })
 }
 
 function Test-DFInLinkedPath {

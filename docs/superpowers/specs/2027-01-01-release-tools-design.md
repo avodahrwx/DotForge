@@ -67,7 +67,7 @@ DotForge: release tools
 Your config still asks for all three (+core, +git). They won't load, and new shells will say so.
 
 No software will be removed. Your own files stay where they are.
-What is loaded in this shell stays loaded.
+What is loaded in this shell stays loaded. New shells won't have what DotForge adds for them, such as aliases, keys, completions and themes.
 ```
 
 After:
@@ -81,7 +81,7 @@ To keep using bat's settings, add this to your PowerShell profile:
 The page below also says what to do for programs you don't start from PowerShell, and what else is left.
 
 Saved for you to read:   ~\dotforge-released-2027-01-01.md
-To see this again:       Get-DFToolStatus -Released
+To see it per tool:      Get-DFToolStatus -Released
 To adopt one again:      Initialize-DFTool bat
 To stop asking for them: add 'bat', 'delta', 'eza' to ExcludeTools in ~\.config\dotforge\config.psd1
 ```
@@ -135,6 +135,7 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 | R15 | Links to folders | proposed | They stay, because other programs may have stored a path through them |
 | R16 | Settings that don't come through the tool's own variable | proposed | The tool's record says how the program gets them, and you get that line |
 | R17 | A setting of yours that uses one of DotForge's files | proposed | The file stays while your setting uses it. The tool's record says where to look |
+| R18 | Programs that DotForge starts in each shell | proposed | The tool's record has the line that starts it, and you get that line |
 
 ### R12. Adopting a released tool again, from a list
 
@@ -230,10 +231,10 @@ Settings that are there already can stay, as you asked:
 - **The plan names every program that could lose sight of something,** with its real folder on this PC, before you say yes.
 - **No line for a program that doesn't need one:** the variable is in your Windows account or set by your own profile, or the program looks in that folder by itself.
 - **PowerShell and desktop apps are told apart.** A line in your profile works for PowerShell and what you start from it. The other command saves the variable for your whole Windows account.
-- **You find the instructions again** with `Get-DFToolStatus -Released`, or `Get-DFToolStatus bat`. They go away once the variable is set.
+- **You find the instructions again** with `Get-DFToolStatus -Released`, or `Get-DFToolStatus bat`. Each line goes away once your profile or your Windows account has it.
 - **DotForge doesn't edit your profile.**
 - **If the program isn't on `PATH` without DotForge,** the plan says that, with the folder.
-- **DotForge never lists what is in a folder to work this out.** It asks Windows for one name, and whether that is there, for every tool, GnuPG's included. The price is small: on this PC you'd get one line you don't need, for curl, whose folder is empty.
+- **DotForge never lists what is in a folder to work this out.** It asks Windows for one name, and whether that is there, for every tool, GnuPG's included. The price is small: on this PC you'd get one line you don't need, for curl, whose folder is empty. One exception came with R18: when a tool's own record names a file by a pattern (oh-my-posh's `*.omp.*`), DotForge asks for that pattern, as it does in every new shell.
 
 **Adopting GnuPG stays as it is,** as you decided: it compares the names of the files in GnuPG's folders, and opens none. Your real GnuPG folder stays out of development. Those cases are tried in the virtual machine, with throwaway keys.
 
@@ -280,7 +281,7 @@ To stop asking for it:   add 'bat' to ExcludeTools
 
 - **Enabled, managed and loaded stay three separate answers.** bat can be enabled (your config asks for it), not managed, and still loaded in the shell where you released it.
 - **If `Tools` names the tool itself,** and not through a group, it says to take the name out.
-- **A tool that loads without being managed,** because `Tools` asks for it and it needs no setup, can be released as well. Then it stops loading.
+- **A tool that loads without being managed,** because `Tools` asks for it and it needs no setup, has nothing to release. The command says so, and how to stop it loading. (I had written that it can be released too. But DotForge never managed it, so there is nothing to let go of.)
 - **This narrows a decision from piece 1.** `Tools` still says what you ask for. A release says whether DotForge may manage that tool on this PC.
 
 ### R3. The command's name
@@ -508,6 +509,24 @@ Without a check, releasing btop would leave it with a theme that's gone, and rel
 | Files beside a program, and `gpg.program`, always stay | Simplest | Leaves things behind that nobody uses, and doesn't cover delta |
 
 When the place can't be read, DotForge can't tell, so the file stays and the plan says why. Git settings that the same release puts back count as they will be afterwards.
+
+### R18. Programs that DotForge starts in each shell
+
+The independent review found this one. zoxide, starship and fnm work only because something starts them in every new shell, and DotForge does that. After a release they'd just stop: `cd` no longer learns your folders, your prompt is PowerShell's own, and `node` isn't found. The plan said nothing about it.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **The tool's record has the line that starts it, and you get it with the others** _(proposed)_ | It goes on working, in your own hands. It's the line from the program's own documentation. No tool's name in core code | 12 records get a short entry, and a new record can forget it |
+| The plan only says that it won't start anymore | No new field | You have to find out yourself how to start it |
+| DotForge's own code for it is copied into your profile | You'd keep everything, also its keys and themes | Long, and it needs DotForge |
+
+- **Only for tools that new shells load now.** One you adopted and never enabled has nothing to lose.
+- **Two tools that do the same:** only the one that's in use gets a line, and none when another tool takes over (oh-my-posh for starship, for example).
+- **No line when your profile has it already,** also when it's written a bit differently.
+- **The lines are in the order that works:** first variables and folders, then the programs, with the prompt before zoxide.
+- **What you lose is said too:** new shells won't have the aliases, keys, completions and themes that DotForge adds. They're DotForge's, so there is no line for them.
+
+Each line was tried with the real program, in a PowerShell without DotForge. oh-my-posh, posh-git and Terminal-Icons aren't on this PC; theirs come from their documentation.
 
 ## What changes for you
 

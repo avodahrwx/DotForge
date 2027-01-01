@@ -262,6 +262,20 @@ function Write-DFCommandWarning {
     if ($script:DFCommandWarned.Add($Text)) { Write-Warning "DotForge: $Text." }
 }
 
+function Test-DFShadowReleased {
+    <#
+    .SYNOPSIS
+        Whether you released the tool whose own code in your profile takes names. Its commands are yours to turn on and off then, and no new shell asks you to adopt it.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+    $entry = (Get-DFMachineRecordState).Tools?[$script:DFShadowTool]
+    [bool]($entry -and (Test-DFReleasedEntry -Entry $entry))
+}
+
 function Get-DFCommandPending {
     <#
     .SYNOPSIS
@@ -272,6 +286,7 @@ function Get-DFCommandPending {
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    if (Test-DFShadowReleased) { return }
     $recorded = (Get-DFMachineRecordState).Tools?[$script:DFShadowTool]?['commands']
     $chosen = $script:DFCommandChosen
     if ((-not $chosen -or -not $chosen.Count) -and -not $recorded) { return }

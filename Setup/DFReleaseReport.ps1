@@ -134,11 +134,12 @@ function Get-DFReleaseLine {
     foreach ($stay in Get-DFReleaseStay -Change $Item.Changes) { "stays  $($stay.What): $($stay.Reason)" }
     $files = if ($Item.Files) { Format-DFReleaseFile -Path $Item.Files }
     if ($Item.Gone) { "isn't installed anymore$(if ($files) { ". Your $files" })"; return }
-    $settings = @($Item.Access | Where-Object { $_.Kind -notin 'folder', 'loads' })
+    $settings = @($Item.Access | Where-Object { $_.Kind -notin 'folder', 'loads', 'start' })
     $how = if (@($settings | Where-Object Line)) { ", and $($Item.Tool) needs a line to find them (below)" } elseif ($settings) { ", and $($Item.Tool) doesn't find them by itself (below)" }
     if ($files) { "your $files$how" }
-    if (@($Item.Access | Where-Object Kind -eq 'folder')) { "PowerShell finds $($Item.Tool) through DotForge, and needs a line to go on doing that (below)" }
-    if (@($Item.Access | Where-Object Kind -eq 'loads')) { 'something else has to be loaded first (below)' }
+    if (@($Item.Access | Where-Object { $_.Kind -eq 'folder' -or ($_.Kind -eq 'loads' -and $_.Line) })) { "PowerShell finds $($Item.Tool) through DotForge, and needs a line to go on doing that (below)" }
+    if (@($Item.Access | Where-Object { $_.Kind -eq 'loads' -and -not $_.Line })) { 'something else has to be loaded first (below)' }
+    if (@($Item.Access | Where-Object Kind -eq 'start')) { 'DotForge starts it in each shell, and your profile can do that instead (below)' }
 }
 
 function Write-DFReleasePlan {
@@ -165,7 +166,23 @@ function Write-DFReleasePlan {
         ) | Where-Object { $_ }) { Write-Host ''; foreach ($line in $paragraph -split "`n") { Write-Host $(if ($line) { "  $line" } else { '' }) } }
     Write-Host ''
     Write-Host 'No software will be removed. Your own files stay where they are.'
-    Write-Host 'What is loaded in this shell stays loaded.'
+    Write-Host "What is loaded in this shell stays loaded.$(if ($Release.Loads) { " $(Get-DFReleaseLossText -Release $Release)" })"
+}
+
+function Get-DFReleaseLossText {
+    <#
+    .SYNOPSIS
+        What new shells do without, whatever you add to your profile.
+    .PARAMETER Release
+        New-DFRelease's result.
+    .OUTPUTS
+        System.String; empty when new shells load none of the released tools.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Release)
+    if (-not $Release.Loads) { return '' }
+    "New shells won't have what DotForge adds for $(if ($Release.Order.Count -eq 1) { 'it' } else { 'them' }), such as aliases, keys, completions and themes."
 }
 
 function Write-DFReleaseTable {
@@ -232,23 +249,22 @@ function Get-DFReleaseInstruction {
     .PARAMETER Name
         Only these tools: the ones that really were released.
     .OUTPUTS
-        pscustomobject: Tools (those that need a line to find your settings); Programs (those that PowerShell needs a line for); Leaving (nothing stays managed, so there are lines for the day you take DotForge out of your profile); Profile (the lines, each once, in an order that works);
+        pscustomobject: Tools (those that need a line to find your settings); Programs (those that PowerShell needs a line for); Starts (those that a line starts in each shell); Leaving (nothing stays managed, so there are lines for the day you take DotForge out of your profile); Profile (the lines, each once, in an order that works);
         Account (the commands for the Windows account, each once); Partly (some of the lines have no such command); Notes (what no line can do, as sentences).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Release, [AllowEmptyCollection()][string[]]$Name = $Release.Order)
     $own = @($Release.Items | Where-Object { $_.Kind -eq 'Release' -and $_.Tool -in $Name } | ForEach-Object { $_.Access } | Where-Object { $_ })
     $all = @($Release.Leaving) + $own
-    # First what other lines may build on, and Path last.
-    $rank = @{ function = 2; command = 3; folder = 4 }
-    $lined = @($all | Where-Object { $_ -and $_.Line } | Sort-Object -Stable { if ($_.Name -like 'XDG_*') { 0 } else { $rank[$_.Kind] ?? 1 } })
-    $notes = @($all | Where-Object { $_ } | ForEach-Object {
-            if ($_.Text) { "$($_.Text)." }
-            elseif ($_.State -eq 'Unreachable') { "$(Format-DFHomePath $_.Path) can't be reached right now. The line for it is there in case you still use it." }
-        } | Select-Object -Unique)
+    # First what other lines may build on: a program has to be found before a line can start it. Then in the order in which DotForge starts them.
+    $rank = @{ function = 2; command = 3; folder = 4; loads = 5; start = 6 }
+    $starts = [object[]]@($own | Where-Object Kind -eq 'start' | ForEach-Object { $_.Tool } | Select-Object -Unique | Sort-Object)
+    $turn = @{}; foreach ($tool in Invoke-DFTopoSort -Tools ([object[]]@($starts | ForEach-Object { $Release.ToolDb[$_] }))) { $turn[$tool.name] = $turn.Count }
+    $lined = @($all | Where-Object { $_ -and $_.Line } | Sort-Object -Stable { if ($_.Name -like 'XDG_*') { 0 } else { $rank[$_.Kind] ?? 1 } }, { if ($_.Kind -eq 'start') { $turn[$_.Tool] } else { 0 } })
+    $notes = @($all | Where-Object { $_ } | ForEach-Object { Get-DFAccessNote -Item $_ } | Select-Object -Unique)
     [pscustomobject]@{
-        Tools = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -ne 'folder' } | ForEach-Object { $_.Tool } | Select-Object -Unique)
-        Programs = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -eq 'folder' } | ForEach-Object { $_.Tool } | Select-Object -Unique)
+        Tools = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -notin 'folder', 'loads', 'start' } | ForEach-Object { $_.Tool } | Select-Object -Unique)
+        Programs = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -in 'folder', 'loads' } | ForEach-Object { $_.Tool } | Select-Object -Unique); Starts = [string[]]$starts
         Leaving = [bool]@($Release.Leaving | Where-Object { $_ }).Count
         Profile = [string[]]@($lined | ForEach-Object { $_.Line } | Select-Object -Unique); Account = [string[]]@($lined | Where-Object Account | ForEach-Object { $_.Account } | Select-Object -Unique)
         Partly = [bool]@($lined | Where-Object { -not $_.Account }).Count; Notes = [string[]]$notes
@@ -267,10 +283,11 @@ function Get-DFReleaseIntro {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Instruction)
-    $tools, $programs = $Instruction.Tools, $Instruction.Programs
+    $tools, $programs, $starts = $Instruction.Tools, $Instruction.Programs, $Instruction.Starts
     if ($tools.Count -eq 1) { "Without DotForge, $($tools[0]) doesn't know where your settings are." }
     elseif ($tools) { "Without DotForge, $(if ($tools.Count -gt 8) { "$($tools.Count) of these programs" } else { Join-DFNameList -Name $tools }) don't know where your settings are." }
-    if ($programs) { "PowerShell finds $(Join-DFNameList -Name $programs) only through DotForge." }
+    if ($programs) { "PowerShell finds $(if ($programs.Count -gt 8) { "$($programs.Count) of these programs" } else { Join-DFNameList -Name $programs }) only through DotForge." }
+    if ($starts) { "DotForge starts $(Join-DFNameList -Name $starts) in each shell." }
     if ($Instruction.Leaving) { 'DotForge also sets the XDG folders, where other programs look for their settings. You need those lines once your profile doesn''t start DotForge anymore.' }
 }
 
@@ -287,7 +304,8 @@ function Format-DFReleaseInstruction {
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Instruction)
     if ($Instruction.Profile) {
-        $them = if ($Instruction.Tools -or $Instruction.Leaving) { 'To keep using them' } else { 'To keep that' }
+        $settings = $Instruction.Tools -or $Instruction.Leaving
+        $them = if (-not $settings) { 'To keep that' } elseif ($Instruction.Programs -or $Instruction.Starts) { 'To keep all that' } else { 'To keep using them' }
         "$(@(Get-DFReleaseIntro -Instruction $Instruction) -join "`n")`n${them}, add this to your PowerShell profile:"
         @($Instruction.Profile | ForEach-Object { "  $_" }) -join "`n"
     }
@@ -307,7 +325,7 @@ function Get-DFReleaseAskedText {
     .PARAMETER Count
         How many tools are released.
     .OUTPUTS
-        System.String; empty when it asks for none of them.
+        System.String; empty when nothing in it has to do with them.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -320,6 +338,7 @@ function Get-DFReleaseAskedText {
             $which = if ($names.Count -eq 1) { $names[0] } elseif ($names.Count -eq $Count) { Format-DFAllOf -Count $Count } elseif ($names.Count -gt 8) { "$($names.Count) of them" } else { Join-DFNameList -Name $names }
             "Your config still asks for $which ($places). $(if ($names.Count -eq 1) { 'It' } else { 'They' }) won't load, and new shells will say so."
         }
+        foreach ($tool in $Asked.Switches) { "Commands in your config can't turn ${tool}'s commands on or off anymore. They stay as they are." }
         foreach ($other in $Asked.Others.Keys) { "$other won't load anymore either, because it needs $(Join-DFNameList -Name $Asked.Others[$other])." }
     ) -join "`n"
 }

@@ -79,10 +79,11 @@ A new shell loads the tools in your `Tools` list that are set up, with the tools
 - **DotForge undoes only what it knows it made,** that is still as it left it, and that nothing else needs: a link to a file, one of its own files, a line or setting in git (which gets its old value back), commands it turned off in Microsoft's coreutils.
 - **Everything else stays, and the plan says why:** you changed it, it was there before, DotForge didn't note who made it, a setting of yours uses it, or a drive can't be reached.
 - **A default config file stays.** It's yours from the moment it's there.
-- **A link to a folder stays** too, because your data may be behind it. The plan has the command that removes it.
+- **A link to a folder stays** too, because programs may have stored a path that goes through it. The plan says where it leads, and the saved page has the command that removes it.
 - **A program that only finds your settings through DotForge** gets a line for your PowerShell profile, and a command for programs you don't start from PowerShell. Variables for desktop apps stay when what they lead to is there, or when nobody can look.
+- **A program that DotForge starts in each shell,** such as zoxide, starship or fnm, gets the line that starts it, unless your profile has one. What else DotForge adds to a shell goes with it: aliases, keys, completions and themes.
 - **The instructions are saved** in `~\dotforge-released-<date>.md`, when there is something to keep. The page has names, paths and commands, and nothing from inside your files. It never goes over a file that exists.
-- **When a step fails,** everything done for that tool is put back and it stays managed. The other tools go on. A release that was cut off, for example because the window closed, is put back by the next command that works on the tool, such as `Initialize-DFTool` or `Reset-DFTool`.
+- **When a step fails,** everything done for that tool is put back and it stays managed. The other tools go on. A release that was cut off, for example because the window closed, is put back by the next command that works on the tool, such as `Initialize-DFTool` or `Reset-DFTool`. Until then, a copy of the git settings file it was changing lies in `~\.local\state\dotforge\undo`.
 - **A tool that another managed tool needs** isn't released, unless you name both.
 - **The shell you run it in stays as it is.**
 
@@ -266,7 +267,7 @@ To leave DotForge and keep your tools, settings and data:
    Reset-DFTool +managed
    ```
 
-2. **Read the page it saved,** `~\dotforge-released-<date>.md`. It has the lines your programs need to find your settings, and it names what stayed, why, and how to undo that yourself.
+2. **Read the page it saved,** `~\dotforge-released-<date>.md`. It has the lines your programs need to find your settings, and those that start the ones DotForge started in each shell. It also names what stayed, why, and how to undo that yourself.
 3. **Change your profile:** take the DotForge lines out, and put the lines from the page in. For programs you don't start from PowerShell, also run the page's second block. Your profile then doesn't need the lines for the same variables.
 4. **Open a new shell** and try the programs you use. To go back, put the DotForge lines in again and run `Initialize-DFTool` with the names of your tools.
 5. **Uninstall DotForge:** `Uninstall-PSResource DotForge`.
