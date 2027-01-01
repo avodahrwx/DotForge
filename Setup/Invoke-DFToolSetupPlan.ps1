@@ -334,6 +334,7 @@ function Invoke-DFSetupConfiguration {
             Start-DFSetupStep -Step (New-DFSetupStep -Action SetupScript -Path $script) -Run $Run -KeepReady:$KeepReady -Undo @(
                 # A script that declares [] changes nothing; one that declares nothing may change anything.
                 $changes = $Tool.setup?.changes
+                if ($Tool.setup?.downloads) { $changes = @($changes) + "downloads $($Tool.setup.downloads.what)" }
                 if ($null -eq $changes -or @($changes).Count) { [ordered]@{ kind = 'setupScript'; path = $script; changes = @($changes | Where-Object { $_ }) } }
             )
             Set-DFSetupScriptTool -Name $Tool.name

@@ -397,6 +397,24 @@ It's written to the user's global git config once, only when git has no value in
 - Once recorded in `$XDG_STATE_HOME\dotforge\tools.json`, it never runs again, so a user's edit or removal sticks.
 - Print what you changed and how to undo it.
 - Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools.
+- **It may use what is on the PC and start the tool itself. Whatever it downloads is declared** in `setup.downloads`: what it is, and the file or folder that makes the download unnecessary, in one of the tool's own `xdg.vars` folders. The script asks before it downloads, and leaves what is there as it is:
+
+  <!-- fragment -->
+
+  ```json
+  "setup": { "changes": [], "downloads": { "what": "television's channels", "unless": "${TELEVISION_CONFIG}/cable" } }
+  ```
+
+  <!-- fragment -->
+
+  ```powershell
+  if (Request-DFSetupDownload -Tool $DFCurrentTool) {
+      # Protect-DFSetupPath, then the download
+  }
+  Complete-DFToolSetup -Name television
+  ```
+
+  The plan shows the download only when it's needed. Where nothing may be downloaded, `Request-DFSetupDownload` stops the script, and the setup is undone. `tests/SetupScripts.Contract.Tests.ps1` lists every program a shipped script starts, with "here" or "downloads": a new one has to be added there.
 - Without a script, DotForge records the seeds itself.
 - Users can opt out of the whole setup step with `SkipSetup = @('<name>')` in their `Start-DFSession` config.
 - `Install-DFTool <name> -Redo` runs setup again: a deleted seed comes back, an edited one is kept.

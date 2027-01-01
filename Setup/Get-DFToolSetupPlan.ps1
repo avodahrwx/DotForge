@@ -31,7 +31,8 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); OwnFolder (the folder the program always uses, when it
         ignores the one it is given); Unrecorded (the machine record needs an entry even if
-        nothing else changes); Notes (what of yours is kept); Remarks (what to know about the change); Problem (why it
+        nothing else changes); Notes (what of yours is kept); Remarks (what to know about the change); Download (what it downloads,
+        in words; empty when it downloads nothing or has it already); Problem (why it
         can't be set up); Done; Redo; Repair.
     #>
     [CmdletBinding()]
@@ -46,7 +47,7 @@ function Get-DFToolSetupPlan {
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
-        Unrecorded = $false; Notes = [string[]]@(); Remarks = [string[]]@(); Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
+        Unrecorded = $false; Notes = [string[]]@(); Remarks = [string[]]@(); Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -81,6 +82,7 @@ function Get-DFToolSetupPlan {
     $switch = Get-DFSetupCommandSwitch -Tool $Tool -Entry $entry -Repair:($null -ne $Repair)
     $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) + @($service.Notes) | Where-Object { $_ })
     $plan.Remarks = $role.Remarks
+    $plan.Download = $configure.Download
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) + @($switch.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     # A failed setup with no steps left still has to be recorded as ready.
@@ -244,7 +246,7 @@ function Get-DFSetupConfiguration {
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject: Steps, Unrecorded.
+        pscustomobject: Steps, Unrecorded, Download.
     #>
     [CmdletBinding()]
     param(
@@ -253,7 +255,7 @@ function Get-DFSetupConfiguration {
         [AllowEmptyCollection()][object[]]$Links = @(),
         [string]$ToolsPath
     )
-    $result = [pscustomobject]@{ Steps = [object[]]@(); Unrecorded = $false }
+    $result = [pscustomobject]@{ Steps = [object[]]@(); Unrecorded = $false; Download = '' }
     if ($Tool.name -in @(Get-DFConfig SkipSetup)) { return $result }
     $steps = [System.Collections.Generic.List[object]]::new()
     $recorded = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'seed' } | ForEach-Object { $_['path'] })
@@ -267,6 +269,8 @@ function Get-DFSetupConfiguration {
     $notes = @(if ($Tool.setup) { $Tool.setup.notes | Where-Object { $_ } })
     if (-not $Entry['setupAt']) {
         $changes = if ($Tool.setup -and $null -ne $Tool.setup.changes) { @($Tool.setup.changes) } else { @("runs its setup script, $script") }
+        if ($script) { $result.Download = "$(Get-DFSetupDownload -Tool $Tool -Links $Links)" }
+        if ($result.Download) { $changes = @($changes) + "downloads $($result.Download)" }
         if ($script -and $changes.Count) { $steps.Add((New-DFSetupStep -Action SetupScript -Path $script -Text $changes)) }
         $result.Unrecorded = [bool]$script -or $seeds.Count -or $notes.Count
     }

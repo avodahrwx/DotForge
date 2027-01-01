@@ -76,6 +76,28 @@ Describe 'television setup' {
         @((Get-DFToolSetupState).television.notes) | Should -BeNullOrEmpty
         $Env:TELEVISION_CONFIG | Should -Be (Join-Path $Env:XDG_CONFIG_HOME 'television')
     }
+    It 'downloads nothing when you have channels, and leaves them as they are' {
+        $channel = Join-Path $Env:XDG_CONFIG_HOME 'television' 'cable' 'mine.toml'
+        New-Item -ItemType File -Force $channel -Value 'mine' | Out-Null
+        (Get-DFToolSetupPlan -Tool (Import-DFToolDb -Name television -ToolsPath $script:Tools)['television']).Download | Should -BeNullOrEmpty
+        Set-DFTestToolReady television -ToolsPath $script:Tools
+        $global:DFTestTvCalls | Should -BeNullOrEmpty
+        Get-Content $channel -Raw | Should -Be 'mine'
+        (Get-DFSetupEntry -Name television)['state'] | Should -Be 'ready'
+    }
+    It 'fails and undoes everything, without a download, when nothing may be downloaded' {
+        # The channels were there when the plan was made, and are gone when it runs.
+        $channel = Join-Path $Env:XDG_CONFIG_HOME 'television' 'cable' 'mine.toml'
+        New-Item -ItemType File -Force $channel -Value 'mine' | Out-Null
+        $tool = (Import-DFToolDb -Name television -ToolsPath $script:Tools)['television']
+        $plan = Get-DFToolSetupPlan -Tool $tool
+        Remove-Item $channel
+        { Invoke-DFLocalOnly { Set-DFTestToolReady television -ToolsPath $script:Tools } } | Should -Throw "*needs a download: television's channels*"
+        $plan.Download | Should -BeNullOrEmpty
+        $global:DFTestTvCalls | Should -BeNullOrEmpty
+        Test-Path $script:Config | Should -BeFalse
+        (Get-DFSetupEntry -Name television)['state'] | Should -Not -Be 'ready'
+    }
     It 'follows Theme in the seeded config' {
         Start-DFTestSession -Config @{ Tools = @('television'); Theme = 'catppuccin-latte' } -ToolsPath $script:Tools 3>$null
         Get-Content $script:Config -Raw | Should -Match 'theme = "catppuccin-latte"'

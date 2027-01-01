@@ -171,6 +171,55 @@ Describe 'Get-DFToolSetupPlan' {
     }
 }
 
+Describe 'setup.downloads' {
+    BeforeEach {
+        Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
+        Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
+        [Environment]::SetEnvironmentVariable('PLAN_A', $null, 'Process')
+        $script:Folder = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Folder
+        $script:Script = Join-Path $script:Folder 'plana.setup.ps1'; Set-Content $script:Script '# x'
+        $script:Xdg = ConvertTo-DFPath (Join-Path $Env:XDG_CONFIG_HOME 'plana')
+        $script:Old = ConvertTo-DFPath (Join-Path $script:DFTestNativeRoot 'HOME' '.plana')
+        $script:Loads = New-TestTool @{ xdg = @{ method = 'env'; vars = @{ PLAN_A = '${XDG_CONFIG_HOME}/plana' }; native = @{ PLAN_A = @('${HOME}/.plana') } }
+            setup = @{ changes = @(); downloads = @{ what = 'its channels'; unless = '${PLAN_A}/cable' } } }
+        function Get-TestText([string]$Choice = '') { $plan = Get-DFToolSetupPlan -Tool $script:Loads -Choice $Choice; "$($plan.Download)|$(@($plan.Steps | Where-Object Action -eq SetupScript | ForEach-Object { $_.Text }) -join ';')" }
+    }
+    AfterEach { [Environment]::SetEnvironmentVariable('PLAN_A', $null, 'Process'); Set-DFTestConfig $null; Restore-DFTestXdg }
+
+    It 'is in the plan when the folder is <Title>' -ForEach @(
+        @{ Title = 'missing'; Make = { } }
+        @{ Title = 'empty'; Make = { $null = New-Item -ItemType Directory -Force "$script:Xdg/cable/sub" } }
+    ) { . $Make; Get-TestText | Should -Be 'its channels|downloads its channels' }
+    It 'isn''t when there is something in it, in a folder below it too' {
+        New-TestFile "$script:Xdg/cable/sub/files.toml"
+        Get-TestText | Should -Be '|'
+    }
+    It 'looks where your data is, before it''s linked' {
+        New-TestFile "$script:Old/cable/files.toml"
+        Get-TestText Follow | Should -Be '|'
+    }
+    It 'looks in the folder that your own variable names' {
+        $mine = Join-Path $TestDrive 'mine'; New-TestFile "$mine/cable/files.toml"
+        [Environment]::SetEnvironmentVariable('PLAN_A', $mine, 'Process')
+        Get-TestText | Should -Be '|'
+    }
+    It 'isn''t when the tool is in SkipSetup, nor once its setup ran' {
+        Set-DFTestConfig @{ SkipSetup = @('plana') }
+        Get-TestText | Should -Be '|'
+        Set-DFTestConfig $null
+        Set-TestEntry @{ choice = 'Fresh'; chosenAt = 'x'; setupAt = 'x'; artifacts = @() }
+        Get-TestText | Should -Be '|'
+    }
+    It 'a script is told to download, that it''s there, or that it may not' {
+        Request-DFSetupDownload -Tool $script:Loads | Should -BeTrue
+        { Invoke-DFLocalOnly { Request-DFSetupDownload -Tool $script:Loads } } | Should -Throw 'its setup needs a download: its channels. Install-DFTool plana downloads it'
+        Test-DFLocalOnly | Should -BeFalse
+        New-TestFile "$script:Xdg/cable/files.toml"
+        Request-DFSetupDownload -Tool $script:Loads | Should -BeFalse
+        Invoke-DFLocalOnly { Request-DFSetupDownload -Tool $script:Loads } | Should -BeFalse
+    }
+}
+
 Describe 'setup.changes' {
     It 'is declared by every shipped tool with a setup script, and only by those' {
         $tools = Join-Path $PSScriptRoot '..' 'Tools'
@@ -185,7 +234,7 @@ Describe 'setup.changes' {
         foreach ($file in Get-ChildItem $tools -Filter '*.setup.ps1') {
             $record = Get-Content (Join-Path $tools ($file.Name -replace '\.setup\.ps1$', '.json')) -Raw | ConvertFrom-Json
             # A script that works only on a program this run installed is undone by the uninstall.
-            if ($record.setup.changes.Count) { Get-Content $file -Raw | Should -Match "(?m)^[^#]*(Protect-DFSetupPath|if \(\`$_entry\['undo'\]\?\['installed'\]\))" -Because $file.Name }
+            if ($record.setup.changes.Count -or $record.setup.PSObject.Properties['downloads']) { Get-Content $file -Raw | Should -Match "(?m)^[^#]*(Protect-DFSetupPath|if \(\`$_entry\['undo'\]\?\['installed'\]\))" -Because $file.Name }
         }
     }
 }

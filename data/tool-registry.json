@@ -575,7 +575,8 @@
           "service": null,
           "changes": [
             "tells broot its br function is handled, so it never offers to edit your shell profiles"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -686,7 +687,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": []
+          "changes": [],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -949,7 +951,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -1452,7 +1455,8 @@
           "service": null,
           "changes": [
             "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -1627,7 +1631,8 @@
           "service": null,
           "changes": [
             "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd), if this run installs it. Needs administrator rights"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -1818,7 +1823,8 @@
           "service": null,
           "changes": [
             "adds an include.path line to your global git config, if it isn't there"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -2705,7 +2711,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": {
           "script": "fastfetch.banner.ps1",
@@ -3231,7 +3238,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -3411,7 +3419,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -4217,7 +4226,8 @@
             }
           },
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -4307,7 +4317,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -4618,7 +4629,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -4941,7 +4953,8 @@
           "service": null,
           "changes": [
             "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -5325,7 +5338,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -5696,7 +5710,8 @@
           "service": null,
           "changes": [
             "writes config.yaml with your theme in mdv's config folder, if there is none"
-          ]
+          ],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -5908,7 +5923,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": [
@@ -6176,7 +6192,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -6995,7 +7012,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -8067,7 +8085,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -8735,7 +8754,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -9490,7 +9510,8 @@
             "name": "sshd",
             "text": "starts the SSH server, now and each time Windows starts. Computers on your private networks can then sign in to this PC with your Windows password, or a key you allow. Older versions of Windows also allow it on public networks"
           },
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -9608,7 +9629,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": []
+          "changes": [],
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -9729,7 +9751,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -9746,7 +9769,7 @@
       }
     },
     "television": {
-      "sha256": "762f5a77d78eecd4413f232c978c0d3a312727183d9d8b9b2a98c25d66420f02",
+      "sha256": "f6911519d54b23c26b9a7efa5ce1b3d85fa223d05b923f3e41b757779ac4d0f7",
       "record": {
         "name": "television",
         "executable": "tv.exe",
@@ -9920,9 +9943,11 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": [
-            "downloads television's channels into its config folder"
-          ]
+          "changes": [],
+          "downloads": {
+            "what": "television's channels",
+            "unless": "${TELEVISION_CONFIG}/cable"
+          }
         },
         "banner": null,
         "installs": null,
@@ -10100,7 +10125,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -10278,7 +10304,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -10457,7 +10484,8 @@
           ],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -10802,7 +10830,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -10906,7 +10935,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,
@@ -11346,7 +11376,8 @@
           "notes": [],
           "gitConfig": null,
           "service": null,
-          "changes": null
+          "changes": null,
+          "downloads": null
         },
         "banner": null,
         "installs": null,

@@ -499,6 +499,7 @@ function ConvertTo-DFSetupBlock {
         gitConfig = $gitConfig
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
+        downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }
 
@@ -734,7 +735,8 @@ function ConvertTo-DFToolRecord {
         instructions and compliance; setup, when present, has seed (an object
         mapping destination path template to a file under Tools/, or $null), deploy
         (the same, for files DotForge keeps up to date; a source may be a folder), notes
-        and changes (what its setup script changes: string[], or $null);
+        and changes (what its setup script changes: string[], or $null) and
+        downloads (what it downloads: { what, unless }, or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate, reactivate,

@@ -24,7 +24,8 @@
   },
   "theme": { "key": "TelevisionTheme", "default": "catppuccin-mocha", "files": "television" },
   "setup": {
-    "changes": ["downloads television's channels into its config folder"],
+    "changes": [],
+    "downloads": { "what": "television's channels", "unless": "${TELEVISION_CONFIG}/cable" },
     "seed": {
       "${XDG_CONFIG_HOME}/television/config.toml": "{theme}/config.toml",
       "${XDG_CONFIG_HOME}/television/themes/catppuccin-mocha.toml": "television/catppuccin-mocha/theme.toml",

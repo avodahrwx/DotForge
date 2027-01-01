@@ -428,7 +428,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes and setup.downloads.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -475,6 +475,15 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
         if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
             'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
+        }
+        $downloads = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['downloads']?.Value }
+        if ($null -ne $downloads) {
+            $what = Get-DFSchemaProperty $downloads 'what'
+            $unless = Get-DFSchemaProperty $downloads 'unless'
+            $vars = @((Get-DFSchemaProperty (Get-DFSchemaProperty $Tool 'xdg') 'vars')?.PSObject.Properties.Name)
+            if ($what -isnot [string] -or -not $what -or $unless -isnot [string] -or $unless -cnotmatch '^\$\{(\w+)\}[\\/]?' -or $Matches[1] -notin $vars) {
+                'setup.downloads must be { what, unless }: what the setup script downloads, and the file or folder that makes it unnecessary, starting with one of the tool''s xdg.vars ("${TOOL_HOME}/data")'
+            }
         }
     }
 }
@@ -713,7 +722,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes', 'downloads'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'

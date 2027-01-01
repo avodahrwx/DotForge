@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 3e4dea107a3c2ae29679c2bbff0882e5c23fab597ee865f4ee0acd9069f04d15
+# sources-sha256: 24a45a91a59fa0f092a81df2464d02f17f2a407b484015ded8687c93f731bfc6
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3162,6 +3162,7 @@ function ConvertTo-DFSetupBlock {
         gitConfig = $gitConfig
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
+        downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }
 
@@ -3397,7 +3398,8 @@ function ConvertTo-DFToolRecord {
         instructions and compliance; setup, when present, has seed (an object
         mapping destination path template to a file under Tools/, or $null), deploy
         (the same, for files DotForge keeps up to date; a source may be a folder), notes
-        and changes (what its setup script changes: string[], or $null);
+        and changes (what its setup script changes: string[], or $null) and
+        downloads (what it downloads: { what, unless }, or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate, reactivate,
@@ -4189,7 +4191,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service and setup.changes.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes and setup.downloads.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -4236,6 +4238,15 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
         $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
         if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
             'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
+        }
+        $downloads = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['downloads']?.Value }
+        if ($null -ne $downloads) {
+            $what = Get-DFSchemaProperty $downloads 'what'
+            $unless = Get-DFSchemaProperty $downloads 'unless'
+            $vars = @((Get-DFSchemaProperty (Get-DFSchemaProperty $Tool 'xdg') 'vars')?.PSObject.Properties.Name)
+            if ($what -isnot [string] -or -not $what -or $unless -isnot [string] -or $unless -cnotmatch '^\$\{(\w+)\}[\\/]?' -or $Matches[1] -notin $vars) {
+                'setup.downloads must be { what, unless }: what the setup script downloads, and the file or folder that makes it unnecessary, starting with one of the tool''s xdg.vars ("${TOOL_HOME}/data")'
+            }
         }
     }
 }
@@ -4474,7 +4485,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes', 'downloads'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -6328,6 +6339,42 @@ function Read-DFInstallChoice {
         if ($starts.Count -eq 1 -and $a.Trim()) { return $starts[0] }
         Write-Host "  Choose one of: $($Options -join ', ')"
     }
+}
+
+# ---- Private/DFLocalOnly.ps1
+#Requires -Version 7.2
+
+# While tools are adopted, nothing may be installed or downloaded, whatever a plan said. The code that
+# would do it asks here: Invoke-DFManagerCommand, and Request-DFSetupDownload for a setup script.
+$script:DFLocalOnly = $false
+
+function Invoke-DFLocalOnly {
+    <#
+    .SYNOPSIS
+        Runs a script block in which DotForge installs, updates, removes and downloads nothing.
+    .PARAMETER Script
+        What to run.
+    .OUTPUTS
+        What the script block returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Script)
+    $before = $script:DFLocalOnly
+    $script:DFLocalOnly = $true
+    try { & $Script } finally { $script:DFLocalOnly = $before }
+}
+
+function Test-DFLocalOnly {
+    <#
+    .SYNOPSIS
+        Whether nothing may be installed or downloaded now.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+    $script:DFLocalOnly
 }
 
 # ---- Private/DFNerdFont.ps1

@@ -262,6 +262,14 @@ Describe 'Test-DFToolSchema' {
                 Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = $bad } } | Should -Match 'setup\.changes'
             }
         }
+        It 'requires setup.downloads to say what, and which of the tool''s folders makes it unnecessary' {
+            $vars = @{ xdg = [pscustomobject]@{ method = 'env'; vars = [pscustomobject]@{ T_HOME = '${XDG_DATA_HOME}/t' } } }
+            Get-SchemaErrors ($vars + @{ setup = [pscustomobject]@{ downloads = [pscustomobject]@{ what = 'its data'; unless = '${T_HOME}/data' } } }) | Should -BeNullOrEmpty
+            foreach ($bad in @{ what = 'its data' }, @{ unless = '${T_HOME}/data' }, @{ what = 'its data'; unless = '${XDG_DATA_HOME}/t/data' }, @{ what = 'its data'; unless = 'C:/t' }) {
+                Get-SchemaErrors ($vars + @{ setup = [pscustomobject]@{ downloads = [pscustomobject]$bad } }) | Should -Match 'setup\.downloads'
+            }
+            Get-SchemaErrors @{ setup = [pscustomobject]@{ downloads = 'its data' } } | Should -Match 'setup\.downloads'
+        }
         It 'requires setup.seed to map destinations to file names' {
             Get-SchemaErrors @{ setup = [pscustomobject]@{ seed = [pscustomobject]@{ '${XDG_CONFIG_HOME}/t/c' = 't/c' } } } | Should -BeNullOrEmpty
             Get-SchemaErrors @{ setup = [pscustomobject]@{ seed = [pscustomobject]@{ '${XDG_CONFIG_HOME}/t/c' = 3 } } } | Should -Match 'setup\.seed'

@@ -155,6 +155,7 @@ All notable changes to DotForge are documented here.
 - **A tool you install by name loads in every shell.** `Install-DFTool glow` used to load glow only in the
   current shell when it wasn't in `Tools`. Now it stays until `Remove-DFTool` removes it; `ExcludeTools`
   keeps it out of your shells.
+- **`Install-DFTool television` keeps channels you already have,** and then downloads nothing. Its plan shows the download only when there is one.
 - **`Install-DFTool` stops when its record can't be read.** If `tools.json` is damaged, it names the file and
   installs nothing, because it couldn't record what it did.
 - **Your own location variables reach the package manager.** When you set, say, `FNM_DIR` yourself, installs

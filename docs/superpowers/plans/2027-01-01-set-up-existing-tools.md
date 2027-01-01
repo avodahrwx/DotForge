@@ -116,16 +116,16 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** `Tools/television.json`, `Tools/television.setup.ps1`, `Shared/Test-DFToolSchema.ps1`, `Shared/Import-DFToolDb.ps1`, `Setup/Get-DFToolSetupPlan.ps1`, `docs/guide/writing-a-tool.md`.
 **Tests:** `Get-DFToolSetupPlan`, `ToolRegistry`, television's own; new `SetupScripts.Contract`.
 
-- [ ] **A new field in a tool record,** `setup.downloads`: what is downloaded, in words, and the folder or file that makes it unnecessary when it has content
-- [ ] The plan says whether the download is needed. It isn't when that content is there, or when the tool is in `SkipSetup`
-- [ ] **A script asks before it downloads,** through one function of DotForge's. While tools are adopted, that function stops the script, which is then backed out like any failure. So it holds when something
+- [x] **A new field in a tool record,** `setup.downloads`: what is downloaded, in words, and the folder or file that makes it unnecessary when it has content
+- [x] The plan says whether the download is needed. It isn't when that content is there, or when the tool is in `SkipSetup`
+- [x] **A script asks before it downloads,** through one function of DotForge's. While tools are adopted, that function stops the script, which is then backed out like any failure. So it holds when something
   disappears between the plan and the run
-- [ ] Television's script looks at the same place first, and starts nothing when the channels are there. The guide shows this as the pattern to follow
-- [ ] **A test that goes through every setup script:** each program one starts is in a list in the test, with "only works on this PC" or "downloads". A program that isn't in the list fails the test, and so does a
+- [x] Television's script looks at the same place first, and starts nothing when the channels are there. The guide shows this as the pattern to follow
+- [x] **A test that goes through every setup script:** each program one starts is in a list in the test, with "only works on this PC" or "downloads". A program that isn't in the list fails the test, and so does a
   download without `setup.downloads`, or one that doesn't ask first
-- [ ] The guide says what a setup may do: use what is on the PC and start the tool itself. Whatever it downloads is declared
-- [ ] Test: no channels, channels, an empty channels folder, `SkipSetup`, a download that fails, and channels that are deleted after the plan
-- [ ] Rebuild the registry and commit
+- [x] The guide says what a setup may do: use what is on the PC and start the tool itself. Whatever it downloads is declared
+- [x] Test: no channels, channels, an empty channels folder, `SkipSetup`, a download that fails, and channels that are deleted after the plan
+- [x] Rebuild the registry and commit
 
 **Later tasks use:** the plan's `Download`: what would be downloaded, and empty when nothing is.
 
@@ -323,3 +323,10 @@ Task 3 (2027-01-01):
 - **`-Pending` and `Sync-DFTool` also load such a tool** in the shell you're in, because it can work from then on.
 - **One shape isn't held back:** a tool to install, that needs a tool that is here, that needs a third one to install. If the middle one's setup then fails, the first is installed and reported as not loaded, with the reason. No tool in DotForge has that shape.
 - "Which tools does this one need" was written out in five places. It's one function now (`Get-DFRequiredTool`).
+
+Task 4 (2027-01-01):
+
+- **Tried with the real `tv`** in an isolated home folder, with the download replaced. With a channel of your own, the plan shows no download, nothing is started and your file stays. Without channels, and with `-Redo`, it downloads.
+- **The folder that makes a download unnecessary is one of the tool's own** (`${TELEVISION_CONFIG}/cable`), so a folder you chose yourself and data that will be linked count too.
+- **The nine setup scripts start seven different commands,** and one of them downloads. The test follows the functions a script calls in its `common.ps1`.
+- "Nothing may be installed or downloaded now" is one switch in DotForge's core (`Invoke-DFLocalOnly`). Task 6 uses it for package managers.
