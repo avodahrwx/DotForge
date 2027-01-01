@@ -225,7 +225,7 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 
 ## Task 9: review, trial, merge
 
-- [ ] The full suite, and the project's checks
+- [x] The full suite, and the project's checks
 - [x] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask it for three things: a way to make the command install, download or uninstall
   something; a way to get two results for the same tools; and a message that needs knowledge of how DotForge works. Correct what it finds, with a test that fails on the code from before
 - [x] **The trial in the virtual machine:** a PC with tools from scoop, winget and cargo, and no DotForge record. Follow only the new getting-started page:
@@ -236,9 +236,9 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
   - [x] Remove a program between the preview and the real run
 - [x] On this PC: the same tools load as before, in the same time. `-WhatIf` for the 34 tools shows what the spec shows
 - [x] Write the results below, and correct the spec where the code ended up different
-- [ ] The full suite on the last commit, merge into `main`, push, wait for CI, and remove the worktree
-- [ ] The public page of the spec links to this plan in the repository
-- [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
+- [x] The full suite on the last commit, merge into `main`, push, wait for CI, and remove the worktree
+- [x] The public page of the spec links to this plan in the repository
+- [x] Ask whether to install the new development build on this PC. It isn't installed without a yes
 
 ## What was checked
 
@@ -416,3 +416,5 @@ The machine had Windows 11, PowerShell 7, 7-Zip and rustup from winget, 11 tools
 Left as it is: for a program that two tools could have, the notice in a new shell still names `Initialize-DFTool`, which then explains and names `Install-DFTool`. Finding that out earlier would cost every start time. For the backlog: television's own channel folder (T-116).
 
 **Three of the four trials were repeated with the corrected code** (everything in one go, new shells, cut off). They differ only where a correction shows: PSFzf and cargo "can be adopted", and the notice names `Install-DFTool television` in its own line.
+
+**Merged and pushed** as `26bf7b9`: 6,541 tests passed, 6 were skipped, and GitHub's checks passed.
