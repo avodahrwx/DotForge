@@ -152,7 +152,7 @@ It names only what `-Prune` could offer: installed by DotForge, and not loaded f
 - [x] **Backlog:** offering helpers that nothing needs any more, and loading only the `PATH` part of a manager
 - [x] **In the virtual machine:** fnm, node and one npm program, with only that program in `Tools`. In a new shell it's found. Take it out: neither it nor fnm loads. Then `Sync-DFTool -Prune`, and one config with a missing bracket
 - [x] **On this PC, without installing it:** compare the loaded tools and the load time with task 1. Both must be the same
-- [ ] Full suite green, merge into `main`, push, and check CI
+- [x] Full suite green, merge into `main`, push, and check CI
 - [ ] Ask before installing the development build here
 
 ## What was checked
@@ -190,5 +190,5 @@ The independent review (after task 5) and the trials that followed, on 2026-12-3
 - **"Not on `PATH`" used to mean "not installed",** because every tool in the record loaded. Now a program can be here without this shell finding it. Any new check has to go through `Test-DFToolPresent`.
 - **A trial with one package manager doesn't speak for the others.** fnm and npm worked; bun and pnpm each had faults that no test with a stand-in had shown.
 
-Results, 2026-12-31: 5,993 tests pass and 5 are skipped. 37 of the new tests fail on the code from before the review. On this PC a new shell loads the same 59 tools for the same reasons, and takes the
+Results, 2026-12-31: 5,993 tests pass and 5 are skipped. 35 of the new or changed tests fail on the code from before the review. On this PC a new shell loads the same 59 tools for the same reasons, and takes the
 same time. In the virtual machine, programs from npm (with Node from fnm and from scoop), bun and pnpm were installed, taken out of `Tools`, put back, and uninstalled.
