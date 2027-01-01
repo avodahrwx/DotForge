@@ -51,7 +51,7 @@ function Get-DFProgramState {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
     $copy = Resolve-DFProgramCopy -Path $Path
-    $real = if ($copy.Followed -and -not $copy.Missing -and -not $copy.Unreachable) { Resolve-DFFolderLink -Path $copy.Program } else { '' }
+    $real = if ($copy.Followed -and -not $copy.Missing -and -not $copy.Unreachable) { Resolve-DFProgramFolderLink -Path $copy.Program } else { '' }
     $stamp = Get-DFFileStamp -Path $(if ($real) { $real } else { $Path })
     [pscustomobject]@{ File = $Path; Real = "$real"; Stamp = $stamp; State = "$(if ($real) { $real } else { $Path })|$stamp".ToLowerInvariant() }
 }

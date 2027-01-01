@@ -213,19 +213,19 @@ Describe 'The program DotForge installed' {
     }
 }
 
-Describe 'Resolve-DFFolderLink' {
+Describe 'Resolve-DFProgramFolderLink' {
     It 'follows each folder link on the way, also one inside another, and gives up on a circle' {
         $root = ConvertTo-DFPath (Join-Path $TestDrive 'links-test')
         $null = New-Item -ItemType Directory -Force "$root/real/v1"; $null = New-Item -ItemType File "$root/real/v1/a.exe"
         $null = New-Item -ItemType Junction -Path "$root/real/latest" -Target "$root/real/v1"
         $null = New-Item -ItemType Junction -Path "$root/shell" -Target "$root/real/latest"
-        Resolve-DFFolderLink -Path "$root\shell\a.exe" | Should -Be "$root\real\v1\a.exe"
-        Resolve-DFFolderLink -Path "$root\real\v1\a.exe" | Should -Be "$root\real\v1\a.exe"
-        Resolve-DFFolderLink -Path "$root\none\a.exe" | Should -Be "$root\none\a.exe"
+        Resolve-DFProgramFolderLink -Path "$root\shell\a.exe" | Should -Be "$root\real\v1\a.exe"
+        Resolve-DFProgramFolderLink -Path "$root\real\v1\a.exe" | Should -Be "$root\real\v1\a.exe"
+        Resolve-DFProgramFolderLink -Path "$root\none\a.exe" | Should -Be "$root\none\a.exe"
         $null = New-Item -ItemType Directory "$root/one"
         $null = New-Item -ItemType Junction -Path "$root/two" -Target "$root/one"
         [IO.Directory]::Delete("$root\one"); $null = New-Item -ItemType Junction -Path "$root/one" -Target "$root/two" -ErrorAction Ignore
-        Resolve-DFFolderLink -Path "$root\two\a.exe" | Should -BeIn '', "$root\two\a.exe"
+        Resolve-DFProgramFolderLink -Path "$root\two\a.exe" | Should -BeIn '', "$root\two\a.exe"
         foreach ($link in 'real/latest', 'shell', 'one', 'two') { if ([IO.Directory]::Exists("$root/$link") -or (Get-Item "$root/$link" -Force -ErrorAction Ignore)) { [IO.Directory]::Delete("$root/$link") } }
     }
 }

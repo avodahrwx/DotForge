@@ -181,7 +181,7 @@ function Get-DFKnownCopy {
     $theirs = @($OtherTool | ForEach-Object { Get-DFProgramNote -Entry $Lookup.Entries[$_] } | Where-Object Same | ForEach-Object { $_.Path })
     $own = [System.Collections.Generic.List[object]]::new(); $unsure = [System.Collections.Generic.List[object]]::new()
     foreach ($item in $Copy) {
-        $real = if ($item.Followed) { Resolve-DFFolderLink -Path $item.Program } else { '' }
+        $real = if ($item.Followed) { Resolve-DFProgramFolderLink -Path $item.Program } else { '' }
         if ($mine -and $real -eq $mine) { $own.Add($item) } elseif (-not $real -or $real -notin $theirs) { $unsure.Add($item) }
     }
     [pscustomobject]@{ Own = $own.ToArray(); Unsure = $unsure.ToArray() }

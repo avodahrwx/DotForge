@@ -741,13 +741,12 @@ function Add-DFInstallHint {
     $todo = @{}
     foreach ($item in $Status) { if ($item.State -eq 'Missing' -and -not $item.PSObject.Properties['FallbackTool']) { $todo[$item.Name] = $item } }
     if (-not $todo.Count) { return }
-    $remembered = $script:DFToolAvailability
     try {
-        $script:DFToolAvailability = @{}
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $all = Import-DFToolDb @pathArgs
-        $plan = New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all `
-            -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+        $plan = Invoke-DFWithFreshAvailability -Do {
+            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+        }
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }
             $how = if ($item.ProvidedBy) { "comes with $($item.ProvidedBy)" } else { "via $($item.Manager.name)" }
@@ -756,7 +755,7 @@ function Add-DFInstallHint {
         foreach ($gap in $plan.Gaps) { if ($todo.ContainsKey($gap.Tool)) { Add-DFToolStatusDetail -Status $todo[$gap.Tool] -Text "can't install yet: $($gap.Reason)" } }
     } catch {
         Write-Verbose "DotForge: couldn't work out how missing tools would install: $($_.Exception.Message)"
-    } finally { $script:DFToolAvailability = $remembered }
+    }
 }
 
 function Test-DFNewSetupStep {

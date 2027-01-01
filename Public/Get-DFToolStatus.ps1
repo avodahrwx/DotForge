@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 
 # Whether this shell has read how a status looks on screen (Setup/DFToolStatus.format.ps1xml).
-$script:DFStatusLookRead = $false
+$script:DFStatusLook = @{ Read = $false }
 
 function Get-DFToolStatus {
     <#

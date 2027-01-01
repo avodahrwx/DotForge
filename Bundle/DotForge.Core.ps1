@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 6f121b4b4d9c380601920df509b33f4659495202447f1cef71c68221fea8b1ef
+# sources-sha256: f55825d98a5ca566c18ad021b0424fea728a30f4151f8626f3d28b0729e6fcfd
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -12777,13 +12777,12 @@ function Add-DFInstallHint {
     $todo = @{}
     foreach ($item in $Status) { if ($item.State -eq 'Missing' -and -not $item.PSObject.Properties['FallbackTool']) { $todo[$item.Name] = $item } }
     if (-not $todo.Count) { return }
-    $remembered = $script:DFToolAvailability
     try {
-        $script:DFToolAvailability = @{}
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $all = Import-DFToolDb @pathArgs
-        $plan = New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all `
-            -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+        $plan = Invoke-DFWithFreshAvailability -Do {
+            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+        }
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }
             $how = if ($item.ProvidedBy) { "comes with $($item.ProvidedBy)" } else { "via $($item.Manager.name)" }
@@ -12792,7 +12791,7 @@ function Add-DFInstallHint {
         foreach ($gap in $plan.Gaps) { if ($todo.ContainsKey($gap.Tool)) { Add-DFToolStatusDetail -Status $todo[$gap.Tool] -Text "can't install yet: $($gap.Reason)" } }
     } catch {
         Write-Verbose "DotForge: couldn't work out how missing tools would install: $($_.Exception.Message)"
-    } finally { $script:DFToolAvailability = $remembered }
+    }
 }
 
 function Test-DFNewSetupStep {
@@ -15239,6 +15238,22 @@ function Test-DFToolAvailable {
     return $available
 }
 
+function Invoke-DFWithFreshAvailability {
+    <#
+    .SYNOPSIS
+        Runs code that looks for every program again, and leaves what this session remembers as it was.
+    .PARAMETER Do
+        The code. It sees the variables of the function that calls this one.
+    .OUTPUTS
+        What the code returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Do)
+    $remembered = $script:DFToolAvailability
+    $script:DFToolAvailability = @{}
+    try { & $Do } finally { $script:DFToolAvailability = $remembered }
+}
+
 function Test-DFExecutableOnPath {
     <#
     .SYNOPSIS
@@ -16531,7 +16546,7 @@ function Get-DFToolGroup {
 #Requires -Version 7.2
 
 # Whether this shell has read how a status looks on screen (Setup/DFToolStatus.format.ps1xml).
-$script:DFStatusLookRead = $false
+$script:DFStatusLook = @{ Read = $false }
 
 function Get-DFToolStatus {
     <#

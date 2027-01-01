@@ -119,7 +119,7 @@ function Get-DFUnreachableRoot {
     if ($root -and -not [IO.Directory]::Exists($root)) { $root } else { '' }
 }
 
-function Resolve-DFFolderLink {
+function Resolve-DFProgramFolderLink {
     <#
     .SYNOPSIS
         A file's path without folder links in it: where it really is, whatever folder led there.

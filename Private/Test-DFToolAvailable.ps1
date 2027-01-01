@@ -55,6 +55,22 @@ function Test-DFToolAvailable {
     return $available
 }
 
+function Invoke-DFWithFreshAvailability {
+    <#
+    .SYNOPSIS
+        Runs code that looks for every program again, and leaves what this session remembers as it was.
+    .PARAMETER Do
+        The code. It sees the variables of the function that calls this one.
+    .OUTPUTS
+        What the code returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Do)
+    $remembered = $script:DFToolAvailability
+    $script:DFToolAvailability = @{}
+    try { & $Do } finally { $script:DFToolAvailability = $remembered }
+}
+
 function Test-DFExecutableOnPath {
     <#
     .SYNOPSIS

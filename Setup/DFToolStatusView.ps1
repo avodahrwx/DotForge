@@ -181,8 +181,8 @@ function Set-DFStatusLook {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the object it is given.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][ValidateSet('Short', 'Facts', 'Single')][string]$Look)
-    if (-not $script:DFStatusLookRead) {
-        $script:DFStatusLookRead = $true
+    if (-not $script:DFStatusLook.Read) {
+        $script:DFStatusLook.Read = $true
         # Without it PowerShell prints the objects its own way, which is no reason to fail.
         try { Update-FormatData -PrependPath (Join-Path $PSScriptRoot 'DFToolStatus.format.ps1xml') -ErrorAction Stop } catch { Write-Verbose "DotForge: couldn't read how a status looks: $($_.Exception.Message)" }
     }
