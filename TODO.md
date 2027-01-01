@@ -2,7 +2,7 @@
 
 Open work only. Each item has an ID (`T-12`): name it in the commit that resolves the item
 (`Closes T-12`), and delete the item in that same commit. Finished work lives in `CHANGELOG.md` and
-git history, not here. IDs are never reused; the next free one is **T-116**.
+git history, not here. IDs are never reused; the next free one is **T-117**.
 
 ## Unclassified
 
@@ -10,6 +10,7 @@ git history, not here. IDs are never reused; the next free one is **T-116**.
 - [ ] T-111 **Load only the `PATH` part of a package manager** — a manager that loads only because a program needs it (`needs` in the record) loads completely: fnm also brings its folder hook, and mise its project settings. Loading just its folder would be faster and quieter. Same spec, L3.
 - [ ] T-112 **The rest of the tool lifecycle: release** — one piece is left, with its own short spec ("Later" in `docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md`): let go of a tool and keep the program. DotForge undoes what it set up. It builds on `Get-DFToolInventory`, `Get-DFNextShell` and the reasons in the record (`requestedBy`), and messages get a line in `Shared/Get-DFNextCommand.ps1`.
 - [ ] T-115 **The tests leave registry keys behind** — about 50 keys with one value (`CLAUDE_CONFIG_DIR`) are under `HKCU:\Software\DotForge-Tests`, one more for each run of a test file that sets up claude with the key from `tests/TestSupport.ps1`. Harmless, and only tests read them. `Test-DFFull.ps1` could remove what its run made.
+- [ ] T-116 **Your own television channels aren't linked** — `Tools/television.json` links only `config.toml` from `%LOCALAPPDATA%\television\config`. Channels you put in `cable` there aren't seen once DotForge sets `TELEVISION_CONFIG`, and setup downloads the standard ones to the new folder. Check first where tv looks when the variable is set. Found by the review of `docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md`.
 - [ ] T-113 **A config file with two `@{ }` tables uses the first and says nothing** — PowerShell's own reader (`Import-PowerShellDataFile`) does that, so a table pasted below the old one has no effect. `Private/DFSessionConfig.ps1` could count the tables and call it a mistake. Found by the review of `docs/superpowers/specs/2026-12-31-tools-decide-loading-design.md`.
 - [ ] T-102 **A winget command fails when the Microsoft Store source does** — `Tools/winget.json` names no source, so winget searches `msstore` too, and one that answers with an error stops the update even though every id in the records is from the `winget` source (seen in Windows Sandbox, 2026-12-30: `0x8a15003b`). Adding `--source winget` to the install and update commands avoids it. Check first what it means for a user's own record with a Store id.
 - [ ] T-107 **"a group requests it" when no group does** — `Remove-DFTool` in a shell that hasn't loaded a config suggests adding the tool to `ExcludeTools` "(a group requests it)". Without a config it can't know that: say nothing, or name only what the record says. Seen with 7zip in a virtual machine, 2026-12-30.

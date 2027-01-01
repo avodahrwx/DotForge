@@ -17,8 +17,8 @@ function Get-DFSetupDownload {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][object[]]$Links = @())
-    $download = if ($Tool.setup) { $Tool.setup.downloads }
-    if (-not $download) { return }
+    if (-not (Test-DFSetupMayDownload -Tool $Tool)) { return }
+    $download = $Tool.setup.downloads
     # ${VARIABLE}/rest: one of the tool's own folders, as it's used on this PC.
     $null = $download.unless -cmatch '^\$\{(?<key>\w+)\}[\\/]?(?<rest>.*)$'
     $key, $rest = $Matches['key'], $Matches['rest']

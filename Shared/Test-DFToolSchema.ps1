@@ -428,7 +428,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes and setup.downloads.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes, setup.installChanges and setup.downloads.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -472,9 +472,11 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
             }).Count
             if ($bad) { 'setup.gitConfig must map git settings (section.name) to a value or { value, same? }, where same lists git''s other names for it' }
         }
-        $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
-        if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
-            'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
+        foreach ($field in 'changes', 'installChanges') {
+            $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties[$field] }
+            if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
+                "setup.$field must be an array of strings: what the setup script changes$(if ($field -eq 'changes') { ' ([] when it changes nothing)' } else { ' only when this run installs the tool' })"
+            }
         }
         $downloads = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['downloads']?.Value }
         if ($null -ne $downloads) {

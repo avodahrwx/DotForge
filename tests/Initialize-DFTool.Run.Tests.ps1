@@ -63,6 +63,23 @@ Describe 'Initialize-DFTool, for real' {
             $script:Said | Should -Match '^plain is already managed, and its setup is complete\.'
             $script:Said | Should -Not -Match 'adopt existing tools'
         }
+        It 'asks one question with -Confirm, and never one for each file' {
+            Mock Test-DFInteractiveHost { $true }; $script:Asked = 0; Mock Read-DFInstallChoice { $script:Asked++; 'y' }
+            Get-Short (Invoke-Test files @{ Confirm = $true }) | Should -Be 'files Adopted'
+            $script:Asked | Should -Be 1
+            Get-Short (Invoke-Test base @{ Confirm = $true; UseDefaults = $true }) | Should -Be 'base Adopted'
+            $script:Asked | Should -Be 2
+        }
+        It 'changes nothing with -Confirm when nobody can answer' {
+            { Initialize-DFTool files -Confirm -ToolsPath $script:Tools -ErrorAction Stop 6>$null } | Should -Throw '*nothing was changed*-Confirm*'
+            Get-RecordText | Should -BeNullOrEmpty
+        }
+        It 'a managed tool whose program could be another tool''s is managed, not a guess' {
+            foreach ($name in 'tealdeer', 'tlrc') { Set-TestRecord $name @{ executable = 'tldr.exe' } }; $null = New-TestProgram 'bin/tldr.exe'
+            Set-TestEntry tealdeer @{ state = 'ready'; requestedBy = 'manual' }
+            Get-Short (Invoke-Test tealdeer, tlrc) | Should -Be 'tealdeer Ready, tlrc Unknown'
+            Show-Test tealdeer | Should -Match 'Already managed, with nothing to do: tealdeer'
+        }
         It 'says what came along with the tool you asked for' {
             Get-Short (Invoke-Test needs) | Should -Be 'base Adopted, needs Adopted'
             $script:Said | Should -Match '(?m)^needs was adopted\. No configuration changes were needed\.\nbase was adopted, because needs needs it\. Its configuration folder was created\.$'
@@ -195,6 +212,14 @@ Describe 'Initialize-DFTool, for real' {
             (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
             Test-DFNewSetupStep | Should -BeFalse
         }
+        It 'leaves no such notice either when the first run only leaves a tool alone' {
+            New-TestData data
+            $null = Invoke-Test data @{ Existing = 'Skip' }
+            $null = Invoke-Test plain
+            (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
+            Test-DFNewSetupStep | Should -BeFalse
+        }
+        It 'writes no record when it does nothing' { $null = Invoke-Test gone; Test-Path (Get-DFMachineRecordPath) | Should -BeFalse }
         It 'leaves an older version as it is: the other tools still have their new steps to do' {
             Set-TestRecord plain
             Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) $Tools['other'] = @{ state = 'ready'; requestedBy = 'manual' } }
@@ -232,6 +257,28 @@ Describe 'Initialize-DFTool, for real' {
             $script:Said | Should -Match "data was left alone, as you decided earlier\.\s+To adopt it with your existing configuration: Initialize-DFTool data -Existing Follow"
             Get-Short (Invoke-Test data @{ Existing = 'Follow' }) | Should -Be 'data Adopted'
         }
+        It 'of a managed tool: it stays managed while you decide, and leaving it alone says that it won''t load' {
+            Set-DFTestConfig @{ Tools = @('data', 'base') }
+            foreach ($name in 'data', 'base') { New-TestData $name; Set-TestEntry $name @{ state = 'ready'; requestedBy = 'manual' } }
+            $null = Invoke-Test data
+            $script:Said | Should -Match "(?m)^data is still managed, and its setup waits for your decision: it already has data in .*\.data\.$"
+            $script:Said | Should -Match '(?m)^To leave data alone, so that new shells don''t load it: Initialize-DFTool data -Existing Skip$'
+            $script:Said | Should -Not -Match "wasn't adopted"
+            $null = Invoke-Test data @{ Existing = 'Skip' }
+            $script:Said | Should -Match 'data was left alone, as you chose\. New shells won''t load it any more\.'
+            $null = Invoke-Test base, plain @{ Existing = 'Skip' }
+            $script:Said | Should -Match '1 tool left alone, as you decided: base \(new shells won''t load it any more\)\.'
+        }
+        It 'says every answer that fits in a list, and that -Existing isn''t used once, not for each tool' {
+            New-TestData data; $null = New-Item -ItemType File -Force "$Env:XDG_CONFIG_HOME/data/cfg" -Value 'other'
+            $null = Invoke-Test data, plain
+            $script:Said | Should -Match 'Initialize-DFTool data -Existing Follow, KeepXdg or Skip'
+            $null = Invoke-Test data, plain, other @{ Existing = 'Follow' }
+            $script:Said | Should -Not -Match "isn't used"
+            $null = Invoke-Test plain, other @{ Existing = 'Follow' }
+            @($script:Said -split "`n" | Where-Object { $_ -match "isn't used" }).Count | Should -Be 1
+            $script:Said | Should -Match "other and plain have no existing data left to decide about, so -Existing isn't used for them"
+        }
         It 'is used where it is while a file can''t be linked, and the next time there is nothing to do' {
             Set-TestRecord data @{ xdg = @{ method = 'env'; vars = @{ INIT_DATA = '${XDG_CONFIG_HOME}/data/cfg' }; native = @{ INIT_DATA = @('${HOME}/.data/cfg') } } }
             Mock Test-DFDeveloperMode { $false }
@@ -261,6 +308,12 @@ Describe 'Initialize-DFTool, for real' {
             $script:Said | Should -Match 'the disk said no'
             $script:Said | Should -Match '2 tools couldn''t be adopted: base, needs'
             Get-Shell | Should -Be $shell
+        }
+        It 'of a managed tool is no failed adoption, in a list too' {
+            Set-TestScript base 'throw "no"'; Set-TestEntry base @{ state = 'ready'; requestedBy = 'manual' }
+            $null = Invoke-Test base, plain
+            $script:Said | Should -Match "1 tool is still managed, but its setup couldn't be completed: base\."
+            $script:Said | Should -Not -Match "couldn't be adopted"
         }
         It 'leaves no empty variable behind' {
             Set-TestScript base 'throw "no"'
@@ -393,6 +446,24 @@ Describe 'Initialize-DFTool, for real' {
             $script:Said | Should -Match 'Your next shell loads 1 of these tools: plain\.'
         }
         It 'says so when they all do' { Set-DFTestConfig @{ Tools = @('+managed') }; $null = Invoke-Test plain, files; $script:Said | Should -Match 'Your next shell loads all of these tools\.' }
+        It 'doesn''t say "all" when some of the tools you named weren''t adopted' {
+            Set-DFTestConfig @{ Tools = @('plain', 'files', 'gone') }; $null = Invoke-Test plain, files, gone
+            $script:Said | Should -Match 'Your next shell loads 2 of these tools: plain, files\.'
+        }
+        It 'says of a completed setup that the tool will load, not the setup' {
+            Set-DFTestConfig @{ Tools = @('files') }; Set-TestEntry files @{ state = 'ready'; requestedBy = 'config' }
+            $null = Invoke-Test files
+            $script:Said | Should -Match '(?m)^files is already managed\. Its setup was completed\. It will load in your next shell\.$'
+        }
+        It '-Requested says why there is nothing to adopt: <Title>' -ForEach @(
+            @{ Title = 'no config file'; Do = { $script:DFSessionConfigured = $false }; Why = "you have no configuration yet" }
+            @{ Title = 'nothing in Tools'; Do = { Set-DFTestConfig @{ Tools = @() } }; Why = 'your configuration asks for no tools' }
+            @{ Title = 'only what is managed, and nothing is'; Do = { Set-DFTestConfig @{ Tools = @('+managed') } }; Why = 'your configuration asks for no tools' }
+        ) {
+            . $Do
+            $text = (Initialize-DFTool -Requested -ToolsPath $script:Tools *>&1 | ForEach-Object { "$_" }) -join "`n"
+            $text | Should -Match "there's nothing to adopt: $Why\. To adopt tools by name: Initialize-DFTool bat\. Get-DFToolStatus -Installed -Unmanaged lists them\."
+        }
         It 'says what is in the way: <Title>' -ForEach @(
             @{ Title = 'ExcludeTools'; Config = @{ Tools = @('+managed'); ExcludeTools = @('plain') }; Text = "New shells won't load plain, because it's in ExcludeTools\." }
             @{ Title = 'a tool it needs is excluded since'; Config = @{ Tools = @('icons'); NerdFont = $false }; Text = 'A new shell will leave it out, because icons are off' }

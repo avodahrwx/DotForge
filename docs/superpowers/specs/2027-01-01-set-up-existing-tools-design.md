@@ -1,6 +1,6 @@
 # Adopting existing tools
 
-**Status:** approved 2027-01-01, with the changes from two reviews. E15 is how I settled a question you left to the plan. [Plan](../plans/2027-01-01-set-up-existing-tools.md).
+**Status:** approved 2027-01-01, with the changes from two reviews, and built the same day. An independent review and trials on a clean Windows led to corrections, listed in the [plan](../plans/2027-01-01-set-up-existing-tools.md#task-9). E15 is how I settled a question you left to the plan.
 
 **Piece 3 of 4** of the tool lifecycle:
 
@@ -107,7 +107,8 @@ To load it in every shell: add 'hexyl' to Tools in ~\.config\dotforge\config.psd
 
 - **The last part says what really happens next,** from your config as it is now: which of them a new shell will load, and what is in the way for the others. It knows `+managed`, `+manual`, the
   groups and `ExcludeTools`, and where your settings come from: a file, or `Start-DFSession -Config`. With a tool your config asks for already: "hexyl was adopted, and will load in your next shell."
-- **A tool DotForge manages already** isn't adopted again: "bat is already managed, and its setup is complete." If something was still missing: "fzf is already managed. Its setup was completed."
+- **A tool DotForge manages already** isn't adopted again: "bat is already managed, and its setup is complete." If something was still missing: "fzf is already managed. Its setup was completed." While that waits for your decision, or fails, it's still
+  managed, and the message says that and not "wasn't adopted". Leaving it alone with `-Existing Skip` says that new shells won't load it any more.
 - **One that can't be adopted** says why: "television couldn't be adopted, because its setup needs a download: television's channels."
 - **No word about marks or records** in what you read, also in `Install-DFTool`, which shares these lines. "Nothing to change, only recorded as set up" becomes "No configuration changes needed".
 
@@ -196,7 +197,7 @@ docker was left alone, as you decided earlier.
 To adopt it with your existing configuration: Initialize-DFTool docker -Existing Follow
 ```
 
-- **`-UseDefaults` never overrides an earlier skip.** Today it does in `Install-DFTool`, so that is corrected there too. `-Confirm:$false` only leaves out the last question, and decides nothing about your data.
+- **`-UseDefaults` never overrides an earlier skip.** Today it does in `Install-DFTool`, so that is corrected there too. `-Confirm:$false` only leaves out the last question, and decides nothing about your data. `-Confirm` always asks that one question, with `-UseDefaults` too, and never one for each file. When nobody can answer it, nothing changes.
 - **`-Existing` counts for the tools you selected.** A tool that only comes along because another needs it keeps the decision you made about it. Without one, it waits for you, and so does the tool that needs it.
 - **A skip that came from your config** (`ExistingData`) ends when your config says something else. One you gave as an answer doesn't. `Install-DFTool -Pending` has the same rule.
 
@@ -293,6 +294,8 @@ WARNING: DotForge: 4 tools your config asks for are installed but not set up: ba
   Set up:  Initialize-DFTool -Requested
 ```
 
+When the setup of one of them needs a download, a line more names the command for it, for example `Needs a download: Install-DFTool television`. The first two lines then name the other tools.
+
 ### E5. How you ask for it
 
 | Option | For | Against |
@@ -353,7 +356,8 @@ on or off, and starting a Windows service. They get their own way of running a p
 | Yes, as `Install-DFTool` does | It works right away | Thirty tools' aliases and keys in the middle of your work |
 
 Not loading isn't enough for that. Setting a tool up changes this shell for a moment: it sets the tool's variables, because the tool may be started, and can put a folder on `PATH`. All of it is put back
-when the command ends, also after a failure and after Ctrl+C: `PATH`, variables, aliases, functions, roles, and what DotForge knows about this shell.
+when the command ends, also after a failure and after Ctrl+C: `PATH`, environment variables, roles, and what DotForge knows about this shell. Functions, aliases, key bindings and modules need no putting back,
+because nothing that sets a tool up touches them. That is a rule for setup scripts, and a test checks the ones DotForge ships.
 
 Desktop settings you agreed to in the plan stay, because programs outside the shell use them.
 
@@ -476,6 +480,8 @@ After this, the status, both commands and a new shell agree on what counts as a 
 | The status right after, and `Register-DFTool` right after | Managed and not loaded; it loads |
 | Television: without channels, with channels, in `SkipSetup` | Left alone, and it names the other command; adopted; adopted |
 | Television's channels are deleted after the plan | No download, and it's backed out |
+| `-Confirm`, also with `-UseDefaults`, and with nobody to answer | One question; nothing changes without an answer |
+| The run is cut off after some of the tools | Those are complete: what they need, and who asked for them, was written together with "ready" |
 | Coreutils with a choice in `Commands` | Its commands are switched, and no package manager could have run |
 | A setup script that starts a program nobody has judged | The test that goes through them fails |
 | PSFzf with fzf: each row of the table in E3 | That row |

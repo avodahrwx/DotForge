@@ -89,6 +89,12 @@ Describe 'Get-DFToolStatus' {
         It 'here, never asked for: what you can do' {
             Get-Row btop | Should -Be 'Inactive Yes Yes No No No'; (Get-DFToolStatus btop).Detail | Should -Be 'Already installed. DotForge can adopt it: Initialize-DFTool btop'
             (Get-DFToolStatus yq).Detail | Should -Be 'no setup needed: add it to Tools'
+            # Nothing of its own, but what it needs isn't set up: adding it to Tools wouldn't be enough.
+            New-TestProgram cargo
+            (Get-DFToolStatus cargo).Detail | Should -Be 'Already installed. DotForge can adopt it: Initialize-DFTool cargo'
+            (Get-DFToolStatus cargo, yq)[0].Detail | Should -Be 'can be adopted'
+            Set-TestEntry @{ rustup = (New-TestEntry) }
+            (Get-DFToolStatus cargo).Detail | Should -Be 'no setup needed: add it to Tools'
         }
         It 'in Tools, not installed' { Get-Row zoxide | Should -Be 'Missing No No No Yes No'; (Get-DFToolStatus zoxide).Detail | Should -Match 'Install-DFTool zoxide will install it via scoop' }
         It 'uninstalled after this shell loaded it' {

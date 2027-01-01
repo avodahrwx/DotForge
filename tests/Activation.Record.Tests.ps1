@@ -65,6 +65,14 @@ Describe 'A load and the machine record' {
         Reset-DFTestSession
         "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match '(?m)^  Set up:  Install-DFTool loada\r?$'
         (Get-DFToolStatus loada).Detail | Should -Match 'Install-DFTool loada sets it up'
+        # With others: each gets a command that works for it.
+        Write-LoadRecord loadc LOAD_C; Reset-DFTestSession
+        $lines = "$(Start-DFSession -Config @{ Tools = @('loada', 'loadc') } 3>&1)" -split '\r?\n'
+        $lines[1..3] | Should -Be '  Preview: Initialize-DFTool loadc -WhatIf', '  Set up:  Initialize-DFTool loadc', '  Needs a download: Install-DFTool loada'
+        # A setup that you turned off downloads nothing.
+        Reset-DFTestSession
+        "$(Start-DFSession -Config @{ Tools = @('loada'); SkipSetup = @('loada') } 3>&1)" | Should -Match '(?m)^  Set up:  Initialize-DFTool loada\r?$'
+        (Get-DFToolStatus loada).Detail | Should -Match 'Initialize-DFTool loada sets it up'
     }
     It 'loads a tool with nothing to set up, without an entry' {
         Start-DFSession -Config @{ Tools = @('plain') } 3>$null

@@ -499,6 +499,7 @@ function ConvertTo-DFSetupBlock {
         gitConfig = $gitConfig
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
+        installChanges = [string[]]@(Get-DFToolRecordProperty $RawSetup 'installChanges' @())
         downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }

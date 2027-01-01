@@ -226,16 +226,16 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 ## Task 9: review, trial, merge
 
 - [ ] The full suite, and the project's checks
-- [ ] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask it for three things: a way to make the command install, download or uninstall
+- [x] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask it for three things: a way to make the command install, download or uninstall
   something; a way to get two results for the same tools; and a message that needs knowledge of how DotForge works. Correct what it finds, with a test that fails on the code from before
-- [ ] **The trial in the virtual machine:** a PC with tools from scoop, winget and cargo, and no DotForge record. Follow only the new getting-started page:
-  - [ ] Look, preview, adopt everything in one go, and compare each file, the variables and `PATH` before and after
-  - [ ] Open new shells with an empty `Tools`, names, `+managed`, and `+manual`. Compare with what the last lines said
-  - [ ] Television without a network; PSFzf with fzf; fnm without Node; `sd` from cargo; Python as Windows brings it; `tldr` from nobody knows where
-  - [ ] Close the window in the middle of a setup, then run it again. Do the same in the middle of a real installation, and see that it stops
-  - [ ] Remove a program between the preview and the real run
-- [ ] On this PC: the same tools load as before, in the same time. `-WhatIf` for the 34 tools shows what the spec shows
-- [ ] Write the results below, and correct the spec where the code ended up different
+- [x] **The trial in the virtual machine:** a PC with tools from scoop, winget and cargo, and no DotForge record. Follow only the new getting-started page:
+  - [x] Look, preview, adopt everything in one go, and compare each file, the variables and `PATH` before and after
+  - [x] Open new shells with an empty `Tools`, names, `+managed`, and `+manual`. Compare with what the last lines said
+  - [x] Television without a network; PSFzf with fzf; fnm without Node; `sd` from cargo; Python as Windows brings it; `tldr` from nobody knows where
+  - [x] Close the window in the middle of a setup, then run it again. Do the same in the middle of a real installation, and see that it stops
+  - [x] Remove a program between the preview and the real run
+- [x] On this PC: the same tools load as before, in the same time. `-WhatIf` for the 34 tools shows what the spec shows
+- [x] Write the results below, and correct the spec where the code ended up different
 - [ ] The full suite on the last commit, merge into `main`, push, wait for CI, and remove the worktree
 - [ ] The public page of the spec links to this plan in the repository
 - [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
@@ -382,3 +382,37 @@ Task 4 (2027-01-01):
 - **Getting started** opens with the text above and a table of wishes and commands. All 177 examples in the documentation run.
 - **On this PC:** 34 tools aren't managed: 16 "can be adopted", 17 "no setup needed", and television names the install command.
 - **Startup,** 7 rounds in turns with `main`: 2.39 s and 2.38 s with the config of this PC, 0.68 s and 0.67 s with four tools that aren't set up. No difference.
+
+### Task 9
+
+The machine had Windows 11, PowerShell 7, 7-Zip and rustup from winget, 11 tools from scoop, `sd` from cargo, PSFzf from the Gallery, a `tldr.exe` from nowhere, a config of its own for bat and for glow, and no DotForge record.
+
+- **Looking and previewing changed no file.** Adopting everything in one go: 17 adopted, four need a decision (bat, fnm, glow, rustup), television needs its download, and cargo waits on rustup. Besides DotForge's own record, only the files and folders in the plan were written, and the shell stayed as it was.
+- **New shells did what the last lines said:** without a config or with an empty `Tools` nothing loads, `+manual` loads none of the adopted tools, `+managed` loads all of them, and with names the ones that are set up load. fnm and rustup, which still need a decision, are named with the command for it.
+- **Without a network** television says at once that it needs a download. The command it names then fails, and puts its six files back. Windows' empty `python.exe` isn't Python, and nobody guesses whose `tldr.exe` it is.
+- **Cut off in the middle of a setup:** a new shell says so, and the next run puts it back first. The half-written file is kept under another name. **In the middle of an installation:** adopting puts it back and never uninstalls the program. If the package manager hadn't finished, it names `Install-DFTool`, which finishes it. If it had, the tool is adopted like one you installed.
+- **A program removed between the preview and the run** is reported as not installed, and the others go on.
+- **Three things were wrong, and are corrected:**
+  - Without Windows' Developer Mode a single file can't be linked. The plan listed the link on every run, and every run said that the setup was completed. Now it isn't a step until it can be done: the tool uses your file where it is, and a second run has nothing to do.
+  - A tool nobody decided about said "choose with -Existing", without a command. It now names one.
+  - For a `tldr.exe` that could be another tool's, the status named `Initialize-DFTool`, which refuses to guess. It now names `Install-DFTool`, as the plan does.
+- **Getting started** still said that existing rustup toolchains get lost. That hasn't been so since DotForge links existing data.
+- **On this PC:** the same 59 tools load in the same order as with `main`. The preview of the 34 tools shows what the spec shows, and the record didn't change.
+
+**The independent review** found no way to make the command install, download or remove anything, no difference between the ways of naming the same tools except the last one in this list, and a shell that was the same before and after with 15 real tools. It brought 17 findings. All were right, and each is corrected with a test that failed before:
+
+- **Cut off between two tools,** a finished tool could stay without the package manager it needs, or without a note of who asked for it. Both are now written together with "ready". `Install-DFTool` had the same gap.
+- **`-Confirm`** asked about every file. It now asks the one question, also with `-UseDefaults`, and changes nothing when nobody can answer. `Install-DFTool` and `Sync-DFTool` too.
+- **The notice in a new shell** named `Initialize-DFTool` for tools whose setup needs a download. They get a line of their own. A tool in `SkipSetup` downloads nothing, and no longer counts as one that does.
+- **Managed tools were treated like new ones:** one whose program could also be another tool's "wasn't adopted", and so did one with an open question or a failed new step. They're still managed, and the messages say so. Leaving one alone now says that new shells won't load it any more.
+- **Coreutils' plan** announced a change that only happens when DotForge installs it in the same run. Tool records can now say that (`installChanges`).
+- **A first run that only left tools alone** led to a notice about "new setup steps" later.
+- **A Python behind Windows' empty `python.exe`** wasn't adopted, although new shells load it.
+- **PSFzf with an fzf that isn't set up** was "no setup needed: add it to Tools". It "can be adopted".
+- **Texts:** "all of these tools" when some weren't adopted; "Its setup was completed, and will load"; `-Requested` with nothing to ask for didn't say why; `-Existing` with a list warned about every tool without data, and its summary left out `KeepXdg`.
+- **Setup scripts could leave functions or aliases in the shell.** None does. It's a rule now, in the guide and in a test.
+- **Objects as an argument** (`Initialize-DFTool (Get-DFToolStatus bat)`) were refused, and piped they worked. Both work.
+
+Left as it is: for a program that two tools could have, the notice in a new shell still names `Initialize-DFTool`, which then explains and names `Install-DFTool`. Finding that out earlier would cost every start time. For the backlog: television's own channel folder (T-116).
+
+**Three of the four trials were repeated with the corrected code** (everything in one go, new shells, cut off). They differ only where a correction shows: PSFzf and cargo "can be adopted", and the notice names `Install-DFTool television` in its own line.

@@ -173,6 +173,29 @@ function Test-DFNeedOpen {
     -not (Test-DFSetupFinished -Entry $entry) -and ($entry['state'] -or (Test-DFToolNeedsSetup -Tool $Finder.ToolDb[$Name]))
 }
 
+function Get-DFManagerNeed {
+    <#
+    .SYNOPSIS
+        The package manager that has to load with each tool, for the tools where that was looked up.
+    .PARAMETER Name
+        The tools.
+    .PARAMETER Finder
+        New-DFManagerFinder's result.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> string[]: one manager, or none when nothing or more than one fits. A tool that no manager of this kind can have installed, or that DotForge
+        installed, isn't in it.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][pscustomobject]$Finder)
+    $need = @{}
+    foreach ($tool in $Name) {
+        $managers = @(Get-DFFoundManager -Tool $Finder.ToolDb[$tool] -Finder $Finder)
+        if ($Finder.Found.ContainsKey($tool)) { $need[$tool] = [string[]]@(if ($managers.Count -eq 1) { $managers[0] }) }
+    }
+    $need
+}
+
 function Save-DFFoundManager {
     <#
     .SYNOPSIS
@@ -192,14 +215,8 @@ function Save-DFFoundManager {
     param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][pscustomobject]$Finder)
     if ($WhatIfPreference -or -not $Name) { return }
     $Finder.Again = [string[]]@($Finder.Again + $Name | Select-Object -Unique)
-    $need = @{}
-    foreach ($tool in $Name) {
-        $managers = @(Get-DFFoundManager -Tool $Finder.ToolDb[$tool] -Finder $Finder)
-        # Not looked up: no manager of this kind can have installed it, or DotForge did.
-        if (-not $Finder.Found.ContainsKey($tool)) { continue }
-        $want = @(if ($managers.Count -eq 1) { $managers[0] })
-        if (($want -join ',') -ne (@(Get-DFToolNeed -Name $tool) -join ',')) { $need[$tool] = $want }
-    }
+    $need = Get-DFManagerNeed -Name $Name -Finder $Finder
+    foreach ($tool in @($need.Keys)) { if (($need[$tool] -join ',') -eq (@(Get-DFToolNeed -Name $tool) -join ',')) { $need.Remove($tool) } }
     if (-not $need.Count) { return }
     try {
         Update-DFMachineRecord {

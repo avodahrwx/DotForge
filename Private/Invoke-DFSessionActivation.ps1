@@ -532,9 +532,16 @@ function Write-DFSessionNotice {
         foreach ($tool in $notSetUp) { $tool.Warned = $true }
         # Which tools, unless there are many: after updating from an older DotForge it can be all of them.
         $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
-        $one = if ($notSetUp.Count -eq 1) { $script:DFSessionToolDb[$notSetUp[0].Name] }
-        $ask = @{ For = 'NotSetUp'; Name = $notSetUp.Name; Requested = $true; Download = [bool]($one -and $one.setup -and $one.setup.downloads) }
-        $lines = "DotForge: $what$(if ($names) { ": $($names -join ', ')" }).", "  Preview: $(Get-DFNextCommand @ask -Preview)", "  Set up:  $(Get-DFNextCommand @ask)"
+        # Initialize-DFTool never downloads, so it can't be the command for these.
+        $download = @($notSetUp | Where-Object { Test-DFSetupMayDownload -Tool $script:DFSessionToolDb[$_.Name] } | ForEach-Object { $_.Name })
+        $other = @($notSetUp | Where-Object { $_.Name -notin $download } | ForEach-Object { $_.Name })
+        $ask = @{ For = 'NotSetUp'; Name = $(if ($other) { $other } else { $download }); Requested = $true; Download = -not $other }
+        $lines = @(
+            "DotForge: $what$(if ($names) { ": $($names -join ', ')" })."
+            "  Preview: $(Get-DFNextCommand @ask -Preview)"
+            "  Set up:  $(Get-DFNextCommand @ask)"
+            if ($other -and $download) { "  Needs a download: $(Get-DFNextCommand -For NotSetUp -Name $download -Download)" }
+        )
         Write-Warning ($lines -join [Environment]::NewLine)
     }
     Write-DFGitRoleNotice

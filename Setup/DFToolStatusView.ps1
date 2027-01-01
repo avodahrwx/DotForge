@@ -206,12 +206,34 @@ function Get-DFStatusNextLine {
             return
         }
         $held = Get-DFNextHold -Tool $Tool
-        if (-not $held) { 'no setup needed: add it to Tools' }
+        # Nothing to do for the tool itself, but for one it needs: adding it to Tools wouldn't be enough.
+        $open = -not $held -and @(Get-DFRequiredTool -Tool $Tool | Where-Object { Test-DFAdoptable -Tool $Lookup.ToolDb[$_] -ToolDb $Lookup.ToolDb }).Count
+        if ($open) { if ($Single) { "Already installed. DotForge can adopt it: $(Get-DFNextCommand -For NotSetUp -Name $Row.Name)" } else { 'can be adopted' } }
+        elseif (-not $held) { 'no setup needed: add it to Tools' }
         elseif ($held.Kind -ne 'Open') { $held.Detail }
         elseif ($Single) { "Already installed. $(if ($held.Download) { 'Its setup needs a download' } else { 'DotForge can adopt it' }): $($held.Command)" }
         elseif ($held.Download) { "can be set up, with a download: $($held.Command)" }
         else { 'can be adopted' }
     } elseif ($Lookup.Unsure.Contains($Row.Name) -and $Row.Enabled -eq $false -and $Row.Managed -eq $false) { "if it's $($Row.Name): $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
+}
+
+function Test-DFAdoptable {
+    <#
+    .SYNOPSIS
+        Whether a tool is here and Initialize-DFTool can set it up: nothing was decided about it or went wrong, and it needs no download.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER ToolDb
+        Every tool record.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][pscustomobject]$Tool, [Parameter(Mandatory)][hashtable]$ToolDb)
+    if (-not $Tool -or -not (Get-DFToolInventory -Tool $Tool -ToolDb $ToolDb).Installed) { return $false }
+    $held = Get-DFNextHold -Tool $Tool
+    [bool]$held -and $held.Kind -eq 'Open' -and -not $held.Download
 }
 
 function Format-DFUnsureLine {

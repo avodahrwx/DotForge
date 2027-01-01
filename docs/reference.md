@@ -718,7 +718,7 @@ Lists every python, in the order the shell looks.
 Adopts tools you already have: DotForge manages their configuration from then on, and never installs anything.
 
 ```text
-Initialize-DFTool [[-Name] <string[]>] [-InputObject <Object>] [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Initialize-DFTool [[-Name] <Object[]>] [-InputObject <Object>] [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 
 Initialize-DFTool -Requested [-Existing <string>] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
@@ -737,7 +737,7 @@ A tool is set up completely or not at all. If a step fails, everything done for 
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
-| `-Name` | string[] |  |  |  | Tools (and +groups) to adopt. |
+| `-Name` | object[] |  |  |  | Tools (and +groups) to adopt. |
 | `-InputObject` | object |  |  | value | Names, or objects that stand for a tool, from the pipeline: what Get-DFToolStatus or Get-DFTool returns, or objects of your own with a Name. Only the name is used. Anything else, such as a file, stops the command before it does anything. |
 | `-Requested` | switch |  | yes |  | Every tool that a new shell asks for, with what those need. |
 | `-Existing` | string |  |  |  | What to do with the existing data of the tools you selected: Follow, KeepXdg or Skip. It wins over ExistingData, and is recorded. It isn't used for a tool that only comes along because another one needs it. Allowed: Follow, KeepXdg, Skip. |

@@ -182,6 +182,21 @@ function Clear-DFToolRequest {
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
 }
 
+function Test-DFSetupMayDownload {
+    <#
+    .SYNOPSIS
+        Whether setting a tool up can download something. Its setup script does that, and SkipSetup turns the script off.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][pscustomobject]$Tool)
+    [bool]($Tool -and $Tool.setup -and $Tool.setup.downloads) -and $Tool.name -notin @(Get-DFConfig SkipSetup)
+}
+
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
@@ -200,7 +215,7 @@ function Get-DFHeldTool {
     param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
     $held = @{}
     # Whether a download is really needed is looked up when it's set up, not in every new shell.
-    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:([bool]($Record -and $Record.setup -and $Record.setup.downloads)) }
+    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:(Test-DFSetupMayDownload -Tool $Record) }
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]

@@ -16,7 +16,7 @@ function Start-DFSetupRun {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
     [CmdletBinding()]
     param()
-    $script:DFSetupRun = [pscustomobject]@{ Id = [guid]::NewGuid().ToString('n'); Variables = @{}; Failures = [System.Collections.Generic.List[object]]::new() }
+    $script:DFSetupRun = [pscustomobject]@{ Id = [guid]::NewGuid().ToString('n'); Variables = @{}; Notes = @{}; Failures = [System.Collections.Generic.List[object]]::new() }
 }
 
 function Stop-DFSetupRun {
@@ -310,6 +310,7 @@ function Complete-DFSetupUndo {
         # needs-action too: the checks run again after this.
         $entry['state'] = 'ready'
         Set-DFEntryReady -Entry $entry -Tool $Tool
+        Set-DFEntryNote -Entry $entry -Name $Tool.name
         foreach ($field in 'problem', 'undo', 'restore') { $entry.Remove($field) }
     }
     Remove-DFSetupBackup -Tool $Tool.name

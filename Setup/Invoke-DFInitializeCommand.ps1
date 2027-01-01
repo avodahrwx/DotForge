@@ -33,7 +33,9 @@ function Invoke-DFInitializeCommand {
         [switch]$SkipConfirm,
         [string]$ToolsPath
     )
-    $given = @{ Name = $Name; Requested = $Requested; Existing = $Existing; UseDefaults = $UseDefaults; PassThru = $PassThru; SkipConfirm = $SkipConfirm; ToolsPath = $ToolsPath }
+    $given = @{ Name = $Name; Requested = $Requested; Existing = $Existing; UseDefaults = $UseDefaults; PassThru = $PassThru; SkipConfirm = $SkipConfirm; MustAsk = $ConfirmPreference -eq 'Low'; ToolsPath = $ToolsPath }
+    # -Confirm asks the one question about the plan. Left on, it would ask again for every file DotForge writes.
+    $ConfirmPreference = 'None'
     $adopt = { Invoke-DFShellAsItWas { Invoke-DFLocalOnly { Invoke-DFAdoption @given } } }
     # A preview only looks: even reading the record can take an older one over.
     if ($WhatIfPreference) { Invoke-DFWithRecordAsIs -Do $adopt } else { & $adopt }
@@ -55,6 +57,8 @@ function Invoke-DFAdoption {
         See Invoke-DFInitializeCommand.
     .PARAMETER SkipConfirm
         See Invoke-DFInitializeCommand.
+    .PARAMETER MustAsk
+        -Confirm was passed: nothing changes without an answer.
     .PARAMETER ToolsPath
         See Invoke-DFInitializeCommand.
     .OUTPUTS
@@ -70,6 +74,7 @@ function Invoke-DFAdoption {
         [switch]$UseDefaults,
         [switch]$PassThru,
         [switch]$SkipConfirm,
+        [bool]$MustAsk,
         [string]$ToolsPath
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
@@ -98,7 +103,11 @@ function Invoke-DFAdoption {
     $adoption = New-DFAdoption -Name $Name -Requested:$Requested -ToolDb $db -Again @(if ($WhatIfPreference) { $again | ForEach-Object { $_.Tool } }) @pathArgs -Answer @{
         Existing = $Existing; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference
     }
-    if (-not $adoption.Names) { Write-Host "DotForge: there's nothing to adopt."; return }
+    if (-not $adoption.Names) {
+        $why = if ($Requested) { ": $(if (${script:DFConfigProblem}?.Kind -eq 'NoFile') { 'you have no configuration yet' } else { 'your configuration asks for no tools' }). To adopt tools by name: Initialize-DFTool bat. Get-DFToolStatus -Installed -Unmanaged lists them" }
+        Write-Host "DotForge: there's nothing to adopt$why."
+        return
+    }
     $question = Get-DFAdoptionQuestion -Item @(Get-DFAdoptionItem -Adoption $adoption)
     # With nothing to change, what the report says is all there is.
     if ($question -or $WhatIfPreference) { Write-DFAdoptionPlan -Adoption $adoption; Write-Host '' }
@@ -106,7 +115,8 @@ function Invoke-DFAdoption {
         if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
         return
     }
-    if ($question -and $interactive -and -not $SkipConfirm -and (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y') {
+    if ($question -and $MustAsk -and -not (Test-DFInteractiveHost)) { Write-Error (Get-DFNobodyToAskText); return }
+    if ($question -and ($interactive -or $MustAsk) -and -not $SkipConfirm -and (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y') {
         Write-Host 'DotForge: nothing was changed.'
         if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
         return

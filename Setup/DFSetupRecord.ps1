@@ -96,6 +96,53 @@ function Set-DFEntrySeen {
     $Entry['seen'] = [ordered]@{ program = $program; file = Get-DFProgramFile -Tool $Tool; missing = @($missing | ForEach-Object { $_.Key }) }
 }
 
+function Add-DFSetupRunNote {
+    <#
+    .SYNOPSIS
+        Says what the record must hold about tools once they're ready: who asked for them, and the package manager that has to load with them.
+    .DESCRIPTION
+        Written together with the state "ready" (Set-DFEntryNote), so a run that
+        is cut off later leaves no tool that is ready without them.
+    .PARAMETER Run
+        New-DFInstallRun's result.
+    .PARAMETER Mark
+        Name -> reason. Nothing is written about the reason of a tool that isn't in it.
+    .PARAMETER Finder
+        New-DFManagerFinder's result.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Run, [Parameter(Mandatory)][hashtable]$Mark, [Parameter(Mandatory)][pscustomobject]$Finder)
+    $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
+    $names = @($Run.Decision.Values | Where-Object Action -in 'Go', 'Ready' | ForEach-Object { $_.Tool })
+    # One that is still to be installed gets its manager from the installation.
+    $need = Get-DFManagerNeed -Name @($names | Where-Object { $_ -notin $installing }) -Finder $Finder
+    $notes = (Get-DFSetupRun).Notes
+    foreach ($name in $names) { $notes[$name] = [pscustomobject]@{ Mark = "$($Mark[$name])"; Need = $need[$name] } }
+}
+
+function Set-DFEntryNote {
+    <#
+    .SYNOPSIS
+        Writes what Add-DFSetupRunNote said about a tool into its entry.
+    .PARAMETER Entry
+        The tool's entry, changed in place.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][string]$Name)
+    $note = (Get-DFSetupRun).Notes[$Name]
+    if (-not $note) { return }
+    if ($note.Mark) { $Entry['requestedBy'] = Get-DFRequestMark -Now $Entry['requestedBy'] -New $note.Mark }
+    # $null: not looked up. An empty list: looked up, and none has to load with it.
+    if ($null -ne $note.Need) { if ($note.Need.Count) { $Entry['needs'] = $note.Need } else { $Entry.Remove('needs') } }
+}
+
 function Save-DFReadyTool {
     <#
     .SYNOPSIS
@@ -147,6 +194,7 @@ function Save-DFReadyTool {
                 $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $name
                 Set-DFEntryReady -Entry $entry -Tool $ToolDb[$name]
                 $entry['requestedBy'] = Get-DFRequestMark -Now $entry['requestedBy'] -New ($Mark[$name] ?? 'dependency')
+                Set-DFEntryNote -Entry $entry -Name $name
             }
         }
         $open | Sort-Object

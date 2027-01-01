@@ -397,7 +397,8 @@ It's written to the user's global git config once, only when git has no value in
 - Call `Protect-DFSetupPath -Path <file or folder>` before creating or changing anything, so it can be put back when this script or a later step fails. A test requires it for shipped tools.
 - Once recorded in `$XDG_STATE_HOME\dotforge\tools.json`, it never runs again, so a user's edit or removal sticks.
 - Print what you changed and how to undo it.
-- Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools.
+- Say what it changes in the record, one short text per change, so it can be shown to the user before it runs: `"setup": { "changes": ["adds an include.path line to your global git config, if it isn't there"] }`. Use `[]` for a script that changes nothing. A test requires it for shipped tools. What it changes only when DotForge installs the tool in the same run goes in `installChanges`, written the same way: coreutils turns off commands in a copy DotForge installed, and leaves yours as it is.
+- **Leave the shell alone:** no global functions, aliases or variables, no key bindings, no modules loaded for the whole shell. Setting a tool up doesn't load it, and DotForge puts only `PATH` and the environment variables back. What the shell needs goes in `Tools/<name>.ps1`, which runs when the tool loads. A test checks it for shipped tools.
 - **It may use what is on the PC and start the tool itself. Whatever it downloads is declared** in `setup.downloads`: what it is, and the file or folder that makes the download unnecessary, in one of the tool's own `xdg.vars` folders. The script asks before it downloads, and leaves what is there as it is:
 
   <!-- fragment -->

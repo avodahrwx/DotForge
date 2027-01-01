@@ -311,7 +311,7 @@ function Get-DFSetupDecision {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [hashtable]$Answer = @{}, [switch]$Redo, [switch]$Along, [string]$ToolsPath)
     if ($Along) { $Answer = $Answer.Clone(); $Answer['Existing'] = '' }
-    $decision = [pscustomobject]@{ Tool = $Tool.name; Plan = $null; ChosenBy = 'default'; Action = 'Go'; Reason = ''; Earlier = $false }
+    $decision = [pscustomobject]@{ Tool = $Tool.name; Plan = $null; ChosenBy = 'default'; Action = 'Go'; Reason = ''; Earlier = $false; NoData = $false }
     # Installing a tool by name asks again, when someone can answer. Adopting one doesn't: a list of what is here isn't a new decision.
     $adopting = Test-DFLocalOnly
     if (-not $Answer['Existing'] -and ($Along -or $Answer['UseDefaults'] -or $adopting) -and (Test-DFSkipStands -Name $Tool.name -Setting ($Answer['Setting'] ?? @{}))) {
@@ -334,12 +334,25 @@ function Get-DFSetupDecision {
         }
         $decision.Plan = Get-DFToolSetupPlan -Tool $Tool -Choice $choice.Choice -Redo:$Redo -ToolsPath $ToolsPath
     } elseif ($Answer['Existing']) {
-        Write-Warning "DotForge: $($Tool.name) has no existing data left to decide about, so -Existing isn't used for it."
+        $decision.NoData = $true
     }
     if ($decision.Plan.Problem) { $decision.Action = 'Problem'; $decision.Reason = $decision.Plan.Problem }
     elseif ($adopting -and $decision.Plan.Download) { $decision.Action = 'Download'; $decision.Reason = "its setup needs a download: $($decision.Plan.Download). Install-DFTool $($Tool.name) downloads it" }
     elseif ($decision.Plan.Done) { $decision.Action = 'Ready' }
     $decision
+}
+
+function Get-DFNobodyToAskText {
+    <#
+    .SYNOPSIS
+        What a command says when -Confirm was passed and nobody can answer.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    "DotForge: nothing was changed, because -Confirm asks a question and nobody can answer it here. Without -Confirm, the command goes on without one."
 }
 
 function Get-DFQuotedDecision {
@@ -444,6 +457,11 @@ function New-DFInstallRun {
         foreach ($source in @($choice.Keys)) { if ($choice[$source] -in $drop) { $choice.Remove($source) } }
     }
     foreach ($item in @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool })) { $item.Included = $false; $item.Text = $item.Message }
+    # For a list, -Existing is meant for the tools that have data. It's only worth a word when none has.
+    $idle = @($decision.Values | Where-Object { ${_}?.NoData } | ForEach-Object { $_.Tool } | Sort-Object)
+    if ($idle -and -not @($decision.Values | Where-Object ChosenBy -eq 'asked')) {
+        Write-Warning "DotForge: $(Join-DFNameList -Name $idle) $(if ($idle.Count -eq 1) { 'has' } else { 'have' }) no existing data left to decide about, so -Existing isn't used for $(if ($idle.Count -eq 1) { 'it' } else { 'them' })."
+    }
     $neededBy = @{}
     foreach ($name in $Needed) { $neededBy[$name] = [string[]]@(@($decision.Keys) + @($waiting.Keys) | Where-Object { $name -in @(Get-DFRequiredTool -Tool $ToolDb[$_]) -or ($Finder -and $name -eq (@(Get-DFFoundManager -Tool $ToolDb[$_] -Finder $Finder) -join ',')) } | Sort-Object) }
     $run = [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting; NeededBy = $neededBy; Check = @($check); Remark = [string[]]@() }
@@ -663,6 +681,7 @@ function Invoke-DFInstallRun {
     .OUTPUTS
         pscustomobject[]: Tool, Result (SetUp, Ready, Installed, NotSetUp, Failed, Skipped, NotFound), Detail.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Mark', Justification = 'Used inside the script block that sets a tool up.')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$Run,

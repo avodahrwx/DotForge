@@ -388,6 +388,9 @@ All notable changes to DotForge are documented here.
 
 - **`Install-DFTool python` offers to install Python on a fresh Windows.** The empty `python.exe` that Windows brings only opens the Store, and no longer counts as Python. An empty module folder, which an
   uninstall can leave, no longer counts as the module.
+- **`-Confirm` asks one question**, in `Install-DFTool` and `Sync-DFTool`: whether to carry out the plan. It asked again for every file and folder. When nobody can answer, nothing changes.
+- A run of `Install-DFTool` that was cut off could leave finished tools without a note of who asked for them, and of the package manager they need.
+- `Install-DFTool <several tools> -Existing Follow` warned about every tool that had no data. It now says so once, and only when none of them has any.
 - After a setup that failed, a variable that wasn't set before no longer stays behind empty.
 - A program in a `PATH` folder that is written in quotes isn't loaded any more, because PowerShell finds nothing there. `Install-DFTool` says what to correct, and doesn't install a second copy.
 - `-WhatIf` showed less than the real command would do: inside DotForge some lists came back empty, for example which tools `Sync-DFTool` would

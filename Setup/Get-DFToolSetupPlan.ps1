@@ -275,6 +275,9 @@ function Get-DFSetupConfiguration {
     $notes = @(if ($Tool.setup) { $Tool.setup.notes | Where-Object { $_ } })
     if (-not $Entry['setupAt']) {
         $changes = if ($Tool.setup -and $null -ne $Tool.setup.changes) { @($Tool.setup.changes) } else { @("runs its setup script, $script") }
+        # What the script does only for a program that this run installs.
+        $onInstall = @(if ($Tool.setup) { $Tool.setup.installChanges | Where-Object { $_ } })
+        if ($onInstall -and ($Entry['undo']?['installed'] -or -not (Test-DFToolInstalled -Tool $Tool))) { $changes = @($changes) + $onInstall }
         if ($script) { $result.Download = "$(Get-DFSetupDownload -Tool $Tool -Links $Links)" }
         if ($result.Download) { $changes = @($changes) + "downloads $($result.Download)" }
         if ($script -and $changes.Count) { $steps.Add((New-DFSetupStep -Action SetupScript -Path $script -Text $changes)) }

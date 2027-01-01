@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 43cbd6a5ac7e77057a686db982dc171c2b0b7d1e33f539fa3ad08dfbb232e980
+# sources-sha256: d8f2f36115949a0a22c8a83e8b1cfbf0d557c286d453bd6cd76a0d7f97911e4d
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3234,6 +3234,7 @@ function ConvertTo-DFSetupBlock {
         gitConfig = $gitConfig
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
+        installChanges = [string[]]@(Get-DFToolRecordProperty $RawSetup 'installChanges' @())
         downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }
@@ -4266,7 +4267,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes and setup.downloads.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes, setup.installChanges and setup.downloads.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -4310,9 +4311,11 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
             }).Count
             if ($bad) { 'setup.gitConfig must map git settings (section.name) to a value or { value, same? }, where same lists git''s other names for it' }
         }
-        $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['changes'] }
-        if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
-            'setup.changes must be an array of strings: what the setup script changes ([] when it changes nothing)'
+        foreach ($field in 'changes', 'installChanges') {
+            $changes = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties[$field] }
+            if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
+                "setup.$field must be an array of strings: what the setup script changes$(if ($field -eq 'changes') { ' ([] when it changes nothing)' } else { ' only when this run installs the tool' })"
+            }
         }
         $downloads = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['downloads']?.Value }
         if ($null -ne $downloads) {
@@ -8295,6 +8298,21 @@ function Clear-DFToolRequest {
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
 }
 
+function Test-DFSetupMayDownload {
+    <#
+    .SYNOPSIS
+        Whether setting a tool up can download something. Its setup script does that, and SkipSetup turns the script off.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][pscustomobject]$Tool)
+    [bool]($Tool -and $Tool.setup -and $Tool.setup.downloads) -and $Tool.name -notin @(Get-DFConfig SkipSetup)
+}
+
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
@@ -8313,7 +8331,7 @@ function Get-DFHeldTool {
     param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
     $held = @{}
     # Whether a download is really needed is looked up when it's set up, not in every new shell.
-    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:([bool]($Record -and $Record.setup -and $Record.setup.downloads)) }
+    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:(Test-DFSetupMayDownload -Tool $Record) }
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
@@ -12824,9 +12842,16 @@ function Write-DFSessionNotice {
         foreach ($tool in $notSetUp) { $tool.Warned = $true }
         # Which tools, unless there are many: after updating from an older DotForge it can be all of them.
         $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
-        $one = if ($notSetUp.Count -eq 1) { $script:DFSessionToolDb[$notSetUp[0].Name] }
-        $ask = @{ For = 'NotSetUp'; Name = $notSetUp.Name; Requested = $true; Download = [bool]($one -and $one.setup -and $one.setup.downloads) }
-        $lines = "DotForge: $what$(if ($names) { ": $($names -join ', ')" }).", "  Preview: $(Get-DFNextCommand @ask -Preview)", "  Set up:  $(Get-DFNextCommand @ask)"
+        # Initialize-DFTool never downloads, so it can't be the command for these.
+        $download = @($notSetUp | Where-Object { Test-DFSetupMayDownload -Tool $script:DFSessionToolDb[$_.Name] } | ForEach-Object { $_.Name })
+        $other = @($notSetUp | Where-Object { $_.Name -notin $download } | ForEach-Object { $_.Name })
+        $ask = @{ For = 'NotSetUp'; Name = $(if ($other) { $other } else { $download }); Requested = $true; Download = -not $other }
+        $lines = @(
+            "DotForge: $what$(if ($names) { ": $($names -join ', ')" })."
+            "  Preview: $(Get-DFNextCommand @ask -Preview)"
+            "  Set up:  $(Get-DFNextCommand @ask)"
+            if ($other -and $download) { "  Needs a download: $(Get-DFNextCommand -For NotSetUp -Name $download -Download)" }
+        )
         Write-Warning ($lines -join [Environment]::NewLine)
     }
     Write-DFGitRoleNotice
@@ -17151,7 +17176,7 @@ function Initialize-DFTool {
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Name')]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(ParameterSetName = 'Name', Position = 0)][string[]]$Name,
+        [Parameter(ParameterSetName = 'Name', Position = 0)][AllowNull()][object[]]$Name,
         [Parameter(ParameterSetName = 'Name', ValueFromPipeline)][AllowNull()][object]$InputObject,
         [Parameter(Mandatory, ParameterSetName = 'Requested')][switch]$Requested,
         [ValidateSet('Follow', 'KeepXdg', 'Skip')][string]$Existing,
@@ -17163,20 +17188,23 @@ function Initialize-DFTool {
         # Into this function's scope: no shell pays for this code until the command runs.
         foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
         $names = [System.Collections.Generic.List[string]]::new()
-        foreach ($item in $Name) { if ($item -and $item.Trim()) { $names.Add($item.Trim()) } }
-    }
-    process {
-        if ($null -eq $InputObject) { return }
-        $piped = Get-DFPipedToolName -InputObject $InputObject
-        if ($null -eq $piped) {
-            # Nothing has been done yet: all tools are worked on together, when the last one is in.
-            $what = "$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
-            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                [System.ArgumentException]::new("DotForge: nothing was adopted. Initialize-DFTool takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To adopt one tool: Initialize-DFTool bat"),
-                'NotATool', 'InvalidArgument', $InputObject))
+        # The same tools give the same result, typed, as an argument or piped.
+        $add = {
+            param($Item)
+            if ($null -eq $Item) { return }
+            $tool = Get-DFPipedToolName -InputObject $Item
+            if ($null -eq $tool) {
+                # Nothing has been done yet: all tools are worked on together, when the last one is in.
+                $what = "$($Item.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
+                $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                    [System.ArgumentException]::new("DotForge: nothing was adopted. Initialize-DFTool takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To adopt one tool: Initialize-DFTool bat"),
+                    'NotATool', 'InvalidArgument', $Item))
+            }
+            if ($tool) { $names.Add($tool) }
         }
-        if ($piped) { $names.Add($piped) }
+        foreach ($item in $Name) { . $add $item }
     }
+    process { foreach ($item in @($InputObject)) { . $add $item } }
     end {
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }

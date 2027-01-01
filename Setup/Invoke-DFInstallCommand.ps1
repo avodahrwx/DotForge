@@ -43,6 +43,9 @@ function Invoke-DFInstallCommand {
         [switch]$Prune,
         [string]$ToolsPath
     )
+    # -Confirm asks the one question about the plan. Left on, it would ask again for every file DotForge writes.
+    $mustAsk = $ConfirmPreference -eq 'Low'
+    $ConfirmPreference = 'None'
     # The file as it is now. With a mistake in it, a tool your config names would be recorded as one you only installed by name.
     $problem = Update-DFSessionConfig
     if ($problem -and ($problem.Kind -ne 'NoFile' -or $Mode -eq 'Sync')) {
@@ -132,7 +135,8 @@ function Invoke-DFInstallCommand {
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
     # to ask: no prompt (without -UseDefaults, only decision-free tools are planned).
     $default = if (@($removal | Where-Object Action -eq 'Uninstall')) { 'n' } else { 'y' }
-    if ($WhatIfPreference -or ($question -and $interactive -and -not $SkipConfirm -and
+    if ($question -and $mustAsk -and -not $WhatIfPreference -and -not (Test-DFInteractiveHost)) { Write-Error (Get-DFNobodyToAskText); return }
+    if ($WhatIfPreference -or ($question -and ($interactive -or $mustAsk) -and -not $SkipConfirm -and
             (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default $default) -ne 'y')) {
         Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
         Write-DFPendingMissing -Name $missing
@@ -141,6 +145,9 @@ function Invoke-DFInstallCommand {
         return
     }
 
+    $mark = @{}
+    foreach ($tool in $run.Decision.Keys) { $mark[$tool] = $request.Mark[$tool] ?? 'dependency' }
+    Add-DFSetupRunNote -Run $run -Mark $mark -Finder $finder
     $late = @(Get-DFLateReadyTool -Run $run -ToolDb $db)
     $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Without $late -Everything:$current)
 

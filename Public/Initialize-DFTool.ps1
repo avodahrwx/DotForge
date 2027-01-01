@@ -83,7 +83,7 @@ function Initialize-DFTool {
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Name')]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(ParameterSetName = 'Name', Position = 0)][string[]]$Name,
+        [Parameter(ParameterSetName = 'Name', Position = 0)][AllowNull()][object[]]$Name,
         [Parameter(ParameterSetName = 'Name', ValueFromPipeline)][AllowNull()][object]$InputObject,
         [Parameter(Mandatory, ParameterSetName = 'Requested')][switch]$Requested,
         [ValidateSet('Follow', 'KeepXdg', 'Skip')][string]$Existing,
@@ -95,20 +95,23 @@ function Initialize-DFTool {
         # Into this function's scope: no shell pays for this code until the command runs.
         foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
         $names = [System.Collections.Generic.List[string]]::new()
-        foreach ($item in $Name) { if ($item -and $item.Trim()) { $names.Add($item.Trim()) } }
-    }
-    process {
-        if ($null -eq $InputObject) { return }
-        $piped = Get-DFPipedToolName -InputObject $InputObject
-        if ($null -eq $piped) {
-            # Nothing has been done yet: all tools are worked on together, when the last one is in.
-            $what = "$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
-            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                [System.ArgumentException]::new("DotForge: nothing was adopted. Initialize-DFTool takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To adopt one tool: Initialize-DFTool bat"),
-                'NotATool', 'InvalidArgument', $InputObject))
+        # The same tools give the same result, typed, as an argument or piped.
+        $add = {
+            param($Item)
+            if ($null -eq $Item) { return }
+            $tool = Get-DFPipedToolName -InputObject $Item
+            if ($null -eq $tool) {
+                # Nothing has been done yet: all tools are worked on together, when the last one is in.
+                $what = "$($Item.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
+                $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                    [System.ArgumentException]::new("DotForge: nothing was adopted. Initialize-DFTool takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To adopt one tool: Initialize-DFTool bat"),
+                    'NotATool', 'InvalidArgument', $Item))
+            }
+            if ($tool) { $names.Add($tool) }
         }
-        if ($piped) { $names.Add($piped) }
+        foreach ($item in $Name) { . $add $item }
     }
+    process { foreach ($item in @($InputObject)) { . $add $item } }
     end {
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }

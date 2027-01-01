@@ -340,7 +340,7 @@ Each `Tools/*.json` must have at minimum:
   a setup script adds one with `Add-DFToolSetupNote`), `gitConfig` (git setting → value or `{ value, same }`; `${EXECUTABLE}` is the program;
   written once, only when git has no value, corrected when the program moves; `Setup/DFSetupGitConfig.ps1`),
   `service` (`{ name, text }`: a Windows service started now and with Windows, only when this run installs the program; `Setup/DFSetupService.ps1`), and `changes` (one text per thing the setup script
-  changes, shown before it runs; `[]` for none; required with a script).
+  changes, shown before it runs; `[]` for none; required with a script) with `installChanges` (the same, for what it changes only when this run installs the tool: coreutils' commands).
 - `requires` (optional): tools (`"fzf"`) or roles (`"role:js-runtime"`) the tool can't work without.
   Read a `requires`/`after` entry only through `ConvertFrom-DFToolReference`, and list a role's members
   among records only through `Get-DFRoleMember` (`Shared/DFToolReference.ps1`).

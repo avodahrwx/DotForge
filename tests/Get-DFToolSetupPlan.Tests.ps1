@@ -229,6 +229,23 @@ Describe 'setup.changes' {
             $setup -and $setup.Value.PSObject.Properties['changes'] } | ForEach-Object BaseName | Sort-Object)
         $declared | Should -Be $scripts
     }
+    It 'with installChanges, names what happens only when this run installs the tool' {
+        Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
+        try {
+            $tool = (Import-DFToolDb -Name coreutils)['coreutils']
+            Mock Test-DFToolInstalled { $false }
+            "$((Get-DFToolSetupPlan -Tool $tool).Steps.Text)" | Should -Match 'turns off the commands in coreutils that another of your tools has.*administrator rights'
+            Mock Test-DFToolInstalled { $true }
+            $plan = Get-DFToolSetupPlan -Tool $tool
+            $plan.Steps | Should -BeNullOrEmpty
+            $plan.Unrecorded | Should -BeTrue
+        } finally { Restore-DFTestXdg }
+    }
+    It 'never touches the shell: no shipped script defines a global function, alias or variable, or loads a module for all' {
+        foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot '..' 'Tools') -Filter '*.setup.ps1') {
+            (Get-Content $file -Raw) | Should -Not -Match '(?m)^[^#]*(function\s+global:|\$global:|-Scope\s+Global|Import-Module.*-Global|Set-PSReadLine)' -Because $file.Name
+        }
+    }
     It 'comes with a script that can be undone, when it lists any change' {
         $tools = Join-Path $PSScriptRoot '..' 'Tools'
         foreach ($file in Get-ChildItem $tools -Filter '*.setup.ps1') {

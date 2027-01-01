@@ -67,8 +67,9 @@
     "instructions": "The commands keep no files and read no config (verified 2026.9.3)."
   },
   "setup": {
-    "changes": [
-      "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd), if this run installs it. Needs administrator rights"
+    "changes": [],
+    "installChanges": [
+      "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd). Needs administrator rights"
     ]
   },
   "aliases": {},

@@ -121,9 +121,12 @@ function Get-DFToolPresence {
     [OutputType([hashtable])]
     param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
     $found = @{}
+    $managed = @(Get-DFSetUpTool)
     foreach ($answer in Get-DFToolInventory -Tool @($Name | ForEach-Object { $ToolDb[$_] }) -ToolDb $ToolDb) {
         $tool = $ToolDb[$answer.Name]
         $kind, $why, $advice = if ($answer.Installed -eq $false) { 'Missing', $answer.Why, (Get-DFNextCommand -For Missing -Name $tool.name) }
+            # Whose program it is was settled when it was set up.
+            elseif ($answer.Because -eq 'Shared' -and $tool.name -in $managed) { 'Here', '', '' }
             elseif ($null -eq $answer.Installed -or $null -eq $answer.Available) {
                 'Unknown', $answer.Why, $(switch ($answer.Because) {
                     'Shared' { "If it's $($tool.name): Install-DFTool $($tool.name)" }
@@ -159,8 +162,8 @@ function Test-DFNextShellFind {
     switch ($Answer.Because) {
         # Its manager is noted in the record, and loads with it.
         'Manager' { return $true }
-        # A setup notes which copy is the tool's own.
-        'Behind' { return [bool]($Tool.notBeside -or $Tool.xdg?.folderCheck) }
+        # A setup notes which copy is the tool's own. A load looks past Windows' empty files.
+        'Behind' { return [bool]($Tool.notBeside -or $Tool.xdg?.folderCheck) -or ($Tool.appAlias -and (Test-DFToolFound -Tool $Tool -Force)) }
         # In a folder that the tool's record names, which a setup notes, or that every load adds.
         'OffPath' { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) -or [IO.Path]::GetDirectoryName($Answer.Path) -eq (Get-DFXdgPath Bin) }
     }
@@ -329,27 +332,25 @@ function Invoke-DFAdoptionRun {
     param([Parameter(Mandatory)][pscustomobject]$Adoption, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $run = $Adoption.Run
-    # The first tools on this PC get all of today's setup steps, as with Install-DFTool.
-    $first = -not (Get-DFMachineRecordState).Tools.Count
+    # The first tools on this PC get all of today's setup steps, as with Install-DFTool. That is noted first, so a run that is cut off has it too.
+    $first = -not (Get-DFMachineRecordState).Tools.Count -and @($run.Decision.Values | Where-Object { $_.Action -in 'Go', 'Ready', 'Skip' }).Count
+    # A managed tool without a reason has been here since before DotForge wrote them down: it stays like that.
+    $known = @{}
+    foreach ($name in $Adoption.Mark.Keys) { if ($name -notin $Adoption.Managed -or (Get-DFSetupEntry -Name $name)['requestedBy']) { $known[$name] = $Adoption.Mark[$name] } }
+    Add-DFSetupRunNote -Run $run -Mark $known -Finder $Adoption.Finder
     # Only DotForge's own notes about it are open: nothing for a tool that works.
     foreach ($item in Get-DFAdoptionItem -Adoption $Adoption | Where-Object Kind -eq 'Done') { $run.Decision[$item.Tool].Action = 'Ready' }
     $plain = @($run.Decision.Values | Where-Object { $_.Action -eq 'Ready' -and $_.Tool -notin $Adoption.Managed } | ForEach-Object { $_.Tool })
-    if ($plain) { $null = Save-DFReadyTool -Run $run -ToolDb $ToolDb -Mark $Adoption.Mark -Only $plain -Without @(Get-DFLateReadyTool -Run $run -ToolDb $ToolDb) }
+    if ($plain -or $first) { $null = Save-DFReadyTool -Run $run -ToolDb $ToolDb -Mark $Adoption.Mark -Only $plain -Without @(Get-DFLateReadyTool -Run $run -ToolDb $ToolDb) -Everything:$first }
     $rows = @(Invoke-DFInstallRun -Run $run -ToolDb $ToolDb -IsAvailable { $true } -Mark $Adoption.Mark @pathArgs)
 
     $setUp = @(Get-DFSetUpTool)
     foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $setUp }) { $row.Result = 'NotSetUp'; $row.Detail = "it couldn't be recorded as adopted" }
     Save-DFFoundManager -Name @($rows | Where-Object { $_.Result -eq 'SetUp' -or ($_.Result -eq 'Ready' -and $_.Tool -notin $Adoption.Managed) } | ForEach-Object { $_.Tool }) -Finder $Adoption.Finder
-    # A managed tool without a reason has been here since before DotForge wrote them down: it stays like that.
+    # Also one whose setup failed: a later try has to know who asked for it.
     $marks = @{}
-    foreach ($row in $rows) {
-        $entry = Get-DFSetupEntry -Name $row.Tool
-        if ($entry.Count -and ($entry['requestedBy'] -or $row.Tool -notin $Adoption.Managed)) { $marks[$row.Tool] = $Adoption.Mark[$row.Tool] ?? 'dependency' }
-    }
-    try {
-        Set-DFToolRequestedBy -Mark $marks
-        if ($first -and $marks.Count) { Update-DFMachineRecord -SetupVersion (Get-DFSetupVersion) { param([hashtable]$Tools) } }
-    }
+    foreach ($row in $rows) { if ($known.ContainsKey($row.Tool) -and (Get-DFSetupEntry -Name $row.Tool).Count) { $marks[$row.Tool] = $known[$row.Tool] } }
+    try { Set-DFToolRequestedBy -Mark $marks }
     catch { Write-Warning "DotForge: couldn't record that you asked for these tools ($($_.Exception.Message))." }
     Set-DFSetupCheckResult -Result $rows -ToolDb $ToolDb
     foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $Adoption.Managed }) { $row.Result = 'Adopted'; $row.Detail = 'adopted' }

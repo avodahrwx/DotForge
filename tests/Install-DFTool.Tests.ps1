@@ -136,6 +136,15 @@ Describe 'Install-DFTool' {
         Should -Invoke Read-DFInstallChoice -Times 0 -ParameterFilter { $Options -contains 'y' }
         $script:Calls | Should -Be @('scoop install nodejs', 'npm i -g @microsoft/inshellisense')
     }
+    It 'asks its one question with -Confirm, with -UseDefaults too, and changes nothing when nobody can answer' {
+        Mock Read-DFInstallChoice { 'y' }
+        { Install-DFTool -Name ish -UseDefaults -Confirm -ToolsPath $script:Tools -ErrorAction Stop 3>$null 6>$null } | Should -Throw '*nothing was changed*-Confirm*'
+        $script:Calls | Should -BeNullOrEmpty
+        Mock Test-DFInteractiveHost { $true }
+        $null = Install-DFTool -Name ish -UseDefaults -Confirm -ToolsPath $script:Tools 3>$null 6>$null
+        Should -Invoke Read-DFInstallChoice -Times 1 -Exactly
+        $script:Calls | Should -Be @('scoop install nodejs', 'npm i -g @microsoft/inshellisense')
+    }
     It 'warns about InstallVia once, and checks each tool once, however many questions it asks' {
         Set-DFTestConfig @{ InstallVia = @{ ish = 'crates' } }
         Mock Test-DFInteractiveHost { $true }

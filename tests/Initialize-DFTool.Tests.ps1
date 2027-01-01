@@ -29,7 +29,12 @@ Describe 'Initialize-DFTool' {
             @{ Title = 'CSV'; Make = { "Name,Note`nplain,x" | ConvertFrom-Csv } }
             @{ Title = 'JSON'; Make = { '{ "name": "plain" }' | ConvertFrom-Json } }
             @{ Title = 'a status that was saved to a file'; Make = { $file = Join-Path $TestDrive 's.xml'; New-DFToolStatus -Name plain -State Inactive | Export-Clixml $file; Import-Clixml $file } }
-        ) { & $Make | Initialize-DFTool; $script:Asked | Should -Be 'plain' }
+        ) {
+            & $Make | Initialize-DFTool; $script:Asked | Should -Be 'plain'
+            Initialize-DFTool (& $Make); $script:Asked | Should -Be 'plain'
+            Initialize-DFTool -Name 'other', (& $Make); $script:Asked | Should -Be 'other', 'plain'
+        }
+        It 'a list in one piece' { Initialize-DFTool -InputObject 'plain', 'other'; $script:Asked | Should -Be 'plain', 'other'; , @('plain', 'other') | Initialize-DFTool; $script:Asked | Should -Be 'plain', 'other' }
         It 'nothing else, and then it stops before anything happens: <Title>' -ForEach @(
             @{ Title = 'a file'; Make = { Get-Item "$script:Pc/bin/plain.exe" } }
             @{ Title = 'a folder'; Make = { New-Item -ItemType Directory "$script:Pc/plain" } }
@@ -47,6 +52,7 @@ Describe 'Initialize-DFTool' {
         ) {
             $wrong = & $Make
             { 'plain', $wrong, 'other' | Initialize-DFTool } | Should -Throw '*takes names of tools, or what Get-DFToolStatus*'
+            { Initialize-DFTool $wrong } | Should -Throw '*takes names of tools, or what Get-DFToolStatus*'
             $script:Asked | Should -BeNullOrEmpty
         }
         It 'an empty list, and says that there''s nothing to adopt' {
@@ -61,6 +67,14 @@ Describe 'Initialize-DFTool' {
     }
 
     Context 'the preview' {
+        It 'takes a program that lies behind Windows'' empty file, as a new shell does' {
+            Set-TestRecord snake @{ appAlias = @{ placeholder = @('Microsoft.DesktopAppInstaller') } }
+            $null = New-TestProgram 'apps/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/snake.exe' ''; $null = New-TestProgram 'apps/snake.exe' ''
+            $Env:Path = "$script:Pc\apps;$Env:Path"
+            Show-Test snake | Should -Match 'snake +missing'
+            $null = New-TestProgram 'bin/snake.exe'
+            Show-Test snake | Should -Match 'No configuration changes needed: snake'
+        }
         It 'has a line for each tool, the counts, and what it won''t do' {
             Set-TestRecord loads @{ setup = @{ changes = @(); downloads = @{ what = 'its channels'; unless = '${LOADS_HOME}/cable' } }; xdg = @{ method = 'env'; vars = @{ LOADS_HOME = '${XDG_DATA_HOME}/loads' } } }
             Set-Content (Join-Path $script:Tools 'loads.setup.ps1') '# x'; $null = New-TestProgram 'bin/loads.exe'

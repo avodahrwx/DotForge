@@ -42,6 +42,20 @@ Describe 'A program in a package manager''s own folder' {
         (Get-TestEntry sdx)['source'] | Should -BeNullOrEmpty
         @(Get-DFLoadName -Request @([pscustomobject]@{ Name = 'sdx'; RequestedBy = 'Tools'; Excluded = $false }) -ToolsPath $script:Tools) | Sort-Object | Should -Be 'crate', 'files', 'sdx'
     }
+    It 'gets its note and its reason in the write that says it''s ready, so a run that is cut off leaves nothing half done: <Command>' -ForEach 'Initialize-DFTool', 'Install-DFTool' {
+        # What the record says while a later tool is being set up is what a run that is cut off there leaves.
+        Set-TestSetupRecord base @{ setup = @{ changes = @() }; requires = @('files') }
+        Set-Content (Join-Path $script:Tools 'base.setup.ps1') "[IO.File]::Copy((Get-DFMachineRecordPath), '$script:Root/then.json')`nComplete-DFToolSetup -Name base"
+        foreach ($name in 'data', 'plain') { Move-Item "$script:Pc/bin/$name.exe" "$script:Home1/bin" }
+        Set-TestSetupRecord data @{ packages = @{ crates = 'data' } }; Set-TestRecord plain @{ packages = @{ crates = 'plain' } }
+        Mock Register-DFTool { }; Mock Save-DFFoundManager { }; Mock Set-DFToolRequestedBy { }
+        & $_ data, plain, files, base -ToolsPath $script:Tools *>$null
+        $then = (Get-Content "$script:Root/then.json" -Raw | ConvertFrom-Json -AsHashtable)['tools']
+        $by = if ($_ -eq 'Install-DFTool') { 'manual' } else { 'adopted' }
+        foreach ($name in 'plain', 'files') { "$name $($then[$name]['state']) $($then[$name]['requestedBy'])" | Should -Be "$name ready $by" }
+        $then['plain']['needs'] | Should -Be 'crate'
+        "$((Get-TestEntry data)['state']) $((Get-TestEntry data)['requestedBy']) $(Get-Need data)" | Should -Be "ready $by crate"
+    }
     It 'leaves a manager alone that is set up' {
         foreach ($name in 'crate', 'files') { Set-TestEntry $name @{ state = 'ready'; requestedBy = 'config'; source = 'scoop' } }
         Invoke-Adopt sdx

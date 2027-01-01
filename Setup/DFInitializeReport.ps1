@@ -31,7 +31,7 @@ function Write-DFAdoptionReport {
     } else { Write-DFAdoptionResultCount -Result $Result -Adoption $Adoption }
     Write-DFSetupFailure
     if ($script:DFNewSetupNotes.Count) { Write-Host ''; Write-DFSetupNoteNotice }
-    if ($next) { Write-Host ''; Write-DFAdoptionNext -Next $next -Name $here -One:($Adoption.Names.Count -eq 1) }
+    if ($next) { Write-Host ''; Write-DFAdoptionNext -Next $next -Name $here -Asked $Adoption.Names.Count }
 }
 
 function Get-DFAdoptionSentence {
@@ -57,21 +57,22 @@ function Get-DFAdoptionSentence {
     $load = if ($Loads) { ', and will load in your next shell' }
     switch ($Row.Result) {
         'Adopted' { "$name was adopted$along$load. $(Get-DFAdoptionWork -Plan $decision.Plan)" }
-        'SetUp' { "$name is already managed. Its setup was completed$load." }
+        'SetUp' { "$name is already managed. Its setup was completed.$(if ($Loads) { ' It will load in your next shell.' })" }
         'Ready' { "$name is already managed, and its setup is complete." }
         'NeedsAction' { "$name $(if ($managed) { 'is already managed' } else { "was adopted$along" }), and it still needs something: $($Row.Detail)" }
         'Undecided' {
-            "$name wasn't adopted: $(Get-DFExistingDataText -Plan $decision.Plan)."
+            "$name $(if ($managed) { 'is still managed, and its setup waits for your decision' } else { "wasn't adopted" }): $(Get-DFExistingDataText -Plan $decision.Plan)."
             ''
             $both = @($decision.Plan.Question | Where-Object TargetHasContent)
             "To use $(if ($both) { "the data in $(Format-DFHomePath $both[0].Existing)" } else { 'that data' }): Initialize-DFTool $name -Existing Follow"
             if ($both) { "To keep the data in $(Format-DFHomePath $both[0].Target), and set the other aside: Initialize-DFTool $name -Existing KeepXdg" }
-            "To leave $name alone: Initialize-DFTool $name -Existing Skip"
+            "To leave $name alone$(if ($managed) { ", so that new shells don't load it" }): Initialize-DFTool $name -Existing Skip"
         }
         'NeedsDownload' { "$name couldn't be adopted, because $($Row.Detail)." }
         'Skipped' {
-            if ($Adoption.Run.Waiting.Contains($name)) { "$name wasn't adopted: it $($Row.Detail.TrimEnd('.'))." }
-            elseif ($Row.Detail.StartsWith('left alone')) { "$name was $($Row.Detail)$(if (-not $decision.Earlier) { '.' })" } else { "$name was left alone: $($Row.Detail)." }
+            if ($Adoption.Run.Waiting.Contains($name)) { "$name $(if ($managed) { "is still managed, but its setup couldn't be completed" } else { "wasn't adopted" }): it $($Row.Detail.TrimEnd('.'))."; return }
+            $what = if ($Row.Detail.StartsWith('left alone')) { "$name was $($Row.Detail)$(if (-not $decision.Earlier) { '.' })" } else { "$name was left alone: $($Row.Detail)." }
+            "$what$(if ($managed) { " New shells won't load it any more." })"
         }
         'Missing' { "$name isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         'Unknown' { "$name wasn't adopted, because it isn't certain that it's here: $($Row.Detail)" }
@@ -124,17 +125,19 @@ function Write-DFAdoptionResultCount {
         SetUp         = 'already managed. Its setup was completed', 'already managed. Their setup was completed', 'Names'
         Ready         = 'already managed, with nothing to do', 'already managed, with nothing to do', ''
         NeedsAction   = 'still needs something', 'still need something', 'Why'
-        Undecided     = 'needs your decision', 'need your decision', 'Initialize-DFTool <name> -Existing Follow, or Skip'
+        Undecided     = 'needs your decision', 'need your decision', 'Decision'
         NeedsDownload = 'skipped, because its setup needs a download', 'skipped, because their setup needs a download', (Get-DFNextCommand -For NotSetUp -Name '<name>' -Download)
         Skipped       = 'left alone, as you decided', 'left alone, as you decided', 'Names'
         Waiting       = "wasn't adopted, because it needs another one", "weren't adopted, because they need another one", 'Why'
         NotSetUp      = "couldn't be adopted", "couldn't be adopted", 'Why'
+        Unfinished    = "is still managed, but its setup couldn't be completed", "are still managed, but their setup couldn't be completed", 'Why'
         Unknown       = "wasn't adopted, because it isn't certain that it's here", "weren't adopted, because it isn't certain that they're here", 'Why'
         Missing       = "isn't installed", "aren't installed", (Get-DFNextCommand -For Missing -Name '<name>')
     }
     $groups = @{}
     foreach ($row in $Result | Sort-Object Tool) {
-        $kinds = if ($row.Result -eq 'Skipped' -and $Adoption.Run.Waiting.Contains($row.Tool)) { 'Waiting' }
+        $kinds = if ($row.Tool -in $Adoption.Managed -and ($row.Result -eq 'NotSetUp' -or $Adoption.Run.Waiting.Contains($row.Tool))) { 'Unfinished' }
+            elseif ($row.Result -eq 'Skipped' -and $Adoption.Run.Waiting.Contains($row.Tool)) { 'Waiting' }
             elseif ($row.Result -eq 'NeedsAction' -and $row.Tool -notin $Adoption.Managed) { 'Adopted', 'NeedsAction' } else { $row.Result }
         foreach ($kind in $kinds) { $groups[$kind] = @($groups[$kind] | Where-Object { $_ }) + $row }
     }
@@ -145,7 +148,11 @@ function Write-DFAdoptionResultCount {
         $names = @($rows | ForEach-Object { $_.Tool }) -join ', '
         $tail = switch ($what) {
             '' { '' }
-            'Names' { ": $names" }
+            'Names' { ": $(@($rows | ForEach-Object { if ($kind -eq 'Skipped' -and $_.Tool -in $Adoption.Managed) { "$($_.Tool) (new shells won't load it any more)" } else { $_.Tool } }) -join ', ')" }
+            'Decision' {
+                $both = @($rows | Where-Object { @($Adoption.Run.Decision[$_.Tool].Plan.Question | Where-Object TargetHasContent).Count })
+                ": $names (Initialize-DFTool $(if ($rows.Count -eq 1) { $names } else { '<name>' }) -Existing $(if ($both) { 'Follow, KeepXdg or Skip' } else { 'Follow, or Skip' }))"
+            }
             # A step that failed is told in full below the counts.
             'Why' { ": $(@($rows | ForEach-Object { if ($_.Tool -in $failed) { $_.Tool } else { "$($_.Tool) ($($_.Detail))" } }) -join ', ')" }
             default { ": $names ($(if ($rows.Count -eq 1) { $what.Replace('<name>', $names) } else { $what }))" }
@@ -190,21 +197,22 @@ function Write-DFAdoptionNext {
         Get-DFAdoptionNext's result.
     .PARAMETER Name
         The tools.
-    .PARAMETER One
-        One tool was asked for, and the sentence about it says whether it loads.
+    .PARAMETER Asked
+        How many tools were asked for. With one, the sentence about it says whether it loads.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Initialize-DFTool.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Next, [Parameter(Mandatory)][string[]]$Name, [switch]$One)
+    param([Parameter(Mandatory)][pscustomobject]$Next, [Parameter(Mandatory)][string[]]$Name, [Parameter(Mandatory)][int]$Asked)
+    $one = $Asked -eq 1
     $loaded = @(Get-DFSessionTool -State Active)
     $open = @($Name | Where-Object { $_ -notin $loaded })
     if (-not $One) {
         $noFile = ${script:DFConfigProblem}?.Kind -eq 'NoFile'
         $count = $Next.Loads.Count
         Write-Host $(if ($noFile) { "You have no configuration yet, so new shells don't load these tools." }
-            elseif ($count -eq $Name.Count) { 'Your next shell loads all of these tools.' }
+            elseif ($count -eq $Asked) { 'Your next shell loads all of these tools.' }
             elseif ($count) { "Your next shell loads $count of these tools: $($Next.Loads -join ', ')." }
             elseif ($Next.Excluded -or $Next.Blocked.Count) { 'Your next shell loads none of these tools.' }
             else { 'Your configuration selects none of these tools.' })

@@ -260,6 +260,7 @@ Describe 'Test-DFToolSchema' {
             Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = @('adds a line') } } | Should -BeNullOrEmpty
             foreach ($bad in 'adds a line', @(''), @(3), $null) {
                 Get-SchemaErrors @{ setup = [pscustomobject]@{ changes = $bad } } | Should -Match 'setup\.changes'
+                Get-SchemaErrors @{ setup = [pscustomobject]@{ installChanges = $bad } } | Should -Match 'setup\.installChanges'
             }
         }
         It 'requires setup.downloads to say what, and which of the tool''s folders makes it unnecessary' {
