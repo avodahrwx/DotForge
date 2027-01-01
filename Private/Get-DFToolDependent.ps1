@@ -44,7 +44,7 @@ function Get-DFToolWithNeed {
     param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
     $all = [System.Collections.Generic.List[string]]::new([string[]]@($Name | Where-Object { $_ } | Select-Object -Unique))
     for ($i = 0; $i -lt $all.Count; $i++) {
-        $required = @($ToolDb[$all[$i]]?.requires | Where-Object { $_ } | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        $required = @(Get-DFRequiredTool -Tool $ToolDb[$all[$i]])
         foreach ($other in $required + @(Get-DFToolNeed -Name $all[$i])) { if ($other -and $other -notin $all -and $ToolDb.ContainsKey($other)) { $all.Add($other) } }
     }
     $all.ToArray()

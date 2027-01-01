@@ -105,7 +105,7 @@ function Get-DFNeededReason {
     $toolDb = Import-DFToolDb -Name $Name @pathArgs
     $brings = @{}   # tool -> the tools it makes a shell load
     foreach ($tool in $toolDb.Values) {
-        $required = @($tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        $required = @(Get-DFRequiredTool -Tool $tool)
         $others = @($required + @(Get-DFToolNeed -Name $tool.name) + @(if ($tool.verify) { Get-DFFinishTool -Tool $tool }) | Where-Object { $_ -in $Name } | Select-Object -Unique)
         if ($others) { $brings[$tool.name] = $others }
     }
@@ -160,7 +160,7 @@ function Get-DFNextObstacle {
     $held = Get-DFNextHold -Tool $Tool
     if ($held) { return $held.Detail }
     if ($Tool.nerdFont -eq 'required' -and -not ($Lookup.Next.Icons ?? (Test-DFNerdFontPresent))) { return 'leave it out, because icons are off (see NerdFont)' }
-    foreach ($name in @($Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })) {
+    foreach ($name in @(Get-DFRequiredTool -Tool $Tool)) {
         $needed = $Lookup.ToolDb[$name]
         if (-not $needed -or $name -in $Seen) { continue }
         if (-not $Lookup.Next.Tools.ContainsKey($name)) { return "it needs $name, which your settings leave out" }

@@ -95,17 +95,17 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** `Setup/DFInstallRun.ps1`, `Setup/Write-DFToolSetupPlan.ps1`.
 **Tests:** `Install-DFTool.Setup`, `Sync-DFTool`, `ToolsDecide`.
 
-- [ ] `Get-DFMissingRequirement` only adds needed tools that aren't installed. It also has to add those that are here and not set up, and what those need in turn. Its new name is `Get-DFOpenRequirement`
-- [ ] It passes over a tool without packages of its own today. That must not hide what such a tool needs: cargo needs rustup, and has no packages
-- [ ] Each needed tool is in the plan once, before the tools that need it, with who needs it
-- [ ] **A needed tool that can't go on holds back those that need it:** not installed and can't be installed, excluded, skipped, undecided, or with a problem. Today that only works for tools that are being installed
-- [ ] **A needed tool whose setup fails** holds them back too. They aren't touched, and are reported as not set up, with the reason
-- [ ] The rest of the run goes on. A needed role (any Python for glances) never holds anything back, as now
-- [ ] `-Existing` counts for the tools that were asked for, not for those that only come along. One of those with open data waits for a decision, and so does the tool that needs it
-- [ ] **An earlier skip stands** for a tool that comes along, and with `-UseDefaults` for every tool. The rule that `-Pending` has for it, with a skip from the config, gets one home that all commands use
-- [ ] Test each row of the table in E3, for a name, `-Pending`, `-Missing` and `Sync-DFTool`. Also two tools that need fzf, and a chain of three
-- [ ] Try it: PSFzf in an isolated folder, first with `-WhatIf`, then for real
-- [ ] Commit
+- [x] `Get-DFMissingRequirement` only adds needed tools that aren't installed. It also has to add those that are here and not set up, and what those need in turn. Its new name is `Get-DFOpenRequirement`
+- [x] It passes over a tool without packages of its own today. That must not hide what such a tool needs: cargo needs rustup, and has no packages
+- [x] Each needed tool is in the plan once, before the tools that need it, with who needs it
+- [x] **A needed tool that can't go on holds back those that need it:** not installed and can't be installed, excluded, skipped, undecided, or with a problem. Today that only works for tools that are being installed
+- [x] **A needed tool whose setup fails** holds them back too. They aren't touched, and are reported as not set up, with the reason
+- [x] The rest of the run goes on. A needed role (any Python for glances) never holds anything back, as now
+- [x] `-Existing` counts for the tools that were asked for, not for those that only come along. One of those with open data waits for a decision, and so does the tool that needs it
+- [x] **An earlier skip stands** for a tool that comes along, and with `-UseDefaults` for every tool. The rule that `-Pending` has for it, with a skip from the config, gets one home that all commands use
+- [x] Test each row of the table in E3, for a name, `-Pending`, `-Missing` and `Sync-DFTool`. Also two tools that need fzf, and a chain of three
+- [x] Try it: PSFzf in an isolated folder, first with `-WhatIf`, then for real
+- [x] Commit
 
 **Later tasks use:** `Get-DFOpenRequirement`, and the run's `Waiting`: each tool that is held back, and what it waits for.
 
@@ -314,3 +314,12 @@ Task 2 (2027-01-01):
 - A new shell takes 2.35 s before and after (the middle of eight, old and new in turns).
 - **Python Manager's file still counts as Python,** because it can start one. Only the file that opens the Store doesn't.
 - Every question about a tool now goes through its whole record (`Test-DFToolFound`), and a test holds that.
+
+Task 3 (2027-01-01):
+
+- **Tried with PSFzf** in an isolated home folder, with fzf on the PC and not set up. Before: "NotActive: PSFzf (installed and set up, but Blocked: requires fzf, which isn't set up)". Now fzf is set up first, "needed by PSFzf", and both load. With fzf in `ExcludeTools`, PSFzf
+  isn't touched, and the reason is shown.
+- **A tool with nothing to set up that waits for another** is only recorded once the other one works. It used to be recorded first.
+- **`-Pending` and `Sync-DFTool` also load such a tool** in the shell you're in, because it can work from then on.
+- **One shape isn't held back:** a tool to install, that needs a tool that is here, that needs a third one to install. If the middle one's setup then fails, the first is installed and reported as not loaded, with the reason. No tool in DotForge has that shape.
+- "Which tools does this one need" was written out in five places. It's one function now (`Get-DFRequiredTool`).

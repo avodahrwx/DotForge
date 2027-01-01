@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: a0c4a8ecc7d11323883505b26824e35f9cf5d705997bda7d1cf9edfeb62b3f82
+# sources-sha256: 3e4dea107a3c2ae29679c2bbff0882e5c23fab597ee865f4ee0acd9069f04d15
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2259,6 +2259,31 @@ function ConvertFrom-DFToolReference {
     [pscustomobject]@{
         Kind = if ($Matches['role']) { 'Role' } else { 'Tool' }
         Name = $Matches['name']
+    }
+}
+
+function Get-DFRequiredTool {
+    <#
+    .SYNOPSIS
+        The names of the tools one can't work without.
+    .DESCRIPTION
+        A required role isn't in it: any program of that kind will do, and it
+        can come from outside DotForge.
+    .PARAMETER Tool
+        The tool record. Nothing for a name without a record.
+    .EXAMPLE
+        Get-DFRequiredTool -Tool $toolDb['PSFzf']
+
+        Returns fzf.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][pscustomobject]$Tool)
+    foreach ($entry in @(if ($Tool) { $Tool.requires })) {
+        $reference = ConvertFrom-DFToolReference -Reference $entry
+        if ($reference -and $reference.Kind -eq 'Tool') { $reference.Name }
     }
 }
 
@@ -8590,7 +8615,7 @@ function Get-DFToolBringer {
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     Get-DFToolNeed -Name $Tool.name
     if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
-        $Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name }
+        Get-DFRequiredTool -Tool $Tool
     }
 }
 
@@ -10319,7 +10344,7 @@ function Get-DFToolWithNeed {
     param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
     $all = [System.Collections.Generic.List[string]]::new([string[]]@($Name | Where-Object { $_ } | Select-Object -Unique))
     for ($i = 0; $i -lt $all.Count; $i++) {
-        $required = @($ToolDb[$all[$i]]?.requires | Where-Object { $_ } | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        $required = @(Get-DFRequiredTool -Tool $ToolDb[$all[$i]])
         foreach ($other in $required + @(Get-DFToolNeed -Name $all[$i])) { if ($other -and $other -notin $all -and $ToolDb.ContainsKey($other)) { $all.Add($other) } }
     }
     $all.ToArray()
@@ -10804,7 +10829,7 @@ function Invoke-DFInstallPlan {
         Tools to set up once installed: name -> an object with Plan (a
         Get-DFToolSetupPlan result) and ChosenBy. Needs the Setup/ files loaded.
     .PARAMETER NotSetUp
-        Installed managers whose own setup just failed: what they would install is skipped.
+        Tools on this PC whose own setup just failed: what they would install, or what needs them, is skipped.
     .OUTPUTS
         PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound, NotSetUp), Detail.
     #>
@@ -10847,7 +10872,7 @@ function Invoke-DFInstallPlan {
             $ready = @(foreach ($it in $batch.Items) {
                 $d = & $badDep $it
                 if ($d) { & $set $it.Tool 'Skipped' (& $skipFor $d) }
-                elseif ($m.name -in $NotSetUp) { & $set $it.Tool 'Skipped' "skipped: $($m.name) isn't set up" }
+                elseif ($broken = @(@($m.name) + @(Get-DFRequiredTool -Tool $ToolDb[$it.Tool]) | Where-Object { $_ -in $NotSetUp })) { & $set $it.Tool 'Skipped' "skipped: $($broken[0]) isn't set up" }
                 else { $it }
             })
             if (-not $ready) { continue }
@@ -15618,16 +15643,18 @@ function Write-DFInstallPlan {
         Prints an install plan: stages, manager batches, feeds to add, elevation, sources a record avoids, what to know about a package, and gaps.
     .PARAMETER Plan
         From New-DFInstallPlan.
+    .PARAMETER NeededBy
+        Name -> the tools it only comes along for.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Plan)
+    param([Parameter(Mandatory)][pscustomobject]$Plan, [hashtable]$NeededBy = @{})
     foreach ($s in $Plan.Stages) {
         $parts = @(foreach ($b in $s.Batches) {
             $feeds = @($b.Items | Where-Object { $_.Ref.Feed } | ForEach-Object { "+ feed '$($_.Ref.Feed.name)' ($($_.Ref.Feed.url))" } | Select-Object -Unique)
             $elev = if ($b.Elevation) { " (needs admin: $($b.Elevation.Detail))" } else { '' }
-            "$($b.Manager.name)$elev`: $((@($feeds) + @($b.Items | ForEach-Object { "$($_.Tool) ($($_.Ref.Id))" })) -join ' · ')"
+            "$($b.Manager.name)$elev`: $((@($feeds) + @($b.Items | ForEach-Object { "$($_.Tool) ($($_.Ref.Id))$(if ($NeededBy[$_.Tool]) { ", needed by $($NeededBy[$_.Tool] -join ', ')" })" })) -join ' · ')"
         })
         $parts += @($s.Provided | ForEach-Object { "$($_.Tool) (comes with $($_.ProvidedBy))" })
         Write-Host ("  stage {0}  {1}" -f $s.Number, ($parts -join "`n           "))
@@ -16888,6 +16915,11 @@ function Install-DFTool {
         need it. Nothing you didn't ask for is installed, unless you choose it
         or pass -UseDefaults.
 
+        A tool that another one can't work without comes along: it's installed
+        and set up first, and the plan says who needs it. If it can't be (it's
+        in ExcludeTools, or you decided to leave it alone), the tool that needs
+        it is left as it is too.
+
         Modes:
           - Interactive (default, when someone can answer): each open choice
             shows its default ("Enter keeps it"); then the whole plan is shown,
@@ -16916,7 +16948,8 @@ function Install-DFTool {
         Install the named tools from this source, for this call only.
     .PARAMETER Existing
         What to do with the named tools' existing data: Follow, KeepXdg or
-        Skip. It wins over ExistingData, and is recorded.
+        Skip. It wins over ExistingData, and is recorded. It isn't used for a
+        tool that only comes along because another one needs it.
     .PARAMETER Redo
         Set the named tools up again where something is missing: links, folders,
         config files and desktop settings that are gone are made again, and the

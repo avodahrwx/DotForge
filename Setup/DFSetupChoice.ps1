@@ -40,6 +40,27 @@ function Get-DFExistingDataSetting {
     $clean
 }
 
+function Test-DFSkipStands {
+    <#
+    .SYNOPSIS
+        Whether you told DotForge to leave a tool alone, and that still counts.
+    .DESCRIPTION
+        An answer you gave stays until you give another one. A Skip from your
+        config ends when your config says something else.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Setting
+        Get-DFExistingDataSetting's result.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name, [hashtable]$Setting = @{})
+    $entry = Get-DFSetupEntry -Name $Name
+    $entry['state'] -eq 'skipped' -and ($entry['chosenBy'] -ne 'config' -or ($Setting[$Name] ?? $Setting['*'] ?? 'Ask') -eq 'Skip')
+}
+
 function Resolve-DFSetupChoice {
     <#
     .SYNOPSIS

@@ -41,7 +41,7 @@ function Invoke-DFInstallPlan {
         Tools to set up once installed: name -> an object with Plan (a
         Get-DFToolSetupPlan result) and ChosenBy. Needs the Setup/ files loaded.
     .PARAMETER NotSetUp
-        Installed managers whose own setup just failed: what they would install is skipped.
+        Tools on this PC whose own setup just failed: what they would install, or what needs them, is skipped.
     .OUTPUTS
         PSCustomObject[]: Tool, Result (Installed, Failed, Skipped, NotFound, NotSetUp), Detail.
     #>
@@ -84,7 +84,7 @@ function Invoke-DFInstallPlan {
             $ready = @(foreach ($it in $batch.Items) {
                 $d = & $badDep $it
                 if ($d) { & $set $it.Tool 'Skipped' (& $skipFor $d) }
-                elseif ($m.name -in $NotSetUp) { & $set $it.Tool 'Skipped' "skipped: $($m.name) isn't set up" }
+                elseif ($broken = @(@($m.name) + @(Get-DFRequiredTool -Tool $ToolDb[$it.Tool]) | Where-Object { $_ -in $NotSetUp })) { & $set $it.Tool 'Skipped' "skipped: $($broken[0]) isn't set up" }
                 else { $it }
             })
             if (-not $ready) { continue }

@@ -69,6 +69,6 @@ function Get-DFToolBringer {
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     Get-DFToolNeed -Name $Tool.name
     if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
-        $Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name }
+        Get-DFRequiredTool -Tool $Tool
     }
 }

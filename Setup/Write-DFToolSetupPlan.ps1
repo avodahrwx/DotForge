@@ -6,24 +6,27 @@ function Write-DFToolSetupPlan {
         Prints what setting tools up would change: one line per step, and one line for all tools that only need recording. Says nothing about a tool that is done.
     .PARAMETER Plan
         Get-DFToolSetupPlan results.
+    .PARAMETER NeededBy
+        Name -> the tools it only comes along for.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan, [hashtable]$NeededBy = @{})
     # Nothing to change on disk, so they don't get a line each.
     $recordOnly = @($Plan | Where-Object { $_.Unrecorded -and -not $_.Steps.Count -and -not $_.Question.Count -and -not $_.Problem -and -not $_.OwnFolder })
     $shown = @($Plan | Where-Object { -not $_.Done -and $_ -notin $recordOnly })
     $width = (@($shown | ForEach-Object { $_.Tool.Length }) | Measure-Object -Maximum).Maximum
     foreach ($item in $shown) {
         $name = $item.Tool
-        foreach ($line in Get-DFSetupPlanLine -Plan $item) {
+        $along = @(if ($NeededBy[$item.Tool]) { [pscustomobject]@{ Label = 'needed'; Text = "by $($NeededBy[$item.Tool] -join ', ')"; Attention = $false } })
+        foreach ($line in $along + @(Get-DFSetupPlanLine -Plan $item)) {
             $color = if ($line.Attention) { @{ ForegroundColor = 'Yellow' } } else { @{} }
             Write-Host ("  {0}  {1,-7} {2}" -f $name.PadRight([int]$width), $line.Label, $line.Text) @color
             $name = ''   # named once, on its first line
         }
     }
-    if ($recordOnly) { Write-Host "  Nothing to change, only recorded as set up: $(@($recordOnly | ForEach-Object { $_.Tool }) -join ', ')" }
+    if ($recordOnly) { Write-Host "  Nothing to change, only recorded as set up: $(@($recordOnly | ForEach-Object { "$($_.Tool)$(if ($NeededBy[$_.Tool]) { " (needed by $($NeededBy[$_.Tool] -join ', '))" })" }) -join ', ')" }
 }
 
 function Get-DFSetupPlanLine {

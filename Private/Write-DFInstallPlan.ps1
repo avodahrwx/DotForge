@@ -6,16 +6,18 @@ function Write-DFInstallPlan {
         Prints an install plan: stages, manager batches, feeds to add, elevation, sources a record avoids, what to know about a package, and gaps.
     .PARAMETER Plan
         From New-DFInstallPlan.
+    .PARAMETER NeededBy
+        Name -> the tools it only comes along for.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Plan)
+    param([Parameter(Mandatory)][pscustomobject]$Plan, [hashtable]$NeededBy = @{})
     foreach ($s in $Plan.Stages) {
         $parts = @(foreach ($b in $s.Batches) {
             $feeds = @($b.Items | Where-Object { $_.Ref.Feed } | ForEach-Object { "+ feed '$($_.Ref.Feed.name)' ($($_.Ref.Feed.url))" } | Select-Object -Unique)
             $elev = if ($b.Elevation) { " (needs admin: $($b.Elevation.Detail))" } else { '' }
-            "$($b.Manager.name)$elev`: $((@($feeds) + @($b.Items | ForEach-Object { "$($_.Tool) ($($_.Ref.Id))" })) -join ' · ')"
+            "$($b.Manager.name)$elev`: $((@($feeds) + @($b.Items | ForEach-Object { "$($_.Tool) ($($_.Ref.Id))$(if ($NeededBy[$_.Tool]) { ", needed by $($NeededBy[$_.Tool] -join ', ')" })" })) -join ' · ')"
         })
         $parts += @($s.Provided | ForEach-Object { "$($_.Tool) (comes with $($_.ProvidedBy))" })
         Write-Host ("  stage {0}  {1}" -f $s.Number, ($parts -join "`n           "))

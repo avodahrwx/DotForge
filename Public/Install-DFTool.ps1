@@ -36,6 +36,11 @@ function Install-DFTool {
         need it. Nothing you didn't ask for is installed, unless you choose it
         or pass -UseDefaults.
 
+        A tool that another one can't work without comes along: it's installed
+        and set up first, and the plan says who needs it. If it can't be (it's
+        in ExcludeTools, or you decided to leave it alone), the tool that needs
+        it is left as it is too.
+
         Modes:
           - Interactive (default, when someone can answer): each open choice
             shows its default ("Enter keeps it"); then the whole plan is shown,
@@ -64,7 +69,8 @@ function Install-DFTool {
         Install the named tools from this source, for this call only.
     .PARAMETER Existing
         What to do with the named tools' existing data: Follow, KeepXdg or
-        Skip. It wins over ExistingData, and is recorded.
+        Skip. It wins over ExistingData, and is recorded. It isn't used for a
+        tool that only comes along because another one needs it.
     .PARAMETER Redo
         Set the named tools up again where something is missing: links, folders,
         config files and desktop settings that are gone are made again, and the

@@ -25,6 +25,31 @@ function ConvertFrom-DFToolReference {
     }
 }
 
+function Get-DFRequiredTool {
+    <#
+    .SYNOPSIS
+        The names of the tools one can't work without.
+    .DESCRIPTION
+        A required role isn't in it: any program of that kind will do, and it
+        can come from outside DotForge.
+    .PARAMETER Tool
+        The tool record. Nothing for a name without a record.
+    .EXAMPLE
+        Get-DFRequiredTool -Tool $toolDb['PSFzf']
+
+        Returns fzf.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][pscustomobject]$Tool)
+    foreach ($entry in @(if ($Tool) { $Tool.requires })) {
+        $reference = ConvertFrom-DFToolReference -Reference $entry
+        if ($reference -and $reference.Kind -eq 'Tool') { $reference.Name }
+    }
+}
+
 function Get-DFRoleMember {
     <#
     .SYNOPSIS

@@ -89,7 +89,7 @@ function Invoke-DFInstallCommand {
     }
     # Planning warnings (an InstallVia that doesn't apply) repeat every round: show each once.
     $script:DFInstallWarned = [System.Collections.Generic.HashSet[string]]::new()
-    $run = New-DFInstallRun -Names $request.Names -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
+    $run = New-DFInstallRun -Names $request.Names -Needed $request.Needed -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
         -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
         -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
         -Redo:$Redo -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
@@ -136,12 +136,14 @@ function Invoke-DFInstallCommand {
         return
     }
 
-    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current
+    $late = @(Get-DFLateReadyTool -Run $run -ToolDb $db)
+    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Without $late -Everything:$current
 
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolPresent -Tool $r @pathArgs) }
-    $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
-    Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
+    $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh -Mark $request.Mark @pathArgs)
+    # A tool that only waited for what it needs works from now on.
+    Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' -or $_.Tool -in $late }) -Mark $request.Mark @pathArgs
     Set-DFSetupCheckResult -Result $results -ToolDb $db
     if ($everything) { $results = @($results | Where-Object Result -ne 'Ready') }
     foreach ($tool in $gitRelease) { Undo-DFGitRole -Tool $db[$tool] }

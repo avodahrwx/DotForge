@@ -109,6 +109,10 @@ function Save-DFReadyTool {
         Every tool record.
     .PARAMETER Mark
         Get-DFInstallRequest's Mark: why each tool is here.
+    .PARAMETER Only
+        Only these tools.
+    .PARAMETER Without
+        Not these: they wait for a tool they need (Get-DFLateReadyTool).
     .PARAMETER Everything
         The run covered every tool (-Pending, Sync-DFTool), or the record is new: also records that this DotForge's setup steps were gone through.
     .OUTPUTS
@@ -120,11 +124,13 @@ function Save-DFReadyTool {
         [Parameter(Mandatory)][pscustomobject]$Run,
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [hashtable]$Mark = @{},
+        [AllowEmptyCollection()][string[]]$Only = @(),
+        [AllowEmptyCollection()][string[]]$Without = @(),
         [switch]$Everything
     )
     $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
     $open = @(foreach ($item in $Run.Decision.Values) {
-        if ($item.Action -ne 'Ready' -or $item.Tool -in $installing) { continue }
+        if ($item.Action -ne 'Ready' -or $item.Tool -in $installing -or $item.Tool -in $Without -or ($Only -and $item.Tool -notin $Only)) { continue }
         $entry = Get-DFSetupEntry -Name $item.Tool
         $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
         $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })

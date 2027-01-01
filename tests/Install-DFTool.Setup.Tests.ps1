@@ -370,7 +370,7 @@ Describe 'Install-DFTool sets tools up' {
         $script:Installed += 'needs.exe', 'plain.exe'
         Set-DFTestConfig @{ Tools = @('needs', 'plain'); ExcludeTools = @('plain') }
         $text = Install-DFTool -Pending -WhatIf -ToolsPath $script:Tools *>&1 | Out-String
-        $text | Should -Match 'runa +folder'
+        $text | Should -Match 'runa +needed +by needs\s+folder'
         $text | Should -Not -Match 'plain'
         (Install-Test @{ Pending = $true }).Tool | Should -Be 'runa'
         (Get-TestEntry runa)['requestedBy'] | Should -Be 'dependency'

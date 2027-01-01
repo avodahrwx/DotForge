@@ -764,6 +764,8 @@ A tool is set up completely or not at all. If a step fails, everything done for 
 
 It builds one plan for all targets: a source and manager per tool (InstallVia, the tool's install.prefer, InstallOrder, DotForge's order; ExcludeSources never used unless InstallVia names it), in stages so that a manager or runtime installs before the tools that need it. Nothing you didn't ask for is installed, unless you choose it or pass -UseDefaults.
 
+A tool that another one can't work without comes along: it's installed and set up first, and the plan says who needs it. If it can't be (it's in ExcludeTools, or you decided to leave it alone), the tool that needs it is left as it is too.
+
 ```text
 Modes:
   - Interactive (default, when someone can answer): each open choice
@@ -786,7 +788,7 @@ Afterwards, the tools are activated in this session. A tool you named that isn't
 | `-Pending` | switch |  | yes |  | Finish every installed tool that isn't fully set up. Tools you skipped are left alone; name one to be asked again. |
 | `-Name` | string[] |  | yes |  | Tools (and +groups) to install and set up. |
 | `-Via` | string |  |  |  | Install the named tools from this source, for this call only. |
-| `-Existing` | string |  |  |  | What to do with the named tools' existing data: Follow, KeepXdg or Skip. It wins over ExistingData, and is recorded. Allowed: Follow, KeepXdg, Skip. |
+| `-Existing` | string |  |  |  | What to do with the named tools' existing data: Follow, KeepXdg or Skip. It wins over ExistingData, and is recorded. It isn't used for a tool that only comes along because another one needs it. Allowed: Follow, KeepXdg, Skip. |
 | `-Redo` | switch |  |  |  | Set the named tools up again where something is missing: links, folders, config files and desktop settings that are gone are made again, and the setup script runs once more. A file or variable that is there is never overwritten: to get a default config file back, rename yours first. |
 | `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice. |
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
