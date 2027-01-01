@@ -57,21 +57,21 @@ The spec doesn't mention them, and they could easily go wrong. Each has its test
 
 No code changes. The glossary gets the words first: discover, install, adopt, set up, manage, enable, load, disable, release, uninstall. Release is marked as not built yet. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
 
-- [ ] **The reason a tool is here:** today the record knows three (`manual`, `config`, `dependency`). A tool you adopt needs a fourth, `adopted`. Go through every place that reads the reason, and
+- [x] **The reason a tool is here:** today the record knows three (`manual`, `config`, `dependency`). A tool you adopt needs a fourth, `adopted`. Go through every place that reads the reason, and
   write down what each must do with the fourth. Check that an older DotForge can still read such a record
-- [ ] **What setting up changes in the shell:** run each kind of step, and each of the nine setup scripts, in an isolated folder. Compare the variables, `PATH`, aliases, functions, the folder, preferences
+- [x] **What setting up changes in the shell:** run each kind of step, and each of the nine setup scripts, in an isolated folder. Compare the variables, `PATH`, aliases, functions, the folder, preferences
   and DotForge's own memory before and after. Is there anything that can't be put back?
-- [ ] Does any step need the tool to be loaded, or this shell to keep what it changed?
-- [ ] **Installed, and not found by this shell:** for each reason the status gives, does a new shell find the program once the tool is set up? A program in a folder of its own (7-Zip) and one behind another
+- [x] Does any step need the tool to be loaded, or this shell to keep what it changed?
+- [x] **Installed, and not found by this shell:** for each reason the status gives, does a new shell find the program once the tool is set up? A program in a folder of its own (7-Zip) and one behind another
   tool's copy (uutils) should, and one in a quoted `PATH` folder shouldn't
-- [ ] **Where each manager puts programs,** and how a record can say it: cargo, bun, pnpm, mise, fnm, and npm under each kind of Node. Can npm's folder be known without starting npm? When it can't, that program
+- [x] **Where each manager puts programs,** and how a record can say it: cargo, bun, pnpm, mise, fnm, and npm under each kind of Node. Can npm's folder be known without starting npm? When it can't, that program
   gets no note
-- [ ] What each setup script starts, and that only television's downloads
-- [ ] **Who calls `Invoke-DFManagerCommand`,** and which calls aren't about packages: turning coreutils' commands on and off, and starting a service. Can either happen while a tool is adopted, or while that is undone? Is there a download that doesn't go
+- [x] What each setup script starts, and that only television's downloads
+- [x] **Who calls `Invoke-DFManagerCommand`,** and which calls aren't about packages: turning coreutils' commands on and off, and starting a service. Can either happen while a tool is adopted, or while that is undone? Is there a download that doesn't go
   through it?
-- [ ] What DotForge remembers in this shell: which of it is about the shell (put back), and which about the PC (looked up again)
-- [ ] Which messages, help texts and pages name `Install-DFTool` for a tool that is here already. List them for task 8
-- [ ] Save, for task 9: the time a new shell takes, and what `Install-DFTool` prints today for hexyl, PSFzf, television, fnm and a tool that is set up
+- [x] What DotForge remembers in this shell: which of it is about the shell (put back), and which about the PC (looked up again)
+- [x] Which messages, help texts and pages name `Install-DFTool` for a tool that is here already. List them for task 8
+- [x] Save, for task 9: the time a new shell takes, and what `Install-DFTool` prints today for hexyl, PSFzf, television, fnm and a tool that is set up
 
 ## Task 2: what counts as a program (T-114)
 
@@ -252,3 +252,59 @@ While writing this plan (2027-01-01, read-only):
 - **A failed tool that others need:** `Invoke-DFInstallRun` tells the tools it installs, and not the ones that were here already. Task 3 corrects that.
 - **Today's wording** is in 31 places in tests, the guide and the changelog.
 - **Television** has no channels on this PC, so it's the one tool of the 34 that needs its download.
+
+Task 1 (2027-01-01). Real setups ran in an isolated home folder, with its own record, git settings and desktop settings. The comparison was tested first with a variable and a `PATH` folder that did change.
+
+- **No decision has to change.** E1 to E15 hold.
+- **A fourth reason, `adopted`:** nine places read the reason.
+
+  | Where | What it must do with `adopted` | Today |
+  | --- | --- | --- |
+  | `+manual` (`DFToolSetupState`) | Not count it | right |
+  | `+managed` | Count it | right: tried with a new shell |
+  | Shared packages, tools that depend on another | Any reason counts | right |
+  | What a new PC setup looks at (`DFInstallRun`) | Any reason counts | right |
+  | `Sync-DFTool -Prune` | Never offer it: only `config` is offered | right |
+  | Which reason wins (`Get-DFRequestMark`) | The order from task 6. Today it returns nothing for two times `adopted` | task 6 |
+  | Completing a record (`Save-DFReadyTool`) | `dependency` becomes `adopted` when you adopt the tool | task 6 |
+  | Setting a reason, and forgetting it after an uninstall | Nothing special | right |
+
+  An older DotForge reads such a record without an error. It can turn the reason into `config` or `dependency` when that tool is part of one of its runs.
+- **What a setup changes in the shell:** 20 tools and six of the nine setup scripts ran (broot, television, delta, mdv, claude-code, inshellisense; television's download was replaced). **Only the tool's own variables changed.** No alias, function, key, preference or
+  folder did. `PATH` changes for a program in a folder of its own, and for one behind another tool's copy (7-Zip, uutils). Starship's script only gives a note, coreutils' only runs after DotForge installed it, and btop's copies files beside the program, which is for the virtual machine. All of it can be put back.
+- **Nothing needs the tool to be loaded.** All 20 were set up in a shell without any tool. Variables have to stay until the run is over, because a later tool can use them, and are put back once at the end.
+- **What DotForge remembers in a shell:**
+  - About the shell, so put back: which variables it wrote, the themes in use, the notes for the end of a load, and the current run
+  - About the PC, so looked up again: which programs are there, each tool's links, and the record
+- **Installed, and not found by this shell.** With stand-in programs, and then a new shell:
+
+  | Why | Does a new shell find it after the setup? |
+  | --- | --- |
+  | In a folder of its own that the tool's record names (7-Zip) | yes |
+  | Behind another tool's copy (uutils behind Git's) | yes |
+  | Its manager isn't loaded (`sd` from cargo) | only with cargo noted in `needs`. Without the note, the new shell calls it not installed. That is task 7 |
+  | Its folder is in quotes on `PATH` | no. Today the new shell even says it's loaded, and can't start it. That is task 2 |
+  | Any other folder that isn't on `PATH` (`claude` in `~\.local\bin`) | no |
+
+- **Where managers put programs:**
+
+  | Manager | Folder |
+  | --- | --- |
+  | cargo | `bin` in `CARGO_HOME`, which is a setting of rustup's record |
+  | bun | `bin` in `BUN_INSTALL` |
+  | pnpm | `PNPM_HOME`, and `bin` in it |
+  | fnm | `node-versions` in `FNM_DIR`. A shell sees it through a link that has to be followed |
+  | mise | `shims` and `installs` in its data folder |
+  | npm | Beside `node.exe` (fnm, mise, scoop), or `%APPDATA%\npm` (Node's own installer) |
+
+  For a manager's folder, all of these count: the variable, the folder in the record, the XDG folder, and the tool's own default. npm doesn't have to be started. With a `prefix` of your own in npm's settings, neither folder fits, and the program gets no note.
+- **What the setup scripts start:** broot itself (`--set-install-state`), git, `is` (it unpacks files it brought along), and `tv update-channels`. Only the last one downloads.
+- **Calls of `Invoke-DFManagerCommand` that aren't about packages:** coreutils' commands on and off, which can happen while it's adopted and while that is undone, and starting a service, which only happens after an installation. No setup downloads anything without that function,
+  except television's.
+- **Messages for task 8:**
+  - In a new shell: the notice (`Invoke-DFSessionActivation`), "new setup steps" (`Start-DFSession`), a record that can't be read (`Get-DFToolSetupState`), `Commands` (`DFCommandChoice`, `DFCommandMeaning`) and commit signing (`DFGitRole`)
+  - In the status: `Get-DFHeldTool`'s three texts, `Get-DFStatusNextLine`, `DFNextShell`
+  - After a failed setup: `DFSetupReport`, `DFSetupUndo`, `DFSetupRepair`, `DFSetupProgramFolder`
+  - `mux` (`DFMuxTool`), the help of `Start-DFSession`, `Register-DFTool`, `Sync-DFTool` and `Get-DFToolStatus`, and six pages of the guide
+- **To compare with in task 9:** a new shell takes 2.24 to 2.46 s (the middle of seven is 2.33 s). `Install-DFTool` with `-WhatIf` prints nothing at all for hexyl and PSFzf, five files and a download for television, and a folder, two desktop settings and the missing Node for fnm.
+  For a tool that is set up it says `Ready: peco`.

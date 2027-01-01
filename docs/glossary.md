@@ -20,17 +20,33 @@ Specs, plans, messages and help all use these words, and only these, for these t
 ### Why a tool loads
 
 - **Your `Tools` list** decides what a new shell loads. The record only says what can load.
-- **Installed by name:** you asked for it with `Install-DFTool <name>`. The record remembers that until you remove the tool. `+manual` stands for all of them.
+- **Installed by name:** you asked for it with `Install-DFTool <name>`. DotForge remembers that until you remove the tool. `+manual` stands for all of them. An adopted tool isn't one of them.
+- **Managed tools:** `+managed` stands for every tool DotForge manages, installed or adopted.
 - **Helper:** a tool that loads because another one needs it, such as the package manager that puts a program's folder on `PATH`. You didn't ask for it, and it stops loading
   when nothing that loads needs it.
 
-### What can happen to a tool
+### What you can do with a tool
 
-- **Install:** put the program on the PC, through its source.
-- **Set up:** do everything the tool needs once: folders, links, config files, desktop settings. It happens in
-  `Install-DFTool`, never when a shell opens.
-- **Load:** make a tool that is set up usable in one shell: its variables, aliases, functions and theme. It happens every
-  time a shell opens, and changes nothing on the PC.
+These come in pairs: install and uninstall, adopt and release, enable and disable. DotForge can be told one without the other, so a tool can be installed and not managed, or managed and
+not loaded.
+
+- **Discover:** see which tools are already on this PC (`Get-DFToolStatus -Installed`). Looking changes nothing.
+- **Install:** get a program that isn't on the PC, through its source (`Install-DFTool`). DotForge manages it from then on.
+- **Adopt:** bring a tool that is already on the PC under DotForge's management. The installation stays as it is, and is never DotForge's to remove. `Initialize-DFTool` does this; it's being built.
+- **Set up:** do the lasting work a tool needs: folders, links, config files, desktop settings. Installing, adopting and repairing all use it, and some tools need none of it. It never happens
+  when a shell opens. A tool that is managed can be set up further without being adopted again.
+- **Manage:** look after a tool's configuration and its place in your shell. DotForge manages a tool once it's installed through DotForge or adopted.
+- **Enable:** have every new shell load a tool, by naming it in `Tools`, by itself or with a group.
+- **Load:** use a tool's variables, aliases, functions and theme in one shell. That happens when a shell opens, for the enabled tools, or with `Register-DFTool` for the shell you're in. It changes nothing on
+  the PC.
+- **Disable:** stop loading a tool in new shells, by taking it out of `Tools` or naming it in `ExcludeTools`. It stays installed and managed.
+- **Release:** end DotForge's management of a tool, and leave the program where it is. Not built yet.
+- **Uninstall:** remove the program from the PC (`Remove-DFTool`). DotForge forgets the tool too.
+
+**Adopt or set up?** Adopt says what you want: DotForge takes care of a tool you have. Set up says what work that takes, which can be none.
+
+### What DotForge does on the way
+
 - **Fail:** a step didn't work, and DotForge couldn't correct it. A failure always leads to backing out.
 - **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
 - **Redo:** put back what is gone, or what an update changed, and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
@@ -38,8 +54,6 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Prune:** offer to uninstall the tools you took out of your config (`Sync-DFTool -Prune`). For PowerShell modules the word has [another meaning](#updating-powershell-modules).
 - **Repair:** DotForge puts back its own pieces by itself after an update broke them (`Update-DFTool`, the update pickers, or a new shell after another app's update). It never touches yours, and
   it isn't a command.
-- **Remove:** uninstall a tool and take it out of the record.
-
 - **Put back:** give a git setting the value it had before DotForge changed it, because you chose another tool to sign your commits, or none.
 
 ### The state a tool is in
