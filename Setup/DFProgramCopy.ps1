@@ -200,32 +200,6 @@ function Resolve-DFProgramFolderLink {
     ''
 }
 
-function Get-DFAppAliasKind {
-    <#
-    .SYNOPSIS
-        What a copy of a program is when it's one of the empty files Windows makes to start an app, going by the tool's appAlias.
-    .DESCRIPTION
-        Windows keeps such a file again in a folder named after its app, beside
-        it. So the apps with a program of this name are known, without starting
-        anything. An app that appAlias doesn't name is the tool itself.
-    .PARAMETER Tool
-        A normalized tool record.
-    .PARAMETER Path
-        The copy's full path.
-    .OUTPUTS
-        System.String: Placeholder (only opens the Store), Launcher (may have no such program behind it), or empty.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Path)
-    if (-not $Tool.appAlias -or [IO.FileInfo]::new($Path).Length) { return '' }
-    $file = [IO.Path]::GetFileName($Path)
-    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
-    $apps = @($folders | Where-Object { [IO.File]::Exists([IO.Path]::Combine($_, $file)) } | ForEach-Object { [IO.Path]::GetFileName($_) -replace '_[^_]*$' })
-    if (-not $apps -or @($apps | Where-Object { $_ -notin $Tool.appAlias.placeholder -and $_ -notin $Tool.appAlias.launcher })) { return '' }
-    if (@($apps | Where-Object { $_ -in $Tool.appAlias.launcher })) { 'Launcher' } else { 'Placeholder' }
-}
-
 function Test-DFOtherToolProgram {
     <#
     .SYNOPSIS

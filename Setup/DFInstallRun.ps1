@@ -228,6 +228,23 @@ function Get-DFSetupDecision {
     $decision
 }
 
+function Get-DFQuotedDecision {
+    <#
+    .SYNOPSIS
+        Why a tool that this shell can't find isn't installed again: it's in a PATH folder that is written in quotes.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        See Get-DFSetupDecision: Action is Problem. Nothing for every other tool.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $program = Get-DFQuotedProgram -Tool $Tool
+    if (-not $program) { return }
+    $reason = "it's installed in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($program))), which is in quotes on PATH. PowerShell doesn't look there: take the quotes out of PATH, and open a new shell"
+    [pscustomobject]@{ Tool = $Tool.name; Plan = $null; ChosenBy = 'default'; Action = 'Problem'; Reason = $reason }
+}
+
 function New-DFInstallRun {
     <#
     .SYNOPSIS
@@ -282,7 +299,9 @@ function New-DFInstallRun {
     while ($true) {
         $plan = Resolve-DFInstallGap -Names $install.ToArray() -ToolDb $ToolDb -IsAvailable $IsAvailable -Via $Via -Choice $choice -AskManager $AskManager
         foreach ($item in $plan.Items) {
-            if (-not $decision.Contains($item.Tool)) { $decision[$item.Tool] = Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -Redo:($Redo -and $item.Tool -in $Names) -ToolsPath $ToolsPath }
+            if ($decision.Contains($item.Tool)) { continue }
+            $decision[$item.Tool] = (Get-DFQuotedDecision -Tool $ToolDb[$item.Tool]) ??
+                (Get-DFSetupDecision -Tool $ToolDb[$item.Tool] -Answer $Answer -Redo:($Redo -and $item.Tool -in $Names) -ToolsPath $ToolsPath)
         }
         $held = @($plan.Items | Where-Object { $decision[$_.Tool].Action -notin 'Go', 'Ready' } | ForEach-Object { $_.Tool })
         if (-not $held) {

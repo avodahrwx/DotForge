@@ -44,7 +44,7 @@ function Get-DFElevationMethod {
     [OutputType([pscustomobject])]
     param(
         [hashtable]$ToolDb = @{},
-        [scriptblock]$IsAvailable = { param($t) Test-DFToolAvailable -Executable $t.executable -Type $t.type },
+        [scriptblock]$IsAvailable = { param($t) Test-DFToolFound -Tool $t },
         [string[]]$Planned = @()
     )
     $method = { param($name, $exe, $detail, $tool) [pscustomobject]@{ Method = $name; Executable = $exe; Detail = $detail; Tool = $tool } }

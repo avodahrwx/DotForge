@@ -101,7 +101,7 @@ function Remove-DFTool {
         }
         $shared = @(foreach ($member in $chain) {
             if (-not (Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db)) { continue }
-            if (-not (Test-DFToolAvailable -Executable $db[$member].executable -Type $db[$member].type -Force)) { $absent.Add($member); continue }
+            if (-not (Test-DFToolFound -Tool $db[$member] -Force)) { $absent.Add($member); continue }
             $found = Find-DFToolSource -Tool $db[$member] -ToolDb $db -Cache $cache @pathArgs
             if (-not $found.Manager) { continue }
             $along[$member] = @(Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db -Source $found.Source)

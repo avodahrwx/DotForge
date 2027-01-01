@@ -80,13 +80,13 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** `Private/Test-DFToolAvailable.ps1` and its callers; `Setup/DFSetupProgramFolder.ps1`, `Setup/DFToolInventory.ps1`; `TODO.md`.
 **Tests:** `Test-DFToolAvailable`, `DFSetupProgramFolder`, `Install-DFTool`, `Activation.Record`.
 
-- [ ] A file of Windows that only opens the Store isn't the program. A real copy further down `PATH` still counts, as now. Only a tool whose record has `appAlias` gets the extra look
-- [ ] The rule for such a file, and the one for a module folder, have one home. The status and a new shell both use it
-- [ ] A `PATH` folder in quotes isn't searched, because PowerShell doesn't search it. `Install-DFTool` finds the program there through the status's code, doesn't install a second copy, and says what to correct
-- [ ] An empty module folder isn't a module. A folder with only versions in it is one when a version holds the module
-- [ ] Test: for each case, the status, `Install-DFTool` and a new shell say the same
-- [ ] Measure a new shell: no difference from task 1
-- [ ] Take T-114 out of `TODO.md` and commit (`Closes T-114`)
+- [x] A file of Windows that only opens the Store isn't the program. A real copy further down `PATH` still counts, as now. Only a tool whose record has `appAlias` gets the extra look
+- [x] The rule for such a file, and the one for a module folder, have one home. The status and a new shell both use it
+- [x] A `PATH` folder in quotes isn't searched, because PowerShell doesn't search it. `Install-DFTool` finds the program there through the status's code, doesn't install a second copy, and says what to correct
+- [x] An empty module folder isn't a module. A folder with only versions in it is one when a version holds the module
+- [x] Test: for each case, the status, `Install-DFTool` and a new shell say the same
+- [x] Measure a new shell: no difference from task 1
+- [x] Take T-114 out of `TODO.md` and commit (`Closes T-114`)
 
 ## Task 3: what a tool needs comes along
 
@@ -308,3 +308,9 @@ Task 1 (2027-01-01). Real setups ran in an isolated home folder, with its own re
   - `mux` (`DFMuxTool`), the help of `Start-DFSession`, `Register-DFTool`, `Sync-DFTool` and `Get-DFToolStatus`, and six pages of the guide
 - **To compare with in task 9:** a new shell takes 2.24 to 2.46 s (the middle of seven is 2.33 s). `Install-DFTool` with `-WhatIf` prints nothing at all for hexyl and PSFzf, five files and a download for television, and a folder, two desktop settings and the missing Node for fnm.
   For a tool that is set up it says `Ready: peco`.
+
+Task 2 (2027-01-01):
+
+- A new shell takes 2.35 s before and after (the middle of eight, old and new in turns).
+- **Python Manager's file still counts as Python,** because it can start one. Only the file that opens the Store doesn't.
+- Every question about a tool now goes through its whole record (`Test-DFToolFound`), and a test holds that.

@@ -125,7 +125,7 @@ function Find-DFToolSource {
     foreach ($source in $sources) {
         $ref = Get-DFPackageRef $Tool.packages.$source
         foreach ($manager in Get-DFSourceManager -Source $source -ToolDb $ToolDb) {
-            if (-not (Test-DFToolAvailable -Executable $manager.executable -Type $manager.type)) { continue }
+            if (-not (Test-DFToolFound -Tool $manager)) { continue }
             $block = Get-DFInstallBlock -Manager $manager -Source $source
             if (-not $asked.Contains($manager.name)) { $asked.Add($manager.name) }
             if (-not $block.list) {
@@ -143,7 +143,7 @@ function Find-DFToolSource {
     # A version manager (fnm, mise) can't list what it installed by the tool's
     # id (node's is "--lts"), so an installed tool no listing manager claims is
     # credited to the first installed one, in precedence.
-    if ($unlisted -and (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type)) {
+    if ($unlisted -and (Test-DFToolFound -Tool $Tool)) {
         return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }
     }
     $detail = if (-not $sources) { 'its record lists no packages' } elseif ($asked.Count) { "not installed through any of: $($asked -join ', ')" } else { "no manager for $($sources -join ', ') is installed" }

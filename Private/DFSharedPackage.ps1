@@ -45,7 +45,7 @@ function Test-DFSharedPackageInUse {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Dropped = @())
-    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return $false }
+    if (-not (Test-DFToolFound -Tool $Tool -Force)) { return $false }
     if ($Tool.setup?.service -and (Get-Service -Name $Tool.setup.service.name -ErrorAction Ignore).Status -eq 'Running') { return $true }
     if ($Tool.name -in $Dropped) { return $false }
     if ((Get-DFMachineRecordState).Tools?[$Tool.name]?['requestedBy']) { return $true }

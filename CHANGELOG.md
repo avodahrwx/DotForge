@@ -375,6 +375,9 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **`Install-DFTool python` offers to install Python on a fresh Windows.** The empty `python.exe` that Windows brings only opens the Store, and no longer counts as Python. An empty module folder, which an
+  uninstall can leave, no longer counts as the module.
+- A program in a `PATH` folder that is written in quotes isn't loaded any more, because PowerShell finds nothing there. `Install-DFTool` says what to correct, and doesn't install a second copy.
 - `-WhatIf` showed less than the real command would do: inside DotForge some lists came back empty, for example which tools `Sync-DFTool` would
   uninstall.
 - **Programs from pnpm 11 are found.** It puts them in `PNPM_HOME\bin`, and refused to install anything because DotForge only had `PNPM_HOME` on

@@ -77,6 +77,7 @@ Describe 'Test-DFModuleOnPath' {
     It 'finds a module folder under a PSModulePath root' {
         $root = Join-Path $TestDrive 'mods'
         New-Item -ItemType Directory (Join-Path $root 'MyMod') -Force | Out-Null
+        Set-Content (Join-Path $root 'MyMod' 'MyMod.psm1') ''
         Test-DFModuleOnPath -Name 'MyMod' -ModulePath "$(Join-Path $TestDrive 'none');$root" | Should -BeTrue
         Test-DFModuleOnPath -Name 'Other' -ModulePath $root | Should -BeFalse
     }

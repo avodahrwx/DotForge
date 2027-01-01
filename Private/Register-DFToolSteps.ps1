@@ -68,7 +68,7 @@ function Get-DFRoleCandidates {
             # optIn is generic role metadata: an optional member joins the
             # candidate set only when the user selected it for this role.
             if ($rp.Value.optIn -and $Defaults[$roleName] -ine $tool.name) { continue }
-            if ($null -eq $available) { $available = Test-DFToolAvailable -Executable $tool.executable -Type $tool.type }
+            if ($null -eq $available) { $available = Test-DFToolFound -Tool $tool }
             if (-not $available) { continue }
             if (-not $candidatesByRole.ContainsKey($roleName)) { $candidatesByRole[$roleName] = [System.Collections.Generic.List[object]]::new() }
             $candidatesByRole[$roleName].Add($tool)

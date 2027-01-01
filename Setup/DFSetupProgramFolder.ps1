@@ -153,7 +153,7 @@ function Find-DFUnlistedProgramFolder {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
-    if (-not $Tool.programFolders -or (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return '' }
+    if (-not $Tool.programFolders -or (Test-DFToolFound -Tool $Tool -Force)) { return '' }
     foreach ($template in $Tool.programFolders) {
         $folder = Expand-DFNativePath $template
         if ($folder -and (Test-Path -LiteralPath (Join-Path $folder $Tool.executable) -PathType Leaf)) { return $folder }
@@ -174,8 +174,31 @@ function Test-DFToolInstalled {
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     if ($Tool.notBeside) { return [bool](Get-DFNamedProgram -Tool $Tool) }
-    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
+    if (-not (Test-DFToolFound -Tool $Tool -Force)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
     -not $Tool.xdg?.folderCheck -or (Get-DFProgramFolder -Tool $Tool).Status -ne 'Unusable'
+}
+
+function Get-DFQuotedProgram {
+    <#
+    .SYNOPSIS
+        A tool's program in a PATH folder that is written in quotes: it's installed, and PowerShell finds nothing there.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.String: the program's full path; empty when there is none.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.type -eq 'module') { return '' }
+    $searched = @(Get-DFSearchFolder -AsShell)
+    $quoted = @(Get-DFSearchFolder | Where-Object { $_ -notin $searched })
+    if (-not $quoted) { return '' }
+    foreach ($copy in (Find-DFProgramCopy -Name $Tool.executable -Folder $quoted)[$Tool.executable]) {
+        $program = Resolve-DFExecutableTarget -Path $copy
+        if ($program -and -not (Get-DFAppAliasKind -AppAlias $Tool.appAlias -Path $copy) -and -not (Test-DFOtherToolProgram -Tool $Tool -Program $program)) { return $copy }
+    }
+    ''
 }
 
 function Test-DFToolPresent {

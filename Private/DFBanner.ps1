@@ -126,7 +126,7 @@ function Get-DFBannerPart {
     $db = Import-DFToolDb -Name $Tools 3>$null
     $shipped = ConvertTo-DFPath (Join-Path $PSScriptRoot '..' 'Tools')
     foreach ($tool in @($db.Values | Where-Object { $_.banner } | Sort-Object { -not $_.banner.body }, name)) {
-        if (-not (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { continue }
+        if (-not (Test-DFToolFound -Tool $tool)) { continue }
         $path = Join-Path (Get-DFToolFolder -Tool $tool -Default $shipped) $tool.banner.script
         try {
             $script = . $path

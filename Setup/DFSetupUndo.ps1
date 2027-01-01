@@ -536,7 +536,7 @@ function Undo-DFSetupInstall {
     $record = $ToolDb[$Tool]
     $manager = $ToolDb["$($Installed['manager'])"]
     if (-not $record -or -not $manager) { return "DotForge no longer knows $($Installed['manager'])" }
-    $isInstalled = { Test-DFToolAvailable -Executable $record.executable -Type $record.type -Force }
+    $isInstalled = { Test-DFToolFound -Tool $record -Force }
     if (-not (& $isInstalled)) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     try {
@@ -625,7 +625,7 @@ function Invoke-DFSetupUndo {
     }
     if ($undo['installed'] -and -not $undo['installed']['done']) {
         $record = ${ToolDb}?[$Tool]
-        if ($record -and (Test-DFToolAvailable -Executable $record.executable -Type $record.type -Force)) {
+        if ($record -and (Test-DFToolFound -Tool $record -Force)) {
             $kept.Add("$Tool itself, because it isn't certain that DotForge installed it")
         }
     } elseif ($undo['installed']) {

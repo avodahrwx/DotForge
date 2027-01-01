@@ -24,7 +24,7 @@ function Get-DFToolOnPC {
         $tool = $ToolDb[$name]
         if (-not $tool -or $name -in $Without -or -not $entries[$name]['requestedBy']) { continue }
         $hidden = $entries[$name]['needs'] -or -not $tool.packages -or -not @($tool.packages.PSObject.Properties).Count
-        if ($hidden -or (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { $name }
+        if ($hidden -or (Test-DFToolFound -Tool $tool)) { $name }
     }
 }
 

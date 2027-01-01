@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 7df55cfbcdb5913bb7217327fec6e7c8c61f04e0491d01ff166da9985d10090b
+# sources-sha256: a0c4a8ecc7d11323883505b26824e35f9cf5d705997bda7d1cf9edfeb62b3f82
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -4891,7 +4891,7 @@ function Get-DFBannerPart {
     $db = Import-DFToolDb -Name $Tools 3>$null
     $shipped = ConvertTo-DFPath (Join-Path $PSScriptRoot '..' 'Tools')
     foreach ($tool in @($db.Values | Where-Object { $_.banner } | Sort-Object { -not $_.banner.body }, name)) {
-        if (-not (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { continue }
+        if (-not (Test-DFToolFound -Tool $tool)) { continue }
         $path = Join-Path (Get-DFToolFolder -Tool $tool -Default $shipped) $tool.banner.script
         try {
             $script = . $path
@@ -7432,7 +7432,7 @@ function Test-DFSharedPackageInUse {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][string[]]$Dropped = @())
-    if (-not (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -Force)) { return $false }
+    if (-not (Test-DFToolFound -Tool $Tool -Force)) { return $false }
     if ($Tool.setup?.service -and (Get-Service -Name $Tool.setup.service.name -ErrorAction Ignore).Status -eq 'Running') { return $true }
     if ($Tool.name -in $Dropped) { return $false }
     if ((Get-DFMachineRecordState).Tools?[$Tool.name]?['requestedBy']) { return $true }
@@ -8232,7 +8232,7 @@ function Select-DFLoadableRecord {
     foreach ($record in $Records) {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
-        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
+        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolFound -Tool $record)) { $kept.Add($record); continue }
         Set-DFHeldToolStatus -Name $record.name -Held $hold -RequestedBy $RequestedBy[$record.name]
     }
     , $kept
@@ -8722,7 +8722,7 @@ function Find-DFToolSource {
     foreach ($source in $sources) {
         $ref = Get-DFPackageRef $Tool.packages.$source
         foreach ($manager in Get-DFSourceManager -Source $source -ToolDb $ToolDb) {
-            if (-not (Test-DFToolAvailable -Executable $manager.executable -Type $manager.type)) { continue }
+            if (-not (Test-DFToolFound -Tool $manager)) { continue }
             $block = Get-DFInstallBlock -Manager $manager -Source $source
             if (-not $asked.Contains($manager.name)) { $asked.Add($manager.name) }
             if (-not $block.list) {
@@ -8740,7 +8740,7 @@ function Find-DFToolSource {
     # A version manager (fnm, mise) can't list what it installed by the tool's
     # id (node's is "--lts"), so an installed tool no listing manager claims is
     # credited to the first installed one, in precedence.
-    if ($unlisted -and (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type)) {
+    if ($unlisted -and (Test-DFToolFound -Tool $Tool)) {
         return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }
     }
     $detail = if (-not $sources) { 'its record lists no packages' } elseif ($asked.Count) { "not installed through any of: $($asked -join ', ')" } else { "no manager for $($sources -join ', ') is installed" }
@@ -9092,7 +9092,7 @@ function Get-DFElevationMethod {
     [OutputType([pscustomobject])]
     param(
         [hashtable]$ToolDb = @{},
-        [scriptblock]$IsAvailable = { param($t) Test-DFToolAvailable -Executable $t.executable -Type $t.type },
+        [scriptblock]$IsAvailable = { param($t) Test-DFToolFound -Tool $t },
         [string[]]$Planned = @()
     )
     $method = { param($name, $exe, $detail, $tool) [pscustomobject]@{ Method = $name; Executable = $exe; Detail = $detail; Tool = $tool } }
@@ -10299,7 +10299,7 @@ function Get-DFToolOnPC {
         $tool = $ToolDb[$name]
         if (-not $tool -or $name -in $Without -or -not $entries[$name]['requestedBy']) { continue }
         $hidden = $entries[$name]['needs'] -or -not $tool.packages -or -not @($tool.packages.PSObject.Properties).Count
-        if ($hidden -or (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { $name }
+        if ($hidden -or (Test-DFToolFound -Tool $tool)) { $name }
     }
 }
 
@@ -10884,7 +10884,7 @@ function Invoke-DFInstallPlan {
                 $it = $ready[$n]; $r = $results[$n]
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
-                $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force }))
+                $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolFound -Tool $t -Force }))
                 if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
                 if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
@@ -10902,7 +10902,7 @@ function Invoke-DFInstallPlan {
             if (-not $it -or $result[$it.Tool].Result -ne 'Installed') { continue }
             $t = $ToolDb[$it.Tool]
             if ($t.notBeside) { if (Get-DFNamedProgram -Tool $t) { continue } }
-            if ($t.notBeside -or -not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
+            if ($t.notBeside -or -not (Test-DFToolFound -Tool $t -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }
@@ -12200,7 +12200,7 @@ function Invoke-DFSessionActivation {
             $blocker = @(Get-DFActivationBlocker -Tool $tool -Requirements $requirements @pathArgs)
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
-                $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
+                $state = if (Test-DFToolFound -Tool $tool) { 'Blocked' } else { 'Missing' }
                 $earlier = $status[$tool.name]
                 # Only chosen among what this PC has, and it's gone: nobody is missing it, unless a tool that is here requires it.
                 if ($state -eq 'Missing' -and $requirements.FromRecord.ContainsKey($tool.name)) { $requirements.Gone[$tool.name] = $earlier }
@@ -12361,7 +12361,7 @@ function Start-DFActivationPrewarm {
     $prewarmModules = @(foreach ($tool in $Tools) {
         if ($tool.type -eq 'module' -and $tool.prewarm -and -not (Test-DFToolActive $tool.name) -and
             -not ($tool.nerdFont -eq 'required' -and -not (Test-DFIconsOn)) -and
-            (Test-DFToolAvailable -Executable $tool.executable -Type 'module')) { $tool.executable }
+            (Test-DFToolFound -Tool $tool)) { $tool.executable }
     })
     if ($prewarmModules) { Start-DFModulePrewarm -ModuleNames $prewarmModules }
 }
@@ -12407,7 +12407,7 @@ function Get-DFActivationBlocker {
         if ($notSetUp) { return "requires $($notSetUp -join ', '), which isn't set up" }
         return "requires $($unmet -join ', '), which is not available"
     }
-    if (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type) { return }
+    if (Test-DFToolFound -Tool $Tool) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     "'$($Tool.executable)' is not installed"
     $helper = @(Get-DFToolNeed -Name $Tool.name | Where-Object { -not (Test-DFToolActive $_) })
@@ -12852,7 +12852,7 @@ function Add-DFInstallHint {
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $all = Import-DFToolDb @pathArgs
         $plan = Invoke-DFWithFreshAvailability -Do {
-            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolFound -Tool $r) } 3>$null
         }
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }
@@ -14220,7 +14220,7 @@ function Get-DFRoleCandidates {
             # optIn is generic role metadata: an optional member joins the
             # candidate set only when the user selected it for this role.
             if ($rp.Value.optIn -and $Defaults[$roleName] -ine $tool.name) { continue }
-            if ($null -eq $available) { $available = Test-DFToolAvailable -Executable $tool.executable -Type $tool.type }
+            if ($null -eq $available) { $available = Test-DFToolFound -Tool $tool }
             if (-not $available) { continue }
             if (-not $candidatesByRole.ContainsKey($roleName)) { $candidatesByRole[$roleName] = [System.Collections.Generic.List[object]]::new() }
             $candidatesByRole[$roleName].Add($tool)
@@ -15254,7 +15254,26 @@ function Start-DFModulePrewarm {
 # ---- Private/Test-DFToolAvailable.ps1
 #Requires -Version 7.2
 
+# What counts as a program or a module, for a load, the install commands and the status (Setup/DFToolInventory.ps1) alike.
+
 $script:DFToolAvailability = @{}
+
+function Test-DFToolFound {
+    <#
+    .SYNOPSIS
+        Whether this shell finds a tool's program or module, going by everything its record says: Test-DFToolAvailable for a whole record.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Force
+        Look again, whatever this session remembers.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [switch]$Force)
+    Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type -AppAlias $Tool.appAlias -Force:$Force
+}
 
 function Test-DFToolAvailable {
     <#
@@ -15274,6 +15293,8 @@ function Test-DFToolAvailable {
         tools) to check.
     .PARAMETER Type
         'exe' or 'module'. Defaults to 'exe'.
+    .PARAMETER AppAlias
+        The record's appAlias: the Windows apps whose empty file with this name isn't the tool. Code with a record calls Test-DFToolFound, which passes it.
     .PARAMETER Force
         Bypass the cache and re-probe.
     .EXAMPLE
@@ -15294,6 +15315,9 @@ function Test-DFToolAvailable {
         [ValidateSet('exe', 'module')]
         [string]$Type = 'exe',
 
+        [AllowNull()]
+        [object]$AppAlias,
+
         [switch]$Force
     )
 
@@ -15302,7 +15326,7 @@ function Test-DFToolAvailable {
         return $script:DFToolAvailability[$key]
     }
 
-    $available = if ($Type -eq 'module') { Test-DFModuleOnPath -Name $Executable } else { Test-DFExecutableOnPath -Name $Executable }
+    $available = if ($Type -eq 'module') { Test-DFModuleOnPath -Name $Executable } else { Test-DFExecutableOnPath -Name $Executable -AppAlias $AppAlias }
 
     # Never remember "not installed": see .DESCRIPTION.
     if ($available) { $script:DFToolAvailability[$key] = $true }
@@ -15334,13 +15358,16 @@ function Test-DFExecutableOnPath {
         matters (about half the time per tool at startup). A name with an
         extension is looked up as is; a bare name also tries each PATHEXT
         extension (pipx is pipx.cmd from scoop, pipx.exe from pip). Folders
-        that don't exist are skipped. A rooted path is checked directly.
+        that don't exist are skipped, and so is one written in quotes, because
+        PowerShell finds nothing there. A rooted path is checked directly.
     .PARAMETER Name
         The executable, e.g. 'rg.exe' or 'pipx'.
     .PARAMETER PathValue
         The PATH to search. Default: $Env:Path.
     .PARAMETER PathExt
         Extensions a bare name may have. Default: $Env:PATHEXT.
+    .PARAMETER AppAlias
+        See Test-DFToolAvailable. An empty file that only opens the Store isn't the program; the search goes on.
     .OUTPUTS
         System.Boolean.
     #>
@@ -15349,16 +15376,18 @@ function Test-DFExecutableOnPath {
     param(
         [Parameter(Mandatory)][string]$Name,
         [string]$PathValue = $Env:Path,
-        [string]$PathExt = $Env:PATHEXT
+        [string]$PathExt = $Env:PATHEXT,
+        [AllowNull()][object]$AppAlias
     )
     if ([IO.Path]::IsPathRooted($Name)) { return [IO.File]::Exists($Name) }
     $names = if ([IO.Path]::HasExtension($Name)) { @($Name) }
              else { @($Name) + @("$PathExt" -split ';' | Where-Object { $_ } | ForEach-Object { $Name + $_ }) }
     foreach ($dir in "$PathValue" -split [IO.Path]::PathSeparator) {
-        $dir = $dir.Trim().Trim('"')
-        if (-not $dir) { continue }
+        $dir = $dir.Trim()
+        if (-not $dir -or $dir.Contains('"')) { continue }
         foreach ($n in $names) {
-            if ([IO.File]::Exists([IO.Path]::Combine($dir, $n))) { return $true }
+            $file = [IO.Path]::Combine($dir, $n)
+            if ([IO.File]::Exists($file) -and (-not $AppAlias -or (Get-DFAppAliasKind -AppAlias $AppAlias -Path $file) -ne 'Placeholder')) { return $true }
         }
     }
     $false
@@ -15367,7 +15396,7 @@ function Test-DFExecutableOnPath {
 function Test-DFModuleOnPath {
     <#
     .SYNOPSIS
-        Whether a PowerShell module is installed, by checking for its folder under each PSModulePath root.
+        Whether a PowerShell module is installed, by looking for its files under each PSModulePath root.
     .DESCRIPTION
         A cheaper stand-in for Get-Module -ListAvailable (about a tenth of the
         time), which also reads every manifest it finds.
@@ -15386,9 +15415,59 @@ function Test-DFModuleOnPath {
     )
     foreach ($root in "$ModulePath" -split [IO.Path]::PathSeparator) {
         $root = $root.Trim().Trim('"')
-        if ($root -and [IO.Directory]::Exists([IO.Path]::Combine($root, $Name))) { return $true }
+        if ($root -and (Test-DFModuleFolder -Path ([IO.Path]::Combine($root, $Name)))) { return $true }
     }
     $false
+}
+
+function Test-DFModuleFolder {
+    <#
+    .SYNOPSIS
+        Whether a folder holds the module it's named after, by itself or in a folder for a version. An uninstall can leave an empty one.
+    .PARAMETER Path
+        The folder's full path, there or not.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not [IO.Directory]::Exists($Path)) { return $false }
+    $name = [IO.Path]::GetFileName($Path)
+    $extensions = '.psd1', '.psm1', '.dll', '.cdxml'
+    foreach ($extension in $extensions) { if ([IO.File]::Exists([IO.Path]::Combine($Path, $name + $extension))) { return $true } }
+    $folders = try { [IO.Directory]::GetDirectories($Path) } catch { @() }
+    foreach ($folder in $folders) {
+        if (-not ([IO.Path]::GetFileName($folder) -as [version])) { continue }
+        foreach ($extension in $extensions) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $name + $extension))) { return $true } }
+    }
+    $false
+}
+
+function Get-DFAppAliasKind {
+    <#
+    .SYNOPSIS
+        What a copy of a program is when it's one of the empty files Windows makes to start an app, going by the tool's appAlias.
+    .DESCRIPTION
+        Windows keeps such a file again in a folder named after its app, beside
+        it. So the apps with a program of this name are known, without starting
+        anything. An app that appAlias doesn't name is the tool itself.
+    .PARAMETER AppAlias
+        The normalized record's appAlias; empty for most tools.
+    .PARAMETER Path
+        The copy's full path.
+    .OUTPUTS
+        System.String: Placeholder (only opens the Store), Launcher (may have no such program behind it), or empty.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][object]$AppAlias, [Parameter(Mandatory)][string]$Path)
+    if (-not $AppAlias -or [IO.FileInfo]::new($Path).Length) { return '' }
+    $file = [IO.Path]::GetFileName($Path)
+    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
+    $apps = @($folders | Where-Object { [IO.File]::Exists([IO.Path]::Combine($_, $file)) } | ForEach-Object { [IO.Path]::GetFileName($_) -replace '_[^_]*$' })
+    if (-not $apps -or @($apps | Where-Object { $_ -notin $AppAlias.placeholder -and $_ -notin $AppAlias.launcher })) { return '' }
+    if (@($apps | Where-Object { $_ -in $AppAlias.launcher })) { 'Launcher' } else { 'Placeholder' }
 }
 
 # ---- Private/Test-DFToolNeedsSetup.ps1
@@ -16474,7 +16553,7 @@ function Get-DFRole {
             }
         })
         $candidates = if ($w) { $w.Candidates } else {
-            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolAvailable -Executable $_.executable -Type $_.type) } | ForEach-Object { $_.name } | Sort-Object)
+            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolFound -Tool $_) } | ForEach-Object { $_.name } | Sort-Object)
         }
         [pscustomobject]@{
             PSTypeName  = 'DotForge.Role'
@@ -17434,7 +17513,7 @@ function Remove-DFTool {
         }
         $shared = @(foreach ($member in $chain) {
             if (-not (Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db)) { continue }
-            if (-not (Test-DFToolAvailable -Executable $db[$member].executable -Type $db[$member].type -Force)) { $absent.Add($member); continue }
+            if (-not (Test-DFToolFound -Tool $db[$member] -Force)) { $absent.Add($member); continue }
             $found = Find-DFToolSource -Tool $db[$member] -ToolDb $db -Cache $cache @pathArgs
             if (-not $found.Manager) { continue }
             $along[$member] = @(Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db -Source $found.Source)

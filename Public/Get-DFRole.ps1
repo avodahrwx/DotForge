@@ -85,7 +85,7 @@ function Get-DFRole {
             }
         })
         $candidates = if ($w) { $w.Candidates } else {
-            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolAvailable -Executable $_.executable -Type $_.type) } | ForEach-Object { $_.name } | Sort-Object)
+            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolFound -Tool $_) } | ForEach-Object { $_.name } | Sort-Object)
         }
         [pscustomobject]@{
             PSTypeName  = 'DotForge.Role'

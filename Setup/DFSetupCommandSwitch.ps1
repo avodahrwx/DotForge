@@ -41,7 +41,7 @@ function Get-DFSetupCommandChoice {
     $toolDb = Import-DFToolDb
     $names = @(Get-DFSessionRequest -KnownTools @($toolDb.Keys) 3>$null | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
     $installed = @($names | Where-Object { $_ -in $choices.Values -and $_ -ne $Tool.name -and $toolDb.ContainsKey($_) } | Select-Object -Unique | ForEach-Object { $toolDb[$_] } |
-        Where-Object { Test-DFToolAvailable -Executable $_.executable -Type $_.type })
+        Where-Object { Test-DFToolFound -Tool $_ })
     $offers = @(Get-DFCommandOffer -Tool (@($Tool) + $installed))
     foreach ($name in $choices.Keys) {
         if (-not (Get-DFCommandChoiceProblem -Name $name -Owner $choices[$name] -Offer @($offers | Where-Object Name -eq $name) -Choice $choices)) { $working[$name] = $choices[$name] }

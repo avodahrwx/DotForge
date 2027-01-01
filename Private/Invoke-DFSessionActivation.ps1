@@ -93,7 +93,7 @@ function Invoke-DFSessionActivation {
             $blocker = @(Get-DFActivationBlocker -Tool $tool -Requirements $requirements @pathArgs)
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
-                $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
+                $state = if (Test-DFToolFound -Tool $tool) { 'Blocked' } else { 'Missing' }
                 $earlier = $status[$tool.name]
                 # Only chosen among what this PC has, and it's gone: nobody is missing it, unless a tool that is here requires it.
                 if ($state -eq 'Missing' -and $requirements.FromRecord.ContainsKey($tool.name)) { $requirements.Gone[$tool.name] = $earlier }
@@ -254,7 +254,7 @@ function Start-DFActivationPrewarm {
     $prewarmModules = @(foreach ($tool in $Tools) {
         if ($tool.type -eq 'module' -and $tool.prewarm -and -not (Test-DFToolActive $tool.name) -and
             -not ($tool.nerdFont -eq 'required' -and -not (Test-DFIconsOn)) -and
-            (Test-DFToolAvailable -Executable $tool.executable -Type 'module')) { $tool.executable }
+            (Test-DFToolFound -Tool $tool)) { $tool.executable }
     })
     if ($prewarmModules) { Start-DFModulePrewarm -ModuleNames $prewarmModules }
 }
@@ -300,7 +300,7 @@ function Get-DFActivationBlocker {
         if ($notSetUp) { return "requires $($notSetUp -join ', '), which isn't set up" }
         return "requires $($unmet -join ', '), which is not available"
     }
-    if (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type) { return }
+    if (Test-DFToolFound -Tool $Tool) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     "'$($Tool.executable)' is not installed"
     $helper = @(Get-DFToolNeed -Name $Tool.name | Where-Object { -not (Test-DFToolActive $_) })
@@ -745,7 +745,7 @@ function Add-DFInstallHint {
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $all = Import-DFToolDb @pathArgs
         $plan = Invoke-DFWithFreshAvailability -Do {
-            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolAvailable -Executable $r.executable -Type $r.type) } 3>$null
+            New-DFInstallPlan -Name @($todo.Keys | Sort-Object) -ToolDb $all -IsAvailable { param($r) $r -and (Test-DFToolFound -Tool $r) } 3>$null
         }
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }

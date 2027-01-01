@@ -95,25 +95,6 @@ function Get-DFModulePresence {
     $answer
 }
 
-function Test-DFModuleFolder {
-    <#
-    .SYNOPSIS
-        Whether a folder holds the module it's named after, by itself or in a folder for a version. An uninstall can leave an empty one.
-    .PARAMETER Path
-        The folder's full path, there or not.
-    .OUTPUTS
-        System.Boolean.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not [IO.Directory]::Exists($Path)) { return $false }
-    $name = [IO.Path]::GetFileName($Path)
-    $versions = try { [IO.Directory]::GetDirectories($Path) | Where-Object { [IO.Path]::GetFileName($_) -as [version] } } catch { @() }
-    foreach ($folder in @($Path) + @($versions)) { foreach ($extension in '.psd1', '.psm1', '.dll', '.cdxml') { if ($folder -and [IO.File]::Exists([IO.Path]::Combine($folder, $name + $extension))) { return $true } } }
-    $false
-}
-
 function Get-DFLostPlaceText {
     <#
     .SYNOPSIS
@@ -211,7 +192,7 @@ function Get-DFFoundCopy {
         $copy = Resolve-DFProgramCopy -Path $path
         if ($copy.Unreachable) { $unreachable.Add($copy.Unreachable) }
         elseif ($copy.Missing) { continue }
-        elseif ($kind = Get-DFAppAliasKind -Tool $Tool -Path $path) { $alias[$kind] = $path }
+        elseif ($kind = Get-DFAppAliasKind -AppAlias $Tool.appAlias -Path $path) { $alias[$kind] = $path }
         elseif (Test-DFOtherToolProgram -Tool $Tool -Program $copy.Program) { $other.Add($copy) }
         else { $own.Add($copy) }
     }

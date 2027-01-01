@@ -121,7 +121,7 @@ function Invoke-DFInstallPlan {
                 $it = $ready[$n]; $r = $results[$n]
                 $t = $ToolDb[$it.Tool]
                 # A failed batch may still have installed some of its tools.
-                $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force }))
+                $ok = $r.ExitCode -eq 0 -or ($batched -and $(if ($t.notBeside) { Get-DFNamedProgram -Tool $t } else { Test-DFToolFound -Tool $t -Force }))
                 if ($ok -and $Setup.ContainsKey($it.Tool)) { Confirm-DFSetupInstall -Name $it.Tool }
                 if ($ok) { & $set $it.Tool 'Installed' "via $($m.name)$(if ($it.AvoidReason) { " ($($it.AvoidReason))" })" }
                 else { & $set $it.Tool 'Failed' (Format-DFManagerFailure -Tool $it.Tool -Manager $m.name -Output $r.Output) }
@@ -139,7 +139,7 @@ function Invoke-DFInstallPlan {
             if (-not $it -or $result[$it.Tool].Result -ne 'Installed') { continue }
             $t = $ToolDb[$it.Tool]
             if ($t.notBeside) { if (Get-DFNamedProgram -Tool $t) { continue } }
-            if ($t.notBeside -or -not (Test-DFToolAvailable -Executable $t.executable -Type $t.type -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
+            if ($t.notBeside -or -not (Test-DFToolFound -Tool $t -Force) -and -not (Find-DFUnlistedProgramFolder -Tool $t)) {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }

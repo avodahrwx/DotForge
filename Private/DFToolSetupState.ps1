@@ -268,7 +268,7 @@ function Select-DFLoadableRecord {
     foreach ($record in $Records) {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
-        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolAvailable -Executable $record.executable -Type $record.type)) { $kept.Add($record); continue }
+        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolFound -Tool $record)) { $kept.Add($record); continue }
         Set-DFHeldToolStatus -Name $record.name -Held $hold -RequestedBy $RequestedBy[$record.name]
     }
     , $kept
