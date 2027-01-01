@@ -65,7 +65,7 @@ function Set-DFInstallActivationResult {
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Result)
     foreach ($row in $Result | Where-Object Result -in 'Installed', 'SetUp', 'Ready') {
         $status = if ($script:DFSessionStatus) { $script:DFSessionStatus[$row.Tool] }
-        if (-not $status -or $status.State -notin 'Blocked', 'Failed', 'NotSetUp') { continue }
+        if (-not $status -or $status.State -notin 'Blocked', 'Failed', 'NotSetUp', 'NeedsAdoption') { continue }
         $row.Detail = "$(if ($row.Result -eq 'Installed') { 'installed ' })$($row.Detail), but $($status.State): $($status.Detail)"
         $row.Result = 'NotActive'
     }

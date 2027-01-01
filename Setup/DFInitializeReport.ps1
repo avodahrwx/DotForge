@@ -74,6 +74,7 @@ function Get-DFAdoptionSentence {
             $what = if ($Row.Detail.StartsWith('left alone')) { "$name was $($Row.Detail)$(if (-not $decision.Earlier) { '.' })" } else { "$name was left alone: $($Row.Detail)." }
             "$what$(if ($managed) { " New shells won't load it any more." })"
         }
+        'NeedsAdoption' { "$name was left alone, because the installation it used was uninstalled. To adopt the one that's here: $(Get-DFNextCommand -For NotSetUp -Name $name)" }
         'Missing' { "$name isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         'Unknown' { "$name wasn't adopted, because it isn't certain that it's here: $($Row.Detail)" }
         'NotSetUp' { "$name $(if ($managed) { 'is still managed, but its setup couldn''t be completed' } else { "couldn't be adopted" })$(if ($name -in (Get-DFSetupRun).Failures.Tool) { '. What happened is below.' } else { ": $($Row.Detail)" })" }
@@ -129,6 +130,7 @@ function Write-DFAdoptionResultCount {
         NeedsDownload = 'skipped, because its setup needs a download', 'skipped, because their setup needs a download', (Get-DFNextCommand -For NotSetUp -Name '<name>' -Download)
         Skipped       = 'left alone, as you decided', 'left alone, as you decided', 'Names'
         Waiting       = "wasn't adopted, because it needs another one", "weren't adopted, because they need another one", 'Why'
+        NeedsAdoption = 'left alone, because the installation it used was uninstalled', 'left alone, because the installations they used were uninstalled', (Get-DFNextCommand -For NotSetUp -Name '<name>')
         NotSetUp      = "couldn't be adopted", "couldn't be adopted", 'Why'
         Unfinished    = "is still managed, but its setup couldn't be completed", "are still managed, but their setup couldn't be completed", 'Why'
         Unknown       = "wasn't adopted, because it isn't certain that it's here", "weren't adopted, because it isn't certain that they're here", 'Why'

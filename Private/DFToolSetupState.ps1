@@ -58,7 +58,7 @@ function Get-DFManualTool {
 function Get-DFSetUpTool {
     <#
     .SYNOPSIS
-        The tools DotForge set up on this PC, whoever asked for them: what +managed stands for in Tools.
+        The tools DotForge set up on this PC and that a load may use, whoever asked for them.
     .OUTPUTS
         System.String[].
     #>
@@ -68,6 +68,70 @@ function Get-DFSetUpTool {
     $tools = (Get-DFMachineRecordState).Tools
     if (-not $tools) { return }
     @(foreach ($name in $tools.Keys) { if ($tools[$name]['state'] -in 'ready', 'needs-action') { $name } }) | Sort-Object
+}
+
+function Test-DFManagedEntry {
+    <#
+    .SYNOPSIS
+        Whether an entry is of a tool DotForge manages: set up, or waiting for you to adopt another installation.
+    .PARAMETER Entry
+        The tool's machine record entry.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][System.Collections.IDictionary]$Entry)
+    [bool]$Entry -and $Entry['state'] -in 'ready', 'needs-action', 'needs-adoption'
+}
+
+function Get-DFManagedTool {
+    <#
+    .SYNOPSIS
+        The tools DotForge manages on this PC: what +managed stands for in Tools.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    @(foreach ($name in $tools.Keys) { if (Test-DFManagedEntry -Entry $tools[$name]) { $name } }) | Sort-Object
+}
+
+function Get-DFAdoptionWait {
+    <#
+    .SYNOPSIS
+        The tools whose installation in use was uninstalled while another one stayed. They wait until someone adopts that one by name.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    @(foreach ($name in $tools.Keys) { if ($tools[$name]['state'] -eq 'needs-adoption') { $name } }) | Sort-Object
+}
+
+function Format-DFAdoptionWait {
+    <#
+    .SYNOPSIS
+        What happened to such a tool, and what to do: a text that follows its name.
+    .PARAMETER Name
+        The tool.
+    .PARAMETER Entry
+        Its machine record entry.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    # JSON may have made a date of the text.
+    $at = $Entry['uninstalledAt'] -as [datetime]
+    "the installation it used was uninstalled$(if ($at) { " on $($at.ToLocalTime().ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture))" }). DotForge kept its settings, and leaves it out until you adopt the one that's here: $(Get-DFNextCommand -For NotSetUp -Name $Name)"
 }
 
 function Get-DFToolNeed {
@@ -176,7 +240,7 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'package', 'needs', 'program', 'locations') { $entry.Remove($field) }
+            foreach ($field in 'requestedBy', 'state', 'problem', 'uninstalledAt', 'source', 'package', 'needs', 'program', 'locations') { $entry.Remove($field) }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
@@ -200,7 +264,7 @@ function Test-DFSetupMayDownload {
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
-        The tools a load leaves alone: not set up, skipped, or being set up right now.
+        The tools a load leaves alone: not set up, skipped, waiting for you to adopt another installation, or being set up right now.
     .PARAMETER Records
         The records to load: one that the machine record doesn't call set up is
         held too, unless it has nothing to set up. With an unreadable record,
@@ -208,7 +272,7 @@ function Get-DFHeldTool {
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, or empty for one being set up); Detail; Failed (why its setup failed) }.
+        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, NeedsAdoption, or empty for one being set up); Detail; Failed (why its setup failed) }.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -226,6 +290,8 @@ function Get-DFHeldTool {
             $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. $(& $setUp $name $record) tries again"; Failed = $what }
         } elseif ($entry['state'] -eq 'skipped') {
             $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $name)"; Failed = '' }
+        } elseif ($entry['state'] -eq 'needs-adoption') {
+            $held[$name] = [pscustomobject]@{ State = 'NeedsAdoption'; Detail = Format-DFAdoptionWait -Name $name -Entry $entry; Failed = '' }
         }
     }
     foreach ($record in $Records) {
@@ -290,7 +356,7 @@ function Select-DFLoadableRecord {
     foreach ($record in $Records) {
         $hold = $Held[$record.name]
         if (-not $hold -or (Test-DFToolActive $record.name)) { $kept.Add($record); continue }
-        if ($hold.State -eq 'NotSetUp' -and -not (Test-DFToolFound -Tool $record)) { $kept.Add($record); continue }
+        if ($hold.State -in 'NotSetUp', 'NeedsAdoption' -and -not (Test-DFToolFound -Tool $record)) { $kept.Add($record); continue }
         Set-DFHeldToolStatus -Name $record.name -Held $hold -RequestedBy $RequestedBy[$record.name]
     }
     , $kept

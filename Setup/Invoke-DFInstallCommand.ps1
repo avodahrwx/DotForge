@@ -117,6 +117,7 @@ function Invoke-DFInstallCommand {
     $question = Get-DFInstallRunQuestion -Run $run -Removal $removal -GitRelease $gitRelease
     # Last, on every way out of this command.
     $sayDropped = {
+        if ($everything) { Write-DFAdoptionWait -ToolDb $db -IsAvailable $isAvailable }
         if (-not $Prune -and $request.Dropped -and -not (Get-DFPruneObstacle -Config $request.Config)) {
             Write-DFSyncDropped -Dropped $request.Dropped -Loaded @(Get-DFLoadName -Request @(Get-DFSessionRequest -KnownTools @($db.Keys) 3>$null) @pathArgs) -ToolDb $db -IsAvailable $isAvailable
         }

@@ -48,7 +48,7 @@ function Get-DFRecordGroup {
     param()
     $groups = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
     $groups['manual'] = [pscustomobject]@{ Description = $script:DFRecordGroups['manual']; Tools = [string[]]@(Get-DFManualTool) }
-    $groups['managed'] = [pscustomobject]@{ Description = $script:DFRecordGroups['managed']; Tools = [string[]]@(Get-DFSetUpTool) }
+    $groups['managed'] = [pscustomobject]@{ Description = $script:DFRecordGroups['managed']; Tools = [string[]]@(Get-DFManagedTool) }
     $groups
 }
 

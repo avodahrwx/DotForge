@@ -32,7 +32,11 @@ function Remove-DFTool {
         with it. So is a version manager (fnm, mise), which can't list what it
         installed.
 
-        Afterwards it lists what is left: config files DotForge seeded, the
+        When another installation of the tool stays, so do DotForge's settings
+        for it. If the one that went was the one in use, new shells leave the
+        tool out until you adopt the other one with Initialize-DFTool.
+
+        Otherwise it lists what is left: config files DotForge seeded, the
         changes a tool's one-time setup recorded, and the tool's entry in your
         Tools setting (DotForge never edits your profile). The setup record is
         kept, so a reinstall doesn't run setup again. The tool shows as Missing

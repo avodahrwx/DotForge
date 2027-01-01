@@ -98,7 +98,7 @@ Installing a program twice is common: Windows has a `curl`, Git brings another, 
     Installation      ~\scoop\apps\curl\current\bin\curl.exe
     In use            C:\Windows\System32\curl.exe
 
-  C:\Windows\System32\curl.exe stays
+  C:\Windows\System32\curl.exe stays, and so do DotForge's settings for curl
 ```
 
 DotForge knows which installation a package is in two cases: the program is where that package manager puts its programs, or it's the file DotForge noted when it installed the package, and that file hasn't changed.
@@ -117,6 +117,17 @@ When it uninstalls nothing, it says why and shows the package manager's own comm
 **What you agreed to is what goes.** Right before each uninstall DotForge looks again. If the package, its version, the program or the other installations are no longer what you saw, that tool stays.
 
 For a PowerShell module, all its versions in your own module folder go. A copy for all users stays.
+
+**When another installation stays, so do your settings.** DotForge looks at what is here after the uninstall:
+
+| What is here | What DotForge does |
+| --- | --- |
+| The one you use | Goes on managing it, with the same settings. New shells load it as before |
+| Only another one | Keeps the settings, links and git settings. New shells leave the tool out until you adopt the other one: `Initialize-DFTool curl` |
+| It can't tell, because a drive isn't connected or another package manager lists one that this shell doesn't find | The same: it keeps them, and says why |
+| None | Takes away its links, desktop variables and `PATH` entries, and puts back your git settings. It lists the files that stay |
+
+DotForge never goes over to another installation by itself: that one can be another version, or a build that can't use the same settings folder. `Initialize-DFTool curl` looks whether it's suitable before you agree. `Get-DFToolStatus` calls the state `NeedsAdoption`, and a new shell says it in one line.
 
 ## Files DotForge writes
 

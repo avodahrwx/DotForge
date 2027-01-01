@@ -72,6 +72,28 @@ Describe 'Sync-DFTool' {
             $script:Asked | Should -BeNullOrEmpty
             (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
         }
+        It 'leaves a tool alone that waits for you to adopt another installation, and says why' {
+            Set-TestEntry @{ ours = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config' } }
+            Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"
+            $text = Sync-DFTool -ToolsPath $script:Tools 6>&1 | Out-String -Width 300
+            $text | Should -Match 'Left alone, because the installation it used was uninstalled: ours\. To adopt the one that is here: Initialize-DFTool ours'
+            (Get-TestEntry ours)['state'] | Should -Be 'needs-adoption'
+            $script:Calls | Should -BeNullOrEmpty
+            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String -Width 300 | Should -Match 'Left alone, because the installation it used was uninstalled: ours'
+            (Get-TestEntry ours)['state'] | Should -Be 'needs-adoption'
+        }
+        It 'installs it when the other one is gone as well, and then it''s used again' {
+            Set-TestEntry @{ ours = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config'; uninstalledAt = '2027-01-01T12:00:00Z' } }
+            Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"; $script:Installed = @('scoop.exe', 'keep.exe')
+            (Sync-Test).Result | Should -Be 'Installed'
+            "$((Get-TestEntry ours)['state']) $((Get-TestEntry ours)['source'])$((Get-TestEntry ours)['uninstalledAt'])" | Should -Be 'ready scoop'
+        }
+        It 'Install-DFTool by name adopts it' {
+            Set-TestEntry @{ ours = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config' } }
+            (Install-DFTool ours -PassThru -Confirm:$false -ToolsPath $script:Tools 6>$null 3>$null).Result | Should -Be 'SetUp'
+            (Get-TestEntry ours)['state'] | Should -Be 'ready'
+            $script:Calls | Should -BeNullOrEmpty
+        }
         It 'uses the settings passed to Start-DFSession -Config when there are any' {
             Start-DFSession -Config @{ Tools = @('keep', 'ours') } -ToolsPath $script:Tools 3>$null 6>$null
             $script:Installed = @('scoop.exe', 'keep.exe')
@@ -204,7 +226,7 @@ Describe 'Sync-DFTool' {
             (Prune-Test).Result | Should -Be 'Removed'
         }
         It 'never uninstalls a copy whose source cannot list what it has' {
-            Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'ours'; Source = 'scoop'; Manager = [pscustomobject]@{ name = 'scoop' }; Installed = $null } }
+            Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'ours'; Source = 'scoop'; Manager = [pscustomobject]@{ name = 'scoop' }; Block = [pscustomobject]@{ from = 'scoop'; remove = @('scoop', 'uninstall', '{id}'); list = $null }; Id = 'ours'; Installed = $null } }
             Set-TestEntry @{ ours = (New-TestEntry scoop) }
             Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty

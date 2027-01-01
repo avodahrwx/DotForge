@@ -19,7 +19,7 @@ function New-DFStatusLookup {
     [pscustomobject]@{
         ToolDb  = Import-DFToolDb @pathArgs
         Entries = (Get-DFMachineRecordState).Tools
-        SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFSetUpTool), [StringComparer]::OrdinalIgnoreCase)
+        SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFManagedTool), [StringComparer]::OrdinalIgnoreCase)
         Next    = Get-DFNextShell @pathArgs
         Unsure  = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     }
@@ -125,6 +125,8 @@ function Add-DFStatusProgram {
             $null = $Lookup.Unsure.Add($item.Name)
             for ($i = 0; $i -lt $item.DetailItems.Count; $i++) { $item.DetailItems[$i] = Format-DFUnsureLine -Text $item.DetailItems[$i] -Name $item.Name }
         }
+        # What a load or an uninstall said is from before, too, when the one that stayed is gone as well.
+        if ($item.State -eq 'NeedsAdoption' -and $answer.Installed -eq $false) { $item.DetailItems.Clear() }
         # What the load said is from before: it's here now, or nobody can tell.
         if ($item.State -eq 'Missing' -and $answer.Installed -ne $false) { $null = $item.DetailItems.Remove("'$($Lookup.ToolDb[$item.Name].executable)' is not installed") }
     }
@@ -155,7 +157,7 @@ function Get-DFStatusLine {
     if ($Why) { $Why }
     # A reason means that another program with this name is here: the load may have taken that one for it.
     if ($gone -and $Row.Loaded) { if ($Why) { 'this shell loaded it all the same' } else { 'this shell loaded it, and its program is gone' } }
-    elseif ($gone -and $Row.Managed -and $Row.State -eq 'Inactive') { 'it was set up here, and its program is gone' }
+    elseif ($gone -and $Row.Managed -and $Row.State -in 'Inactive', 'NeedsAdoption') { 'it was set up here, and its program is gone' }
 
     if ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available) { "this shell didn't find it when it loaded its tools, and a new one will" }
     # Its folder is one the record names, and setting it up notes that the program is there.
@@ -164,7 +166,10 @@ function Get-DFStatusLine {
     if ($Row.Loaded -and $Row.Enabled -eq $false) { "a new shell won't load it" }
     elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded') { "a new shell won't ask for it" }
 
-    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup -Single:$Single }
+    # It says all there is to say about a new shell.
+    $stayed = if (-not $gone -and $Row.Managed -and ($entry = $Lookup.Entries[$Row.Name]) -and $entry['state'] -eq 'needs-adoption') { Format-DFAdoptionWait -Name $Row.Name -Entry $entry }
+    if ($stayed) { if (-not $Row.DetailItems.Contains($stayed)) { $stayed } }
+    elseif ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup -Single:$Single }
     if ($null -eq $Row.Enabled) { "can't tell whether a new shell loads it, because of the mistake in the config" }
     if ($null -eq $Row.Managed) { "can't tell whether it's set up, because the record can't be read" }
     # Of a tool you could adopt or add to Tools, that goes without saying.
@@ -233,7 +238,7 @@ function Test-DFAdoptable {
     param([AllowNull()][pscustomobject]$Tool, [Parameter(Mandatory)][hashtable]$ToolDb)
     if (-not $Tool -or -not (Get-DFToolInventory -Tool $Tool -ToolDb $ToolDb).Installed) { return $false }
     $held = Get-DFNextHold -Tool $Tool
-    [bool]$held -and $held.Kind -eq 'Open' -and -not $held.Download
+    [bool]$held -and $held.Kind -in 'Open', 'Stayed' -and -not $held.Download
 }
 
 function Format-DFUnsureLine {

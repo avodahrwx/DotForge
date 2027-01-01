@@ -23,12 +23,14 @@ Describe 'Remove-DFTool' {
         Mock Get-DFManagerInstalled { }
         Mock Import-DFManagerOps { }
         Mock Test-DFToolAvailable { $true }
+        # These tools may be on the PC the tests run on, and another installation keeps what is here to be removed (DFUninstallRest.Tests.ps1).
+        $script:SavedPath = $Env:Path; $Env:Path = Join-Path $TestDrive 'empty'
         $script:Removed = [System.Collections.Generic.List[string]]::new()
         Mock Invoke-DFManagerBatch { foreach ($i in $Ids) { $script:Removed.Add($i); [pscustomobject]@{ Id = $i; ExitCode = 0; Output = '' } } }
         $script:Lines = [System.Collections.Generic.List[string]]::new()
         Mock Write-Host { $script:Lines.Add([string]$Object) }
     }
-    AfterEach { Set-DFTestConfig $null; Restore-DFTestXdg }
+    AfterEach { $Env:Path = $script:SavedPath; Set-DFTestConfig $null; Restore-DFTestXdg }
 
     It 'removes a tool nothing requires, through the manager it came from' {
         $r = Remove-DFTool -Name glow -Confirm:$false

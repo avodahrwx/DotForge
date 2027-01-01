@@ -42,6 +42,7 @@ Only development builds had these:
 
 - **A tool you install by name loads in new shells only when `Tools` asks for it.** Add its name, or `+manual` for every tool you install that way. In development builds after 0.7 it always loaded, and so did a tool you took out of `Tools`. To get that back, add `+managed`.
 - **`Sync-DFTool` only adds.** It names the tools you took out of `Tools`; `Sync-DFTool -Prune` offers to uninstall them.
+- **`Remove-DFTool` keeps your settings when another installation of the tool stays,** such as Windows' own `curl`. If the one you used went, `Initialize-DFTool` adopts the other one. See [What an uninstall takes](safety.md#what-an-uninstall-takes).
 - **A mistake in the config file** can leave a new shell without tools. The message names the line. See [When the config has a mistake in it](configuration.md#when-the-config-has-a-mistake-in-it).
 - **`Register-DFTool` doesn't set a tool up.** For a tool that isn't set up, it names the command that does it.
 - **Tools you installed yourself** have a command of their own: [`Initialize-DFTool`](getting-started.md#step-3-adopt-your-tools) adopts them, and never installs anything.

@@ -311,7 +311,7 @@ To remove a package, run the following command:
 Remove-DFTool -Name glow
 ```
 
-Before it asks, it shows the package, the program and any other installation that stays. With several installations it uninstalls nothing unless it knows which one the package is. See [What an uninstall takes](safety.md#what-an-uninstall-takes).
+Before it asks, it shows the package, the program and any other installation that stays. With several installations it uninstalls nothing unless it knows which one the package is, and your settings stay as long as one of them does. See [What an uninstall takes](safety.md#what-an-uninstall-takes).
 
 After you add tools to `Tools` in your config, install and set up what this PC doesn't have yet:
 

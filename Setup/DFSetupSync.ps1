@@ -141,9 +141,10 @@ function Write-DFSyncRemoval {
     foreach ($row in $Removal) {
         $label = @{ Uninstall = 'uninstall'; Keep = 'keep' }[$row.Action]
         $color = if ($row.Action -eq 'Uninstall') { @{ ForegroundColor = 'Yellow' } } else { @{} }
-        $git = if ($row.Action -eq 'Uninstall' -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
+        $goes = $row.Action -eq 'Uninstall'
+        $git = if ($goes -and -not ${row}.Plan?.Others -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
         Write-Host ("  {0}  {1,-9} {2}{3}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason, $git) @color
-        foreach ($path in ${row}.Plan?.Others) { Write-Host "  $(' ' * [int]$width)            $(Format-DFHomePath $path) stays" }
+        if ($goes -and ${row}.Plan?.Others) { Write-Host "  $(' ' * [int]$width)             $(Format-DFUninstallStay -Plan $row.Plan)" }
     }
 }
 

@@ -9,8 +9,9 @@ function Get-DFInstallRequest {
     .DESCRIPTION
         -Pending takes the installed tools in Tools, those they require, those
         you installed by name and those whose setup failed or that need action. It leaves alone
-        excluded tools and skipped ones, unless Skip came from your config and
-        your config now says something else. -Sync adds the tools in Tools, and
+        excluded tools, those that wait until you adopt another installation,
+        and skipped ones, unless Skip came from your config and your config now
+        says something else. -Sync adds the tools in Tools, and
         what they require, that aren't installed, and leaves out the ones
         deleted from it.
     .PARAMETER Mode
@@ -100,7 +101,7 @@ function Get-DFRequirementObstacle {
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject: Kind (Unknown, Excluded, Uncertain, Missing, Skipped, NotSetUp); Text. Nothing when there is no obstacle.
+        pscustomobject: Kind (Unknown, Excluded, Uncertain, Missing, Skipped, NeedsAdoption, NotSetUp); Text. Nothing when there is no obstacle.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable, [hashtable]$Setting = @{}, [hashtable]$Uncertain = @{}, [string]$ToolsPath)
@@ -111,6 +112,7 @@ function Get-DFRequirementObstacle {
         elseif ($Uncertain[$Name]) { 'Uncertain', $Uncertain[$Name] }
         elseif (-not (& $IsAvailable $tool)) { 'Missing', "which isn't installed: $(Get-DFNextCommand -For Missing -Name $Name)" }
         elseif (Test-DFSkipStands -Name $Name -Setting $Setting) { 'Skipped', "which you decided to leave alone: $command $Name -Existing Follow" }
+        elseif ($Name -in @(Get-DFAdoptionWait)) { 'NeedsAdoption', "which waits until you adopt another installation of it: $(Get-DFNextCommand -For NotSetUp -Name $Name)" }
         else {
             $entry = Get-DFSetupEntry -Name $Name
             if (-not (Test-DFSetupFinished -Entry $entry) -and ($entry['state'] -or (Test-DFToolNeedsSetup -Tool $tool -ToolsPath $ToolsPath))) { 'NotSetUp', "which isn't set up: $command $Name" }
@@ -217,10 +219,13 @@ function Get-DFPendingCandidate {
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
     $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'not-set-up', 'needs-action') { $tool } })
+    $waits = @(Get-DFAdoptionWait)
     $records = [System.Collections.Generic.List[object]]::new()
     $wanted = @{}
     foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
         if ($tool -in $excluded -or $tool -in $Without -or -not $ToolDb.ContainsKey($tool)) { continue }
+        # Only its name, typed by someone, makes DotForge go over to another installation.
+        if ($tool -in $waits -and (& $IsAvailable $ToolDb[$tool])) { continue }
         # Your config doesn't ask for it, and you uninstalled it: it isn't brought back.
         if ($IncludeMissing -and $tool -notin $Config -and -not (& $IsAvailable $ToolDb[$tool])) { continue }
         $records.Add($ToolDb[$tool])
@@ -275,6 +280,27 @@ function Write-DFPendingMissing {
     if (-not $Name) { return }
     $names = if ($Name.Count -le 5) { $Name -join ', ' } else { "$($Name.Count) tools" }
     Write-Host "  Not installed: $names (Install-DFTool $(if ($Name.Count -eq 1) { $Name[0] } else { '-Missing' }))"
+}
+
+function Write-DFAdoptionWait {
+    <#
+    .SYNOPSIS
+        The last line of -Pending and Sync-DFTool about the tools they left alone, because the installation in use was uninstalled and another one is here.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Install-DFTool.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable)
+    $excluded = @(Get-DFExcludedToolNames)
+    $names = @(Get-DFAdoptionWait | Where-Object { $_ -notin $excluded -and $ToolDb[$_] -and (& $IsAvailable $ToolDb[$_]) })
+    if (-not $names) { return }
+    $one = $names.Count -eq 1
+    Write-Host "  Left alone, because the installation$(if (-not $one) { 's' }) $(if ($one) { 'it' } else { 'they' }) used $(if ($one) { 'was' } else { 'were' }) uninstalled: $($names -join ', '). To adopt the one$(if (-not $one) { 's' }) that $(if ($one) { 'is' } else { 'are' }) here: $(Get-DFNextCommand -For NotSetUp -Name $names)"
 }
 
 function Get-DFSetupCommandName {

@@ -203,11 +203,11 @@ function Get-DFToolsPlace {
 function Get-DFNextHold {
     <#
     .SYNOPSIS
-        Why a load would leave a tool alone that is installed: not set up, its setup failed, or you chose to skip it.
+        Why a load would leave a tool alone that is installed: not set up, its setup failed, you chose to skip it, or the installation it used was uninstalled.
     .PARAMETER Tool
         The tool record.
     .OUTPUTS
-        pscustomobject: State (NotSetUp or Skipped); Kind (Skipped, Failed or Open: never set up); Detail (the rest of a sentence about the tool, with what to do);
+        pscustomobject: State (NotSetUp, Skipped or NeedsAdoption); Kind (Skipped, Stayed, Failed or Open: never set up); Detail (the rest of a sentence about the tool, with what to do);
         Download (its setup needs one); Command (the one that sets it up). Nothing when it wouldn't.
     #>
     [CmdletBinding()]
@@ -216,9 +216,10 @@ function Get-DFNextHold {
     if (-not $held) { return }
     $download = [bool](Get-DFSetupDownload -Tool $Tool)
     $command = Get-DFNextCommand -For NotSetUp -Name $Tool.name -Download:$download
-    $kind = if ($held.State -eq 'Skipped') { 'Skipped' } elseif ($held.Failed) { 'Failed' } else { 'Open' }
+    $kind = if ($held.State -eq 'Skipped') { 'Skipped' } elseif ($held.State -eq 'NeedsAdoption') { 'Stayed' } elseif ($held.Failed) { 'Failed' } else { 'Open' }
     $detail = switch ($kind) {
         'Skipped' { "it's left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $Tool.name)" }
+        'Stayed' { $held.Detail }
         'Failed' { "$(if ($held.Failed.StartsWith("couldn't")) { 'its setup ' })$($held.Failed): $command tries again" }
         default { "it isn't set up: $command" }
     }

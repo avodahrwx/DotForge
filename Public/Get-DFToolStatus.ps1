@@ -26,6 +26,8 @@ function Get-DFToolStatus {
             Failed       its activation threw an error
             Excluded     left out, by ExcludeTools for example
             Skipped      you told DotForge to leave it alone
+            NeedsAdoption  the installation it used was uninstalled, and another
+                         one is here: Initialize-DFTool <name> adopts that one
 
         Five facts stand beside it. Each is $true, $false, or $null when it
         can't be known; the screen shows Yes, No and ?, and Detail says why:

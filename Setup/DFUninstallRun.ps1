@@ -185,7 +185,8 @@ function Get-DFUninstallNote {
         $extra = @($Run.Along[$toolName] | Where-Object { $_ -and $_.name -notin $Run.Order } | ForEach-Object { $_.name })
         $notes[$toolName] = [string[]]@(
             if ($extra) { "The same package holds $(Join-DFNameList -Name $extra), which $(if ($extra.Count -eq 1) { 'goes' } else { 'go' }) too" }
-            if ((Get-DFSetupEntry -Name $toolName)['gitRoles']) { 'The git settings you had before it come back' }
+            # With another installation here, they stay.
+            if ((Get-DFSetupEntry -Name $toolName)['gitRoles'] -and -not ${Run}.Plans[$toolName]?.Others) { 'The git settings you had before it come back' }
         )
     }
     $notes
@@ -243,7 +244,7 @@ function Update-DFUninstallPlan {
 function Test-DFInstallationThere {
     <#
     .SYNOPSIS
-        Whether a program, or a module's folder, is there.
+        Whether a program, or a module in its folder, is there.
     .PARAMETER Path
         Its full path.
     .OUTPUTS
@@ -252,7 +253,8 @@ function Test-DFInstallationThere {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Path)
-    [IO.File]::Exists($Path) -or [IO.Directory]::Exists($Path)
+    # An uninstall can leave a module's folder empty.
+    [IO.File]::Exists($Path) -or (Test-DFModuleFolder -Path $Path)
 }
 
 function Invoke-DFUninstallRun {
@@ -304,34 +306,10 @@ function Invoke-DFUninstallRun {
             continue
         }
         $result = ConvertTo-DFManagerResult -Tool $toolName -Outcome $done[$package].Outcome -Manager $plan.Found.Manager.name -Success 'Removed'
-        if ($result.Result -eq 'Removed') { Complete-DFUninstall -Tool $tool } else { $stays += $toolName }
+        if ($result.Result -eq 'Removed') {
+            $rest = Complete-DFUninstall -Tool $tool -Plan $plan -ToolDb $ToolDb @pathArgs
+            if ($rest) { $result.Detail = $rest }
+        } else { $stays += $toolName }
         $result
     }
-}
-
-function Complete-DFUninstall {
-    <#
-    .SYNOPSIS
-        After a package manager uninstalled a tool: takes away what DotForge made for it, forgets that you asked for it, and lists what stays.
-    .PARAMETER Tool
-        The tool record.
-    .OUTPUTS
-        None.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Tool)
-    $name = $Tool.name
-    Set-DFRemovedToolStatus -Name $name
-    Remove-DFToolLinkSet -Name $name
-    Undo-DFGitRole -Tool $Tool
-    Clear-DFToolRequest -Name $name
-    # Like its links, its desktop variables never stop a removal that already happened.
-    try {
-        $desktopState = Read-DFDesktopEnvState
-        if ($null -ne $desktopState) {
-            $null = Remove-DFDesktopEnvSet -Tool $name -State $desktopState -ErrorAction SilentlyContinue -ErrorVariable desktopErrors
-            foreach ($desktopError in $desktopErrors) { Write-Warning "$desktopError" }
-        } else { Write-Warning "DotForge: $(Get-DFMachineRecordError), so $name's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $name." }
-    } catch { Write-Warning "DotForge: couldn't remove $name's desktop variables and Path entries ($($_.Exception.Message)); see Remove-DFDesktopEnv." }
-    Write-DFRemoveLeftover -Tool $Tool
 }

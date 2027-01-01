@@ -201,7 +201,7 @@ function Get-DFUninstallPlan {
         Tools folder, when not the module's.
     .OUTPUTS
         pscustomobject: Tool; Program name (Called); Found (Find-DFToolSource's result); Noted (it's the package DotForge noted when it installed the tool); Program (the Path of the installation that goes, when it's certain);
-        Version (a module's versions); Others (the installations that stay); Here (every installation found); InUse; Listed (other packages for the same program: Manager, Id, Installed, Block); Unknown;
+        Version (a module's versions); Others (the installations that stay); Here (every installation found); InUse; Managed (DotForge manages the tool); Listed (other packages for the same program: Manager, Id, Installed, Block); Unknown;
         State: Certain; One (a single program, and nothing connects it to the package); None; Unknown (none found, and not every place could be looked in); Elsewhere (it's in another package's folder);
         Several (and no way to tell); Listed (several packages for one program); Unlisted (the manager can't say what it installed); Unasked (the list of another package manager failed: Silent names it);
         Gone (no package manager has it).
@@ -213,6 +213,7 @@ function Get-DFUninstallPlan {
     $plan = [pscustomobject]@{
         Tool = $Tool.name; Called = [IO.Path]::GetFileNameWithoutExtension($Tool.executable); Found = $found; Noted = $false; State = 'Gone'; Program = ''; Version = ''
         Others = [string[]]@(); Here = [object[]]@(); InUse = ''; Listed = [object[]]@(); Silent = [string[]]@(); Unknown = ''
+        Managed = Test-DFManagedEntry -Entry $Lookup.Inventory.Entries[$Tool.name]
     }
     if (-not $found.Manager) { return $plan }
     $plan.Noted = Test-DFNotedPackage -Entry $Lookup.Inventory.Entries[$Tool.name] -Found $found
@@ -237,11 +238,8 @@ function Get-DFUninstallPlan {
     if (-not $plan.Listed) {
         $plan.Listed = @(Find-DFToolSource -Tool $Tool -ToolDb $Lookup.ToolDb -Cache $Cache -All @pathArgs | Where-Object { $_.Installed -and "$($_.Manager.name)|$($_.Id)" -ne "$($found.Manager.name)|$($found.Id)" } | ForEach-Object { [pscustomobject]@{ Manager = $_.Manager; Id = $_.Id; Installed = $_.Installed; Block = $_.Block } })
     }
-    # By now each of its package managers was asked. One that answered needn't be loaded to be ruled out; one whose list failed is no "no".
-    $managers = @(foreach ($source in $(if ($Tool.packages) { $Tool.packages.PSObject.Properties })) { Get-DFSourceManager -Source $source.Name -ToolDb $Lookup.ToolDb | ForEach-Object { [pscustomobject]@{ Name = $_.name; Key = "$($_.name)|$((Get-DFInstallBlock -Manager $_ -Source $source.Name).from)|list"; Lists = [bool](Get-DFInstallBlock -Manager $_ -Source $source.Name).list } } })
-    $plan.Silent = [string[]]@($managers | Where-Object { $Cache["$($_.Key)|failed"] } | ForEach-Object { $_.Name } | Select-Object -Unique)
-    $answered = @($managers | Where-Object { $_.Lists -and $_.Name -notin $plan.Silent } | ForEach-Object { $_.Name })
-    $plan.Unknown = @($here.Unknown | Where-Object { -not $_.By -or @($_.By | Where-Object { $_ -notin $answered }) } | ForEach-Object { $_.Why }) -join '; '
+    $unasked = Get-DFUnaskedPlace -Tool $Tool -Unknown $here.Unknown -ToolDb $Lookup.ToolDb -Cache $Cache
+    $plan.Silent = $unasked.Silent; $plan.Unknown = $unasked.Unknown
     # Several files in one package's folder are one installation.
     $elsewhere = @($rest | Where-Object Owner)
     $places = @($rest | ForEach-Object { if ($_.Owner) { "$($_.Owner.Manager)|$($_.Owner.Folder)" } else { $_.Real } } | Select-Object -Unique)
@@ -254,6 +252,37 @@ function Get-DFUninstallPlan {
         elseif ($plan.Unknown) { 'Unknown' }
         else { 'None' }
     $plan
+}
+
+function Get-DFUnaskedPlace {
+    <#
+    .SYNOPSIS
+        Where an installation of a tool can still be, after each of its package managers was asked. One that answered needn't be loaded to be ruled out; one whose list failed is no "no".
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Unknown
+        Get-DFInstallationHere's Unknown.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Cache
+        The lists, as Find-DFToolSource -All left them.
+    .OUTPUTS
+        pscustomobject: Silent (the package managers whose list failed); Unknown (text, empty when every place was looked in).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][object[]]$Unknown = @(), [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][hashtable]$Cache)
+    $managers = @(foreach ($source in $(if ($Tool.packages) { $Tool.packages.PSObject.Properties })) {
+        foreach ($manager in Get-DFSourceManager -Source $source.Name -ToolDb $ToolDb) {
+            $block = Get-DFInstallBlock -Manager $manager -Source $source.Name
+            [pscustomobject]@{ Name = $manager.name; Key = "$($manager.name)|$($block.from)|list"; Lists = [bool]$block.list }
+        }
+    })
+    $silent = @($managers | Where-Object { $Cache["$($_.Key)|failed"] } | ForEach-Object { $_.Name } | Select-Object -Unique)
+    $answered = @($managers | Where-Object { $_.Lists -and $_.Name -notin $silent } | ForEach-Object { $_.Name })
+    [pscustomobject]@{
+        Silent = [string[]]$silent
+        Unknown = @($Unknown | Where-Object { -not $_.By -or @($_.By | Where-Object { $_ -notin $answered }) } | ForEach-Object { $_.Why }) -join '; '
+    }
 }
 
 function Get-DFUninstallAnswer {
@@ -383,10 +412,32 @@ function Write-DFUninstallPlan {
         Write-Host "    Installation      $(Format-DFHomePath $item.Program)$(if ($item.Version) { " ($($item.Version))" })"
         if ($item.InUse -and $item.InUse -ne $item.Program) { Write-Host "    In use            $(Format-DFHomePath $item.InUse)" }
         Write-Host ''
-        Write-Host "  $(Join-DFNameList -Name @($item.Others | ForEach-Object { Format-DFHomePath $_ })) $(if ($item.Others.Count -eq 1) { 'stays' } else { 'stay' })"
+        Write-Host "  $(Format-DFUninstallStay -Plan $item)"
         foreach ($text in $Note[$item.Tool]) { Write-Host "  $text" }
     }
     Write-Host ''
+}
+
+function Format-DFUninstallStay {
+    <#
+    .SYNOPSIS
+        The sentence that names the installations that stay, and what that means for a tool DotForge manages. Empty when none stays.
+    .PARAMETER Plan
+        A Get-DFUninstallPlan result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Plan)
+    if (-not $Plan.Others) { return '' }
+    $one = @($Plan.Others).Count -eq 1
+    $text = "$(Join-DFNameList -Name @($Plan.Others | ForEach-Object { Format-DFHomePath $_ })) $(if ($one) { 'stays' } else { 'stay' })"
+    if (-not $Plan.Managed) { return $text }
+    $text += ", and so do DotForge's settings for $($Plan.Tool)"
+    # Without the one in use, DotForge doesn't go over to another one by itself.
+    if ($Plan.InUse -notin $Plan.Others) { $text += ". New shells leave $($Plan.Tool) out until you adopt $(if ($one) { 'that one' } else { 'one of them' })" }
+    $text
 }
 
 function Write-DFUninstallStop {

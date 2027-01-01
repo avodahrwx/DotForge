@@ -650,7 +650,8 @@ function Invoke-DFSetupUndo {
             foreach ($field in $undo['before'].Keys) { $restored[$field] = $undo['before'][$field] }
             # It couldn't be uninstalled, so DotForge still is who installed it.
             if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { Set-DFEntryInstalled -Entry $restored -Installed $undo['installed'] }
-            if (-not $report.Ready) {
+            # One that waits for you to adopt another installation goes on waiting.
+            if (-not $report.Ready -and $restored['state'] -ne 'needs-adoption') {
                 $restored['state'] = 'not-set-up'
                 $restored['problem'] = [ordered]@{ step = $Step; reason = $Reason }
             }

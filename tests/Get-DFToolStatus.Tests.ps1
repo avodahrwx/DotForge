@@ -60,6 +60,22 @@ Describe 'Get-DFToolStatus' {
             (Get-DFToolStatus yq).Detail | Should -Match '^a new shell will load it'
             (Get-DFToolStatus zoxide).Detail | Should -Match "a new shell won't ask for it"
         }
+        It 'the installation in use was uninstalled, and another one is here' {
+            Set-TestEntry @{ bat = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config'; uninstalledAt = '2027-01-01T12:00:00Z' }; lsd = [ordered]@{ state = 'needs-adoption'; requestedBy = 'config' } }
+            Start-TestShell
+            Get-Row bat | Should -Be 'NeedsAdoption Yes Yes Yes Yes No'
+            $text = 'the installation it used was uninstalled on 2027-01-01. DotForge kept its settings, and leaves it out until you adopt the one that''s here: Initialize-DFTool bat'
+            (Get-DFToolStatus bat).Detail | Should -Be "$text; DotForge has no record of installing it"
+            # Not in Tools.
+            Get-Row lsd | Should -Be 'Inactive Yes Yes Yes No No'
+            (Get-DFToolStatus lsd).Detail | Should -BeLike 'the installation it used was uninstalled. DotForge kept its settings, and leaves it out*'
+            Get-Names @{ Managed = $true } | Should -Match 'bat.*lsd'
+            Get-Names @{ Missing = $true } | Should -Not -Match 'bat'
+            Get-Names @{ Installed = $true; Unmanaged = $true } | Should -Not -Match 'bat|lsd'
+            [IO.File]::Delete("$script:Root\bin\bat.exe"); $script:DFToolAvailability = @{}
+            (Get-DFToolStatus bat).Detail | Should -BeLike '*its program is gone*'
+            (Get-DFToolStatus bat).Detail | Should -Not -Match 'the one that''s here'
+        }
         It 'tried with Register-DFTool' {
             Register-DFTool -Name lsd -ToolsPath $script:Tools *> $null
             Get-Row lsd | Should -Be 'Active Yes Yes Yes No Yes'

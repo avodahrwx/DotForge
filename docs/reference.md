@@ -580,6 +580,8 @@ State is what this shell did with the tool:
     Failed       its activation threw an error
     Excluded     left out, by ExcludeTools for example
     Skipped      you told DotForge to leave it alone
+    NeedsAdoption  the installation it used was uninstalled, and another
+                 one is here: Initialize-DFTool <name> adopts that one
 ```
 
 ```text
@@ -745,7 +747,7 @@ A tool is set up completely or not at all. If a step fails, everything done for 
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). With -WhatIf, only for the tools that would be left alone. |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload), Detail. SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption), Detail. SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
 
 **Example 1**
 
@@ -1254,7 +1256,9 @@ Two tools can come from one package (openssh and sshd from Microsoft's OpenSSH p
 
 A package manager that still has packages installed is always refused unless you pass -Force, and the packages it installed are never removed with it. So is a version manager (fnm, mise), which can't list what it installed.
 
-Afterwards it lists what is left: config files DotForge seeded, the changes a tool's one-time setup recorded, and the tool's entry in your Tools setting (DotForge never edits your profile). The setup record is kept, so a reinstall doesn't run setup again. The tool shows as Missing in Get-DFToolStatus, and one you installed by name is no longer loaded in new shells; its aliases and functions stay until you open a new shell.
+When another installation of the tool stays, so do DotForge's settings for it. If the one that went was the one in use, new shells leave the tool out until you adopt the other one with Initialize-DFTool.
+
+Otherwise it lists what is left: config files DotForge seeded, the changes a tool's one-time setup recorded, and the tool's entry in your Tools setting (DotForge never edits your profile). The setup record is kept, so a reinstall doesn't run setup again. The tool shows as Missing in Get-DFToolStatus, and one you installed by name is no longer loaded in new shells; its aliases and functions stay until you open a new shell.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |

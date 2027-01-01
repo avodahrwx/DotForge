@@ -298,6 +298,8 @@ function Get-DFActivationBlocker {
     if ($unmet) {
         $notSetUp = @($unmet | Where-Object { $status[$_].State -eq 'NotSetUp' })
         if ($notSetUp) { return "requires $($notSetUp -join ', '), which isn't set up" }
+        $waits = @($unmet | Where-Object { $status[$_].State -eq 'NeedsAdoption' })
+        if ($waits) { return "requires $($waits -join ', '), which waits until you adopt another installation of it" }
         return "requires $($unmet -join ', '), which is not available"
     }
     if (Test-DFToolFound -Tool $Tool) { return }
@@ -367,7 +369,8 @@ function New-DFToolStatus {
         Active, Missing (not installed), Blocked (installed, but a tool it
         requires isn't active), Failed, Excluded, NotSetUp (installed, but
         not set up, or its setup failed and was undone), Skipped (left alone, as
-        chosen) or Inactive (this shell wasn't asked to load it).
+        chosen), NeedsAdoption (the installation it used was uninstalled, and
+        another one is here) or Inactive (this shell wasn't asked to load it).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -378,7 +381,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped', 'Inactive')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped', 'NeedsAdoption', 'Inactive')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -543,6 +546,14 @@ function Write-DFSessionNotice {
             if ($other -and $download) { "  Needs a download: $(Get-DFNextCommand -For NotSetUp -Name $download -Download)" }
         )
         Write-Warning ($lines -join [Environment]::NewLine)
+    }
+    $waits = @($all | Where-Object { $_.State -eq 'NeedsAdoption' -and $_.RequestedBy -ne 'Register-DFTool' -and -not $_.Warned })
+    if ($waits) {
+        foreach ($tool in $waits) { $tool.Warned = $true }
+        $one = $waits.Count -eq 1
+        $what = if ($one) { "$($waits[0].Name) isn't loaded, because the installation it used was uninstalled. To adopt the one that's here" }
+            else { "$($waits.Count) tools aren't loaded, because the installations they used were uninstalled. To adopt the ones that are here" }
+        Write-Warning "DotForge: $what`: $(Get-DFNextCommand -For NotSetUp -Name $waits.Name)"
     }
     Write-DFGitRoleNotice
     Write-DFCommandNotice

@@ -81,7 +81,7 @@ function Register-DFTool {
     if (-not (Get-DFConfig SkipConflictCheck -Default $false)) { Write-DFConflictNotice -Tools $active }
     foreach ($tool in $reapply) {
         $status = $script:DFSessionStatus[$tool]
-        if ($status -and $status.State -in 'Skipped', 'NotSetUp') { Write-Warning "DotForge: $tool wasn't loaded: $($status.Detail)." }
+        if ($status -and $status.State -in 'Skipped', 'NotSetUp', 'NeedsAdoption') { Write-Warning "DotForge: $tool wasn't loaded: $($status.Detail)." }
     }
     Write-DFSessionNotice
 }

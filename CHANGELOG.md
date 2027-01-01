@@ -53,6 +53,9 @@ All notable changes to DotForge are documented here.
   yours that was the same as DotForge's (delta's theme, a completion spec, a btop theme) was overwritten when a newer one came, and a link
   of yours that led to the right place was removed with the tool. Now they stay, and `Install-DFTool` says when there is a newer version and
   how to take it. Files from before this version stay too, because it isn't noted who made them.
+- **When another installation stays, so do your settings.** Uninstalling scoop's curl used to take DotForge's links, git settings and notes with it,
+  also while Windows' curl was the one you use. Now DotForge goes on managing that one. If the one in use went, it keeps your settings and leaves
+  the tool out of new shells until you adopt the other one with `Initialize-DFTool curl`. `Get-DFToolStatus` calls that `NeedsAdoption`.
 - `Update-DFTool` and `Remove-DFTool` first ask the package manager that DotForge installed the tool with. winget also lists
   what Chocolatey installed, so it used to remove Chocolatey's packages.
 - **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every

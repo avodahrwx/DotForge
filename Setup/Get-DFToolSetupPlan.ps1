@@ -88,8 +88,8 @@ function Get-DFToolSetupPlan {
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
     $unlisted = Find-DFUnlistedProgramFolder -Tool $Tool
     if ($unlisted -ne "$($entry['programFolder'])") { $plan.Folder = $unlisted }
-    # A failed setup with no steps left still has to be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $switch.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up' -or [bool]$unlisted
+    # A failed setup with no steps left still has to be recorded as ready. So has a tool that goes over to another installation.
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $switch.Unrecorded -or $forgets -or $entry['state'] -in 'not-set-up', 'needs-adoption' -or [bool]$unlisted
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }
@@ -168,11 +168,16 @@ function Get-DFSetupPlacement {
     $place = [pscustomobject]@{ Steps = [object[]]@(); Question = @(); Links = @(); OwnFolder = ''; Notes = @(); Unrecorded = $false; Problem = '' }
     $owned = Get-DFEntryOwnership -Entry $Entry
     if ($Tool.xdg?.folderCheck) {
-        if ($owned) { $place.OwnFolder = "$(Get-DFOwnFolder -Entry $Entry)" }
+        # Another copy than the one that was set up has to answer for itself.
+        if ($owned -and $Entry['state'] -ne 'needs-adoption') { $place.OwnFolder = "$(Get-DFOwnFolder -Entry $Entry)" }
         else {
             $program = Get-DFProgramFolder -Tool $Tool
             # A copy that can't be used counts as not installed: this plan is for the one to come.
             if ($program.Status -eq 'Unknown') { $place.Problem = Get-DFProgramFolderProblem -Tool $Tool -Found $program; return $place }
+            if ($owned -and $program.Folder) {
+                $place.Problem = "the copy that's here always uses $(Format-DFHomePath $program.Folder), and your settings are in $(Format-DFHomePath $Entry['locations'][$Tool.xdg.folderCheck.variable]['path'])"
+                return $place
+            }
             $place.OwnFolder = $program.Folder
             if ($place.OwnFolder) { $place.Notes = @("the folder this copy of $($Tool.name) always uses: $(Format-DFHomePath $place.OwnFolder)") }
         }

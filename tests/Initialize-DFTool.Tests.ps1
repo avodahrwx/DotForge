@@ -242,4 +242,80 @@ Describe 'Initialize-DFTool' {
             (Get-TestEntry files)['undo'] | Should -Not -BeNullOrEmpty
         }
     }
+
+    Context 'a tool whose installation in use was uninstalled, while another one is here' {
+        BeforeEach {
+            $script:Waits = @{ state = 'needs-adoption'; uninstalledAt = [DateTime]::UtcNow.ToString('o'); requestedBy = 'manual'; locations = @{ INIT_FILES = @{ path = 'C:\x'; how = 'variable' } } }
+            Set-TestEntry files $script:Waits; Set-TestEntry plain @{ state = 'needs-adoption'; requestedBy = 'config' }
+            function Get-TestAdopt([object[]]$Name, [hashtable]$With = @{}) { Initialize-DFTool -Name $Name @With -PassThru -Confirm:$false -ToolsPath $script:Tools 6>$null 3>$null | ForEach-Object { "$($_.Tool) $($_.Result)" } }
+        }
+        It 'goes over to it when you name the tool, however you name it: <Title>' -ForEach @(
+            @{ Title = 'typed'; Make = { 'plain' } }
+            @{ Title = 'the status'; Make = { New-DFToolStatus -Name plain -State NeedsAdoption } }
+        ) {
+            Get-TestAdopt (& $Make) | Should -Be 'plain Adopted'
+            $entry = Get-TestEntry plain
+            "$($entry.state) $($entry.requestedBy)" | Should -Be 'ready config'
+            $entry.Keys | Should -Not -Contain 'uninstalledAt'
+        }
+        It 'shows which one it uses from then on' {
+            $text = Show-Test files
+            $text | Should -Match "files\s+folder .*files"
+            $text | Should -Match "uses\s+$([regex]::Escape((Format-DFHomePath (ConvertTo-DFPath "$script:Pc/bin/files.exe")))) from now on"
+            (Get-TestEntry files).state | Should -Be 'needs-adoption'
+        }
+        It 'completes the setup with the one that''s here, and keeps why the tool is here' {
+            Get-TestAdopt files | Should -Be 'files Adopted'
+            "$((Get-TestEntry files).state) $((Get-TestEntry files).requestedBy)" | Should -Be 'ready manual'
+            (Get-TestEntry files).locations.INIT_FILES.path | Should -Be 'C:\x'
+        }
+        It 'stays as it is when you say no, or the one that''s here isn''t suitable, or its setup fails' {
+            Mock Test-DFInteractiveHost { $true }; Mock Read-DFInstallChoice { 'n' }
+            $null = Initialize-DFTool files -ToolsPath $script:Tools 6>$null
+            (Get-TestEntry files).state | Should -Be 'needs-adoption'
+            Mock Get-DFToolPresence { @{ files = [pscustomobject]@{ Kind = 'Problem'; Why = "it can't use a Windows folder"; Advice = ''; Path = ''; Stamp = '' } } }
+            Get-TestAdopt files | Should -Be 'files NotSetUp'
+            (Get-TestEntry files).state | Should -Be 'needs-adoption'
+        }
+        It 'stays as it is when its setup fails' {
+            Mock New-DFDirectory { throw 'no space' }
+            Get-TestAdopt files | Should -Be 'files NotSetUp'
+            $entry = Get-TestEntry files
+            "$($entry.state) $($entry.locations.INIT_FILES.path)" | Should -Be 'needs-adoption C:\x'
+        }
+        It 'asks the one that''s here which folder it uses, when its tool says that builds differ: <Title>' -ForEach @(
+            @{ Title = 'it takes the same folder'; Folder = { $Folder }; Result = 'Adopted'; State = 'ready'; How = 'variable' }
+            @{ Title = 'it always uses its own, so it can''t see your settings'; Folder = { 'C:\own' }; Result = 'NotSetUp'; State = 'needs-adoption'; How = 'variable' }
+        ) {
+            Set-TestRecord build @{ xdg = @{ method = 'env'; vars = @{ INIT_BUILD = '${XDG_CONFIG_HOME}/build' }; native = @{ INIT_BUILD = @() }; folderCheck = @{ variable = 'INIT_BUILD'; args = @('--where'); match = '^home (?<folder>.+)$' } } }
+            $null = New-TestProgram 'bin/build.exe'
+            Set-TestEntry build @{ state = 'needs-adoption'; requestedBy = 'manual'; choice = 'Fresh'; chosenAt = 'x'; locations = @{ INIT_BUILD = @{ path = 'C:\mine'; how = 'variable' } } }
+            $script:Answer = $Folder; Mock Invoke-DFFolderCheck { "home $(& $script:Answer)" }
+            $rows = @(Initialize-DFTool build -PassThru -Confirm:$false -ToolsPath $script:Tools 6>$null)
+            $rows.Result | Should -Be $Result
+            if ($Result -eq 'NotSetUp') { $rows.Detail | Should -Be "the copy that's here always uses C:\own, and your settings are in C:\mine" }
+            "$((Get-TestEntry build).state) $((Get-TestEntry build).locations.INIT_BUILD.how)" | Should -Be "$State $How"
+            Set-DFProcessVariable -Name INIT_BUILD -Value $null
+        }
+        It '-Requested leaves it alone, and says why' {
+            Set-DFTestConfig @{ Tools = @('plain', 'other') }; $script:DFSessionConfigured = $true
+            $text = (Initialize-DFTool -Requested -Confirm:$false -ToolsPath $script:Tools *>&1 | ForEach-Object { "$_" }) -join "`n"
+            $text | Should -Match '1 tool left alone, because the installation it used was uninstalled: plain \(Initialize-DFTool plain\)'
+            $text | Should -Match 'plain\s+waits\s+until you adopt the one that''s here by name: Initialize-DFTool plain'
+            (Get-TestEntry plain).state | Should -Be 'needs-adoption'
+            (Get-TestEntry other).state | Should -Be 'ready'
+            $rows = Initialize-DFTool -Requested -PassThru -Confirm:$false -ToolsPath $script:Tools 6>$null
+            ($rows | Where-Object Tool -eq plain).Result | Should -Be 'NeedsAdoption'
+        }
+        It 'doesn''t come along with a tool that needs it' {
+            Set-TestEntry base @{ state = 'needs-adoption'; requestedBy = 'dependency' }
+            Get-TestAdopt needs | Should -Be 'needs Skipped'
+            Show-Test needs | Should -Match 'needs base, which waits until you adopt another installation of it: Initialize-DFTool base'
+            Get-TestAdopt needs, base | Sort-Object | Should -Be 'base Adopted', 'needs Adopted'
+        }
+        It 'says what to do when the other one is gone as well' {
+            Set-TestEntry gone @{ state = 'needs-adoption'; requestedBy = 'manual' }
+            Get-TestAdopt gone | Should -Be 'gone Missing'
+        }
+    }
 }

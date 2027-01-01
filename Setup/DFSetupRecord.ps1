@@ -51,6 +51,7 @@ function Set-DFEntryReady {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][pscustomobject]$Tool)
     # A failing check (needs-action) is Set-DFSetupCheckResult's to clear.
     if ($Entry['state'] -ne 'needs-action') { $Entry['state'] = 'ready' }
+    $Entry.Remove('uninstalledAt')
     $locations = Get-DFSetupLocation -Tool $Tool -Entry $Entry
     if ($locations.Count) { $Entry['locations'] = $locations } else { $Entry.Remove('locations') }
     Set-DFEntrySeen -Entry $Entry -Tool $Tool

@@ -1,6 +1,6 @@
 # Corrections before release: what DotForge notes, and what it uninstalls
 
-**Status:** approved 2027-01-01, with your refinements worked in (C3, C5, C6). C8 is new and my proposal: it stands unless you object.
+**Status:** approved 2027-01-01, with your refinements worked in (C3, C5, C6). C8 to C11 are my proposals: they stand unless you object. C9 to C11 came up while building.
 
 These come before [piece 4, release](2027-01-01-release-tools-design.md). They follow from M3 and M4 in the [investigation](2027-01-01-installations-investigation.md), and from your review of it. Where this fits in the whole
 is in [The tool lifecycle](../../tool-lifecycle.md). The [plan](../plans/2027-01-01-install-notes.md) has the tasks.
@@ -20,7 +20,7 @@ makes it DotForge's.
 
 | Change | Is it noted who made it? |
 | --- | --- |
-| A link | Yes. But `Remove-DFTool` doesn't look at it: it removes any link that points where DotForge expects, also yours |
+| A link | Not reliably: a link of yours that led to the right place was noted as made. And `Remove-DFTool` removed any link that points where DotForge expects |
 | One of DotForge's files | **No.** A file that was there already and is the same counts as DotForge's. **A newer version then overwrites it** |
 | delta's line in your git settings | **No.** It's noted whether the script added it or found it, as you saw |
 | A git setting, such as `gpg.program` | Yes: only noted when DotForge wrote it. For commit signing, the old value is noted too |
@@ -37,6 +37,9 @@ Nothing was lost by it. But it means that "still the same as DotForge's file" do
 | | Decision | Status | Choice |
 | --- | --- | --- | --- |
 | C8 | A file you replaced with one of the same content | proposed | The file's dates are noted too, so DotForge notices |
+| C9 | When DotForge can't see whether another installation stays | proposed | Your settings stay, and it says why |
+| C10 | What ends the waiting for an adoption | proposed | Only naming the tool |
+| C11 | A package manager that doesn't answer | proposed | An uninstall that isn't certain stops |
 | C3 | Noting who made each change, and what follows from it | selected | Made, found or unknown. Only what DotForge made is ever changed or removed |
 | C1 | The package DotForge installed (M3) | selected | Noted with its source and feed |
 | C2 | What an uninstall shows (M4) | selected | Manager, package, version, installation, and what stays |
@@ -71,13 +74,13 @@ There are three answers, and they stay apart through installing, adopting, updat
 | Gone | It's made, when you install, adopt or redo the tool. From then on it's DotForge's |
 
 ```text
-  delta  keeps ~\.config\delta\catppuccin.gitconfig: it was there before DotForge.
+  delta  keeps ~\.config\delta\catppuccin.gitconfig: it was there when DotForge set delta up.
          DotForge has a newer version. To use it: delete the file, then Install-DFTool delta
 ```
 
 - **Nothing turns found or unknown into made,** except that DotForge really makes the thing again after it was gone.
-- **Older notes stay as they are.** On this PC that's 27 files and delta's line in your git settings.
-- **Links and delta's line follow the same rule.** `Remove-DFTool` leaves a link alone that DotForge didn't make.
+- **Older notes stay as they are.** On this PC that's 27 files, delta's line in your git settings, one default config file and two links.
+- **Links and delta's line follow the same rule.** `Remove-DFTool` leaves a link alone that DotForge didn't make. `-Redo` stops at such a link when what it leads to is gone, and asks you to delete it.
 - **The list of what stays after an uninstall** only says "DotForge's file" when that's certain.
 
 ### C8. A file you replaced with one of the same content
@@ -141,7 +144,7 @@ DotForge: uninstall
     Installation      ~\scoop\apps\curl\current\bin\curl.exe
     In use            C:\Windows\System32\curl.exe
 
-  C:\Windows\System32\curl.exe stays, and so do DotForge's settings for curl.
+  C:\Windows\System32\curl.exe stays, and so do DotForge's settings for curl
 ```
 
 | Option | For | Against |
@@ -199,6 +202,11 @@ What an uncertain one looks like before the question:
 **GnuPG stops, for now.** winget lists Gpg4win and GnuPG for your one `gpg.exe`, and nobody knows what uninstalling one does to the other. My draft went on with Gpg4win. DotForge names both packages and winget's commands. Which packages overlap is in the tool's record,
 because no package manager says it.
 
+**Two things that the uninstall says before the question, and that the draft didn't have:**
+
+- **A package manager that DotForge has no uninstall command for** (fnm, mise, Python's install manager): it says so, and asks nothing.
+- **A PowerShell module goes with all its versions** in your own module folder, because that's what the command for it does. The plan lists them.
+
 **What you agreed to is what goes.** Right before each uninstall DotForge asks the package manager again and looks at the program again. If the package, its version, the program or the other installations are no longer what you saw, it stops:
 
 ```text
@@ -233,15 +241,42 @@ Today an uninstall takes the links, the git settings and DotForge's notes with i
 **Waiting for you is a state of its own, `NeedsAdoption`.** You didn't release the tool, and it isn't missing:
 
 ```text
-curl is installed, and DotForge manages it. The installation it used was uninstalled on 2027-01-01.
-
-Another one is here: C:\Windows\System32\curl.exe
-DotForge kept your settings. curl doesn't load until you adopt this one: Initialize-DFTool curl
+scoop uninstalled curl. Another one is here: C:\Windows\System32\curl.exe
+DotForge kept its settings for curl, and new shells leave it out until you adopt this one:
+  Initialize-DFTool curl
 ```
 
-That command looks whether the one that stays is suitable. A new shell says the same in one line.
+That command looks whether the one that stays is suitable, and its plan names the one it uses from then on. A program that always uses a folder of its own is asked again: when the one that stays can't use the folder your settings are in, it isn't adopted, and it says
+so. A new shell says the same in one line. A tool that needs this one waits too.
 
 This is the safeguard you asked for. Piece 5 replaces it.
+
+### C9. When DotForge can't see whether another installation stays
+
+After the uninstall a drive may be unplugged, or another package manager may list the tool while this shell doesn't find it.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **The settings stay, as with C6's second row, and it says why** _(proposed)_ | Nothing is taken away because of something DotForge can't see | If there was none after all, you clean up yourself |
+| Counts as none | Cleaned up at once | Takes settings away that another installation may use |
+
+**An uninstaller can go on for a moment after the package manager is done.** DotForge waits up to ten seconds for its program to go, and says so. One that takes longer counts as still here. Then your settings stay, and the next `Get-DFToolStatus` tells you that the program is gone.
+
+### C10. What ends the waiting for an adoption
+
+| Option | For | Against |
+| --- | --- | --- |
+| **Naming the tool: `Initialize-DFTool curl` or `Install-DFTool curl`, typed or from a pipeline** _(proposed)_ | Going over to another installation is always something you asked for | `Sync-DFTool` leaves the tool for you to do, and names the command |
+| `Sync-DFTool` and `Initialize-DFTool -Requested` too | One command for everything | It's the going over by itself that C6 rules out |
+
+### C11. A package manager that doesn't answer
+
+DotForge asks every package manager that knows the tool, so that it notices two packages for one program.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **When the installation is certain, it goes on. When it isn't, it stops and names the manager that didn't answer** _(proposed)_ | The list that's missing may be the one that says whose program it is | You try again later, or use the package manager directly |
+| It goes on, and says so | Never in the way | It asks you about something it could have known |
 
 ### C7. Programs installed before this
 

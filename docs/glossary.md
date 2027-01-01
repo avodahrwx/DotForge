@@ -77,6 +77,7 @@ A tool is always in exactly one of these.
 | **Not set up** | It's installed, but it hasn't been set up. Also the state of an installed tool whose setup failed | no |
 | **Ready** | Everything is done | yes |
 | **Needs action** | DotForge's part is done, but the tool needs one more thing, such as fnm without a default Node | yes |
+| **Needs adoption** | The installation it used was uninstalled, and another one is here. DotForge kept its settings and still manages it, until you adopt the other one or release the tool | no |
 | **Skipped** | You told DotForge to leave it alone on this PC | no |
 | **Released** | You ended DotForge's management of it. Not built yet | no |
 

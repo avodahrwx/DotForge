@@ -198,6 +198,49 @@ Describe 'A load and the machine record' {
         }
     }
 
+    Context 'a tool whose installation in use was uninstalled, while another one is here' {
+        BeforeEach {
+            Set-DFTestToolReady loada; Set-DFTestToolReady loadb
+            Update-DFMachineRecord -SetupVersion (Get-DFSetupVersion) { param([hashtable]$Tools) }
+            Set-LoadEntry loada @{ state = 'needs-adoption'; uninstalledAt = '2027-01-01T12:00:00.0000000Z'; requestedBy = 'manual' }
+            foreach ($v in 'LOAD_A', 'LOAD_B') { $null = [Environment]::SetEnvironmentVariable($v, $null, 'Process') }
+            foreach ($a in 'loadax', 'loadbx') { Remove-DFTestGlobal -Alias $a }
+            Reset-DFTestSession
+        }
+        It 'leaves it out, and says so in one line, once' {
+            $said = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1)
+            "$said" | Should -Be "DotForge: loada isn't loaded, because the installation it used was uninstalled. To adopt the one that's here: Initialize-DFTool loada"
+            (Get-DFToolStatus loada).State | Should -Be 'NeedsAdoption'
+            (Get-DFToolStatus loada).Detail | Should -BeLike 'the installation it used was uninstalled on 2027-01-01. DotForge kept its settings, and leaves it out until you adopt the one that''s here: Initialize-DFTool loada*'
+            $Env:LOAD_A | Should -BeNullOrEmpty
+            Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
+            "$(Register-DFTool -Name plain 3>&1)" | Should -Not -Match 'loada'
+        }
+        It 'does so with +managed and +manual too, and for a tool with nothing to set up' {
+            Set-LoadEntry plain @{ state = 'needs-adoption'; requestedBy = 'manual' }
+            foreach ($group in '+managed', '+manual') {
+                Reset-DFTestSession
+                "$(Start-DFSession -Config @{ Tools = @($group) } 3>&1)" | Should -Match "2 tools aren't loaded, because the installations they used were uninstalled\. To adopt the ones that are here: Initialize-DFTool loada, plain"
+                (Get-DFToolStatus plain).State | Should -Be 'NeedsAdoption'
+            }
+        }
+        It 'holds back a tool that requires it, and says why' {
+            $said = "$(Start-DFSession -Config @{ Tools = @('loadb') } 3>&1)"
+            (Get-DFToolStatus loadb).State | Should -Be 'Blocked'
+            $said | Should -Match 'loadb \(requires loada, which waits until you adopt another installation of it\)'
+        }
+        It 'is missing once the other one is gone as well' {
+            Mock Test-DFToolAvailable { $false } -ParameterFilter { $true }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match "isn't installed: loada\. Run Install-DFTool loada"
+            (Get-DFToolStatus loada).State | Should -Be 'Missing'
+        }
+        It 'Register-DFTool doesn''t load it either' {
+            $said = @(Register-DFTool -Name loada 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'loada' })
+            $said | Should -HaveCount 1
+            $said[0] | Should -Match "^DotForge: loada wasn't loaded: the installation it used was uninstalled on 2027-01-01\."
+        }
+    }
+
     Context 'a record that can''t be read' {
         BeforeEach {
             $null = New-Item -ItemType Directory -Force (Split-Path (Get-DFMachineRecordPath))
