@@ -738,6 +738,8 @@ When DotForge isn't certain that a tool is here, for example because two tools h
 
 Existing data: when a tool already has data in its own folder, you choose what happens to it, as with Install-DFTool: Follow, KeepXdg or Skip. The answer comes from -Existing, from ExistingData in your config, or from a question. A tool you once decided to skip stays skipped until you answer with -Existing, or your config says something else.
 
+A tool you released is adopted again when you name it and say yes. Without anyone to answer (-Confirm:$false, -UseDefaults or a script) it stays released, and so does one that only comes with a group or with -Requested.
+
 A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and the others go on.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
@@ -750,12 +752,12 @@ A tool is set up completely or not at all. If a step fails, everything done for 
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). With -WhatIf, only for the tools that would be left alone. |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption), Detail. SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption, Released), Detail. SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
 
 **Example 1**
 
 ```powershell
-Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 ```
 
 Shows what adopting everything you already have would change.
@@ -848,6 +850,8 @@ It builds one plan for all targets: a source and manager per tool (InstallVia, t
 
 A tool that another one can't work without comes along: it's installed and set up first, and the plan says who needs it. If it can't be (it's in ExcludeTools, or you decided to leave it alone), the tool that needs it is left as it is too.
 
+A tool you released is installed and managed again when you name it and say yes. Without anyone to answer it stays released, and so does one that only comes with a group, with -Missing or with -Pending.
+
 ```text
 Modes:
   - Interactive (default, when someone can answer): each open choice
@@ -876,7 +880,7 @@ Afterwards, the tools are activated in this session. New shells load a tool you 
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail. SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why. Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap, Released), Detail. SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice. NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why. Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
 
 **Example 1**
 

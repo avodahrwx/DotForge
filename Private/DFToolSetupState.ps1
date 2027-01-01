@@ -173,7 +173,7 @@ function Set-DFToolRequestedBy {
     .SYNOPSIS
         Records why tools are here: manual, config, adopted or dependency.
     .DESCRIPTION
-        See Get-DFRequestMark for which one wins. Writes nothing when nothing changes.
+        See Get-DFRequestMark for which one wins. Writes nothing when nothing changes, and nothing about a tool you released.
     .PARAMETER Mark
         Tool name -> manual, config, adopted or dependency.
     .OUTPUTS
@@ -185,6 +185,7 @@ function Set-DFToolRequestedBy {
     $current = (Get-DFMachineRecordState).Tools
     $newMark = @{}
     foreach ($name in $Mark.Keys) {
+        if ($current -and (Test-DFReleasedEntry -Entry $current[$name])) { continue }
         $now = if ($current -and $current.ContainsKey($name)) { $current[$name]['requestedBy'] }
         $wins = Get-DFRequestMark -Now $now -New $Mark[$name]
         if ($wins -ne $now) { $newMark[$name] = $wins }
@@ -224,7 +225,7 @@ function Get-DFRequestMark {
 function Clear-DFToolRequest {
     <#
     .SYNOPSIS
-        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded.
+        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded, and so does that you released it.
     .PARAMETER Name
         The removed tool.
     .OUTPUTS
@@ -239,7 +240,9 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+            $released = Test-DFReleasedEntry -Entry $entry
             foreach ($field in 'requestedBy', 'state', 'problem', 'uninstalledAt', 'source', 'package', 'needs', 'program', 'locations') { $entry.Remove($field) }
+            if ($released) { $entry['state'] = 'released' }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }

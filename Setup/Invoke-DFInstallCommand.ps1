@@ -81,9 +81,10 @@ function Invoke-DFInstallCommand {
     }
     $finder = New-DFManagerFinder -ToolDb $db
     if ($Redo) { $finder.Again = [string[]]@(Resolve-DFRequestedTools -Tools $Name -GroupDb (Get-DFGroupDb) -KnownTools @($db.Keys) 3>$null | ForEach-Object { $_.Name }) }
-    $request = Get-DFInstallRequest -Mode $Mode -Name $Name -ToolDb $db -IsAvailable $isAvailable -Setting $setting -Finder $finder @pathArgs
-
     $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
+    $canAsk = ($interactive -or $mustAsk) -and -not $SkipConfirm
+    $request = Get-DFInstallRequest -Mode $Mode -Name $Name -ToolDb $db -IsAvailable $isAvailable -Setting $setting -Finder $finder -CanAsk:$canAsk @pathArgs
+
     $viaMap = @{}
     if ($Via) {
         # Only what you named: a tool it needs may not come from there.
@@ -114,10 +115,12 @@ function Invoke-DFInstallCommand {
     foreach ($tool in $gitRelease) { Write-Host "  $tool  puts back the git settings you had before it" }
 
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
+    $released = @(if ($PassThru -and $Mode -eq 'Name') { foreach ($tool in $request.Released) { [pscustomobject]@{ Tool = $tool; Result = 'Released'; Detail = Get-DFReleasedSentence -Name $tool -ToolDb $db -IsAvailable $isAvailable } } })
     $question = Get-DFInstallRunQuestion -Run $run -Removal $removal -GitRelease $gitRelease
     # Last, on every way out of this command.
     $sayDropped = {
         if ($everything) { Write-DFAdoptionWait -ToolDb $db -IsAvailable $isAvailable }
+        if ($Mode -ne 'Missing') { foreach ($line in Get-DFReleasedSentence -Name $request.Released -ToolDb $db -IsAvailable $isAvailable) { Write-Host "  $line" } }
         if (-not $Prune -and $request.Dropped -and -not (Get-DFPruneObstacle -Config $request.Config)) {
             Write-DFSyncDropped -Dropped $request.Dropped -Loaded @(Get-DFLoadName -Request @(Get-DFSessionRequest -KnownTools @($db.Keys) 3>$null) @pathArgs) -ToolDb $db -IsAvailable $isAvailable
         }
@@ -131,20 +134,23 @@ function Invoke-DFInstallCommand {
         Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC has what your config asks for' } default { 'nothing to install' } })$(if ($more) { ". DotForge $(if ($WhatIfPreference) { 'would manage' } else { 'now manages' }) $($more.Count) more: $($more -join ', ')" })."
         Write-DFPendingMissing -Name $missing
         & $sayDropped
+        $released
         return
     }
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
     # to ask: no prompt (without -UseDefaults, only decision-free tools are planned).
-    $default = if (@($removal | Where-Object Action -eq 'Uninstall')) { 'n' } else { 'y' }
+    # Uninstalling, and taking back that you released a tool, need a yes that is typed.
+    $default = if (@($removal | Where-Object Action -eq 'Uninstall') -or @(Get-DFReleasedAgain -Run $run)) { 'n' } else { 'y' }
     if ($question -and $mustAsk -and -not $WhatIfPreference -and -not (Test-DFInteractiveHost)) { Write-Error (Get-DFNobodyToAskText); return }
-    if ($WhatIfPreference -or ($question -and ($interactive -or $mustAsk) -and -not $SkipConfirm -and
+    if ($WhatIfPreference -or ($question -and $canAsk -and
             (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default $default) -ne 'y')) {
         Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
         Write-DFPendingMissing -Name $missing
         & $sayDropped
-        if ($PassThru) { $untouched }
+        if ($PassThru) { $untouched; $released }
         return
     }
+    Confirm-DFReleasedName
 
     $mark = @{}
     foreach ($tool in $run.Decision.Keys) { $mark[$tool] = $request.Mark[$tool] ?? 'dependency' }
@@ -172,5 +178,5 @@ function Invoke-DFInstallCommand {
     Write-DFSetupFailure
     Write-DFPendingMissing -Name $missing
     & $sayDropped
-    if ($PassThru) { $all }
+    if ($PassThru) { $all; $released }
 }

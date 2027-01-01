@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 8e8247b978842f2c3d31c99abdda16ba0b013739808b5dfeb024be27d92a5e3b
+# sources-sha256: f652f8c25dd71f88a516084d0fb274d24c1da4acc9d742ff7df41f11f90b3b4b
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -8070,7 +8070,8 @@ function Get-DFFailedToolCheck {
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     foreach ($check in $Tool.verify) {
         if (Test-DFToolCheckPath -Path (Resolve-DFToolCheckPath -Tool $Tool -Path $check.path)) { continue }
-        $fix = if ($check.finish) { "; Install-DFTool $($Tool.name) can install $($check.finish.tool) from $($check.finish.source)" }
+        $fix = if ($check.finish -and $check.finish.tool -in @(Get-DFReleasedTool)) { ". You released $($check.finish.tool): Install-DFTool $($check.finish.tool) -Via $($check.finish.source) installs it, and manages it again" }
+            elseif ($check.finish) { "; Install-DFTool $($Tool.name) can install $($check.finish.tool) from $($check.finish.source)" }
         [pscustomobject]@{ Tool = $Tool.name; Message = $check.message; Finish = $check.finish; Advice = "$($check.message)$fix" }
     }
 }
@@ -8703,7 +8704,7 @@ function Set-DFToolRequestedBy {
     .SYNOPSIS
         Records why tools are here: manual, config, adopted or dependency.
     .DESCRIPTION
-        See Get-DFRequestMark for which one wins. Writes nothing when nothing changes.
+        See Get-DFRequestMark for which one wins. Writes nothing when nothing changes, and nothing about a tool you released.
     .PARAMETER Mark
         Tool name -> manual, config, adopted or dependency.
     .OUTPUTS
@@ -8715,6 +8716,7 @@ function Set-DFToolRequestedBy {
     $current = (Get-DFMachineRecordState).Tools
     $newMark = @{}
     foreach ($name in $Mark.Keys) {
+        if ($current -and (Test-DFReleasedEntry -Entry $current[$name])) { continue }
         $now = if ($current -and $current.ContainsKey($name)) { $current[$name]['requestedBy'] }
         $wins = Get-DFRequestMark -Now $now -New $Mark[$name]
         if ($wins -ne $now) { $newMark[$name] = $wins }
@@ -8754,7 +8756,7 @@ function Get-DFRequestMark {
 function Clear-DFToolRequest {
     <#
     .SYNOPSIS
-        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded.
+        Forgets that a removed tool was wanted and whether its setup failed. What its setup made stays recorded, and so does that you released it.
     .PARAMETER Name
         The removed tool.
     .OUTPUTS
@@ -8769,7 +8771,9 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+            $released = Test-DFReleasedEntry -Entry $entry
             foreach ($field in 'requestedBy', 'state', 'problem', 'uninstalledAt', 'source', 'package', 'needs', 'program', 'locations') { $entry.Remove($field) }
+            if ($released) { $entry['state'] = 'released' }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
@@ -17717,6 +17721,11 @@ function Initialize-DFTool {
         skipped until you answer with -Existing, or your config says something
         else.
 
+        A tool you released is adopted again when you name it and say yes.
+        Without anyone to answer (-Confirm:$false, -UseDefaults or a script) it
+        stays released, and so does one that only comes with a group or with
+        -Requested.
+
         A tool is set up completely or not at all. If a step fails, everything
         done for that tool is undone, and the others go on.
     .PARAMETER Name
@@ -17740,7 +17749,7 @@ function Initialize-DFTool {
     .PARAMETER ToolsPath
         Tools folder. Default: the module's Tools/.
     .EXAMPLE
-        Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+        Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 
         Shows what adopting everything you already have would change.
     .EXAMPLE
@@ -17756,7 +17765,7 @@ function Initialize-DFTool {
 
         Adopts docker with the configuration you already have.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption, Released), Detail.
         SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
@@ -17798,7 +17807,7 @@ function Initialize-DFTool {
     end {
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }
-            Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Installed -Unmanaged lists what can be adopted.'
+            Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Adoptable lists what can be adopted.'
             return
         }
         Invoke-DFInitializeCommand -Name $names.ToArray() -Requested:$Requested -Existing "$Existing" -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath `
@@ -17850,6 +17859,10 @@ function Install-DFTool {
         and set up first, and the plan says who needs it. If it can't be (it's
         in ExcludeTools, or you decided to leave it alone), the tool that needs
         it is left as it is too.
+
+        A tool you released is installed and managed again when you name it and
+        say yes. Without anyone to answer it stays released, and so does one
+        that only comes with a group, with -Missing or with -Pending.
 
         Modes:
           - Interactive (default, when someone can answer): each open choice
@@ -17914,7 +17927,7 @@ function Install-DFTool {
 
         Uses the bat config you already have, linked into the XDG folder.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap, Released), Detail.
         SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice.
         NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why.
         Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.
@@ -19113,7 +19126,9 @@ function Update-DFTool {
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
     }
-    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool })
+    # Of a tool you released, only the program is updated.
+    $released = @(Get-DFReleasedTool)
+    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool } | Where-Object { $_ -notin $released })
     Save-DFProgramNote -Tool @($results | Where-Object { $_.Result -eq 'Updated' -and $_.Tool -in $notable } | ForEach-Object { $db[$_.Tool] }) -Before $programs
     } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
     $results.ToArray()

@@ -64,7 +64,8 @@ function Get-DFFailedToolCheck {
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     foreach ($check in $Tool.verify) {
         if (Test-DFToolCheckPath -Path (Resolve-DFToolCheckPath -Tool $Tool -Path $check.path)) { continue }
-        $fix = if ($check.finish) { "; Install-DFTool $($Tool.name) can install $($check.finish.tool) from $($check.finish.source)" }
+        $fix = if ($check.finish -and $check.finish.tool -in @(Get-DFReleasedTool)) { ". You released $($check.finish.tool): Install-DFTool $($check.finish.tool) -Via $($check.finish.source) installs it, and manages it again" }
+            elseif ($check.finish) { "; Install-DFTool $($Tool.name) can install $($check.finish.tool) from $($check.finish.source)" }
         [pscustomobject]@{ Tool = $Tool.name; Message = $check.message; Finish = $check.finish; Advice = "$($check.message)$fix" }
     }
 }

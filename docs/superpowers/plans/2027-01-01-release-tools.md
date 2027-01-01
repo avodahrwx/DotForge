@@ -73,15 +73,15 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Shared/DFMachineRecord.Views.ps1`, `Private/DFToolSetupState.ps1`, `Private/Invoke-DFSessionActivation.ps1`, `Setup/DFNextShell.ps1`, `Setup/DFToolStatusView.ps1`, `Public/Get-DFToolStatus.ps1`.
 **Tests:** `Activation.Record`, `DFNextShell`, `Get-DFToolStatus`, `DFMachineRecord`.
 
-- [ ] The note: when, what stayed and why, and the variables with their paths. It replaces everything else DotForge noted about the tool, the claim to its installations included
-- [ ] A new shell loads no released tool, with or without something to set up, and says it in one line for all of them. Nothing is said when your config doesn't ask for it
-- [ ] `+managed` and `+manual` don't include it
-- [ ] The status has the three separate answers, the date, and the two things you can do, as in R2. It names the group, or the line in `Tools`
-- [ ] `-Released` lists them. `-Unmanaged` still means exactly "not managed", and has them too. Test it against every tool's `Managed` (R12)
-- [ ] `-Adoptable`: installed, not managed or waiting for adoption, and neither released nor skipped. Each state is a test (R12)
-- [ ] `Register-DFTool` loads one for this shell when it needs no setup, and changes no note
-- [ ] Measure a new shell with four released tools: no difference from task 1
-- [ ] Commit
+- [x] The note: when, what stayed and why, and the variables with their paths. It replaces everything else DotForge noted about the tool, the claim to its installations included
+- [x] A new shell loads no released tool, with or without something to set up, and says it in one line for all of them. Nothing is said when your config doesn't ask for it
+- [x] `+managed` and `+manual` don't include it
+- [x] The status has the three separate answers, the date, and the two things you can do, as in R2. It names the group, or the line in `Tools`
+- [x] `-Released` lists them. `-Unmanaged` still means exactly "not managed", and has them too. Test it against every tool's `Managed` (R12)
+- [x] `-Adoptable`: installed, not managed or waiting for adoption, and neither released nor skipped. Each state is a test (R12)
+- [x] `Register-DFTool` loads one for this shell when it needs no setup, and changes no note
+- [x] Measure a new shell with four released tools: no difference from task 1
+- [x] Commit
 
 **Later tasks use:** one function that says whether a tool is released, one that writes the note, and one that ends it.
 
@@ -92,18 +92,18 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Setup/DFInstallRun.ps1`, `Setup/DFInitializeRun.ps1`, `Setup/DFSetupSync.ps1`, `Setup/DFSetupRecord.ps1`, `Private/DFOutsideUpdate.ps1`, `Public/Update-DFTool.ps1`, `Private/DFGitRole.ps1`, `Public/Remove-DFTool.ps1`.
 **Tests:** `Sync-DFTool`, `Initialize-DFTool`, `Install-DFTool`, `Remove-DFTool`, `ToolsDecide`, the tests of repairs and roles.
 
-- [ ] Each row of R2's table is a test, written first
-- [ ] **A group, `-Requested` and `Sync-DFTool`** leave it, in the plan too, and name it once
-- [ ] **A name** adopts or installs it again after your yes, however it's passed. Released tools have a part of their own in the plan, and the question counts them
-- [ ] **With `-Confirm:$false`** it stays released, typed or piped, and the result says so. The other tools go on
-- [ ] **A tool that another one offers** (fnm offers Node) isn't offered
-- [ ] **A tool that needs a released one** waits, and the line names both. That holds for a package manager that has to load first, too
-- [ ] **The note ends only when the tool is ready.** Backing out marks a tool "not set up" today, and uninstalling clears its state: both have to keep the release. Test a setup that fails, your answer to leave its existing data alone, your no, a run that is cut off, and a download that isn't possible
-- [ ] The claim to an installation doesn't come back. Test: installed by DotForge, released, adopted, taken out of `Tools`, and `-Prune`
-- [ ] One place refuses to make a released tool managed unless it was named. So a new command can't forget to ask
-- [ ] Uninstalling a released tool works, and it stays released
-- [ ] Test 4 from "Watch for these"
-- [ ] Commit
+- [x] Each row of R2's table is a test, written first
+- [x] **A group, `-Requested` and `Sync-DFTool`** leave it, in the plan too, and name it once
+- [x] **A name** adopts or installs it again after your yes, however it's passed. Released tools have a part of their own in the plan, and the question counts them
+- [x] **With `-Confirm:$false`** it stays released, typed or piped, and the result says so. The other tools go on
+- [x] **A tool that another one offers** (fnm offers Node) isn't offered
+- [x] **A tool that needs a released one** waits, and the line names both. One whose package manager has to load first is adopted, as E11 says for a manager that can't come along, and the line names both too
+- [x] **The note ends only when the tool is ready.** Backing out marks a tool "not set up" today, and uninstalling clears its state: both have to keep the release. Test a setup that fails, your answer to leave its existing data alone, your no, a run that is cut off, and a download that isn't possible
+- [x] The claim to an installation doesn't come back. Test: installed by DotForge, released, adopted, taken out of `Tools`, and `-Prune`
+- [x] One place refuses to make a released tool managed unless it was named. So a new command can't forget to ask
+- [x] Uninstalling a released tool works, and it stays released
+- [x] Test 4 from "Watch for these"
+- [x] Commit
 
 ## Task 4: what can be undone
 
@@ -241,3 +241,16 @@ installed the program and was cut off. A release stops before that.
 **A mistake of mine:** zoxide ignored the isolated folder, and my test added one entry to its list in `%LOCALAPPDATA%\zoxide`, which your shells don't use. I removed that entry, and the other 9 are as they were.
 
 **Left for task 9:** the state of the virtual machine after adopting ten tools. It's saved there right before the release, which compares the same thing.
+
+### Task 2, 2027-01-01
+
+A new shell takes as long as before: 2.09 to 2.19 s without released tools, 2.01 to 2.09 s with four. The related tests pass.
+
+### Task 3, 2027-01-01
+
+56 new tests, in a file of their own (`tests/ReleasedTools.Tests.ps1`), and the 24 related test files pass.
+
+- **Where the refusal is:** every write of "ready" and every start of a setup asks `Setup/DFReleaseAgain.ps1`, and throws without your yes. The yes counts for one command.
+- **The question's default is no** when a released tool is in the plan. With only other tools it's still yes.
+- **Different from the plan:** a tool whose package manager you released (cargo) is adopted, and the line says that new shells may not find it. Piece 3 decided the same for a manager you excluded. To install something, DotForge takes another source, or says that you released the manager.
+- **A released package manager that isn't here** isn't picked to install something else either. That wasn't in R2's table.

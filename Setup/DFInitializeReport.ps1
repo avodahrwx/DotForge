@@ -75,6 +75,7 @@ function Get-DFAdoptionSentence {
             "$what$(if ($managed) { " New shells won't load it any more." })"
         }
         'NeedsAdoption' { "$name was left alone, because the installation it used was uninstalled. To adopt the one that's here: $(Get-DFNextCommand -For NotSetUp -Name $name)" }
+        'Released' { $Row.Detail }
         'Missing' { "$name isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         'Unknown' { "$name wasn't adopted, because it isn't certain that it's here: $($Row.Detail)" }
         'NotSetUp' { "$name $(if ($managed) { 'is still managed, but its setup couldn''t be completed' } else { "couldn't be adopted" })$(if ($name -in (Get-DFSetupRun).Failures.Tool) { '. What happened is below.' } else { ": $($Row.Detail)" })" }
@@ -137,7 +138,9 @@ function Write-DFAdoptionResultCount {
         Missing       = "isn't installed", "aren't installed", (Get-DFNextCommand -For Missing -Name '<name>')
     }
     $groups = @{}
-    foreach ($row in $Result | Sort-Object Tool) {
+    # Said in a sentence of its own, below the counts.
+    $released = @($Result | Where-Object Result -eq 'Released' | ForEach-Object { $_.Tool })
+    foreach ($row in $Result | Where-Object Result -ne 'Released' | Sort-Object Tool) {
         $kinds = if ($row.Tool -in $Adoption.Managed -and ($row.Result -eq 'NotSetUp' -or $Adoption.Run.Waiting.Contains($row.Tool))) { 'Unfinished' }
             elseif ($row.Result -eq 'Skipped' -and $Adoption.Run.Waiting.Contains($row.Tool)) { 'Waiting' }
             elseif ($row.Result -eq 'NeedsAction' -and $row.Tool -notin $Adoption.Managed) { 'Adopted', 'NeedsAction' } else { $row.Result }
@@ -161,6 +164,7 @@ function Write-DFAdoptionResultCount {
         }
         Write-Host "$("$($rows.Count)".PadLeft($width)) tool$(if ($rows.Count -ne 1) { 's' }) $(if ($rows.Count -eq 1) { $one } else { $more })$tail."
     }
+    foreach ($line in Get-DFReleasedSentence -Name $released -ToolDb $Adoption.Finder.ToolDb -IsAvailable $Adoption.IsHere) { Write-Host $line }
 }
 
 function Get-DFAdoptionNext {

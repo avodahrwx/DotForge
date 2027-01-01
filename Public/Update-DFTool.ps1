@@ -99,7 +99,9 @@ function Update-DFTool {
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
     }
-    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool })
+    # Of a tool you released, only the program is updated.
+    $released = @(Get-DFReleasedTool)
+    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool } | Where-Object { $_ -notin $released })
     Save-DFProgramNote -Tool @($results | Where-Object { $_.Result -eq 'Updated' -and $_.Tool -in $notable } | ForEach-Object { $db[$_.Tool] }) -Before $programs
     } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
     $results.ToArray()

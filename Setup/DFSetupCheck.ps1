@@ -9,7 +9,7 @@ function Get-DFSetupCheck {
     .DESCRIPTION
         A check's finish step is taken with -Ask Default, asked about with Ask,
         and left out otherwise. It isn't offered when its source is one you
-        excluded, or when the run already installs that tool.
+        excluded, when the run already installs that tool, or when you released it.
     .PARAMETER Decision
         New-DFInstallRun's Decision.
     .PARAMETER Install
@@ -40,7 +40,7 @@ function Get-DFSetupCheck {
                 $check
                 continue
             }
-            $offered = $finish -and $ToolDb[$finish.tool] -and (Test-DFSourceAllowed -Source $finish.source)
+            $offered = $finish -and $ToolDb[$finish.tool] -and (Test-DFSourceAllowed -Source $finish.source) -and -not (Test-DFStandingRelease -Name $finish.tool)
             $what = if ($offered) { "install $($finish.tool) from $($finish.source)" }
             $check.Included = $offered -and ($Ask -eq 'Default' -or
                 ($Ask -eq 'Ask' -and (Read-DFInstallChoice -Prompt "$($check.Message). Also ${what}?" -Options 'y', 'n' -Default 'y') -eq 'y'))

@@ -51,7 +51,7 @@ function Set-DFEntryReady {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][pscustomobject]$Tool)
     # A failing check (needs-action) is Set-DFSetupCheckResult's to clear.
     if ($Entry['state'] -ne 'needs-action') { $Entry['state'] = 'ready' }
-    $Entry.Remove('uninstalledAt')
+    foreach ($field in 'uninstalledAt', 'released') { $Entry.Remove($field) }
     $locations = Get-DFSetupLocation -Tool $Tool -Entry $Entry
     if ($locations.Count) { $Entry['locations'] = $locations } else { $Entry.Remove('locations') }
     Set-DFEntrySeen -Entry $Entry -Tool $Tool
@@ -196,7 +196,7 @@ function Save-DFReadyTool {
     )
     $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
     $open = @(foreach ($item in $Run.Decision.Values) {
-        if ($item.Action -ne 'Ready' -or $item.Tool -in $installing -or $item.Tool -in $Without -or ($Only -and $item.Tool -notin $Only)) { continue }
+        if ($item.Action -ne 'Ready' -or $item.Tool -in $installing -or $item.Tool -in $Without -or ($Only -and $item.Tool -notin $Only) -or (Test-DFStandingRelease -Name $item.Tool -Answered)) { continue }
         $entry = Get-DFSetupEntry -Name $item.Tool
         $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
         $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })

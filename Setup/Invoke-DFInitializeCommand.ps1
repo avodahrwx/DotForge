@@ -100,15 +100,17 @@ function Invoke-DFAdoption {
 
     $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
     $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
-    $adoption = New-DFAdoption -Name $Name -Requested:$Requested -ToolDb $db -Again @(if ($WhatIfPreference) { $again | ForEach-Object { $_.Tool } }) @pathArgs -Answer @{
+    $canAsk = ($interactive -or $MustAsk) -and -not $SkipConfirm
+    $adoption = New-DFAdoption -Name $Name -Requested:$Requested -ToolDb $db -Again @(if ($WhatIfPreference) { $again | ForEach-Object { $_.Tool } }) -CanAsk:$canAsk @pathArgs -Answer @{
         Existing = $Existing; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference
     }
     if (-not $adoption.Names) {
-        $why = if ($Requested) { ": $(if (${script:DFConfigProblem}?.Kind -eq 'NoFile') { 'you have no configuration yet' } else { 'your configuration asks for no tools' }). To adopt tools by name: Initialize-DFTool bat. Get-DFToolStatus -Installed -Unmanaged lists them" }
+        $why = if ($Requested) { ": $(if (${script:DFConfigProblem}?.Kind -eq 'NoFile') { 'you have no configuration yet' } else { 'your configuration asks for no tools' }). To adopt tools by name: Initialize-DFTool bat. Get-DFToolStatus -Adoptable lists them" }
         Write-Host "DotForge: there's nothing to adopt$why."
         return
     }
-    $question = Get-DFAdoptionQuestion -Item @(Get-DFAdoptionItem -Adoption $adoption)
+    $released = @(Get-DFReleasedAgain -Run $adoption.Run)
+    $question = Get-DFAdoptionQuestion -Item @(Get-DFAdoptionItem -Adoption $adoption) -Released $released
     # With nothing to change, what the report says is all there is, unless DotForge has a newer version of a file it keeps.
     $newer = @($adoption.Run.Decision.Values | Where-Object { ${_}.Plan.Newer })
     if ($question -or $newer -or $WhatIfPreference) { Write-DFAdoptionPlan -Adoption $adoption; Write-Host '' }
@@ -117,11 +119,13 @@ function Invoke-DFAdoption {
         return
     }
     if ($question -and $MustAsk -and -not (Test-DFInteractiveHost)) { Write-Error (Get-DFNobodyToAskText); return }
-    if ($question -and ($interactive -or $MustAsk) -and -not $SkipConfirm -and (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y') {
+    # Taking back that you released a tool needs a yes that is typed.
+    if ($question -and $canAsk -and (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default $(if ($released) { 'n' } else { 'y' })) -ne 'y') {
         Write-Host 'DotForge: nothing was changed.'
         if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
         return
     }
+    Confirm-DFReleasedName
     Update-DFAdoption -Adoption $adoption -ToolDb $db -Setting $setting @pathArgs
     $results = @(Invoke-DFAdoptionRun -Adoption $adoption -ToolDb $db @pathArgs) + @(Get-DFAdoptionRest -Adoption $adoption)
     Write-DFAdoptionReport -Adoption $adoption -Result $results -ToolDb $db @pathArgs

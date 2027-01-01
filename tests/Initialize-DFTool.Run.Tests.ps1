@@ -462,7 +462,7 @@ Describe 'Initialize-DFTool, for real' {
         ) {
             . $Do
             $text = (Initialize-DFTool -Requested -ToolsPath $script:Tools *>&1 | ForEach-Object { "$_" }) -join "`n"
-            $text | Should -Match "there's nothing to adopt: $Why\. To adopt tools by name: Initialize-DFTool bat\. Get-DFToolStatus -Installed -Unmanaged lists them\."
+            $text | Should -Match "there's nothing to adopt: $Why\. To adopt tools by name: Initialize-DFTool bat\. Get-DFToolStatus -Adoptable lists them\."
         }
         It 'says what is in the way: <Title>' -ForEach @(
             @{ Title = 'ExcludeTools'; Config = @{ Tools = @('+managed'); ExcludeTools = @('plain') }; Text = "New shells won't load plain, because it's in ExcludeTools\." }

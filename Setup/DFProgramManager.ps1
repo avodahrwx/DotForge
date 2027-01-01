@@ -167,7 +167,9 @@ function Get-DFManagerRemark {
         $out = @($along | Where-Object { $_ -in $excluded })
         $open = @($along | Where-Object { $Run.Decision[$_]?.Action -notin 'Go', 'Ready' -and ($Run.Decision.Contains($_) -or $Run.Waiting.Contains($_) -or (Test-DFNeedOpen -Name $_ -Finder $Finder)) })
         $start = "$($decision.Tool) is in $($managers[0])'s folder"
+        $released = @($along | Where-Object { Test-DFStandingRelease -Name $_ })
         if ($out) { "$start, and $($out[0]) is in ExcludeTools, so new shells may not find it." }
+        elseif ($released) { "$start, and you released $(Join-DFNameList -Name $released), so new shells may not find it. To adopt $(if ($released.Count -eq 1) { 'both' } else { 'them' }): $(Get-DFNextCommand -For NotSetUp -Name ($released + $decision.Tool))" }
         elseif ($open) { "$start, and $($managers[0]) isn't set up, so new shells may not find it." }
         else { "$start, so a new shell that loads it also loads $(Join-DFNameList -Name $along)." }
     }

@@ -16,7 +16,7 @@ function Start-DFSetupRun {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
     [CmdletBinding()]
     param()
-    $script:DFSetupRun = [pscustomobject]@{ Id = [guid]::NewGuid().ToString('n'); Variables = @{}; Notes = @{}; Failures = [System.Collections.Generic.List[object]]::new() }
+    $script:DFSetupRun = [pscustomobject]@{ Id = [guid]::NewGuid().ToString('n'); Variables = @{}; Notes = @{}; Back = @{}; Failures = [System.Collections.Generic.List[object]]::new() }
 }
 
 function Stop-DFSetupRun {
@@ -30,6 +30,9 @@ function Stop-DFSetupRun {
     [CmdletBinding()]
     param()
     $run = (Get-DFSetupRun).Id
+    # A yes counts for the command that asked.
+    $back = (Get-DFSetupRun).Back
+    foreach ($name in @($back.Keys)) { if ($back[$name] -eq 'Yes') { $back.Remove($name) } }
     $tools = (Get-DFMachineRecordState).Tools
     $open = @($tools.Keys | Where-Object { $tools[$_]['undo'] -and $tools[$_]['undo']['run'] -eq $run })
     if (-not $open) { return }
@@ -46,7 +49,7 @@ function Get-DFSetupRun {
     .SYNOPSIS
         The run in progress, begun when there is none.
     .OUTPUTS
-        pscustomobject: Id; Variables (tool -> its variables before the run); Failures.
+        pscustomobject: Id; Variables (tool -> its variables before the run); Back (released tool you named -> Asked: you'll be asked about it, Nobody: no one can answer, or Yes); Failures.
     #>
     [CmdletBinding()]
     param()
@@ -68,6 +71,7 @@ function Start-DFSetupUndo {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [System.Collections.IDictionary]$Installed)
+    Assert-DFReleaseOver -Name $Tool.name
     $run = Get-DFSetupRun
     if ((Get-DFSetupEntry -Name $Tool.name)['undo']?['run'] -eq $run.Id) { return }
     $written = (Get-DFEnvState).Written
@@ -306,6 +310,7 @@ function Complete-DFSetupUndo {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
+    Assert-DFReleaseOver -Name $Tool.name
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
@@ -650,8 +655,8 @@ function Invoke-DFSetupUndo {
             foreach ($field in $undo['before'].Keys) { $restored[$field] = $undo['before'][$field] }
             # It couldn't be uninstalled, so DotForge still is who installed it.
             if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { Set-DFEntryInstalled -Entry $restored -Installed $undo['installed'] }
-            # One that waits for you to adopt another installation goes on waiting.
-            if (-not $report.Ready -and $restored['state'] -ne 'needs-adoption') {
+            # One that waits for you to adopt another installation goes on waiting, and one you released stays released.
+            if (-not $report.Ready -and $restored['state'] -notin 'needs-adoption', 'released') {
                 $restored['state'] = 'not-set-up'
                 $restored['problem'] = [ordered]@{ step = $Step; reason = $Reason }
             }

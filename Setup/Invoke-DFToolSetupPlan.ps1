@@ -88,6 +88,8 @@ function Set-DFToolSkipped {
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
+        # It stays released: that leaves it alone as well, and you're asked again when you name it.
+        if (Test-DFReleasedEntry -Entry $entry) { return }
         $entry['state'] = 'skipped'
         $entry['choice'] = 'Skip'
         $entry['chosenBy'] = $ChosenBy
@@ -150,6 +152,7 @@ function Set-DFSetupProgress {
         [string]$Step,
         [string]$Reason
     )
+    Assert-DFReleaseOver -Name $Name
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name

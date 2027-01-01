@@ -45,12 +45,14 @@ function New-DFAdoption {
         See Get-DFSetupDecision.
     .PARAMETER Again
         The tools whose earlier setup was cut off.
+    .PARAMETER CanAsk
+        Someone answers the question before the changes, so a released tool you named can come back.
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
         pscustomobject: Names (the tools asked for); Presence (name -> Get-DFToolPresence's result, those they need too); Managed (the tools that were managed before);
-        Stayed (with -Requested: the tools left alone, because only their name makes DotForge go over to another installation); Moved (the ones that do that now);
-        Run (New-DFInstallRun's result, with nothing to install); Mark (name -> config, adopted or dependency); Finder (New-DFManagerFinder's result); Again.
+        Stayed (with -Requested: the tools left alone, because only their name makes DotForge go over to another installation); Moved (the ones that do that now); Released (the tools left alone because you released them);
+        Run (New-DFInstallRun's result, with nothing to install); Mark (name -> config, adopted or dependency); Finder (New-DFManagerFinder's result); IsHere ({ param($record) } -> whether it's on this PC); Again.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
@@ -60,6 +62,7 @@ function New-DFAdoption {
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][hashtable]$Answer,
         [AllowEmptyCollection()][string[]]$Again = @(),
+        [switch]$CanAsk,
         [string]$ToolsPath
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
@@ -70,14 +73,19 @@ function New-DFAdoption {
         $next = (Get-DFNextShell @pathArgs).Tools
         $names = @($next.Keys | Where-Object { $ToolDb.ContainsKey($_) })
         $along = @($names | Where-Object { -not @($next[$_] | Where-Object { $_ -notlike 'needed by *' }).Count })
+        # One that only another tool needs is named in that tool's line.
+        $names = @($names | Where-Object { $_ -notin $along -or -not (Test-DFStandingRelease -Name $_) })
+        $asked = @($names | ForEach-Object { [pscustomobject]@{ Name = $_; RequestedBy = 'config' } })
     } else {
         $strange = @($Name | Where-Object { -not $_.StartsWith('+') -and -not $ToolDb.ContainsKey($_) } | Sort-Object -Unique)
         if ($strange) {
             $like = if ($strange.Count -eq 1) { Get-DFFieldSuggestion -Name $strange[0] -Known ([string[]]$known) }
             Write-Warning "DotForge doesn't know $($strange -join ', '). $(if ($like) { "Did you mean '$like'?" } else { 'Get-DFToolStatus -All lists the tools it knows.' })"
         }
-        $names = @(Resolve-DFRequestedTools -Tools @($Name | Where-Object { $_ -notin $strange }) -GroupDb $groups -KnownTools $known -Source 'Initialize-DFTool' | ForEach-Object { $_.Name })
+        $asked = @(Resolve-DFRequestedTools -Tools @($Name | Where-Object { $_ -notin $strange }) -GroupDb $groups -KnownTools $known -Source 'Initialize-DFTool')
+        $names = @($asked | ForEach-Object { $_.Name })
     }
+    $released = @(Select-DFReleasedName -Request $asked -CanAsk:$CanAsk)
 
     $presence = Get-DFToolPresence -Name @(Get-DFToolWithNeed -Name $names -ToolDb $ToolDb) -ToolDb $ToolDb
     # The managers in whose folders they are join, with what those need.
@@ -90,7 +98,7 @@ function New-DFAdoption {
     $isHere = { param($Record) $Record -and $presence[$Record.name]?.Kind -eq 'Here' }
     $uncertain = @{}
     foreach ($tool in $presence.Keys) { if ($presence[$tool].Kind -in 'Unknown', 'Problem') { $uncertain[$tool] = "which may not be here: $($presence[$tool].Why)" } }
-    $here = @($names | Where-Object { $presence[$_].Kind -eq 'Here' })
+    $here = @($names | Where-Object { $presence[$_].Kind -eq 'Here' -and $_ -notin $released })
     $moved = @(Get-DFAdoptionWait | Where-Object { $_ -in $here })
     $stayed = @(if ($Requested) { $moved })
     if ($stayed) { $here = @($here | Where-Object { $_ -notin $stayed }); $moved = @() }
@@ -104,7 +112,7 @@ function New-DFAdoption {
     $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
     $mark = @{}
     foreach ($tool in $ordered) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($tool -in $needed -or $tool -in $along) { 'dependency' } else { 'adopted' } }
-    [pscustomobject]@{ Names = [string[]]$names; Presence = $presence; Managed = [string[]]@(Get-DFSetUpTool); Stayed = [string[]]$stayed; Moved = [string[]]$moved; Run = $run; Mark = $mark; Finder = $finder; Again = [string[]]$Again }
+    [pscustomobject]@{ Names = [string[]]$names; Presence = $presence; Managed = [string[]]@(Get-DFSetUpTool); Stayed = [string[]]$stayed; Moved = [string[]]$moved; Released = [string[]]$released; Run = $run; Mark = $mark; Finder = $finder; IsHere = $isHere.GetNewClosure(); Again = [string[]]$Again }
 }
 
 function Get-DFToolPresence {
@@ -182,7 +190,7 @@ function Get-DFAdoptionItem {
         New-DFAdoption's result.
     .OUTPUTS
         pscustomobject: Tool; Kind (Plain: adopted without configuration changes, Change: adopted with some, Finish: managed, with setup to complete, Done: managed and complete,
-        Undecided, Download, Skip, Waiting, Stayed, Problem, Missing, Unknown, or First: an earlier setup is put back before it's looked at); Text (why it's left alone, and what to do).
+        Undecided, Download, Skip, Waiting, Stayed, Released, Problem, Missing, Unknown, or First: an earlier setup is put back before it's looked at); Text (why it's left alone, and what to do).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Adoption)
@@ -204,7 +212,8 @@ function Get-DFAdoptionItem {
     }
     foreach ($name in $run.Waiting.Keys) { & $item $name 'Waiting' $run.Waiting[$name].Text }
     foreach ($name in $Adoption.Stayed) { & $item $name 'Stayed' "until you adopt the one that's here by name: $(Get-DFNextCommand -For NotSetUp -Name $name)" }
-    foreach ($name in $Adoption.Names) {
+    foreach ($name in $Adoption.Released) { & $item $name 'Released' (Get-DFReleasedSentence -Name $name -ToolDb $Adoption.Finder.ToolDb -IsAvailable $Adoption.IsHere) }
+    foreach ($name in $Adoption.Names | Where-Object { $_ -notin $Adoption.Released }) {
         $presence = $Adoption.Presence[$name]
         if ($presence.Kind -eq 'Here') { continue }
         & $item $name $presence.Kind (@($presence.Why, $presence.Advice | Where-Object { $_ }) -join '. ')
@@ -235,7 +244,9 @@ function Write-DFAdoptionPlan {
         -Line @(@($items | Where-Object { $label.ContainsKey($_.Kind) -and ($_.Kind -ne 'Finish' -or $_.Text) } | ForEach-Object { [pscustomobject]@{ Tool = $_.Tool; Label = $label[$_.Kind]; Text = $_.Text -creplace '^(waits|its setup needs) ' -creplace '(Install-DFTool \S+) downloads it$', '$1'; Attention = $_.Kind -notin 'Skip', 'Finish' } }) + $uses) `
         -Plain @($items | Where-Object Kind -eq 'Plain' | ForEach-Object { $_.Tool } | Sort-Object) -Complete @($items | Where-Object Kind -eq 'Done' | ForEach-Object { $_.Tool } | Sort-Object)
     Write-DFRunRemark -Run $run -Plan @($items | Where-Object Kind -in 'Change', 'Finish' | ForEach-Object { $run.Decision[$_.Tool].Plan })
+    Write-DFReleasedAgain -Name @(Get-DFReleasedAgain -Run $run)
     if ($items.Count -gt 1) { Write-Host ''; Write-DFAdoptionCount -Item $items -Run $run }
+    if ($Adoption.Released) { Write-Host ''; foreach ($line in Get-DFReleasedSentence -Name $Adoption.Released -ToolDb $Adoption.Finder.ToolDb -IsAvailable $Adoption.IsHere) { Write-Host "  $line" } }
     Write-Host ''
     Write-Host 'No software will be installed, updated or removed.'
     Write-Host 'Your current shell will stay as it is.'
@@ -370,17 +381,20 @@ function Get-DFAdoptionQuestion {
         The one question before anything changes.
     .PARAMETER Item
         Get-DFAdoptionItem's result.
+    .PARAMETER Released
+        Get-DFReleasedAgain's result.
     .OUTPUTS
         System.String, or nothing when there is nothing to change.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyCollection()][object[]]$Item = @())
+    param([AllowEmptyCollection()][object[]]$Item = @(), [AllowEmptyCollection()][string[]]$Released = @())
     $adopt = @($Item | Where-Object Kind -in 'Plain', 'Change' | ForEach-Object { $_.Tool })
     $finish = @($Item | Where-Object Kind -eq 'Finish' | ForEach-Object { $_.Tool })
+    $again = @($adopt | Where-Object { $_ -in $Released })
     $what = { param($Name) if ($Name.Count -eq 1) { $Name[0] } else { "$($Name.Count) tools" } }
-    $parts = @(if ($adopt) { "adopt $(& $what $adopt)" }; if ($finish) { "complete the setup of $(& $what $finish)" }) -join ', and '
-    if ($parts) { "$($parts.Substring(0, 1).ToUpperInvariant())$($parts.Substring(1)) as planned above?" }
+    $parts = @(if ($adopt) { "adopt $(& $what $adopt)$(Format-DFReleasedCount -Released $again.Count -All $adopt.Count)" }; if ($finish) { "complete the setup of $(& $what $finish)" }) -join ', and '
+    if ($parts) { "$($parts.Substring(0, 1).ToUpperInvariant())$($parts.Substring(1))$(if ($again -and -not $finish) { ',' }) as planned above?" }
 }
 
 function Get-DFAdoptionRest {
@@ -390,10 +404,10 @@ function Get-DFAdoptionRest {
     .PARAMETER Adoption
         New-DFAdoption's result.
     .OUTPUTS
-        pscustomobject: Tool, Result (Undecided, Skipped, NotSetUp, NeedsAdoption, NeedsDownload, Missing or Unknown), Detail.
+        pscustomobject: Tool, Result (Undecided, Skipped, NotSetUp, NeedsAdoption, Released, NeedsDownload, Missing or Unknown), Detail.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Adoption)
-    $result = @{ Undecided = 'Undecided'; Download = 'NeedsDownload'; Skip = 'Skipped'; Waiting = 'Skipped'; Stayed = 'NeedsAdoption'; Problem = 'NotSetUp'; First = 'NotSetUp'; Missing = 'Missing'; Unknown = 'Unknown' }
+    $result = @{ Undecided = 'Undecided'; Download = 'NeedsDownload'; Skip = 'Skipped'; Waiting = 'Skipped'; Stayed = 'NeedsAdoption'; Released = 'Released'; Problem = 'NotSetUp'; First = 'NotSetUp'; Missing = 'Missing'; Unknown = 'Unknown' }
     foreach ($item in Get-DFAdoptionItem -Adoption $Adoption) { if ($result.ContainsKey($item.Kind)) { [pscustomobject]@{ Tool = $item.Tool; Result = $result[$item.Kind]; Detail = $item.Text } } }
 }

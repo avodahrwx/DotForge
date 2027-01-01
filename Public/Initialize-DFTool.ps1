@@ -34,6 +34,11 @@ function Initialize-DFTool {
         skipped until you answer with -Existing, or your config says something
         else.
 
+        A tool you released is adopted again when you name it and say yes.
+        Without anyone to answer (-Confirm:$false, -UseDefaults or a script) it
+        stays released, and so does one that only comes with a group or with
+        -Requested.
+
         A tool is set up completely or not at all. If a step fails, everything
         done for that tool is undone, and the others go on.
     .PARAMETER Name
@@ -57,7 +62,7 @@ function Initialize-DFTool {
     .PARAMETER ToolsPath
         Tools folder. Default: the module's Tools/.
     .EXAMPLE
-        Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+        Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 
         Shows what adopting everything you already have would change.
     .EXAMPLE
@@ -73,7 +78,7 @@ function Initialize-DFTool {
 
         Adopts docker with the configuration you already have.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Adopted, SetUp, Ready, NeedsAction, NotSetUp, Undecided, Skipped, Missing, Unknown, NeedsDownload, NeedsAdoption, Released), Detail.
         SetUp: it was managed already, and its setup was completed. Ready: it was managed already, and nothing was missing. NeedsAction: it was adopted, but something it needs is missing. Unknown: DotForge can't tell whether it's here.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
@@ -115,7 +120,7 @@ function Initialize-DFTool {
     end {
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }
-            Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Installed -Unmanaged lists what can be adopted.'
+            Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Adoptable lists what can be adopted.'
             return
         }
         Invoke-DFInitializeCommand -Name $names.ToArray() -Requested:$Requested -Existing "$Existing" -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath `

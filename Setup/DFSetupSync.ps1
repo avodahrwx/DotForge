@@ -5,7 +5,7 @@
 function Get-DFSyncDropped {
     <#
     .SYNOPSIS
-        The tools recorded as wanted by your config that it no longer asks for.
+        The tools recorded as wanted by your config that it no longer asks for. Never one you released.
     .PARAMETER Selected
         The tools Tools asks for, +groups expanded, +manual and +managed included.
     .PARAMETER ToolDb
@@ -17,7 +17,7 @@ function Get-DFSyncDropped {
     [OutputType([string[]])]
     param([AllowEmptyCollection()][string[]]$Selected = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
     $entries = (Get-DFMachineRecordState).Tools
-    @(foreach ($name in $entries.Keys) { if ($entries[$name]['requestedBy'] -eq 'config' -and $name -notin $Selected -and $ToolDb.ContainsKey($name)) { $name } }) | Sort-Object
+    @(foreach ($name in $entries.Keys) { if ($entries[$name]['requestedBy'] -eq 'config' -and -not (Test-DFReleasedEntry -Entry $entries[$name]) -and $name -notin $Selected -and $ToolDb.ContainsKey($name)) { $name } }) | Sort-Object
 }
 
 function Get-DFPruneObstacle {

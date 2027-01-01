@@ -42,6 +42,10 @@ function Install-DFTool {
         in ExcludeTools, or you decided to leave it alone), the tool that needs
         it is left as it is too.
 
+        A tool you released is installed and managed again when you name it and
+        say yes. Without anyone to answer it stays released, and so does one
+        that only comes with a group, with -Missing or with -Pending.
+
         Modes:
           - Interactive (default, when someone can answer): each open choice
             shows its default ("Enter keeps it"); then the whole plan is shown,
@@ -105,7 +109,7 @@ function Install-DFTool {
 
         Uses the bat config you already have, linked into the XDG folder.
     .OUTPUTS
-        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap), Detail.
+        None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Installed, SetUp, Ready, NeedsAction, NotSetUp, Undecided, NotActive, Failed, Skipped, NotFound, Gap, Released), Detail.
         SetUp: it was installed already. NeedsAction: it's loaded, but something it needs is missing. NotSetUp: a setup step failed, and everything was put back. Undecided: its existing data needs a choice.
         NotActive: installed, but DotForge couldn't load it (Conflict, Blocked, NotSetUp or Failed in Get-DFToolStatus); Detail says why.
         Failed: it couldn't be installed, or its setup failed and it was uninstalled again. After a manager's error, Detail has its last lines; -Verbose shows all of its output.

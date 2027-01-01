@@ -252,6 +252,8 @@ That will be the normal case: `Tools` on this PC asks for all 57, most of them t
 | `Install-DFTool -Missing`, `-Pending` | Leave it |
 | Another tool offers it: fnm offers to install Node | Isn't offered |
 | Another tool needs it, and you adopt or install that one | Left. The other tool waits: "PSFzf needs fzf, which you released. To adopt both: Initialize-DFTool fzf, PSFzf" |
+| It's a package manager, and another tool can be installed with it | Isn't picked when it isn't here, or when its programs are only found while it's loaded. Another source is used, or the line says that you released it |
+| It's a package manager, and a tool in its folder is adopted | The tool is adopted. The line says that new shells may not find it, and how to adopt both (as E11 in piece 3) |
 | `Defaults` names it for a role | Doesn't fill the role. Git keeps the settings it got back |
 | `Update-DFTool bat` | Updates the program, and nothing else |
 | DotForge's own repairs after an update | Don't touch it |

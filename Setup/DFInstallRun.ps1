@@ -10,7 +10,7 @@ function Get-DFInstallRequest {
         -Pending takes the installed tools in Tools, those they require, those
         you installed by name and those whose setup failed or that need action. It leaves alone
         excluded tools, those that wait until you adopt another installation,
-        and skipped ones, unless Skip came from your config and your config now
+        the ones you released, and skipped ones, unless Skip came from your config and your config now
         says something else. -Sync adds the tools in Tools, and
         what they require, that aren't installed, and leaves out the ones
         deleted from it.
@@ -28,8 +28,10 @@ function Get-DFInstallRequest {
         Tools folder, when not the module's.
     .PARAMETER Finder
         New-DFManagerFinder's result, to let the package manager come along in whose folder a program is.
+    .PARAMETER CanAsk
+        Someone answers the question before the changes, so a released tool you named can come back.
     .OUTPUTS
-        pscustomobject: Names (what a tool needs before the tool); Needed (those of them that only come along, because another one requires them); Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it).
+        pscustomobject: Names (what a tool needs before the tool); Needed (those of them that only come along, because another one requires them); Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it); Released (the tools left out because you released them).
     #>
     [CmdletBinding()]
     param(
@@ -39,6 +41,7 @@ function Get-DFInstallRequest {
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
         [hashtable]$Setting = @{},
         [pscustomobject]$Finder,
+        [switch]$CanAsk,
         [string]$ToolsPath
     )
     $groups = Get-DFGroupDb
@@ -49,13 +52,16 @@ function Get-DFInstallRequest {
     $selected = @(Resolve-DFRequestedTools -Tools $tools -GroupDb $groups -RecordGroup (Get-DFRecordGroup) -KnownTools $known)
     $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
     $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Selected @($selected | ForEach-Object { $_.Name }) -ToolDb $ToolDb })
+    $asked = @(if ($Mode -eq 'Name') { Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' })
+    $wanted = @(if ($Mode -eq 'Name') { $asked } else { $excluded = @(Get-DFExcludedToolNames); $config | Where-Object { $_ -notin $excluded } | ForEach-Object { [pscustomobject]@{ Name = $_; RequestedBy = 'config' } } })
+    $released = @(Select-DFReleasedName -Request $wanted -CanAsk:$CanAsk)
     $names = switch ($Mode) {
         'Missing' { @(Get-DFSessionTool -State Missing) }
-        'Name' { @(Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' | ForEach-Object { $_.Name }) }
+        'Name' { @($asked | ForEach-Object { $_.Name }) }
         'Pending' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath) }
         'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }
     }
-    $names = @($names | Where-Object { $ToolDb.ContainsKey($_) } | Select-Object -Unique)
+    $names = @($names | Where-Object { $ToolDb.ContainsKey($_) -and -not (Test-DFStandingRelease -Name $_) } | Select-Object -Unique)
     $needed = @(Get-DFOpenRequirement -Name $names -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Finder $Finder -ToolsPath $ToolsPath -InstalledOnly:($Mode -in 'Pending', 'Sync'))
     $mark = @{}
     foreach ($tool in $names) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($Mode -eq 'Name') { 'manual' } else { 'dependency' } }
@@ -64,7 +70,7 @@ function Get-DFInstallRequest {
     $along = @(if ($Mode -in 'Pending', 'Sync') { $names | Where-Object { $mark[$_] -eq 'dependency' -and ((Get-DFSetupEntry -Name $_)['requestedBy'] ?? 'dependency') -eq 'dependency' } })
     $records = @($names + $needed | ForEach-Object { $ToolDb[$_] })
     $ordered = @(Invoke-DFTopoSort -Tools $records -ExtraEdges (Get-DFRequireEdge -Tools $records) | ForEach-Object { $_.name })
-    [pscustomobject]@{ Names = [string[]]$ordered; Needed = [string[]]@($needed + $along); Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped }
+    [pscustomobject]@{ Names = [string[]]$ordered; Needed = [string[]]@($needed + $along); Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped; Released = [string[]]$released }
 }
 
 function Get-DFRequireEdge {
@@ -98,17 +104,20 @@ function Get-DFRequirementObstacle {
         Get-DFExistingDataSetting's result.
     .PARAMETER Uncertain
         See New-DFInstallRun.
+    .PARAMETER For
+        The tool that needs it.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject: Kind (Unknown, Excluded, Uncertain, Missing, Skipped, NeedsAdoption, NotSetUp); Text. Nothing when there is no obstacle.
+        pscustomobject: Kind (Unknown, Excluded, Released, Uncertain, Missing, Skipped, NeedsAdoption, NotSetUp); Text. Nothing when there is no obstacle.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable, [hashtable]$Setting = @{}, [hashtable]$Uncertain = @{}, [string]$ToolsPath)
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable, [hashtable]$Setting = @{}, [hashtable]$Uncertain = @{}, [string]$For, [string]$ToolsPath)
     $tool = $ToolDb[$Name]
     $command = Get-DFSetupCommandName
     $kind, $text = if (-not $tool) { 'Unknown', "which DotForge doesn't know" }
         elseif ($Name -in @(Get-DFExcludedToolNames)) { 'Excluded', 'which is in ExcludeTools' }
+        elseif (Test-DFStandingRelease -Name $Name) { 'Released', "which you released$(if ($For) { ". $(Get-DFReleasedCommand -Name $Name, $For -IsAvailable $IsAvailable -ToolDb $ToolDb)" })" }
         elseif ($Uncertain[$Name]) { 'Uncertain', $Uncertain[$Name] }
         elseif (-not (& $IsAvailable $tool)) { 'Missing', "which isn't installed: $(Get-DFNextCommand -For Missing -Name $Name)" }
         elseif (Test-DFSkipStands -Name $Name -Setting $Setting) { 'Skipped', "which you decided to leave alone: $command $Name -Existing Follow" }
@@ -218,12 +227,12 @@ function Get-DFPendingCandidate {
     )
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
-    $recorded = @(foreach ($tool in $entries.Keys) { if ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'not-set-up', 'needs-action') { $tool } })
+    $recorded = @(foreach ($tool in $entries.Keys) { if (-not (Test-DFReleasedEntry -Entry $entries[$tool]) -and ($entries[$tool]['requestedBy'] -or $entries[$tool]['state'] -in 'not-set-up', 'needs-action')) { $tool } })
     $waits = @(Get-DFAdoptionWait)
     $records = [System.Collections.Generic.List[object]]::new()
     $wanted = @{}
     foreach ($tool in @($Config) + @($recorded | Sort-Object) | Select-Object -Unique) {
-        if ($tool -in $excluded -or $tool -in $Without -or -not $ToolDb.ContainsKey($tool)) { continue }
+        if ($tool -in $excluded -or $tool -in $Without -or -not $ToolDb.ContainsKey($tool) -or (Test-DFStandingRelease -Name $tool)) { continue }
         # Only its name, typed by someone, makes DotForge go over to another installation.
         if ($tool -in $waits -and (& $IsAvailable $ToolDb[$tool])) { continue }
         # Your config doesn't ask for it, and you uninstalled it: it isn't brought back.
@@ -262,7 +271,7 @@ function Get-DFPendingMissing {
     param([AllowEmptyCollection()][string[]]$Config = @(), [Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable)
     $excluded = @(Get-DFExcludedToolNames)
     foreach ($tool in $Config) {
-        if ($tool -notin $excluded -and $ToolDb.ContainsKey($tool) -and -not (& $IsAvailable $ToolDb[$tool])) { $tool }
+        if ($tool -notin $excluded -and $ToolDb.ContainsKey($tool) -and -not (& $IsAvailable $ToolDb[$tool]) -and -not (Test-DFStandingRelease -Name $tool)) { $tool }
     }
 }
 
@@ -544,7 +553,7 @@ function Get-DFHeldBackTool {
             foreach ($needed in @(Get-DFRequiredTool -Tool $ToolDb[$name]) + @($item[$name]?.DependsOn) | Where-Object { $_ } | Select-Object -Unique) {
                 $text = if ($held.Contains($needed) -or $Waiting.Contains($needed) -or $needed -in $gap) { "waits on $needed" }
                     elseif ($Decision.Contains($needed)) { if ($Decision[$needed].Action -notin 'Go', 'Ready') { "waits on $needed" } }
-                    elseif ($obstacle = Get-DFRequirementObstacle -Name $needed -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Uncertain $Uncertain -ToolsPath $ToolsPath) { "needs $needed, $($obstacle.Text)" }
+                    elseif ($obstacle = Get-DFRequirementObstacle -Name $needed -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Uncertain $Uncertain -For $name -ToolsPath $ToolsPath) { "needs $needed, $($obstacle.Text)" }
                 if (-not $text) { continue }
                 $held[$name] = [pscustomobject]@{ Needs = $needed; Text = $text }
                 $more = $true
@@ -584,8 +593,18 @@ function Resolve-DFInstallGap {
         [Parameter(Mandatory)][string]$AskManager
     )
     if (-not $Names) { return [pscustomobject]@{ Items = @(); Stages = @(); Gaps = @() } }
+    # One that has to load for its programs to be found: you released it, so it doesn't load.
+    $onPC = $IsAvailable   # (The plan calls its own copy $IsAvailable, and that would be this one.)
+    $canUse = { param($Record) (& $onPC $Record) -and -not (@($Record.installs | Where-Object { ${_}?.foundAfterLoad }).Count -and (Test-DFStandingRelease -Name $Record.name)) }
     while ($true) {
-        $plan = New-DFInstallPlan -Name $Names -ToolDb $ToolDb -IsAvailable $IsAvailable -Choice $Choice -Via $Via
+        $plan = New-DFInstallPlan -Name $Names -ToolDb $ToolDb -IsAvailable $canUse -Choice $Choice -Via $Via
+        foreach ($gap in $plan.Gaps | Where-Object { $_.Options }) {
+            $released = @($gap.Options | Where-Object { Test-DFStandingRelease -Name $_ })
+            if (-not $released) { continue }
+            $gap.Options = [string[]]@($gap.Options | Where-Object { $_ -notin $released })
+            # Another one can still be picked. Without one, it's yours to decide.
+            $gap.Reason = "needs a manager for $($gap.Source), and you released $(Join-DFNameList -Name $released). To install $(if ($released.Count -eq 1) { 'both' } else { 'one with it' }): $(Get-DFNextCommand -For Missing -Name $released[0], $gap.Tool)"
+        }
         $open = @($plan.Gaps | Where-Object { $_.Options -and $_.Source -and -not $Choice.ContainsKey($_.Source) })
         if (-not $open -or $AskManager -eq 'None') { return $plan }
         $gap = $open[0]
@@ -618,6 +637,7 @@ function Write-DFInstallRun {
     $plain = @(if ($Ready) { $Run.Decision.Values | Where-Object { $_.Action -eq 'Ready' -and $_.Tool -notin $installing -and $_.Tool -notin $managed } | ForEach-Object { $_.Tool } })
     Write-DFToolSetupPlan -Plan $plans -NeededBy $neededBy -Plain $plain
     Write-DFRunRemark -Run $Run -Plan $plans
+    Write-DFReleasedAgain -Name @(Get-DFReleasedAgain -Run $Run)
 }
 
 function Write-DFRunRemark {
@@ -661,14 +681,20 @@ function Get-DFInstallRunQuestion {
     $only = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and $_.Tool -notin $installing }).Count
     $count = { param($Number) "$Number tool$(if ($Number -ne 1) { 's' })" }
     $uninstall = @($Removal | Where-Object Action -eq 'Uninstall').Count
+    $again = @(Get-DFReleasedAgain -Run $Run)
+    # Nothing to set up, and still a change: you released it.
+    $manage = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Ready' -and $_.Tool -in $again -and $_.Tool -notin $installing }).Count
     $parts = @(
         if ($installing) { "install $(& $count $installing.Count)" }
         if ($only) { if ($installing) { "set up $only more" } else { "set up $(& $count $only)" } }
+        if ($manage) { if ($installing -or $only) { "manage $manage more" } else { "manage $(& $count $manage)" } }
         if ($uninstall) { "uninstall $(& $count $uninstall)" }
         if ($GitRelease) { 'put your git settings back' }
     )
     if (-not $parts) { return }
-    $text = if ($parts.Count -eq 1) { $parts[0] } else { "$($parts[0..($parts.Count - 2)] -join ', ') and $($parts[-1])," }
+    $text = if ($parts.Count -eq 1) { $parts[0] } else { "$($parts[0..($parts.Count - 2)] -join ', ') and $($parts[-1])" }
+    $text += Format-DFReleasedCount -Released $again.Count -All ($installing.Count + $only + $manage)
+    if ($again -or $parts.Count -gt 1) { $text += ',' }
     "$($text.Substring(0, 1).ToUpperInvariant())$($text.Substring(1)) as planned above?"
 }
 
