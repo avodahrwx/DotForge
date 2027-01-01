@@ -134,14 +134,94 @@ Describe 'Get-DFToolInventory' {
         It 'a module: looked for in the module folders' {
             Add-TestTool amodule @{ type = 'module'; executable = 'AModule'; packages = @{ psgallery = 'AModule' } }
             Get-Short amodule | Should -Be 'No No'
-            $null = [IO.Directory]::CreateDirectory("$script:Root\modules\AModule")
+            $null = [IO.Directory]::CreateDirectory("$script:Root\modules\AModule\1.0"); $null = New-TestProgram 'modules/AModule/en-US/AModule.psd1'
+            Get-Short amodule | Should -Be 'No No' -Because 'an uninstall can leave the folders'
+            $null = New-TestProgram 'modules/AModule/1.0/AModule.psd1'
             Get-Short amodule | Should -Be 'Yes Yes'
             (Get-Answer amodule).Path | Should -Be "$script:Root\modules\AModule"
+            Remove-Item "$script:Root\modules\AModule\1.0" -Recurse; $null = New-TestProgram 'modules/AModule/AModule.psm1'
+            Get-Short amodule | Should -Be 'Yes Yes'
+        }
+        It 'a module that isn''t found, with a module folder on a drive that isn''t connected: unknown' {
+            Add-TestTool amodule @{ type = 'module'; executable = 'AModule'; packages = @{ psgallery = 'AModule' } }
+            $Env:PSModulePath = "$script:NoDrive\modules;$Env:PSModulePath"
+            Get-Short amodule | Should -Be '? ?'
+            (Get-Answer amodule).Why | Should -BeLike "it may be on $script:NoDrive\*, which can't be reached right now"
+            $null = New-TestProgram 'modules/AModule/AModule.psd1'
+            Get-Short amodule | Should -Be 'Yes Yes'
         }
         It 'a name without an extension finds what Windows would start' {
             Add-TestTool is @{ executable = 'is' }
             $null = New-TestProgram 'links/is'; $cmd = New-TestProgram 'links/is.cmd'
             (Get-Answer is).Path | Should -Be $cmd
+        }
+    }
+
+    Context 'a place this shell doesn''t look in' {
+        It 'the folder for your own programs, which a load adds to PATH: installed, and available once it''s there' {
+            $program = ConvertTo-DFPath (Join-Path $Env:XDG_BIN_HOME 'bat.exe'); $null = [IO.Directory]::CreateDirectory($Env:XDG_BIN_HOME); [IO.File]::WriteAllText($program, 'x')
+            Get-Short bat | Should -Be 'Yes No'
+            "$((Get-Answer bat).Path) $((Get-Answer bat).Why)" | Should -Be "$program this shell can't find it, because its folder isn't on PATH"
+            $Env:Path += ";$Env:XDG_BIN_HOME"
+            Get-Short bat | Should -Be 'Yes Yes'
+        }
+        It 'the place where the vendor''s own installer puts it: installed' {
+            Add-TestTool claude @{ packages = @{ script = @{ id = 'https://example.com/i.ps1'; installed = '${PROGRAMFILES}/Vendor/claude.exe' } } }
+            Get-Short claude | Should -Be 'No No'
+            $null = New-Item -ItemType File -Force (Join-Path (Get-DFNativeRoot PROGRAMFILES) 'Vendor/claude.exe')
+            Get-Short claude | Should -Be 'Yes No'
+        }
+        It 'a folder in quotes on PATH: PowerShell finds nothing there' {
+            $null = New-TestProgram 'quoted/bat.exe'; $Env:Path += ";`"$script:Root\quoted`""
+            Get-Short bat | Should -Be 'Yes No'
+            (Get-Answer bat).Why | Should -Be "this shell can't find it, because its folder is in quotes on PATH"
+            Get-Command bat.exe -CommandType Application -ErrorAction Ignore | Should -BeNullOrEmpty -Because 'this is what the answer rests on'
+        }
+        It 'the tool''s own folder, or the one that was noted, that can''t be read: unknown, naming it: <Case>' -ForEach @(
+            @{ Case = 'own'; Do = { Add-TestTool bat @{ programFolders = @('${PROGRAMFILES}/Closed') } } }
+            @{ Case = 'noted'; Do = { Update-DFMachineRecord { param([hashtable]$Tools) $Tools['bat'] = [ordered]@{ program = [ordered]@{ path = "$closed\bat.exe"; stamp = 'x' } } } } }
+            @{ Case = 'below it'; Do = { Update-DFMachineRecord { param([hashtable]$Tools) $Tools['bat'] = [ordered]@{ programFolder = "$closed\more\bin" } } } }
+        ) {
+            $closed = ConvertTo-DFPath (Join-Path (Get-DFNativeRoot PROGRAMFILES) 'Closed'); $null = [IO.Directory]::CreateDirectory($closed)
+            $null = & "$Env:SystemRoot\System32\icacls.exe" $closed /deny '*S-1-1-0:(RD)'
+            try {
+                & $Do
+                Get-Short bat | Should -Be '? No'
+                (Get-Answer bat).Why | Should -Match "^it may be in .*Closed, which can't be read$"
+                Get-Short sd | Should -Be 'No No'
+            } finally { $null = & "$Env:SystemRoot\System32\icacls.exe" $closed /remove:d '*S-1-1-0' }
+            Get-Short bat | Should -Be 'No No'
+        }
+        It 'a drive on PATH that isn''t connected: unknown for a tool that was set up here, and for no other' {
+            $Env:Path += ";$script:NoDrive\bin"
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['bat'] = [ordered]@{ state = 'ready' } }
+            Get-Short bat | Should -Be '? No'
+            (Get-Answer bat).Why | Should -BeLike "it may be on $script:NoDrive\*"
+            Get-Short rustup | Should -Be 'No No'
+        }
+        It 'a package manager that can use a folder that isn''t on PATH, as pip does: unknown while it''s here, loaded or not' {
+            Add-TestTool pip @{ packages = @{}; installs = @{ from = 'pypi'; install = @('pip'); offPath = $true } }
+            Add-TestTool glances @{ packages = @{ pypi = 'glances' } }
+            Get-Short glances | Should -Be 'No No'
+            $null = New-TestProgram 'links/pip.exe'
+            foreach ($loaded in @(), @('pip')) {
+                Set-TestLoaded $loaded
+                Get-Short glances | Should -Be '? No'
+                (Get-Answer glances).Why | Should -Be "pip may have installed it in a folder that isn't on PATH"
+            }
+            $null = New-TestProgram 'links/glances.exe'; Get-Short glances | Should -Be 'Yes Yes'
+        }
+        It 'another version of Node, for a tool that came from npm: unknown, and only then' {
+            Add-TestTool fnm @{ roles = @{ 'version-manager' = @{} }; installs = @{ from = 'fnm'; install = @('fnm'); foundAfterLoad = $true } }
+            Add-TestTool node @{ packages = @{ fnm = '--lts' } }
+            Add-TestTool npm @{ packages = @{}; requires = @('node'); installs = @{ from = 'npm'; install = @('npm'); foundAfterLoad = $true } }
+            foreach ($name in 'one', 'two') { Add-TestTool $name @{ packages = @{ npm = $name } } }
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['one'] = [ordered]@{ state = 'ready'; source = 'npm'; needs = @('npm') } }
+            $null = New-TestProgram 'links/node.exe'; $null = New-TestProgram 'links/npm.exe'; Set-TestLoaded fnm, node, npm
+            "$(Get-Short one); $(Get-Short two)" | Should -Be 'No No; No No'
+            $null = New-TestProgram 'links/fnm.exe'
+            "$(Get-Short one); $(Get-Short two)" | Should -Be '? No; No No'
+            (Get-Answer one).Why | Should -Be 'it may have been installed with another version that fnm manages'
         }
     }
 
@@ -237,6 +317,13 @@ Describe 'Get-DFToolInventory' {
             Add-TestTool mybat @{ executable = 'BAT.exe' }
             Get-Short bat | Should -Be '? ?'; Get-Short mybat | Should -Be '? ?'
         }
+        It 'a record that spells it without .exe is about the same program: <Other> and <Own>' -ForEach @{ Other = 'tldr.exe'; Own = 'tldr' }, @{ Other = 'tldr'; Own = 'tldr.exe' }, @{ Other = 'tldr.exe'; Own = 'TLDR.EXE' } {
+            $script:Db.Remove('tlrc'); Add-TestTool tealdeer @{ executable = $Other }; Add-TestTool mine @{ executable = $Own }
+            $program = New-TestProgram 'links/tldr.exe'
+            "$(Get-Short tealdeer); $(Get-Short mine)" | Should -Be '? ?; ? ?'
+            Set-TestNote mine $program
+            "$(Get-Short tealdeer); $(Get-Short mine)" | Should -Be 'No No; Yes Yes'
+        }
         It 'a way of installing doesn''t count: powershell stays certain' {
             Add-TestTool powershell @{ executable = 'pwsh.exe' }
             Add-TestTool script @{ executable = 'pwsh.exe'; installerOnly = $true; packages = @{} }
@@ -253,6 +340,13 @@ Describe 'Get-DFToolInventory' {
             Get-Short uutils | Should -Be 'No No'
             (Get-Answer uutils).Why | Should -Match "the dircolors\.exe in .*usr.bin is another tool's"
             Test-DFToolInstalled -Tool $script:Db['uutils'] | Should -BeFalse
+        }
+        It 'Git''s and Microsoft''s xargs isn''t findutils: <File>' -ForEach @(@{ File = 'msys-2.0.dll' }, @{ File = 'cygwin1.dll' }, @{ File = 'coreutils-manager.exe' }) {
+            $script:Db['findutils'] = Get-DFTestToolRecord findutils
+            $null = New-TestProgram 'theirs/xargs.exe'; $null = New-TestProgram "theirs/$File"; $Env:Path = "$script:Root\theirs;$Env:Path"
+            Get-Short findutils | Should -Be 'No No'
+            New-TestShim xargs (New-TestProgram 'apps/uutils-findutils/xargs.exe')
+            Get-Short findutils | Should -Be 'Yes No'
         }
         It 'uutils itself is found from each of its packages, with scoop''s Git in the same folder: <Case>' -ForEach @(
             @{ Case = 'scoop'; Do = { New-TestShim dircolors (New-TestProgram 'apps/uutils-coreutils/current/dircolors.exe') } }
@@ -278,11 +372,53 @@ Describe 'Get-DFToolInventory' {
         }
     }
 
+    Context 'an empty file that Windows makes to start an app' {
+        BeforeEach {
+            # The real names, as a fresh Windows 11 and one with Python from the Store have them (2026-12-31).
+            function New-TestAlias([string[]]$App) { foreach ($folder in @('') + $App) { $null = New-TestProgram "apps/$folder/python.exe" '' } }
+            $script:Db['python'] = Import-DFToolDb -Name python | ForEach-Object { $_['python'] }
+            Add-TestTool pip @{ packages = @{}; requires = @('python'); installs = @{ from = 'pypi'; install = @('pip'); offPath = $true } }
+            $Env:Path += ";$script:Root\apps"
+            $script:Installer = 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe'; $script:Manager = 'PythonSoftwareFoundation.PythonManager_qbz5n2kfra8p0'
+        }
+        It 'only Windows'' own placeholder: not installed, and it says what the file is' {
+            New-TestAlias $script:Installer
+            Get-Short python | Should -Be 'No No'
+            (Get-Answer python).Why | Should -Match "^the python\.exe in .*\\apps is Windows' placeholder, which only opens the Store$"
+        }
+        It 'Python from the Store, with the placeholder''s folder still there: installed' {
+            New-TestAlias $script:Installer, 'PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0'
+            Get-Short python | Should -Be 'Yes Yes'
+        }
+        It 'Python''s install manager: unknown, because it may have no Python' {
+            New-TestAlias $script:Installer, $script:Manager
+            Get-Short python | Should -Be '? ?'
+            (Get-Answer python).Why | Should -Match 'only starts one that is installed, and may have none'
+            Get-Short pip | Should -Be '? No' -Because 'it comes with Python'
+        }
+        It 'the manager and a Python: installed' { New-TestAlias $script:Installer, $script:Manager, 'PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0'; Get-Short python | Should -Be 'Yes Yes' }
+        It 'the placeholder first on PATH, and a real program after it: installed, and this shell finds the placeholder first' {
+            New-TestAlias $script:Installer
+            $real = New-TestProgram 'later/python.exe'; $Env:Path += ";$script:Root\later"
+            $answer = Get-Answer python
+            "$(Get-Word $answer.Installed) $(Get-Word $answer.Available) $($answer.Path)" | Should -Be "Yes No $real"
+            $answer.Why | Should -Match '^this shell finds .*\\apps\\python\.exe first$'
+        }
+        It 'an app it doesn''t name, a program that isn''t empty, and a tool without the field: nothing changes' {
+            New-TestAlias 'Some.Other.App_123'; Get-Short python | Should -Be 'Yes Yes'
+            Remove-Item "$script:Root\apps\*" -Recurse; New-TestAlias $script:Installer; [IO.File]::WriteAllText("$script:Root\apps\python.exe", 'real'); Get-Short python | Should -Be 'Yes Yes'
+            $null = New-TestProgram 'apps/bat.exe' ''; $null = New-TestProgram "apps/$script:Installer/bat.exe" ''; Get-Short bat | Should -Be 'Yes Yes'
+        }
+    }
+
     It 'answers once for each program with a PATH that has a folder twice, in quotes, empty, relative, with a slash at its end, or behind a dead link' {
         $null = New-TestProgram 'links/bat.exe'
+        foreach ($n in 1..25) { Add-TestTool "none$n" }   # With many programs, folders are listed.
         $null = [IO.Directory]::CreateDirectory("$script:Root\temp"); $null = New-Item -ItemType Junction -Path "$script:Root\dead" -Target "$script:Root\temp"; [IO.Directory]::Delete("$script:Root\temp")
         $Env:Path = ";`"$script:Root\links`";$script:Root\links\;$($script:Root.Replace('\', '/'))/links;;.;bin;$script:Root\dead;"
+        $errors = $global:Error.Count
         $answer = @(Get-DFToolInventory -Tool $script:Db['bat'], $script:Db['sd'] -ToolDb $script:Db 2>&1)
+        $global:Error.Count | Should -Be $errors
         $answer.Count | Should -Be 2
         "$($answer[0].Installed) $($answer[0].Available) $($answer[1].Installed)" | Should -Be 'True True False'
         @(Get-DFSearchFolder).Count | Should -Be 2

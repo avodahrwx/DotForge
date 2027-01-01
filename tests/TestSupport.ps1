@@ -197,16 +197,16 @@ function Get-DFTestModuleFile {
 function Set-DFTestXdg {
     <#
     .SYNOPSIS
-        Points all four XDG_*_HOME variables at folders under $TestDrive, saving the originals.
+        Points the five XDG_*_HOME variables at folders under $TestDrive, saving the originals.
     .DESCRIPTION
         An unset XDG variable means the real default folder under $HOME
         (Get-DFXdgPath), so a test that can reach any cache/state/config/data
-        writer must redirect all four. Pair with Restore-DFTestXdg:
+        writer must redirect them all. Pair with Restore-DFTestXdg:
             BeforeEach { Set-DFTestXdg }
             AfterEach  { Restore-DFTestXdg }
         Folders are not created; DotForge creates what it writes.
     .PARAMETER Root
-        Parent folder for the four homes. Default: $TestDrive\xdg.
+        Parent folder for the five homes. Default: $TestDrive\xdg.
     .OUTPUTS
         None.
     #>
@@ -214,7 +214,7 @@ function Set-DFTestXdg {
     # A stack, so nested use (BeforeAll in a Describe, BeforeEach in a Context
     # inside it) restores each level in turn instead of losing the outer save.
     $saved = @{}
-    foreach ($kind in 'CONFIG', 'CACHE', 'DATA', 'STATE') {
+    foreach ($kind in 'CONFIG', 'CACHE', 'DATA', 'STATE', 'BIN') {
         $name = "XDG_${kind}_HOME"
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         [Environment]::SetEnvironmentVariable($name, (Join-Path $Root $kind.ToLowerInvariant()), 'Process')

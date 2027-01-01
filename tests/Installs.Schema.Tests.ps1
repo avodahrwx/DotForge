@@ -5,6 +5,7 @@ BeforeAll {
         $t = [pscustomobject](@{ name = 't'; executable = 't.exe' } + $Extra)
         (Test-DFToolSchema -Tool $t).Errors
     }
+    function script:ConvertTo-TestRaw([hashtable]$Field) { @{ name = 't'; executable = 't.exe' } + $Field | ConvertTo-Json -Depth 6 | ConvertFrom-Json }
     $script:Db = Import-DFToolDb -ToolsPath "$PSScriptRoot/../Tools" -Force
 }
 
@@ -123,8 +124,20 @@ Describe 'shipped managers' {
     }
 }
 
+Describe 'appAlias' {
+    It 'is read as two lists, also when one is missing, and is empty without the field' {
+        $record = ConvertTo-DFToolRecord (ConvertTo-TestRaw @{ appAlias = @{ placeholder = @('A.B') } })
+        $record.appAlias.placeholder | Should -Be 'A.B'; @($record.appAlias.launcher).Count | Should -Be 0
+        (ConvertTo-DFToolRecord (ConvertTo-TestRaw @{})).appAlias | Should -BeNullOrEmpty
+        (Test-DFToolSchema (ConvertTo-TestRaw @{ appAlias = @{ placeholder = @('A.B'); launcher = @('C') } })).Errors | Should -BeNullOrEmpty
+    }
+    It 'must be an object with lists of names: <Case>' -ForEach @(
+        @{ Case = 'a string'; Value = 'A.B' }, @{ Case = 'a name that isn''t a list'; Value = @{ placeholder = 'A.B' } }
+        @{ Case = 'a path'; Value = @{ placeholder = @('A\B') } }, @{ Case = 'another field'; Value = @{ other = @('A') } }, @{ Case = 'nothing in it'; Value = @{} }
+    ) { (Test-DFToolSchema (ConvertTo-TestRaw @{ appAlias = $Value })).Errors -join ' ' | Should -Match 'appAlias must be' }
+}
+
 Describe 'installs.launchers and installerOnly' {
-    BeforeAll { function ConvertTo-TestRaw([hashtable]$Field) { @{ name = 't'; executable = 't.exe' } + $Field | ConvertTo-Json -Depth 6 | ConvertFrom-Json } }
     It 'are false unless a record says so' {
         $record = ConvertTo-DFToolRecord (ConvertTo-TestRaw @{ installs = @{ from = 'x'; install = @('t') } })
         $record.installerOnly | Should -BeFalse

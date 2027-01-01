@@ -226,7 +226,7 @@ Each `Tools/*.json` must have at minimum:
   (optional) maps a source that installs it badly to the reason, ranked last unless the user names it.
 - `installs` (optional): makes the tool a package manager — `from` (its source), `install` (argv,
   `{id}`) or `function`/`args`, `update`/`remove` (argv or `{ function, args }`), `list`/`outdated` (function
-  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `launchers` (`true`: what it puts on `PATH` only starts the program and can't be followed, so no `program` is recorded), `feeds`, `restartCode`,
+  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `offPath` (it may use a folder that isn't on `PATH`: pip), `launchers` (`true`: what it puts on `PATH` only starts the program and can't be followed, so no `program` is recorded), `feeds`, `restartCode`,
   `exitCodes` (code → what it means), `retry` (a second command when the first fails with its `exitCode`). A list of blocks when it
   installs from several sources (uv); records always normalize to a list, read one with
   `Get-DFInstallBlock -Manager -Source`. Core never names a manager.
@@ -266,6 +266,8 @@ Each `Tools/*.json` must have at minimum:
   `Private/DFCommandMeaning.ps1` (`docs/superpowers/specs/2026-12-31-command-choice-design.md`).
 - `notBeside` (optional): `["psmux.exe"]` in tmux's record: a copy of the program beside one of these files belongs to another tool
   (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
+- `appAlias` (optional): `{ placeholder, launcher }`, the Windows apps whose empty file with this program's name isn't the tool (python: App Installer's only opens
+  the Store). Windows keeps each such file again in a folder named after its app, so `Get-DFAppAliasKind` can tell without starting anything.
 - `installerOnly` (optional): `true` for a record that stands for a way of installing (`script`, `windows`). Its program's name never counts as shared,
   and the status shows it only by name, with `-All`, or when asked for. `xdg.folderCheck.notBeside` names files that only lie beside a copy that can't
   use a Windows folder (Git's GnuPG), because the status never starts a program to ask.
@@ -385,7 +387,8 @@ fields parsed from fragments must be read StrictMode-safe (`$obj.PSObject.Proper
 - **`Install-DFTool` and `Sync-DFTool` share one body**, `Setup/Invoke-DFInstallCommand.ps1`. `-Redo` prunes the record entry of what is gone (`Setup/DFSetupRedo.ps1`) and then plans as usual. `Sync-DFTool` only adds; `-Prune` offers to uninstall what you took out of `Tools`: only a tool whose recorded `source` still lists it, never without a person saying yes (`Setup/DFSetupSync.ps1`).
 - **What is here and what loads: one home each** (`docs/superpowers/specs/2026-12-31-tool-status-design.md`). `Get-DFToolInventory` (`Setup/DFToolInventory.ps1`) says for every tool
   whether it's installed and available; `Get-DFNextShell` (`Setup/DFNextShell.ps1`) says what a new shell would ask for, and why, from the config as it is now.
-  Both only look: no program started, no file or session state changed. **Each fact is `$true`, `$false` or `$null` (unknown, with `Why`), and unknown never becomes a
+  Both only look: no program started, no file or session state changed. Even reading the machine record can import older files or set another PC's aside,
+  so the status reads it inside `Invoke-DFWithRecordAsIs`; other code that only looks does too. **Each fact is `$true`, `$false` or `$null` (unknown, with `Why`), and unknown never becomes a
   yes or a no.** `program` in the record (`Setup/DFProgramNote.ps1`: path, date, size) is written only for a program DotForge itself installed or updated; it's evidence,
   never permission to uninstall or replace, and a changed file ends it. Code that needs the names of the loaded tools calls `Get-DFSessionTool`, never the public
   `Get-DFToolStatus`, which returns copies.

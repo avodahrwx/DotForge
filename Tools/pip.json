@@ -5,7 +5,7 @@
   "executable": "pip.exe",
   "roles": { "python-package-manager": { "priority": 10 } },
   "requires": ["python"],
-  "installs": { "from": "pypi", "install": ["pip", "install", "--user", "{id}"], "update": ["pip", "install", "--user", "--upgrade", "{id}"], "remove": ["pip", "uninstall", "-y", "{id}"], "list": "Get-DFPipInstalled", "outdated": "Get-DFPipOutdated", "batch": true, "launchers": true },
+  "installs": { "from": "pypi", "install": ["pip", "install", "--user", "{id}"], "update": ["pip", "install", "--user", "--upgrade", "{id}"], "remove": ["pip", "uninstall", "-y", "{id}"], "list": "Get-DFPipInstalled", "outdated": "Get-DFPipOutdated", "batch": true, "offPath": true, "launchers": true },
   "xdg": {
     "compliance": "full",
     "method": "env",

@@ -8,6 +8,7 @@
     "rust"
   ],
   "executable": "xargs.exe",
+  "notBeside": ["msys-2.0.dll", "cygwin1.dll", "coreutils-manager.exe"],
   "packages": {
     "scoop": "uutils-findutils",
     "crates": "findutils"

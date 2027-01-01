@@ -295,6 +295,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and -not (Test-DFFileNameList $v)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['appAlias']?.Value; if ($null -ne $v) { Get-DFAppAliasSchemaError $v }
     $v = $Tool.PSObject.Properties['installerOnly']?.Value; if ($null -ne $v -and $v -isnot [bool]) { 'installerOnly must be true or false' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['commandSwitch']?.Value
@@ -684,6 +685,17 @@ function Test-DFFileNameList ($Value) {
     $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count
 }
 
+function Get-DFAppAliasSchemaError ($Value) {
+    <#
+    .SYNOPSIS
+        Schema errors in an appAlias block.
+    #>
+    $fields = @(if ($Value -is [pscustomobject]) { $Value.PSObject.Properties })
+    if (-not $fields -or @($fields | Where-Object { $_.Name -cnotin 'placeholder', 'launcher' -or -not (Test-DFFileNameList $_.Value) })) {
+        'appAlias must be an object with placeholder or launcher, each a list of Windows app names'
+    }
+}
+
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -697,7 +709,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'installerOnly', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -705,7 +717,8 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        appAlias = 'placeholder', 'launcher'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }

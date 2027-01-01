@@ -162,11 +162,11 @@ Detail      : a new shell won't load it; DotForge has no record of installing it
 
 ## Task 6: review, documents, a real trial, merge
 
-- [ ] **Independent review** of tasks 2 to 5 by a fresh reviewer, for: a "yes" or "no" that should be unknown, anything changed by looking, a config judged differently than in a new shell, and startup time. Fix what is real
-- [ ] **Guide:** `getting-started.md` starts an existing PC with `Get-DFToolStatus -Installed -Unmanaged`. `troubleshooting.md` loses its `| Format-Table` and explains `?`. Also `configuration.md`, `tools.md` (tldr and uutils), and `writing-a-tool.md` (`notBeside`, the new mark)
-- [ ] **Glossary:** installed, available, managed, enabled, inactive, unknown. "Source" says what an empty one means
-- [ ] `CLAUDE.md`, the changelog, and the backlog: T-112 (this piece), and T-80, which keeps only what this didn't do
-- [ ] Tick the last box of piece 1's plan, which was done on 2026-12-31
+- [x] **Independent review** of tasks 2 to 5 by a fresh reviewer, for: a "yes" or "no" that should be unknown, anything changed by looking, a config judged differently than in a new shell, and startup time. Fix what is real
+- [x] **Guide:** `getting-started.md` starts an existing PC with `Get-DFToolStatus -Installed -Unmanaged`. `troubleshooting.md` loses its `| Format-Table` and explains `?`. Also `configuration.md`, `tools.md` (tldr and uutils), and `writing-a-tool.md` (`notBeside`, the new mark)
+- [x] **Glossary:** installed, available, managed, enabled, inactive, unknown. "Source" says what an empty one means
+- [x] `CLAUDE.md`, the changelog, and the backlog: T-112 (this piece), and T-80, which keeps only what this didn't do
+- [x] Tick the last box of piece 1's plan, which was done on 2026-12-31
 - [ ] **In the virtual machine:** a PC with tools and no config; hexyl from cargo, then a shell without cargo; tealdeer, replaced by tlrc; uutils with Git's Unix folder on `PATH`, and with scoop's Git; a config with a missing bracket
 - [ ] **On this PC, without installing it:** the plain list has the same tools, states and reasons as in task 1. The load takes the same time. `-Installed -Unmanaged` gives the 35 in the spec, or the difference is explained
 - [ ] Full suite green, merge into `main`, push, and check CI
@@ -195,8 +195,8 @@ Task 1, on 2026-12-31, before building:
   manager can't be followed, so their records say that (`launchers`).
 - **uutils:** `msys-2.0.dll` is only in Git's `usr\bin`, and in none of the folders where scoop, winget or Chocolatey put launchers. Cygwin has `cygwin1.dll`. scoop's UnxUtils also has a
   `dircolors.exe`, in a folder with `agrep.exe`.
-- **Shared names:** Git's Unix folder also has `diff`, `file`, `xargs`, `less`, `nano`, `sed`, `ssh-keygen` and `gpg`. All but `gpg` are the same program as the tool's, so only uutils and
-  GnuPG need a rule.
+- **Shared names:** Git's Unix folder also has `diff`, `file`, `xargs`, `less`, `nano`, `sed`, `ssh-keygen` and `gpg`. All but `gpg` and `xargs` are the same program as the tool's, so only
+  uutils, GnuPG and findutils need a rule. (I had missed `xargs`; the review found it.)
 - **"Nothing to set up":** in an isolated folder with `Tools = yq, sd, btop`, a new shell loaded `yq`. `sd` and `btop` needed `Install-DFTool`. `Test-DFToolNeedsSetup` tells them apart.
 - **Looks:** PowerShell takes the one for the first type name that fits, so an extra name at the front chooses it. Reading a small description took 0.04 s the first time.
 - **Today's list** is saved: 59 tools, 57 active and 2 excluded. A load takes 2.1 to 2.9 s here, and a status 0.14 to 0.32 s.

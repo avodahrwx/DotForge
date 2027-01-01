@@ -14,15 +14,17 @@ function Get-DFNextShell {
         Tools folder. Default: the module's Tools/.
     .OUTPUTS
         pscustomobject: Problem (New-DFConfigProblem's result when nobody can know which tools you want; $null otherwise); Mistakes (the ones a new
-        shell works around); Tools (name -> its reasons, without regard to case). Without a config file, Tools is empty and Problem is $null: nothing is asked for.
+        shell works around); Tools (name -> its reasons, without regard to case); Icons (the NerdFont setting; $null when a new shell looks for a font).
+        Without a config file, Tools is empty and Problem is $null: nothing is asked for.
     #>
     [CmdletBinding()]
     param([string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $next = [pscustomobject]@{ Problem = $null; Mistakes = @(); Tools = [System.Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::OrdinalIgnoreCase) }
+    $next = [pscustomobject]@{ Problem = $null; Mistakes = @(); Icons = $null; Tools = [System.Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::OrdinalIgnoreCase) }
     $settings = Read-DFNextConfig
     $next.Problem = $settings.Problem
     if (-not $settings.Config) { return $next }
+    $next.Icons = $settings.Config['NerdFont']
 
     $known = @(Get-DFToolNames @pathArgs)
     $next.Mistakes = @(Get-DFConfigMistake -Config $settings.Config -KnownTools $known -NoDefaults:$settings.NoDefaults)
@@ -134,4 +136,56 @@ function Get-DFReachedTool {
     $reached = [System.Collections.Generic.List[string]]::new($From)
     for ($i = 0; $i -lt $reached.Count; $i++) { foreach ($next in $Link[$reached[$i]]) { if ($next -ne $Without -and $next -notin $reached) { $reached.Add($next) } } }
     $reached
+}
+
+function Get-DFNextObstacle {
+    <#
+    .SYNOPSIS
+        What keeps a new shell that asks for a tool from loading it, apart from the program itself being gone.
+    .DESCRIPTION
+        The checks a load makes, in its order: the tool's own setup, a Nerd Font
+        for a tool that only draws icons, and the tools it requires.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .PARAMETER Seen
+        The tools this was asked for on the way here: two can require each other.
+    .OUTPUTS
+        System.String: the rest of a sentence that starts with "a new shell will ask for it, and "; empty when nothing does.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup, [string[]]$Seen = @())
+    $held = Get-DFNextHold -Tool $Tool
+    if ($held) { return $held.Detail }
+    if ($Tool.nerdFont -eq 'required' -and -not ($Lookup.Next.Icons ?? (Test-DFNerdFontPresent))) { return 'leave it out, because icons are off (see NerdFont)' }
+    foreach ($name in @($Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })) {
+        $needed = $Lookup.ToolDb[$name]
+        if (-not $needed -or $name -in $Seen) { continue }
+        if (-not $Lookup.Next.Tools.ContainsKey($name)) { return "it needs $name, which your settings leave out" }
+        if ((Get-DFToolInventory -Tool $needed -ToolDb $Lookup.ToolDb).Installed -eq $false) { return "it needs $name, which isn't installed: Install-DFTool $name" }
+        if (Get-DFNextObstacle -Tool $needed -Lookup $Lookup -Seen ($Seen + $Tool.name)) { return "it needs $name, which won't load" }
+    }
+    ''
+}
+
+function Get-DFNextHold {
+    <#
+    .SYNOPSIS
+        Why a load would leave a tool alone that is installed: not set up, its setup failed, or you chose to skip it.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        pscustomobject: State (NotSetUp or Skipped); Detail (the rest of a sentence about the tool, with what to do). Nothing when it wouldn't.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $held = (Get-DFHeldTool -Records @($Tool) -ToolsPath $script:DFSessionToolsPath)[$Tool.name]
+    if (-not $held) { return }
+    $install = "Install-DFTool $($Tool.name)"
+    $detail = if ($held.State -eq 'Skipped') { "it's left alone, as you chose: $install asks again" }
+              elseif ($held.Failed) { "$(if ($held.Failed.StartsWith("couldn't")) { 'its setup ' })$($held.Failed): $install tries again" }
+              else { "it isn't set up: $install" }
+    [pscustomobject]@{ State = $held.State; Detail = $detail }
 }

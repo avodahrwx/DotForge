@@ -119,6 +119,8 @@ function Add-DFStatusProgram {
         if (-not $answer) { $why[$item.Name] = "can't tell whether it's installed without its tool record"; continue }
         $item.Installed = $answer.Installed; $item.Available = $answer.Available; $item.Path = $answer.Path
         if ($answer.Why) { $why[$item.Name] = $answer.Why }
+        # What the load said is from before: it's here now, or nobody can tell.
+        if ($item.State -eq 'Missing' -and $answer.Installed -ne $false) { $null = $item.DetailItems.Remove("'$($Lookup.ToolDb[$item.Name].executable)' is not installed") }
     }
     $why
 }
@@ -145,26 +147,52 @@ function Get-DFStatusLine {
     $gone = $Row.Installed -eq $false
     if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $($Row.Source)" }
     if ($Why) { $Why }
-    if ($gone -and $Row.Loaded) { 'this shell loaded it, and its program is gone' }
+    # A reason means that another program with this name is here: the load may have taken that one for it.
+    if ($gone -and $Row.Loaded) { if ($Why) { 'this shell loaded it all the same' } else { 'this shell loaded it, and its program is gone' } }
     elseif ($gone -and $Row.Managed -and $Row.State -eq 'Inactive') { 'it was set up here, and its program is gone' }
+
+    if ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available) { "this shell didn't find it when it loaded its tools, and a new one will" }
+    # Its folder is one the record names, and only an install notes that the program is there.
+    elseif ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available -eq $false -and $tool.programFolders) { "Install-DFTool $($Row.Name) makes new shells find it there" }
 
     if ($Row.Loaded -and $Row.Enabled -eq $false) { "a new shell won't load it" }
     elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded') { "a new shell won't ask for it" }
 
-    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) {
-        $ready = $Row.Managed -or ($Row.Managed -eq $false -and -not (Test-DFToolNeedsSetup -Tool $tool -ToolsPath $script:DFSessionToolsPath))
-        $install = "Install-DFTool $($Row.Name)"
-        if ($Row.Enabled) {
-            if ($gone) { "a new shell will ask for it, and it isn't installed: $install" }
-            elseif ($ready) { 'a new shell will load it' }
-            elseif ($Row.Managed -eq $false) { "a new shell will ask for it, and it isn't set up: $install" }
-        } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $Row.Managed -eq $false -and $Row.State -eq 'Inactive' -and -not $tool.installerOnly) {
-            if ($ready) { 'nothing to set up: add it to Tools' } else { "can be set up: $install" }
-        }
-    }
+    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup }
     if ($null -eq $Row.Enabled) { "can't tell whether a new shell loads it, because of the mistake in the config" }
     if ($null -eq $Row.Managed) { "can't tell whether it's set up, because the record can't be read" }
     if ($Single -and $Row.Installed -and $null -ne $Row.Managed -and -not $Row.Source) { 'DotForge has no record of installing it' }
+}
+
+function Get-DFStatusNextLine {
+    <#
+    .SYNOPSIS
+        For a tool this shell didn't ask for: what a new shell does with it, or what you can do to use it.
+    .PARAMETER Row
+        The tool's status, with its facts.
+    .PARAMETER Tool
+        Its record.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    if ($Row.Enabled) {
+        if ($Row.Installed -eq $false) { return "a new shell will ask for it, and it isn't installed: Install-DFTool $($Row.Name)" }
+        # Without the record nobody knows; the last line of Detail says so.
+        $obstacle = if ($null -ne $Row.Managed) { Get-DFNextObstacle -Tool $Tool -Lookup $Lookup }
+        if ($obstacle) { "a new shell will $(if ($obstacle.StartsWith('leave ')) { $obstacle } else { "ask for it, and $obstacle" })" }
+        elseif ($Row.Installed -and $Row.Available -and $null -ne $Row.Managed) { 'a new shell will load it' }
+        else { 'a new shell will ask for it' }
+    } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $Row.Managed -eq $false -and $Row.State -eq 'Inactive' -and -not $Tool.installerOnly) {
+        $held = Get-DFNextHold -Tool $Tool
+        if (-not $held) { 'nothing to set up: add it to Tools' }
+        elseif ($held.State -eq 'Skipped' -or -not $held.Detail.StartsWith("it isn't")) { $held.Detail }
+        else { "can be set up: Install-DFTool $($Row.Name)" }
+    }
 }
 
 function Set-DFStatusLook {

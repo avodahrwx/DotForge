@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: f55825d98a5ca566c18ad021b0424fea728a30f4151f8626f3d28b0729e6fcfd
+# sources-sha256: 7df55cfbcdb5913bb7217327fec6e7c8c61f04e0491d01ff166da9985d10090b
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1342,6 +1342,7 @@ function Import-DFOldStateFile {
 
 $script:DFMachineRecordCache = $null
 $script:DFMachineRecordStamp = ''
+$script:DFMachineRecordSeen = $null   # Inside Invoke-DFWithRecordAsIs: @{ State = what the record would be, once it's needed }.
 
 function Get-DFMachineRecordPath {
     <#
@@ -1481,6 +1482,22 @@ function Initialize-DFMachineRecord {
     New-DFMachineRecordState -Tools @{}
 }
 
+function Invoke-DFWithRecordAsIs {
+    <#
+    .SYNOPSIS
+        Runs code that only looks at the machine record: older state files aren't imported, and another machine's record isn't set aside. It sees what the record would be then.
+    .PARAMETER Do
+        The code. It sees the variables of the function that calls this one.
+    .OUTPUTS
+        What the code returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Do)
+    $outer = $script:DFMachineRecordSeen
+    $script:DFMachineRecordSeen = @{ State = $null }
+    try { & $Do } finally { $script:DFMachineRecordSeen = $outer }
+}
+
 function Get-DFMachineRecordState {
     <#
     .SYNOPSIS
@@ -1502,7 +1519,12 @@ function Get-DFMachineRecordState {
         $state = if ($exists) { Read-DFMachineRecordFile }
                  elseif (@(Get-DFOldStateFile)) { $null }
                  else { New-DFMachineRecordState -Tools @{} }
-        if (-not $state -or $state.Foreign) { return Invoke-DFMachineRecordLock { Initialize-DFMachineRecord } }
+        if (-not $state -or $state.Foreign) {
+            if (-not $script:DFMachineRecordSeen) { return Invoke-DFMachineRecordLock { Initialize-DFMachineRecord } }
+            # The lock is a file too.
+            if (-not $script:DFMachineRecordSeen.State) { $WhatIfPreference = $true; $script:DFMachineRecordSeen.State = Initialize-DFMachineRecord }
+            return $script:DFMachineRecordSeen.State
+        }
     } catch {
         return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
     }
@@ -2875,6 +2897,22 @@ function ConvertTo-DFFolderCheck {
     }
 }
 
+function ConvertTo-DFAppAlias {
+    <#
+    .SYNOPSIS
+        Normalizes a record's appAlias: { placeholder, launcher }, lists of Windows app names.
+    .PARAMETER RawAlias
+        See the synopsis.
+    #>
+    param($RawAlias)
+
+    if (-not $RawAlias) { return $null }
+    [pscustomobject]@{
+        placeholder = [string[]]@(Get-DFToolRecordProperty $RawAlias 'placeholder' @())
+        launcher    = [string[]]@(Get-DFToolRecordProperty $RawAlias 'launcher' @())
+    }
+}
+
 function ConvertTo-DFBannerField {
     <#
     .SYNOPSIS
@@ -3139,6 +3177,7 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
             foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
+            offPath        = [bool](Get-DFToolRecordProperty $block 'offPath' $false)
             # What it puts on PATH only starts the program, and can't be followed to it: the record doesn't note where the program is.
             launchers  = [bool](Get-DFToolRecordProperty $block 'launchers' $false)
             # The exit code that means: done, but Windows has to restart.
@@ -3310,7 +3349,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
-            programFolders @() (path templates), notBeside @() (file names), installerOnly $false,
+            programFolders @() (path templates), notBeside @() (file names), appAlias $null, installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
@@ -3337,7 +3376,7 @@ function ConvertTo-DFToolRecord {
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate, reactivate,
-        foundAfterLoad and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        foundAfterLoad, offPath and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used
@@ -3380,6 +3419,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        appAlias          = ConvertTo-DFAppAlias (Get-DFToolRecordProperty $Tool 'appAlias' $null)
         installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)
@@ -3991,6 +4031,7 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
     $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and -not (Test-DFFileNameList $v)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['appAlias']?.Value; if ($null -ne $v) { Get-DFAppAliasSchemaError $v }
     $v = $Tool.PSObject.Properties['installerOnly']?.Value; if ($null -ne $v -and $v -isnot [bool]) { 'installerOnly must be true or false' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['commandSwitch']?.Value
@@ -4380,6 +4421,17 @@ function Test-DFFileNameList ($Value) {
     $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count
 }
 
+function Get-DFAppAliasSchemaError ($Value) {
+    <#
+    .SYNOPSIS
+        Schema errors in an appAlias block.
+    #>
+    $fields = @(if ($Value -is [pscustomobject]) { $Value.PSObject.Properties })
+    if (-not $fields -or @($fields | Where-Object { $_.Name -cnotin 'placeholder', 'launcher' -or -not (Test-DFFileNameList $_.Value) })) {
+        'appAlias must be an object with placeholder or launcher, each a list of Windows app names'
+    }
+}
+
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
@@ -4393,7 +4445,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'installerOnly', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -4401,7 +4453,8 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        appAlias = 'placeholder', 'launcher'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }
@@ -6784,6 +6837,26 @@ $script:DFRemovedConfigKeys = @{
     CompletionMode = "set Defaults['tab-completion'] = 'inshellisense' to use inshellisense"
 }
 
+function Get-DFRemovedSettingText {
+    <#
+    .SYNOPSIS
+        For a setting that was removed: that it was, and what to use now.
+    .PARAMETER Key
+        The setting.
+    .PARAMETER Value
+        Its value in the config.
+    .OUTPUTS
+        System.String; nothing for a setting that never was one.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Key, [AllowNull()][object]$Value)
+    if (-not $script:DFRemovedConfigKeys.ContainsKey($Key)) { return }
+    $instead = $script:DFRemovedConfigKeys[$Key]
+    if ($instead -is [scriptblock]) { $instead = & $instead $Value }
+    "'$Key' was removed — $instead"
+}
+
 function Set-DFSessionConfig {
     <#
     .SYNOPSIS
@@ -6805,12 +6878,8 @@ function Set-DFSessionConfig {
     $known = [string[]]$script:DFConfigKeys.Keys
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
-        if ($script:DFRemovedConfigKeys.ContainsKey($key)) {
-            $instead = $script:DFRemovedConfigKeys[$key]
-            if ($instead -is [scriptblock]) { $instead = & $instead $Config[$key] }
-            Write-Warning "DotForge: config key '$key' was removed — $instead."
-            continue
-        }
+        $removed = Get-DFRemovedSettingText -Key $key -Value $Config[$key]
+        if ($removed) { Write-Warning "DotForge: config key $removed."; continue }
         $suggestion = Get-DFFieldSuggestion -Name $key -Known $known
         $hint = if ($suggestion) { " — did you mean '$suggestion'?" } else { ' (ignored)' }
         Write-Warning "DotForge: unknown config key '$key'$hint"
@@ -7029,7 +7098,9 @@ function Get-DFConfigMistake {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [switch]$NoDefaults)
     $guess = { param([string]$Name, [string[]]$Known, [string]$Mark) $like = Get-DFFieldSuggestion -Name $Name -Known $Known; if ($like) { ". Did you mean '$Mark$like'?" } }
     foreach ($key in $Config.Keys) {
-        if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" }
+        if ($script:DFConfigKeys.Contains($key)) { continue }
+        $removed = Get-DFRemovedSettingText -Key $key -Value $Config[$key]
+        New-DFConfigProblem -Kind Setting -Text $(if ($removed) { $removed } else { "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" })
     }
     foreach ($setting in 'Tools', 'ExcludeTools') {
         $groups = [string[]]@(@((Get-DFGroupDb).Keys) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys }))
@@ -16665,34 +16736,38 @@ function Get-DFToolStatus {
         return
     }
     foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFNextShell, DFToolStatusView) { . $setupFile }
-    $lookup = New-DFStatusLookup
-    Write-DFStatusWarning -Lookup $lookup
-    $names = if ($Name) { @(Resolve-DFStatusName -Name $Name -Lookup $lookup) } elseif ($wide) { @($lookup.ToolDb.Keys | Sort-Object) } else { @($script:DFSessionStatus.Keys) }
+    # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
+    $result = @(Invoke-DFWithRecordAsIs -Do {
+        $lookup = New-DFStatusLookup
+        Write-DFStatusWarning -Lookup $lookup
+        $names = if ($Name) { @(Resolve-DFStatusName -Name $Name -Lookup $lookup) } elseif ($wide) { @($lookup.ToolDb.Keys | Sort-Object) } else { @($script:DFSessionStatus.Keys) }
 
-    # What's cheap to know narrows the list first.
-    $rows = @(foreach ($item in $names) {
-        if ($onlySession -and -not $script:DFSessionStatus.Contains($item)) { continue }
-        $row = New-DFStatusRow -Name $item -Lookup $lookup
-        if (@($states | Where-Object { $_ -ne $row.State })) { continue }
-        if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
-        # A way of installing (script, windows) isn't a tool you'd look for.
-        if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
-        $row
+        # What's cheap to know narrows the list first.
+        $rows = @(foreach ($item in $names) {
+            if ($onlySession -and -not $script:DFSessionStatus.Contains($item)) { continue }
+            $row = New-DFStatusRow -Name $item -Lookup $lookup
+            if (@($states | Where-Object { $_ -ne $row.State })) { continue }
+            if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
+            # A way of installing (script, windows) isn't a tool you'd look for.
+            if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
+            $row
+        })
+        $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
+        if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
+        Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
+        Add-DFSetupNoteDetail -Status $rows
+        Update-DFToolCheckStatus -Status $rows
+        Add-DFToolStatusNote -Status $rows
+
+        $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
+        foreach ($row in $rows) {
+            if ($NeedsAction -and -not $row.NeedsAction) { continue }
+            foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
+            Set-DFStatusLook -Row $row -Look $look
+            $row
+        }
     })
-    $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
-    if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
-    Add-DFInstallHint -Status $rows
-    Add-DFSetupNoteDetail -Status $rows
-    Update-DFToolCheckStatus -Status $rows
-    Add-DFToolStatusNote -Status $rows
-
-    $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
-    foreach ($row in $rows) {
-        if ($NeedsAction -and -not $row.NeedsAction) { continue }
-        foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
-        Set-DFStatusLook -Row $row -Look $look
-        $row
-    }
+    $result
 }
 
 # ---- Public/Install-DFTool.ps1

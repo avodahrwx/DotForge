@@ -120,32 +120,36 @@ function Get-DFToolStatus {
         return
     }
     foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFNextShell, DFToolStatusView) { . $setupFile }
-    $lookup = New-DFStatusLookup
-    Write-DFStatusWarning -Lookup $lookup
-    $names = if ($Name) { @(Resolve-DFStatusName -Name $Name -Lookup $lookup) } elseif ($wide) { @($lookup.ToolDb.Keys | Sort-Object) } else { @($script:DFSessionStatus.Keys) }
+    # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
+    $result = @(Invoke-DFWithRecordAsIs -Do {
+        $lookup = New-DFStatusLookup
+        Write-DFStatusWarning -Lookup $lookup
+        $names = if ($Name) { @(Resolve-DFStatusName -Name $Name -Lookup $lookup) } elseif ($wide) { @($lookup.ToolDb.Keys | Sort-Object) } else { @($script:DFSessionStatus.Keys) }
 
-    # What's cheap to know narrows the list first.
-    $rows = @(foreach ($item in $names) {
-        if ($onlySession -and -not $script:DFSessionStatus.Contains($item)) { continue }
-        $row = New-DFStatusRow -Name $item -Lookup $lookup
-        if (@($states | Where-Object { $_ -ne $row.State })) { continue }
-        if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
-        # A way of installing (script, windows) isn't a tool you'd look for.
-        if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
-        $row
+        # What's cheap to know narrows the list first.
+        $rows = @(foreach ($item in $names) {
+            if ($onlySession -and -not $script:DFSessionStatus.Contains($item)) { continue }
+            $row = New-DFStatusRow -Name $item -Lookup $lookup
+            if (@($states | Where-Object { $_ -ne $row.State })) { continue }
+            if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
+            # A way of installing (script, windows) isn't a tool you'd look for.
+            if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
+            $row
+        })
+        $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
+        if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
+        Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
+        Add-DFSetupNoteDetail -Status $rows
+        Update-DFToolCheckStatus -Status $rows
+        Add-DFToolStatusNote -Status $rows
+
+        $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
+        foreach ($row in $rows) {
+            if ($NeedsAction -and -not $row.NeedsAction) { continue }
+            foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
+            Set-DFStatusLook -Row $row -Look $look
+            $row
+        }
     })
-    $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
-    if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
-    Add-DFInstallHint -Status $rows
-    Add-DFSetupNoteDetail -Status $rows
-    Update-DFToolCheckStatus -Status $rows
-    Add-DFToolStatusNote -Status $rows
-
-    $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
-    foreach ($row in $rows) {
-        if ($NeedsAction -and -not $row.NeedsAction) { continue }
-        foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
-        Set-DFStatusLook -Row $row -Look $look
-        $row
-    }
+    $result
 }

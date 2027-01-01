@@ -174,7 +174,8 @@ Some programs are only found once their package manager has loaded: those from n
 
 **Why:** you look often, and install rarely. So L12 doesn't apply here: a status never loads anything.
 
-**What it never does:** load a tool, change `PATH` or a variable, start a package manager, run a program to find out what it is, or write a file.
+**What it never does:** load a tool, change `PATH` or a variable, start a package manager, run a program to find out what it is, or write a file. That includes the files of an older
+DotForge, and a record that came from another PC: a load takes those over or sets them aside, and a status only reads them.
 
 | What it finds | `Installed` |
 | --- | --- |
@@ -184,6 +185,7 @@ Some programs are only found once their package manager has loaded: those from n
 | Nothing, but it could have come from a manager that is on this PC and isn't loaded | Unknown. `Detail` names the manager |
 | Nothing, but a place it could be can't be reached, such as a drive that isn't connected | Unknown. `Detail` names the place |
 | A program whose name belongs to more than one tool | See V10 |
+| Only the empty file that Windows has for an app that isn't the tool | No, or unknown when that app may have the tool. See V10 |
 
 - **It looks each time.** DotForge remembers what it found while loading, and that isn't used here. So a tool you uninstalled five minutes ago shows `Installed` as no, even when it's still
   loaded.
@@ -191,6 +193,18 @@ Some programs are only found once their package manager has loaded: those from n
 - **A folder on `PATH` that can't be read** doesn't make the rest unknown _(my choice, agreed)_. One of the 62 on your `PATH` is like that, and it would turn every "no" into `?`. It's
   different for a place that belongs to one tool: a folder its record names, or the place that was noted.
 - **A program installed a moment ago by something else** may need a new shell before it's found, as with any command.
+
+The independent review (2026-12-31) found places this table missed. _My decisions, all in the direction you gave: when it isn't certain, say so._
+
+- **Places it looks in too:** `~/.local/bin`, which a load adds to `PATH`, so a status before the load missed it; and the place where a vendor's own installer puts a program
+  (claude, uv, herdr, tmux). Both give "installed, not available" while this shell can't find the program.
+- **A folder in quotes on `PATH`:** PowerShell finds nothing there. So a program in one is installed and not available, and `Detail` says why.
+- **A folder that belongs to the tool and can't be read,** and a module folder on a drive that isn't connected, make the answer unknown.
+- **A drive on `PATH` that isn't connected** makes the answer unknown for a tool that was set up here, and for no other.
+- **pip** can put a program in a folder that isn't on `PATH`. While pip is on this PC, a tool it could have installed is unknown when it isn't found. pip's record says that
+  (`installs.offPath`).
+- **Each version of Node has its own npm programs.** A tool that came from npm and isn't found is unknown while a version manager such as fnm is on this PC.
+- **A module's folder counts only when the module is in it.** An uninstall can leave the folder.
 
 ### V8. Who installed a tool
 
@@ -289,6 +303,13 @@ launcher for Git's `sh.exe` in the same folder as the ones for uutils, so that w
 **GnuPG** has the same problem, and setup solves it by asking the program which folder it uses. A status never starts a program, so its record also names the files that give Git's copy away
 (`xdg.folderCheck.notBeside`, _my addition while building_).
 
+**findutils** has it too, which the review found: the `xargs.exe` of Git is GNU's, and the one in Microsoft's coreutils is Microsoft's. So the 35 tools in the example above are 34 now.
+
+**python** has another kind of wrong "yes". A fresh Windows has an empty `python.exe` that only opens the Store. So python's record names the apps whose file isn't Python (`appAlias`):
+with App Installer's alone it isn't installed, and with Python's install manager it's unknown, because that may have no Python yet. _(my addition, found in the virtual machine and by the review)_
+
+**A tool record of your own** can spell a program without `.exe`. It counts as the same name.
+
 `script` and `windows` are DotForge's names for two ways of installing, not programs you'd ask for. Their records will say so, and only `-All` or their name shows them _(my choice, agreed)_.
 
 ### V11. "All reasons" and "next step"
@@ -315,6 +336,10 @@ Reasons     : +core, +manual
 
 Here `bat` was just taken out of `Tools`, and will keep loading.
 
+**What `Detail` says about a new shell is what one really does.** The review found cases where it promised too much. "A new shell will load it" now needs all of these: the program is here,
+this shell finds it, it's set up and you didn't skip it, every tool it requires is here and loads too, and icons are on for a tool that only draws icons. Otherwise `Detail` names what is
+in the way.
+
 ### V12. What the record notes about a program DotForge installs
 
 Your example shows hexyl from cargo as installed and not available, with its path. DotForge can't say that today: the record knows the source and the manager, but the path of only 6 of your 58
@@ -333,6 +358,7 @@ Four conditions, from your review:
 - **Only the program this installation put there.** Another `tldr.exe` can be first on `PATH`. So DotForge compares the copies before and after: the one that is new or changed is the one it
   installed. When that isn't exactly one, it notes nothing.
 - **Only a place that lasts.** A launcher is followed to its program, and a folder that only this shell has (fnm makes those) to the real one. When that can't be done, it notes nothing.
+  The same for a script (`.cmd`, `.bat`, `.ps1`): scoop makes one for a program that is a script itself.
 - **An update isn't an installation.** Updating a tool you had already can note where its program is. It never fills `Source`.
 
 Three small things I decided while building it:
@@ -387,6 +413,16 @@ out of date. That still holds: commands that act don't use it. Programs you alre
 | An installation that leaves a launcher DotForge can't follow | Nothing is noted |
 | A tool you already had, updated by `Update-DFTool` | `Source` stays empty, and `-Prune` never offers it |
 | An alias or a function with a program's name | Changes nothing about `Available` |
+| A program in `~/.local/bin` before a load, or where its vendor's installer puts it | Installed, not available |
+| A folder of the tool that can't be read, or a module folder on a drive that isn't connected | `?`, and the note names it |
+| A `PATH` folder in quotes | Installed, not available, as in PowerShell |
+| pip on this PC, and a tool it could have installed isn't found | `?`, whether pip is loaded or not |
+| An empty module folder | Not installed |
+| Only Windows' own `python.exe`; Python's install manager; a real Python | No; `?`; yes |
+| `xargs.exe` of Git, and of Microsoft's coreutils | findutils isn't installed |
+| A record of your own that says `tldr` where tealdeer's says `tldr.exe` | `?` for both |
+| A record from another PC, or files of an older DotForge, before a load | The files stay as they are |
+| In `Tools`, and skipped, not set up, without a tool it requires, or without a Nerd Font | `Detail` says what is in the way, never that a new shell will load it |
 | Git's Unix folder on `PATH`, without uutils | uutils isn't installed. `Install-DFTool uutils -WhatIf` offers to install it |
 | uutils from each of its sources, with scoop's Git in the same folder | uutils is installed |
 | A tool in `ExcludeTools` that is also in `Tools` | Not enabled, and no reasons |

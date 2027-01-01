@@ -259,6 +259,22 @@ function ConvertTo-DFFolderCheck {
     }
 }
 
+function ConvertTo-DFAppAlias {
+    <#
+    .SYNOPSIS
+        Normalizes a record's appAlias: { placeholder, launcher }, lists of Windows app names.
+    .PARAMETER RawAlias
+        See the synopsis.
+    #>
+    param($RawAlias)
+
+    if (-not $RawAlias) { return $null }
+    [pscustomobject]@{
+        placeholder = [string[]]@(Get-DFToolRecordProperty $RawAlias 'placeholder' @())
+        launcher    = [string[]]@(Get-DFToolRecordProperty $RawAlias 'launcher' @())
+    }
+}
+
 function ConvertTo-DFBannerField {
     <#
     .SYNOPSIS
@@ -523,6 +539,7 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
             foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
+            offPath        = [bool](Get-DFToolRecordProperty $block 'offPath' $false)
             # What it puts on PATH only starts the program, and can't be followed to it: the record doesn't note where the program is.
             launchers  = [bool](Get-DFToolRecordProperty $block 'launchers' $false)
             # The exit code that means: done, but Windows has to restart.
@@ -694,7 +711,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
-            programFolders @() (path templates), notBeside @() (file names), installerOnly $false,
+            programFolders @() (path templates), notBeside @() (file names), appAlias $null, installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
@@ -721,7 +738,7 @@ function ConvertTo-DFToolRecord {
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate, reactivate,
-        foundAfterLoad and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        foundAfterLoad, offPath and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used
@@ -764,6 +781,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        appAlias          = ConvertTo-DFAppAlias (Get-DFToolRecordProperty $Tool 'appAlias' $null)
         installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)

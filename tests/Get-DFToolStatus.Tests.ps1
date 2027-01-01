@@ -84,6 +84,10 @@ Describe 'Get-DFToolStatus' {
             Remove-Item "$script:Root\bin\bat.exe"
             Get-Row bat | Should -Be 'Active No No Yes Yes Yes'; (Get-DFToolStatus bat).Detail | Should -Be 'this shell loaded it, and its program is gone'
         }
+        It 'loaded, though the program with its name is another tool''s: not called gone' {
+            Set-TestRecord bat @{ notBeside = @('other.exe') }; New-TestProgram other
+            (Get-DFToolStatus bat).Detail | Should -Match "is another tool's; this shell loaded it all the same"
+        }
         It 'set up, then uninstalled' { Remove-Item "$script:Root\bin\lsd.exe"; Get-Row lsd | Should -Be 'Inactive No No Yes No No'; (Get-DFToolStatus lsd).Detail | Should -Be 'it was set up here, and its program is gone' }
         It 'not found, with a manager on the PC that isn''t loaded' { Get-Row sd | Should -Be 'Inactive ? No No No No'; (Get-DFToolStatus sd).Detail | Should -Be "cargo may have installed it, and isn't loaded in this shell" }
         It 'a program that two tools could have' { New-TestProgram tldr; Get-Row tlrc | Should -Be 'Inactive ? ? No No No' }
@@ -99,6 +103,53 @@ Describe 'Get-DFToolStatus' {
             Set-TestConfigFile "@{ Tools = @('+manual') }"
             $status = Get-DFToolStatus bat
             $status.RequestedBy | Should -Be 'Tools'; $status.Reasons | Should -Be '+manual'; $status.Enabled | Should -BeTrue
+        }
+    }
+
+    Context 'what a new shell really does' {
+        It 'leaves out a tool that only draws icons while they''re off' {
+            Set-TestRecord glow @{ nerdFont = 'required' }
+            Set-TestConfigFile "@{ Tools = @('glow'); NerdFont = `$false }"
+            (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will leave it out, because icons are off \(see NerdFont\)'
+            Set-TestConfigFile "@{ Tools = @('glow'); NerdFont = `$true }"
+            (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
+        }
+        It 'can''t load a tool without what it requires: <Case>' -ForEach @(
+            @{ Case = 'not installed'; Do = { Remove-Item "$script:Root\bin\btop.exe" }; Says = "it needs btop, which isn't installed: Install-DFTool btop" }
+            @{ Case = 'left out'; Do = { Set-TestConfigFile "@{ Tools = @('glow'); ExcludeTools = @('btop') }" }; Says = 'it needs btop, which your settings leave out' }
+            @{ Case = 'not set up'; Do = {}; Says = "it needs btop, which won't load" }
+            @{ Case = 'not set up itself, which a load looks at first'; Do = { Update-DFMachineRecord { param([hashtable]$Tools) $Tools.Remove('glow') }; Remove-Item "$script:Root\bin\btop.exe" }; Says = "it isn't set up: Install-DFTool glow" }
+        ) {
+            Set-TestRecord glow @{ requires = @('btop') }; Set-TestConfigFile "@{ Tools = @('glow') }"
+            & $Do
+            (Get-DFToolStatus glow).Detail | Should -Match "^a new shell will ask for it, and $([regex]::Escape($Says))"
+            Set-TestConfigFile "@{ Tools = @('glow') }"; New-TestProgram btop; Set-TestEntry @{ btop = (New-TestEntry); glow = (New-TestEntry) }
+            (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
+        }
+        It 'leaves alone what you skipped, and what isn''t set up: <State>, in Tools <Asked>' -ForEach @(
+            @{ State = 'skipped'; Asked = $true; Says = "a new shell will ask for it, and it's left alone, as you chose: Install-DFTool yq asks again" }
+            @{ State = 'skipped'; Asked = $false; Says = "it's left alone, as you chose: Install-DFTool yq asks again" }
+            @{ State = 'not-set-up'; Asked = $true; Says = "a new shell will ask for it, and its setup couldn't copy its config: disk full: Install-DFTool yq tries again" }
+            @{ State = 'not-set-up'; Asked = $false; Says = "its setup couldn't copy its config: disk full: Install-DFTool yq tries again" }
+        ) {
+            Set-TestEntry @{ yq = [ordered]@{ state = $State; problem = @{ step = 'copy its config'; reason = 'disk full' } } }
+            if ($Asked) { Set-TestConfigFile "@{ Tools = @('yq') }" }
+            (Get-DFToolStatus yq).Detail | Should -Be "$Says; DotForge has no record of installing it"
+        }
+        It 'only asks for a program nobody can be sure of' {
+            New-TestProgram tldr; Set-TestEntry @{ tlrc = (New-TestEntry) }; Set-TestConfigFile "@{ Tools = @('tlrc') }"
+            $detail = (Get-DFToolStatus tlrc).Detail
+            $detail | Should -Match 'a new shell will ask for it'; $detail | Should -Not -Match 'will load it'
+        }
+        It 'a program that came after this shell started: not called missing any more' {
+            (Get-DFToolStatus zoxide).Detail | Should -Match "'zoxide\.exe' is not installed"
+            New-TestProgram zoxide
+            (Get-DFToolStatus zoxide).Detail | Should -Be "this shell didn't find it when it loaded its tools, and a new one will; DotForge has no record of installing it"
+        }
+        It 'a program in its own folder, which isn''t on PATH: says that, and not that it isn''t installed' {
+            Set-TestRecord zoxide @{ programFolders = @('${PROGRAMFILES}/Zoxide') }
+            $null = New-Item -ItemType File -Force (Join-Path (Get-DFNativeRoot PROGRAMFILES) 'Zoxide/zoxide.exe')
+            (Get-DFToolStatus zoxide).Detail | Should -Be "this shell can't find it, because its folder isn't on PATH; Install-DFTool zoxide makes new shells find it there; DotForge has no record of installing it"
         }
     }
 
@@ -179,6 +230,12 @@ Describe 'Get-DFToolStatus' {
             }
             Get-Names @{ Enabled = $true } | Should -Be 'lsd'
         }
+        It 'a setting that was removed: says so, and what to use now' {
+            Set-TestConfigFile "@{ Tools = @('lsd'); SkipTools = @('bat'); IgnoreConflicts = @('sort') }"
+            $null = Get-DFToolStatus -WarningVariable warned 3>$null
+            "$warned" | Should -Match "'SkipTools' was removed . .*ExcludeTools"
+            "$warned" | Should -Match "'IgnoreConflicts' was removed . use Commands = @\{ sort = 'coreutils' \}"
+        }
         It 'a record that can''t be read: Managed is unknown, and it says why' {
             Set-Content (Get-DFMachineRecordPath) '{ "schema": 1, "tools": {{'
             $status = Get-DFToolStatus bat -WarningVariable warned 3>$null
@@ -225,6 +282,23 @@ Describe 'Get-DFToolStatus' {
             $before = & $state
             $null = Get-DFToolStatus @With 3>$null
             & $state | Should -Be $before
+        }
+        It 'imports no older state file and sets no other PC''s record aside, before a session: <Case>' -ForEach @(
+            @{ Case = 'older files'; File = 'setup-state.json'; Text = '{ "lsd": { "decision": "done" } }' }
+            @{ Case = 'another PC'; File = 'tools.json'; Text = '{ "schema": 1, "machine": "0123456789abcdef", "tools": { "lsd": { "state": "ready", "source": "winget" } } }' }
+        ) {
+            Reset-DFTestSession; $script:DFSessionStatus = $null; $script:DFSessionConfigured = $false; $script:DFSessionToolsPath = $script:Tools
+            $folder = Split-Path (Get-DFMachineRecordPath); Remove-Item "$folder\*"; Set-Content (Join-Path $folder $File) $Text
+            $files = { @(Get-ChildItem $folder -Recurse -Force | ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks)" }) -join '|' }
+            $before = & $files
+            $status = Get-DFToolStatus lsd -WarningVariable warned 3>$null
+            & $files | Should -Be $before
+            $warned.Count | Should -Be 0
+            $status.Source | Should -Be ''
+            if ($Case -eq 'another PC') { Get-Word $status.Managed | Should -Be 'No' }
+            # A command that changes the record still does it.
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['bat'] = New-TestEntry } 3>$null
+            & $files | Should -Not -Be $before
         }
         It 'starts no program' {
             Mock Invoke-DFManagerCommand { throw 'started' }; Mock Invoke-DFBoundedProcess { throw 'started' }; Mock Invoke-DFFolderCheck { throw 'started' }

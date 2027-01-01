@@ -7,6 +7,7 @@
 
 $script:DFMachineRecordCache = $null
 $script:DFMachineRecordStamp = ''
+$script:DFMachineRecordSeen = $null   # Inside Invoke-DFWithRecordAsIs: @{ State = what the record would be, once it's needed }.
 
 function Get-DFMachineRecordPath {
     <#
@@ -146,6 +147,22 @@ function Initialize-DFMachineRecord {
     New-DFMachineRecordState -Tools @{}
 }
 
+function Invoke-DFWithRecordAsIs {
+    <#
+    .SYNOPSIS
+        Runs code that only looks at the machine record: older state files aren't imported, and another machine's record isn't set aside. It sees what the record would be then.
+    .PARAMETER Do
+        The code. It sees the variables of the function that calls this one.
+    .OUTPUTS
+        What the code returns.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$Do)
+    $outer = $script:DFMachineRecordSeen
+    $script:DFMachineRecordSeen = @{ State = $null }
+    try { & $Do } finally { $script:DFMachineRecordSeen = $outer }
+}
+
 function Get-DFMachineRecordState {
     <#
     .SYNOPSIS
@@ -167,7 +184,12 @@ function Get-DFMachineRecordState {
         $state = if ($exists) { Read-DFMachineRecordFile }
                  elseif (@(Get-DFOldStateFile)) { $null }
                  else { New-DFMachineRecordState -Tools @{} }
-        if (-not $state -or $state.Foreign) { return Invoke-DFMachineRecordLock { Initialize-DFMachineRecord } }
+        if (-not $state -or $state.Foreign) {
+            if (-not $script:DFMachineRecordSeen) { return Invoke-DFMachineRecordLock { Initialize-DFMachineRecord } }
+            # The lock is a file too.
+            if (-not $script:DFMachineRecordSeen.State) { $WhatIfPreference = $true; $script:DFMachineRecordSeen.State = Initialize-DFMachineRecord }
+            return $script:DFMachineRecordSeen.State
+        }
     } catch {
         return New-DFMachineRecordState -File $path -Reason $_.Exception.Message
     }

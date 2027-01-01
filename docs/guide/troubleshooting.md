@@ -52,7 +52,7 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | `<tool> is loaded in this shell only` | you installed it by name, and `Tools` has neither its name nor `+manual` | Add one of them to `Tools`. |
 | A tool no longer loads in new shells | it isn't in `Tools` any more, or the tool that needed it isn't | Add it to `Tools`. To load every tool DotForge set up, add `+managed`. |
 | `it was installed with <manager>, which isn't loaded` | a program from that package manager is found only after the manager loads | Take the manager out of `ExcludeTools`, or install it again with `Install-DFTool`. |
-| `?` in `Get-DFToolStatus` | DotForge can't tell. `Detail` says why: a package manager isn't loaded, two tools share a program name, a drive isn't connected, or the config or record can't be read | Do what `Detail` says, or leave it: nothing is broken. |
+| `?` in `Get-DFToolStatus` | DotForge can't tell. `Detail` says why: a package manager isn't loaded, or can use a folder that isn't on `PATH`; two tools share a program name; a drive isn't connected; a folder can't be read; or the config or record can't be read | Do what `Detail` says, or leave it: nothing is broken. |
 | `can't tell what a new shell loads` | your config has a mistake in it, so `Enabled` is unknown for every tool | Correct the file at the line in the message. |
 | `this shell loaded it, and its program is gone` | the program was uninstalled or moved while this shell was open | Install it again, or take it out of `Tools`. |
 | `no tool is offered for uninstall: …` | `Sync-DFTool -Prune` never offers anything while your config has a mistake in it or names no tool | Correct what the message names first. |

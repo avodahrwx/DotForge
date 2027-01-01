@@ -98,12 +98,14 @@ Describe 'The program DotForge installed' {
         @{ Case = 'a package manager whose launchers can''t be followed'; Via = 'npm' }
         @{ Case = 'a launcher that names no program'; Via = 'scoop'; Do = { New-TestShim tealdeer tldr.exe; Set-Content (Join-Path $script:Shims 'tldr.shim') 'nothing here' } }
         @{ Case = 'a launcher that starts another program with arguments'; Via = 'scoop'; Do = { New-TestShim tealdeer tldr.exe -More "`nargs = -jar tldr.jar" } }
+        @{ Case = 'a script that only starts the program'; Via = 'scoop'; File = 'tldr.cmd'; Do = { New-TestProgram (Join-Path $script:Shims 'tldr.cmd') 'starts something' } }
         @{ Case = 'an installation that brings two copies'; Via = 'scoop'; Do = { New-TestShim tealdeer tldr.exe; New-TestProgram (Join-Path $script:Links 'tldr.exe') 'second' } }
         @{ Case = 'an older copy in a folder that only now is on PATH'; Via = 'scoop'; Do = { $Env:Path += ";$($script:Root)/late" } }
     ) {
         $late = New-TestProgram (Join-Path $script:Root 'late/tldr.exe') 'older'
         [IO.File]::SetCreationTimeUtc($late, '2020-01-01'); [IO.File]::SetLastWriteTimeUtc($late, '2020-01-01')
         if ($_.ContainsKey('Do')) { $script:Does['scoop install tealdeer'] = $_.Do }
+        if ($_.ContainsKey('File')) { Set-TestRecord tealdeer @{ executable = 'tldr'; packages = @{ scoop = 'tealdeer' } }; Remove-Item $late }
         (Install-Test @{ Name = 'tealdeer'; Via = $Via }).Result | Should -Be 'Installed'
         (Get-DFMachineRecordState).Tools['tealdeer']['source'] | Should -Be $Via
         Get-TestNote tealdeer | Should -BeNullOrEmpty

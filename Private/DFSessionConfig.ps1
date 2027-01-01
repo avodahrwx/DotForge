@@ -76,6 +76,26 @@ $script:DFRemovedConfigKeys = @{
     CompletionMode = "set Defaults['tab-completion'] = 'inshellisense' to use inshellisense"
 }
 
+function Get-DFRemovedSettingText {
+    <#
+    .SYNOPSIS
+        For a setting that was removed: that it was, and what to use now.
+    .PARAMETER Key
+        The setting.
+    .PARAMETER Value
+        Its value in the config.
+    .OUTPUTS
+        System.String; nothing for a setting that never was one.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Key, [AllowNull()][object]$Value)
+    if (-not $script:DFRemovedConfigKeys.ContainsKey($Key)) { return }
+    $instead = $script:DFRemovedConfigKeys[$Key]
+    if ($instead -is [scriptblock]) { $instead = & $instead $Value }
+    "'$Key' was removed — $instead"
+}
+
 function Set-DFSessionConfig {
     <#
     .SYNOPSIS
@@ -97,12 +117,8 @@ function Set-DFSessionConfig {
     $known = [string[]]$script:DFConfigKeys.Keys
     foreach ($key in $Config.Keys) {
         if ($script:DFConfigKeys.Contains($key)) { continue }
-        if ($script:DFRemovedConfigKeys.ContainsKey($key)) {
-            $instead = $script:DFRemovedConfigKeys[$key]
-            if ($instead -is [scriptblock]) { $instead = & $instead $Config[$key] }
-            Write-Warning "DotForge: config key '$key' was removed — $instead."
-            continue
-        }
+        $removed = Get-DFRemovedSettingText -Key $key -Value $Config[$key]
+        if ($removed) { Write-Warning "DotForge: config key $removed."; continue }
         $suggestion = Get-DFFieldSuggestion -Name $key -Known $known
         $hint = if ($suggestion) { " — did you mean '$suggestion'?" } else { ' (ignored)' }
         Write-Warning "DotForge: unknown config key '$key'$hint"
@@ -321,7 +337,9 @@ function Get-DFConfigMistake {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [switch]$NoDefaults)
     $guess = { param([string]$Name, [string[]]$Known, [string]$Mark) $like = Get-DFFieldSuggestion -Name $Name -Known $Known; if ($like) { ". Did you mean '$Mark$like'?" } }
     foreach ($key in $Config.Keys) {
-        if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" }
+        if ($script:DFConfigKeys.Contains($key)) { continue }
+        $removed = Get-DFRemovedSettingText -Key $key -Value $Config[$key]
+        New-DFConfigProblem -Kind Setting -Text $(if ($removed) { $removed } else { "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" })
     }
     foreach ($setting in 'Tools', 'ExcludeTools') {
         $groups = [string[]]@(@((Get-DFGroupDb).Keys) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys }))
