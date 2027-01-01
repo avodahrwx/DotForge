@@ -83,10 +83,10 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             Initialize-TestTool
             Invoke-TestUpdate { Remove-Item $script:Themes -Recurse }
             Get-Content "$script:Themes/one.theme" | Should -Be 'one'
-            $script:Said | Should -Be "piece was updated. The update removed 2 files DotForge made; they're back."
+            $script:Said | Should -Be "piece was updated. The update removed 2 files of its setup; they're back."
             (Get-TestEntry)['seen']['program'] | Should -Be 'new'
             Invoke-TestUpdate { Remove-Item "$script:Themes/one.theme" }
-            $script:Said | Should -Be "piece was updated. The update removed $(Format-DFHomePath "$script:Themes\one.theme"), which DotForge made; it's back."
+            $script:Said | Should -Be "piece was updated. The update removed $(Format-DFHomePath "$script:Themes\one.theme"); it's back."
         }
         It 'a variable that the update set to its own folder, as scoop does each time' {
             Initialize-TestTool
@@ -123,7 +123,7 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             Invoke-TestUpdate { Remove-Item $script:Themes -Recurse } -ExitCode 1 -SameProgram
             $script:Row.Result | Should -Be 'Failed'
             "$script:Themes/one.theme" | Should -Exist
-            $script:Said | Should -Be "piece's update failed, but it removed 2 files DotForge made; they're back."
+            $script:Said | Should -Be "piece's update failed, but it removed 2 files of its setup; they're back."
         }
     }
 
@@ -256,7 +256,7 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             Initialize-TestTool
             Invoke-TestPicker { Remove-Item $script:Themes -Recurse }
             "$script:Themes/one.theme" | Should -Exist
-            $script:Said | Should -Be "piece was updated. The update removed 2 files DotForge made; they're back."
+            $script:Said | Should -Be "piece was updated. The update removed 2 files of its setup; they're back."
             (Get-TestEntry)['seen']['program'] | Should -Be 'new'
         }
         It 'checks once, after the last of several packages' {
@@ -276,7 +276,7 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
         It 'doesn''t say a tool was updated when its program is the same' {
             Initialize-TestTool
             Invoke-TestPicker { Remove-Item $script:Themes -Recurse; Set-Content $script:Conf 'mine, edited meanwhile' } -SameProgram
-            $script:Said | Should -Be "piece: an update removed 2 files DotForge made; they're back."
+            $script:Said | Should -Be "piece: an update removed 2 files of its setup; they're back."
         }
         It 'leaves gone what you had deleted, and says nothing when nothing broke' {
             Initialize-TestTool
@@ -364,7 +364,7 @@ Describe 'Update-DFTool, when the update breaks something' -Skip:(-not $IsWindow
             $script:Themes | Should -Not -Exist
             Invoke-TestIdle
             "$script:Themes/one.theme" | Should -Exist
-            $script:Said | Should -Be "DotForge: piece was updated outside DotForge. The update removed 2 files DotForge made; they're back."
+            $script:Said | Should -Be "DotForge: piece was updated outside DotForge. The update removed 2 files of its setup; they're back."
             Should -Invoke Update-DFPromptLine -Times 1 -Exactly
             Start-TestShell
             Should -Invoke Register-EngineEvent -Times 1 -Exactly   # not again

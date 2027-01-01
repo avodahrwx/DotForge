@@ -113,7 +113,7 @@ function New-DFToolLink {
     .DESCRIPTION
         A junction needs no admin rights or Developer Mode. A file symlink needs
         Developer Mode; without it nothing is made and Note says so. A link
-        already pointing at the target is left as it is. A folder at Path that
+        already pointing at the target is left as it is, and isn't DotForge's: Made is $false. A folder at Path that
         holds only empty folders (one an earlier load created through
         xdg.dirs) is replaced (Remove-DFEmptyFolder). Anything else at Path
         throws: callers check that the XDG location is empty first.
@@ -131,7 +131,7 @@ function New-DFToolLink {
     $Target = ConvertTo-DFPath $Target
     $result = [pscustomobject]@{ Path = $Path; Target = $Target; Made = $false; Note = $null }
     $existing = Get-DFToolLinkTarget -Path $Path
-    if ($existing -eq $Target) { $result.Made = $true; return $result }
+    if ($existing -eq $Target) { return $result }
     if ($existing) { throw "DotForge: $Path is already a link to $existing, so it can't be linked to $Target." }
     if (Test-Path -LiteralPath $Path -PathType Container) {
         try { Remove-DFEmptyFolder -Path $Path }

@@ -28,7 +28,12 @@ function Set-DFEntryOwnership {
     if (-not $Entry['chosenBy']) { $Entry['chosenBy'] = 'default' }
     $Entry['chosenAt'] = $Ownership.PSObject.Properties['since']?.Value
     $links = foreach ($link in @($Ownership.PSObject.Properties['links']?.Value)) {
-        if ($link) { [ordered]@{ type = 'link'; key = $link.key; path = $link.path; target = $link.target; made = [bool]$link.made } }
+        if (-not $link) { continue }
+        $artifact = [ordered]@{ type = 'link'; key = $link.key; path = $link.path; target = $link.target; made = [bool]$link.made }
+        # When DotForge made it, which tells its link from one you put there later (Get-DFPieceOrigin).
+        $stamp = $link.PSObject.Properties['stamp']?.Value
+        if ($stamp) { $artifact['stamp'] = $stamp }
+        $artifact
     }
     Set-DFMachineRecordArtifact -Entry $Entry -Group Link -Artifact @($links)
 }
@@ -48,7 +53,7 @@ function Get-DFEntryOwnership {
     if ($Entry['choice'] -ne 'Follow') { return [pscustomobject]@{ since = $Entry['chosenAt']; how = 'clean' } }
     $links = @(foreach ($artifact in @($Entry['artifacts'])) {
         if ($artifact -and $artifact['type'] -eq 'link') {
-            [pscustomobject]@{ key = $artifact['key']; path = $artifact['path']; target = $artifact['target']; made = $artifact['made'] }
+            [pscustomobject]@{ key = $artifact['key']; path = $artifact['path']; target = $artifact['target']; made = $artifact['made']; stamp = $artifact['stamp'] }
         }
     })
     [pscustomobject]@{ since = $Entry['chosenAt']; how = 'linked'; links = $links }
@@ -99,6 +104,11 @@ function Set-DFEntrySetup {
     <#
     .SYNOPSIS
         Writes a setup object (ranAt, actions, notes) into a machine record entry; $null removes it.
+    .DESCRIPTION
+        An action says whether its script made the thing (made, or created for a
+        default config file). One that finds it there keeps what was noted
+        before: a second run finds what the first one made, and never completes
+        an older note that doesn't say.
     .PARAMETER Entry
         The tool's entry.
     .PARAMETER Setup
@@ -117,7 +127,15 @@ function Set-DFEntrySetup {
     $Entry['setupAt'] = $Setup.PSObject.Properties['ranAt']?.Value ?? 'unknown'
     $Entry['notes'] = @(@($Setup.PSObject.Properties['notes']?.Value) | Where-Object { $_ })
     $actions = @(@($Setup.PSObject.Properties['actions']?.Value) | Where-Object { $null -ne $_ })
-    Set-DFMachineRecordArtifact -Entry $Entry -Group Setup -Artifact @($actions | ForEach-Object { ConvertTo-DFSetupArtifact -Action $_ })
+    $earlier = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -in 'seed', 'gitInclude' })
+    $artifacts = @(foreach ($action in $actions) {
+        $artifact = ConvertTo-DFSetupArtifact -Action $action
+        $field = switch ($artifact['type']) { 'seed' { 'created' } 'gitInclude' { 'made' } }
+        $noted = if ($field -and -not $artifact[$field]) { $earlier | Where-Object { $_['type'] -eq $artifact['type'] -and $_['path'] -eq $artifact['path'] } | Select-Object -First 1 }
+        if ($noted) { if ($null -eq $noted[$field]) { $artifact.Remove($field) } else { $artifact[$field] = $noted[$field] } }
+        $artifact
+    })
+    Set-DFMachineRecordArtifact -Entry $Entry -Group Setup -Artifact $artifacts
 }
 
 function Get-DFEntrySetup {

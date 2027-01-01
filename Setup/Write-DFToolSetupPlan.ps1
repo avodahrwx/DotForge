@@ -3,7 +3,7 @@
 function Write-DFToolSetupPlan {
     <#
     .SYNOPSIS
-        Prints what setting tools up would change: one line per step, and one line for all tools that need no changes. Says nothing about a tool that is done.
+        Prints what setting tools up would change: one line per step, and one line for all tools that need no changes. Says nothing about a tool that is done, unless DotForge has a newer version of a file it keeps.
     .PARAMETER Plan
         Get-DFToolSetupPlan results.
     .PARAMETER NeededBy
@@ -27,7 +27,7 @@ function Write-DFToolSetupPlan {
     )
     # Nothing to change on disk, so they don't get a line each.
     $recordOnly = @($Plan | Where-Object { $_.Unrecorded -and -not $_.Steps.Count -and -not $_.Question.Count -and -not $_.Problem -and -not $_.OwnFolder })
-    $shown = @($Plan | Where-Object { -not $_.Done -and $_ -notin $recordOnly })
+    $shown = @($Plan | Where-Object { $_.Newer -or (-not $_.Done -and $_ -notin $recordOnly) })
     $width = (@($shown + $Line | ForEach-Object { $_.Tool.Length }) | Measure-Object -Maximum).Maximum
     foreach ($item in $shown + $Line) {
         $name = $item.Tool

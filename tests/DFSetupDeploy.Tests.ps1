@@ -72,7 +72,7 @@ Describe 'Files DotForge deploys' {
         $null = Invoke-TestRun $tool
         Get-Content "$script:Dest/a.yaml", "$script:Dest/b.yaml" | Should -Be 'edited', 'theirs'
     }
-    It 'records a copy a load made or refreshed, so the next update still finds it unedited' {
+    It 'notes files that are there already and the same, and never updates them' {
         $null = New-Item -ItemType Directory -Force $script:Dest; Copy-Item "$script:Source/specs/*" $script:Dest
         $tool = New-TestTool
         $plan = Get-DFToolSetupPlan -Tool $tool
@@ -80,7 +80,8 @@ Describe 'Files DotForge deploys' {
         $null = Invoke-TestRun $tool
         (Get-TestDeployed).Count | Should -Be 2
         Set-Content "$script:Source/specs/a.yaml" 'a2'
-        (Get-DFToolSetupPlan -Tool $tool).Steps.Count | Should -Be 1
+        $plan = Get-DFToolSetupPlan -Tool $tool
+        "$($plan.Steps.Count) $($plan.Newer)" | Should -Be '0 True'
     }
     It 'survives the setup script recording its own actions' {
         Set-Content "$script:Source/dep.setup.ps1" "Complete-DFToolSetup -Name 'dep' -Actions @(@{ type = 'own' })"

@@ -98,7 +98,7 @@ Describe 'Remove-DFTool' {
         Set-Content (Join-Path $target 'glow.yml') 'mine'
         $link = Join-Path $Env:XDG_CONFIG_HOME 'glow'
         $null = New-DFToolLink -Path $link -Target $target
-        Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true }) } } -Name glow
+        Save-DFToolOwnership -Ownership @{ glow = [pscustomobject]@{ since = 'x'; how = 'linked'; links = @([pscustomobject]@{ key = 'K'; path = (ConvertTo-DFPath $link); target = (ConvertTo-DFPath $target); made = $true; stamp = Get-DFPieceStamp -Path $link -Link }) } } -Name glow
         $null = Remove-DFTool -Name glow -Confirm:$false
         Get-DFToolLinkTarget -Path $link | Should -BeNullOrEmpty
         Get-Content (Join-Path $target 'glow.yml') | Should -Be 'mine'
@@ -221,7 +221,7 @@ Describe 'Remove-DFTool' {
     It 'marks the tool Missing and reports what is left behind' {
         $seeded = Join-Path $Env:XDG_CONFIG_HOME 'glow/glow.yml'
         New-Item -ItemType File -Path $seeded -Force | Out-Null
-        Complete-DFToolSetup -Name glow -Actions @(@{ type = 'gitConfigInclude'; path = 'C:\x\glow.gitconfig' })
+        Complete-DFToolSetup -Name glow -Actions @(@{ type = 'gitConfigInclude'; path = 'C:\x\glow.gitconfig'; made = $true })
         $script:DFSessionStatus = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
         $script:DFSessionStatus['glow'] = New-DFToolStatus -Name glow -State Active -RequestedBy Tools
         $null = Remove-DFTool -Name glow -Confirm:$false
@@ -229,7 +229,7 @@ Describe 'Remove-DFTool' {
         $script:DFSessionStatus['glow'].Detail | Should -Be 'removed by Remove-DFTool'
         $text = $script:Lines -join "`n"
         $text | Should -BeLike "*$seeded*"
-        $text | Should -BeLike '*change its setup made: gitConfigInclude path=C:\x\glow.gitconfig*'
+        $script:Lines | Should -Contain '  change its setup made: gitConfigInclude path=C:\x\glow.gitconfig'
         $text | Should -BeLike "*remove 'glow' from Tools in your profile*"
         $text | Should -BeLike '*new shell*'
     }

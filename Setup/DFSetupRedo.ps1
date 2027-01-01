@@ -11,7 +11,8 @@ function Get-DFSetupRedoEntry {
         taken for yours. A default config file you renamed counts as gone,
         and so does a desktop variable that an update changed. Two extra
         fields say more: restore (each desktop setting to put back -> the value
-        it has now) and unlink ({ Path, Target } of links whose data is gone).
+        it has now), unlink ({ Path, Target } of its own links whose data is gone)
+        and lost (the same for links DotForge didn't make, or may not have).
         Changes nothing: the result is a copy.
 
         With -Repair only the given pieces count as gone. Everything else, such
@@ -38,6 +39,7 @@ function Get-DFSetupRedoEntry {
     $restore = [ordered]@{}
     $dataGone = $false
     $unlink = [System.Collections.Generic.List[object]]::new()
+    $lost = [System.Collections.Generic.List[object]]::new()
     if ($Entry['artifacts']) {
         $redo['artifacts'] = @(foreach ($artifact in $Entry['artifacts']) {
             if (-not $artifact) { continue }
@@ -45,7 +47,7 @@ function Get-DFSetupRedoEntry {
             if ($artifact['type'] -eq 'seed') { if ($repairing -or (Test-Path -LiteralPath $key)) { $artifact }; continue }
             if (-not $repairing -and $artifact['type'] -eq 'link' -and (Test-DFPathGone $artifact['target'])) {
                 # The data it led to is gone, so the tool starts again in the XDG folder.
-                if ($artifact['made'] -and (Get-DFToolLinkTarget $key) -eq $artifact['target']) { $unlink.Add([pscustomobject]@{ Path = $key; Target = $artifact['target'] }) }
+                if ((Get-DFToolLinkTarget $key) -eq $artifact['target']) { $(if ((Get-DFPieceOrigin -Artifact $artifact) -eq 'Made') { , $unlink } else { , $lost }).Add([pscustomobject]@{ Path = $key; Target = $artifact['target'] }) }
                 $dataGone = $true
                 $redo['locations'] = Get-DFFieldCopy -Table $redo['locations'] -Without $artifact['key']
                 continue
@@ -70,6 +72,7 @@ function Get-DFSetupRedoEntry {
     if ($dataGone -and -not @($redo['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' })) { $redo['choice'] = 'Fresh' }
     if ($restore.Count) { $redo['restore'] = $restore }
     if ($unlink.Count) { $redo['unlink'] = $unlink.ToArray() }
+    if ($lost.Count) { $redo['lost'] = $lost.ToArray() }
     if (-not $repairing -and (Get-DFSetupScriptPath -Tool $Tool -ToolsPath $ToolsPath) -and $Tool.name -notin @(Get-DFConfig SkipSetup)) { $redo.Remove('setupAt') }
     $redo
 }

@@ -230,8 +230,8 @@ function Format-DFUpdateRepair {
     foreach ($want in Get-DFDesktopEnvExpected -Tool $Tool) { $values[$want.Name] = Format-DFHomePath $want.Value }
     $files = @($Piece | Where-Object Type -eq 'deployed')
     $parts = @(
-        if ($files.Count -eq 1) { "removed $(Format-DFHomePath $files[0].Key), which DotForge made; it's back." }
-        elseif ($files) { "removed $($files.Count) files DotForge made; they're back." }
+        if ($files.Count -eq 1) { "removed $(Format-DFHomePath $files[0].Key); it's back." }
+        elseif ($files) { "removed $($files.Count) files of its setup; they're back." }
         foreach ($item in $Piece) {
             switch ($item.Type) {
                 'link' { "removed the link $(Format-DFHomePath $item.Key) to your $(Format-DFHomePath $Target[$item.Key]); it's back." }

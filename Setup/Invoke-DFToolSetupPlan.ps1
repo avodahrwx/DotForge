@@ -250,7 +250,7 @@ function Invoke-DFSetupPlacement {
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Link') {
         Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind link -Path $step.Path -Target $step.Target -Tool $Tool.name)
         $link = Invoke-DFSetupRetry { New-DFToolLink -Path $step.Path -Target $step.Target }
-        if ($link.Made) { Set-DFSetupLinkMade -Name $Tool.name -Path $step.Path } else { $Run.Notes += $link.Note }
+        if ($link.Made) { Set-DFSetupLinkMade -Name $Tool.name -Path $step.Path } elseif ($link.Note) { $Run.Notes += $link.Note }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Folder') {
         Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind folder -Path $step.Path -Tool $Tool.name)
@@ -265,7 +265,7 @@ function Invoke-DFSetupPlacement {
 function Set-DFSetupLinkMade {
     <#
     .SYNOPSIS
-        Records that one of a tool's links was made.
+        Records that DotForge made one of a tool's links, and when.
     .PARAMETER Name
         The tool.
     .PARAMETER Path
@@ -279,7 +279,7 @@ function Set-DFSetupLinkMade {
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         foreach ($artifact in @((Get-DFMachineRecordEntry -Tools $Tools -Name $Name)['artifacts'])) {
-            if ($artifact -and $artifact['type'] -eq 'link' -and $artifact['path'] -eq $Path) { $artifact['made'] = $true }
+            if ($artifact -and $artifact['type'] -eq 'link' -and $artifact['path'] -eq $Path) { $artifact['made'] = $true; $artifact['stamp'] = Get-DFPieceStamp -Path $Path -Link }
         }
     }
 }

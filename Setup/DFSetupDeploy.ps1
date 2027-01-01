@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 
-# The files a tool's record deploys (setup.deploy): DotForge's own, kept current, and recorded with
-# their hash so that a copy you edited is noticed and kept.
+# The files a tool's record deploys (setup.deploy). DotForge keeps those it made current, and records each with its hash, who made it and its dates,
+# so that one you edited, replaced or had already is noticed and kept (Get-DFPieceOrigin).
 
 function Get-DFSetupDeployFile {
     <#
@@ -41,9 +41,10 @@ function Get-DFSetupDeploy {
     .SYNOPSIS
         The Deploy steps: files to copy or bring up to date. Changes nothing.
     .DESCRIPTION
-        A file that is missing is copied, and one still as DotForge wrote it is
-        updated. One that differs from both is yours: it is kept, and Notes
-        says so. None for a tool in SkipSetup, or inside linked data.
+        A file that is missing is copied, and one that DotForge made and that is
+        still as it left it is updated. Every other one is kept: Notes says so
+        when it differs from DotForge's, and Remarks how to take a newer
+        version. None for a tool in SkipSetup, or inside linked data.
     .PARAMETER Tool
         A normalized tool record.
     .PARAMETER Entry
@@ -53,7 +54,7 @@ function Get-DFSetupDeploy {
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject: Steps; Items ({ Path, Source, Hash } for each step); Current ({ path, hash } of the copies that are up to date); Unrecorded (one of those isn't recorded so); Notes.
+        pscustomobject: Steps; Items ({ Path, Source, Hash } for each step); Record (artifacts to note for files that are there already and the same); Unrecorded (there are some); Notes; Remarks; Newer (there is a newer version of a file that is kept).
     #>
     [CmdletBinding()]
     param(
@@ -62,36 +63,73 @@ function Get-DFSetupDeploy {
         [AllowEmptyCollection()][object[]]$Links = @(),
         [string]$ToolsPath
     )
-    $result = [pscustomobject]@{ Steps = [object[]]@(); Items = [object[]]@(); Current = [object[]]@(); Unrecorded = $false; Notes = [string[]]@() }
+    $result = [pscustomobject]@{ Steps = [object[]]@(); Items = [object[]]@(); Record = [object[]]@(); Unrecorded = $false; Notes = [string[]]@(); Remarks = [string[]]@(); Newer = $false }
     if (-not $Tool.setup?.deploy -or $Tool.name -in @(Get-DFConfig SkipSetup)) { return $result }
     $recorded = @{}
-    foreach ($artifact in $Entry['artifacts']) { if ($artifact -and $artifact['type'] -eq 'deployed') { $recorded[$artifact['path']] = $artifact['hash'] } }
+    foreach ($artifact in $Entry['artifacts']) { if ($artifact -and $artifact['type'] -eq 'deployed') { $recorded[$artifact['path']] = $artifact } }
     $items = [System.Collections.Generic.List[object]]::new()
-    $current = [System.Collections.Generic.List[object]]::new()
+    $record = [System.Collections.Generic.List[object]]::new()
     $notes = [System.Collections.Generic.List[string]]::new()
+    $older = [System.Collections.Generic.List[object]]::new()
     foreach ($file in Get-DFSetupDeployFile -Tool $Tool -ToolsPath $ToolsPath) {
         if (Test-DFPathInLink -Path $file.Path -Links $Links) { continue }
         $hash = (Get-FileHash -LiteralPath $file.Source).Hash
         $item = [pscustomobject]@{ Path = $file.Path; Source = $file.Source; Hash = $hash }
         if (-not $file.Found -or -not (Test-Path -LiteralPath $file.Path)) { $items.Add($item); continue }
+        $noted = $recorded[$file.Path]
         $now = (Get-FileHash -LiteralPath $file.Path -ErrorAction Ignore)?.Hash
         if ($now -eq $hash) {
-            $current.Add([pscustomobject]@{ path = $file.Path; hash = $hash })
-            if ($recorded[$file.Path] -ne $hash) { $result.Unrecorded = $true }
-        } elseif ($now -and $now -eq $recorded[$file.Path]) { $items.Add($item) }
+            if ($noted -and $noted['hash'] -eq $hash) { continue }
+            # It's the same as DotForge's, and DotForge didn't put it there. An older note that doesn't say who made the file isn't completed.
+            $artifact = [ordered]@{ type = 'deployed'; path = $file.Path; hash = $hash }
+            if (-not $noted -or $noted.Contains('made')) { $artifact['made'] = $false }
+            $record.Add($artifact)
+            continue
+        }
+        $origin = if ($noted -and $now -eq $noted['hash']) { Get-DFPieceOrigin -Artifact $noted }
+        if ($origin -eq 'Made') { $items.Add($item) }
+        elseif ($origin -in 'Found', 'Unknown', 'Replaced') { $older.Add([pscustomobject]@{ Path = $file.Path; Origin = $origin }) }
+        elseif (-not $now) { $notes.Add("$(Format-DFHomePath $file.Path) as it is: it can't be read right now") }
         else { $notes.Add("your own $(Format-DFHomePath $file.Path)") }
     }
+    foreach ($group in $older | Group-Object { "$(Split-Path $_.Path)|$($_.Origin)" }) { $notes.Add((Format-DFOlderFile -File $group.Group -Tool $Tool.name)) }
+    if ($older.Count) {
+        $result.Newer = $true
+        $result.Remarks = @(if ($older.Count -eq 1) { "DotForge has a newer version of it. To use it: delete the file, then $(Get-DFSetupCommandName) $($Tool.name)" }
+            else { "DotForge has newer versions of them. To use them: delete the files, then $(Get-DFSetupCommandName) $($Tool.name)" })
+    }
     $result.Items = $items.ToArray()
-    $result.Current = $current.ToArray()
+    $result.Record = $record.ToArray()
+    $result.Unrecorded = [bool]$record.Count
     $result.Notes = $notes.ToArray()
     $result.Steps = @(foreach ($item in $items) { New-DFSetupStep -Action Deploy -Path $item.Path -Text @($Tool.setup.deployText | Where-Object { $_ }) })
     $result
 }
 
+function Format-DFOlderFile {
+    <#
+    .SYNOPSIS
+        Names the files of one folder that are kept though DotForge has newer ones, and says why: up to five by name.
+    .PARAMETER File
+        Objects with Path and Origin, all from one folder and with one origin.
+    .PARAMETER Tool
+        The tool.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][object[]]$File, [Parameter(Mandatory)][string]$Tool)
+    $why = Format-DFPieceOrigin -Origin $File[0].Origin -Tool $Tool -Many:($File.Count -gt 1)
+    if ($File.Count -eq 1) { return "$(Format-DFHomePath $File[0].Path): $why" }
+    $names = if ($File.Count -le 5) { Join-DFNameList -Name @($File | ForEach-Object { Split-Path $_.Path -Leaf }) } else { "$($File.Count) files" }
+    "$names in $(Format-DFHomePath (Split-Path $File[0].Path)): $why"
+}
+
 function Invoke-DFSetupDeploy {
     <#
     .SYNOPSIS
-        Runs a plan's Deploy steps, recording each file with its hash.
+        Runs a plan's Deploy steps, recording each file as made, with its hash and dates.
     .DESCRIPTION
         Looks again first: the program a file belongs beside may have been
         installed since the plan was made.
@@ -117,7 +155,7 @@ function Invoke-DFSetupDeploy {
         [string]$ToolsPath
     )
     $now = Get-DFSetupDeploy -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) -Links $Plan.Links -ToolsPath $ToolsPath
-    if ($now.Unrecorded) { Add-DFSetupDeployed -Name $Tool.name -File $now.Current }
+    if ($now.Unrecorded) { Add-DFSetupDeployed -Name $Tool.name -Artifact $now.Record }
     # A repair copies only what it planned: the rest may be gone because you deleted it.
     $items = @($now.Items | Where-Object { $null -eq $Plan.Repair -or $_.Path -in $Plan.Steps.Path })
     foreach ($item in $items) {
@@ -129,28 +167,29 @@ function Invoke-DFSetupDeploy {
         New-DFDirectory (Split-Path $item.Path) -ErrorAction Stop | Out-Null
         Invoke-DFSetupRetry { Copy-Item -LiteralPath $item.Source -Destination $item.Path -Force -ErrorAction Stop }
         Set-DFSetupUndoHash -Name $Tool.name
-        Add-DFSetupDeployed -Name $Tool.name -File ([pscustomobject]@{ path = $item.Path; hash = $item.Hash })
+        # The dates as the file has them now: a file system can keep them less exactly.
+        Add-DFSetupDeployed -Name $Tool.name -Artifact ([ordered]@{ type = 'deployed'; path = $item.Path; hash = $item.Hash; made = $true; stamp = Get-DFPieceStamp -Path $item.Path })
     }
 }
 
 function Add-DFSetupDeployed {
     <#
     .SYNOPSIS
-        Records deployed files with their hashes, replacing what was recorded for the same paths.
+        Records deployed files, replacing what was recorded for the same paths.
     .PARAMETER Name
         The tool.
-    .PARAMETER File
-        Objects with path and hash.
+    .PARAMETER Artifact
+        Each with type, path and hash; made ($true: DotForge made it, $false: it was there already, absent: not known); stamp (Get-DFPieceStamp, for one DotForge made).
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object[]]$File)
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object[]]$Artifact)
+    $paths = @($Artifact | ForEach-Object { $_['path'] })
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-        $kept = @($entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' -and $_['path'] -notin $File.path })
-        $new = @($File | ForEach-Object { [ordered]@{ type = 'deployed'; path = $_.path; hash = $_.hash } })
-        Set-DFMachineRecordArtifact -Entry $entry -Group Deployed -Artifact ($kept + $new)
+        $kept = @($entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'deployed' -and $_['path'] -notin $paths })
+        Set-DFMachineRecordArtifact -Entry $entry -Group Deployed -Artifact ($kept + $Artifact)
     }
 }

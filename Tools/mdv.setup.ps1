@@ -23,12 +23,13 @@
 $_name = (Get-DFToolTheme -Tool $DFCurrentTool).Value
 
 $_cfgFile = Join-Path (Get-DFToolLocation -Name mdv -Key MDV_CONFIG_PATH) 'config.yaml'
-if (-not (Test-Path $_cfgFile -PathType Leaf)) {
+$_created = -not (Test-Path $_cfgFile -PathType Leaf)
+if ($_created) {
     Protect-DFSetupPath -Path $_cfgFile
     Set-Content -Path $_cfgFile -Value "theme: `"$_name`"" -Encoding UTF8 -ErrorAction Stop
     Write-Verbose "DotForge: seeded mdv config at $_cfgFile (theme: $_name)"
 }
 
 Complete-DFToolSetup -Name 'mdv' -Actions @(
-    @{ type = 'seedConfig'; path = $_cfgFile }
+    @{ type = 'seedConfig'; path = $_cfgFile; created = $_created }
 )

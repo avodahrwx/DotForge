@@ -31,7 +31,7 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); OwnFolder (the folder the program always uses, when it
         ignores the one it is given); Unrecorded (the machine record needs an entry even if
-        nothing else changes); Folder (the program's, when it isn't on PATH and new shells don't know it yet); Notes (what of yours is kept); Remarks (what to know about the change); Download (what it downloads,
+        nothing else changes); Folder (the program's, when it isn't on PATH and new shells don't know it yet); Notes (what of yours is kept); Remarks (what to know about the change); Newer (DotForge has a newer version of a file it keeps, which Notes and Remarks say: worth showing when there is nothing else to do); Download (what it downloads,
         in words; empty when it downloads nothing or has it already); Problem (why it
         can't be set up); Done; Redo; Repair.
     #>
@@ -47,7 +47,7 @@ function Get-DFToolSetupPlan {
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
-        Unrecorded = $false; Folder = ''; Notes = [string[]]@(); Remarks = [string[]]@(); Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
+        Unrecorded = $false; Folder = ''; Notes = [string[]]@(); Remarks = [string[]]@(); Newer = $false; Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -81,7 +81,8 @@ function Get-DFToolSetupPlan {
     if ($service.Problem) { $plan.Problem = $service.Problem; return $plan }
     $switch = Get-DFSetupCommandSwitch -Tool $Tool -Entry $entry -Repair:($null -ne $Repair)
     $plan.Notes = [string[]]@(@($place.Notes) + @($deploy.Notes) + @($git.Notes) + @($desktop.Notes) + @($service.Notes) | Where-Object { $_ })
-    $plan.Remarks = $role.Remarks
+    $plan.Remarks = [string[]]@(@($deploy.Remarks) + @($role.Remarks) | Where-Object { $_ })
+    $plan.Newer = $deploy.Newer
     $plan.Download = $configure.Download
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) + @($switch.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
@@ -182,6 +183,8 @@ function Get-DFSetupPlacement {
     if ($owned) {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
         foreach ($link in @($Entry['unlink'] | Where-Object { $_ })) { $steps.Add((New-DFSetupStep -Action Unlink -Path $link.Path -Target $link.Target)) }
+        $lost = @($Entry['lost'] | Where-Object { $_ })
+        if ($lost) { $place.Problem = "$(Format-DFHomePath $lost[0].Path) is a link to $(Format-DFHomePath $lost[0].Target), which is gone, and it isn't one that DotForge made. Delete the link, then run it again"; return $place }
         # Recorded but never made: it waited for Developer Mode, or failed.
         $toLink = @($place.Links | Where-Object { -not $_.made })
     } else {
@@ -201,6 +204,8 @@ function Get-DFSetupPlacement {
         $place.Unrecorded = [bool]@(Get-DFToolRelocation -Tool $Tool).Count
     }
     foreach ($link in $toLink) {
+        # A link of yours that leads there already does the same. It stays yours.
+        if ((Get-DFToolLinkTarget -Path $link.path) -eq (ConvertTo-DFPath $link.target)) { continue }
         if (Test-DFLinkWaiting -Path $link.path -Target $link.target) { $place.Notes += "$(Format-DFHomePath $link.target) where it is. A link to it needs Developer Mode" }
         else { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) }
     }

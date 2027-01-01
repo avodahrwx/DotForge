@@ -95,9 +95,9 @@ A few things still happen on every load, each for a reason:
 | --- | --- | --- |
 | `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME`, `$XDG_BIN_HOME` | `Start-DFSession` | exports the folders for the session, and adds `$XDG_BIN_HOME` to the end of `PATH` |
 | Tool folders listed in each record's `xdg.dirs` | setting up | creates them if missing |
-| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | setting up | updated when DotForge's copy changes, unless you edited yours |
-| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | setting up | updated when DotForge's copy changes, unless you edited yours |
-| `themes\catppuccin_*.theme` in btop's program folder | setting up | updated when DotForge's copy changes, unless you edited yours |
+| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | setting up | updated when DotForge's copy changes, but only a file DotForge made and you left as it was (see below) |
+| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | setting up | updated when DotForge's copy changes, but only a file DotForge made and you left as it was (see below) |
+| `themes\catppuccin_*.theme` in btop's program folder | setting up | updated when DotForge's copy changes, but only a file DotForge made and you left as it was (see below) |
 | `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | setting up | once, only if missing |
 | `$XDG_CONFIG_HOME\mdv\config.yaml` | setting up | once, only if missing |
 | `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | setting up, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files, git settings and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
@@ -114,6 +114,12 @@ A few things still happen on every load, each for a reason:
 `Update-DFTool` and the update pickers also put back the files, links and desktop settings in this list that an update removed or changed, if DotForge made them and they were there right before the update. So does a new shell, after its prompt appears, when another app updated the tool (`RepairAtStart = $false` turns that off). They say so each time.
 
 Everything under `$XDG_CACHE_HOME\dotforge` can be deleted at any time; it's rebuilt as needed.
+
+**Who made a file decides what may happen to it.** DotForge notes for each file, link and git line it uses whether it made it or found it there. Only what it made, and what is still as it left it, is ever updated or removed. A file of yours stays yours, also when it's the same as DotForge's and you adopt the tool. When an older DotForge didn't note who made a file, it stays too.
+
+When DotForge has a newer version of a file it leaves alone, `Install-DFTool` and `Initialize-DFTool` say so and change nothing. To use the newer one, delete the file and run the command again. From then on DotForge keeps it up to date.
+
+To tell its own file from one you put in its place with the same content, DotForge compares the dates of the file. Two cases look alike to it. Restoring a backup can give the file another date, so DotForge leaves it alone from then on. And when you replace a file and give the new one exactly the old one's dates, DotForge can't tell them apart.
 
 ## Your global git config
 

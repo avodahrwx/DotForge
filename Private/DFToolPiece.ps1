@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 
-# The pieces DotForge made for a tool (links, files it copied, desktop settings) that aren't as it left them.
+# The pieces of a tool's setup (links, DotForge's files, git and desktop settings) that aren't as they were. Whose a piece is: DFPieceOrigin.ps1.
 # A load never calls these; Get-DFToolStatus and Install-DFTool do.
 
 function Get-DFProgramFile {
@@ -93,7 +93,7 @@ function Get-DFArtifactKey {
 function Get-DFMissingPiece {
     <#
     .SYNOPSIS
-        The pieces DotForge made for a tool that aren't as it left them. Changes nothing.
+        The pieces of a tool's setup that aren't as they were. Changes nothing.
     .DESCRIPTION
         Never lists what is yours: a default config file, a copy you edited, a
         link that wasn't made, or a link that now leads elsewhere. Nor what you
@@ -215,7 +215,7 @@ function Get-DFToolPieceNote {
     }
     foreach ($folder in $Piece | Where-Object Type -eq 'deployed' | Group-Object { Split-Path $_.Key }) {
         if ($folder.Count -eq 1) { "$($folder.Group[0].Key) is gone; $redo puts it back" }
-        else { "$($folder.Count) of DotForge's files in $($folder.Name) are gone; $redo puts them back" }
+        else { "$($folder.Count) of $($Tool.name)'s files in $($folder.Name) are gone; $redo puts them back" }
     }
     foreach ($item in $Piece | Where-Object Type -eq 'gitConfig') {
         if ($item.Problem -eq 'gone') { "the git setting $($item.Key), which DotForge made, is gone; $redo puts it back" }

@@ -44,6 +44,10 @@ All notable changes to DotForge are documented here.
   in a folder that isn't on `PATH`.
 - **DotForge notes which package it installed,** not only where from, and `Sync-DFTool -Prune` offers to uninstall only that package. A tool that
   DotForge installed before this stays, and you're told the command that uninstalls it. `Get-DFToolStatus <tool>` names the package.
+- **DotForge notes whether it made a file, link or git line, or found it there,** and updates and removes only what it made. Before, a file of
+  yours that was the same as DotForge's (delta's theme, a completion spec, a btop theme) was overwritten when a newer one came, and a link
+  of yours that led to the right place was removed with the tool. Now they stay, and `Install-DFTool` says when there is a newer version and
+  how to take it. Files from before this version stay too, because it isn't noted who made them.
 - `Update-DFTool` and `Remove-DFTool` first ask the package manager that DotForge installed the tool with. winget also lists
   what Chocolatey installed, so it used to remove Chocolatey's packages.
 - **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every

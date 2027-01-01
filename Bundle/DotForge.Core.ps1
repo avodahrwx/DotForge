@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 32c3791f3cc77a0534556784d9b5c37a5665d7c0d21e0eb26627869921ae627e
+# sources-sha256: c8eb203059bec265a49e735e9f2b43c996717f28eaa1aa9adc42f95c8c374568
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1687,7 +1687,12 @@ function Set-DFEntryOwnership {
     if (-not $Entry['chosenBy']) { $Entry['chosenBy'] = 'default' }
     $Entry['chosenAt'] = $Ownership.PSObject.Properties['since']?.Value
     $links = foreach ($link in @($Ownership.PSObject.Properties['links']?.Value)) {
-        if ($link) { [ordered]@{ type = 'link'; key = $link.key; path = $link.path; target = $link.target; made = [bool]$link.made } }
+        if (-not $link) { continue }
+        $artifact = [ordered]@{ type = 'link'; key = $link.key; path = $link.path; target = $link.target; made = [bool]$link.made }
+        # When DotForge made it, which tells its link from one you put there later (Get-DFPieceOrigin).
+        $stamp = $link.PSObject.Properties['stamp']?.Value
+        if ($stamp) { $artifact['stamp'] = $stamp }
+        $artifact
     }
     Set-DFMachineRecordArtifact -Entry $Entry -Group Link -Artifact @($links)
 }
@@ -1707,7 +1712,7 @@ function Get-DFEntryOwnership {
     if ($Entry['choice'] -ne 'Follow') { return [pscustomobject]@{ since = $Entry['chosenAt']; how = 'clean' } }
     $links = @(foreach ($artifact in @($Entry['artifacts'])) {
         if ($artifact -and $artifact['type'] -eq 'link') {
-            [pscustomobject]@{ key = $artifact['key']; path = $artifact['path']; target = $artifact['target']; made = $artifact['made'] }
+            [pscustomobject]@{ key = $artifact['key']; path = $artifact['path']; target = $artifact['target']; made = $artifact['made']; stamp = $artifact['stamp'] }
         }
     })
     [pscustomobject]@{ since = $Entry['chosenAt']; how = 'linked'; links = $links }
@@ -1758,6 +1763,11 @@ function Set-DFEntrySetup {
     <#
     .SYNOPSIS
         Writes a setup object (ranAt, actions, notes) into a machine record entry; $null removes it.
+    .DESCRIPTION
+        An action says whether its script made the thing (made, or created for a
+        default config file). One that finds it there keeps what was noted
+        before: a second run finds what the first one made, and never completes
+        an older note that doesn't say.
     .PARAMETER Entry
         The tool's entry.
     .PARAMETER Setup
@@ -1776,7 +1786,15 @@ function Set-DFEntrySetup {
     $Entry['setupAt'] = $Setup.PSObject.Properties['ranAt']?.Value ?? 'unknown'
     $Entry['notes'] = @(@($Setup.PSObject.Properties['notes']?.Value) | Where-Object { $_ })
     $actions = @(@($Setup.PSObject.Properties['actions']?.Value) | Where-Object { $null -ne $_ })
-    Set-DFMachineRecordArtifact -Entry $Entry -Group Setup -Artifact @($actions | ForEach-Object { ConvertTo-DFSetupArtifact -Action $_ })
+    $earlier = @($Entry['artifacts'] | Where-Object { $_ -and $_['type'] -in 'seed', 'gitInclude' })
+    $artifacts = @(foreach ($action in $actions) {
+        $artifact = ConvertTo-DFSetupArtifact -Action $action
+        $field = switch ($artifact['type']) { 'seed' { 'created' } 'gitInclude' { 'made' } }
+        $noted = if ($field -and -not $artifact[$field]) { $earlier | Where-Object { $_['type'] -eq $artifact['type'] -and $_['path'] -eq $artifact['path'] } | Select-Object -First 1 }
+        if ($noted) { if ($null -eq $noted[$field]) { $artifact.Remove($field) } else { $artifact[$field] = $noted[$field] } }
+        $artifact
+    })
+    Set-DFMachineRecordArtifact -Entry $Entry -Group Setup -Artifact $artifacts
 }
 
 function Get-DFEntrySetup {
@@ -1962,7 +1980,7 @@ function New-DFToolLink {
     .DESCRIPTION
         A junction needs no admin rights or Developer Mode. A file symlink needs
         Developer Mode; without it nothing is made and Note says so. A link
-        already pointing at the target is left as it is. A folder at Path that
+        already pointing at the target is left as it is, and isn't DotForge's: Made is $false. A folder at Path that
         holds only empty folders (one an earlier load created through
         xdg.dirs) is replaced (Remove-DFEmptyFolder). Anything else at Path
         throws: callers check that the XDG location is empty first.
@@ -1980,7 +1998,7 @@ function New-DFToolLink {
     $Target = ConvertTo-DFPath $Target
     $result = [pscustomobject]@{ Path = $Path; Target = $Target; Made = $false; Note = $null }
     $existing = Get-DFToolLinkTarget -Path $Path
-    if ($existing -eq $Target) { $result.Made = $true; return $result }
+    if ($existing -eq $Target) { return $result }
     if ($existing) { throw "DotForge: $Path is already a link to $existing, so it can't be linked to $Target." }
     if (Test-Path -LiteralPath $Path -PathType Container) {
         try { Remove-DFEmptyFolder -Path $Path }
@@ -6869,6 +6887,95 @@ function Open-DFRepairLock {
     }
 }
 
+# ---- Private/DFPieceOrigin.ps1
+#Requires -Version 7.2
+
+# Whose a thing is that a tool's record notes. DotForge changes and removes only what it made and what is still as it left it, so everything that updates,
+# removes or hands over such a thing asks here. What was there already, and what an older note doesn't say, is never DotForge's.
+# See docs/superpowers/specs/2027-01-01-install-notes-design.md (C3, C8).
+
+function Get-DFPieceStamp {
+    <#
+    .SYNOPSIS
+        When a file or link was made, and a file last written, as one text: another file with the same content has other dates.
+    .PARAMETER Path
+        A full path. The dates are the link's own when it is one.
+    .PARAMETER Link
+        It's a link: only when it was made.
+    .OUTPUTS
+        System.String; empty when nothing is there.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path, [switch]$Link)
+    $file = [IO.FileInfo]::new($Path)
+    if ([int]$file.Attributes -eq -1) { return '' }
+    # Never a date alone: read back from JSON, that would be a date and not this text.
+    if ($Link) { "made $($file.CreationTimeUtc.ToString('o'))" } else { "$($file.CreationTimeUtc.ToString('o')) $($file.LastWriteTimeUtc.ToString('o'))" }
+}
+
+function Get-DFPieceOrigin {
+    <#
+    .SYNOPSIS
+        Whose a noted file, link or git line is. Changes nothing.
+    .DESCRIPTION
+        Only Made may be changed or removed. A git line has no date, and whether
+        it's still there is git's to say: Made, Found or Unknown.
+    .PARAMETER Artifact
+        An artifact of a machine record entry: deployed, link, seed or gitInclude.
+    .OUTPUTS
+        System.String. Made: DotForge made it, and it's as DotForge left it. Found: it was there already. Unknown: an older note that doesn't say.
+        Edited: DotForge made it, and its content is another now. Replaced: something else is in its place. Gone. Unreachable: nobody can look right now.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Artifact)
+    $type = $Artifact['type']
+    $made = if ($type -eq 'seed') { $Artifact['created'] } else { $Artifact['made'] }
+    $answer = if ($null -eq $made) { 'Unknown' } elseif ($made) { 'Made' } else { 'Found' }
+    if ($type -notin 'deployed', 'link', 'seed') { return $answer }
+    $path = "$($Artifact['path'])"
+    $target = Get-DFToolLinkTarget -Path $path
+    if (-not $target -and -not (Test-Path -LiteralPath $path)) { return $(if (Test-DFPathGone -Path $path) { 'Gone' } else { 'Unreachable' }) }
+    if ($type -eq 'seed') { return $answer }
+    if ($type -eq 'link') {
+        if (-not $target -or $target -ne (ConvertTo-DFPath $Artifact['target'])) { return 'Replaced' }
+        # An older note says "made" for a link of yours that led there already, so without a date it proves nothing.
+        if ($answer -eq 'Made' -and -not $Artifact['stamp']) { return 'Unknown' }
+    } else {
+        $hash = (Get-FileHash -LiteralPath $path -ErrorAction Ignore)?.Hash
+        if (-not $hash) { return 'Unreachable' }
+        if ($answer -ne 'Found' -and $hash -ne $Artifact['hash']) { return 'Edited' }
+    }
+    if ($answer -eq 'Made' -and (Get-DFPieceStamp -Path $path -Link:($type -eq 'link')) -ne $Artifact['stamp']) { return 'Replaced' }
+    $answer
+}
+
+function Format-DFPieceOrigin {
+    <#
+    .SYNOPSIS
+        Why a file isn't DotForge's, as a sentence without a period.
+    .PARAMETER Origin
+        Get-DFPieceOrigin's answer.
+    .PARAMETER Tool
+        The tool.
+    .PARAMETER Many
+        It's about several files.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Origin, [Parameter(Mandatory)][string]$Tool, [switch]$Many)
+    $it, $was, $them = if ($Many) { 'they', 'were', 'them' } else { 'it', 'was', 'it' }
+    switch ($Origin) {
+        'Found' { "$it $was there when DotForge set $Tool up" }
+        'Replaced' { "$it $was replaced after DotForge put $them there" }
+        'Edited' { "$it $was changed after DotForge put $them there" }
+        default { "it isn't noted who made $them" }
+    }
+}
+
 # ---- Private/DFRunningProgram.ps1
 #Requires -Version 7.2
 
@@ -7886,7 +7993,7 @@ function Clear-DFToolNote {
 # ---- Private/DFToolPiece.ps1
 #Requires -Version 7.2
 
-# The pieces DotForge made for a tool (links, files it copied, desktop settings) that aren't as it left them.
+# The pieces of a tool's setup (links, DotForge's files, git and desktop settings) that aren't as they were. Whose a piece is: DFPieceOrigin.ps1.
 # A load never calls these; Get-DFToolStatus and Install-DFTool do.
 
 function Get-DFProgramFile {
@@ -7979,7 +8086,7 @@ function Get-DFArtifactKey {
 function Get-DFMissingPiece {
     <#
     .SYNOPSIS
-        The pieces DotForge made for a tool that aren't as it left them. Changes nothing.
+        The pieces of a tool's setup that aren't as they were. Changes nothing.
     .DESCRIPTION
         Never lists what is yours: a default config file, a copy you edited, a
         link that wasn't made, or a link that now leads elsewhere. Nor what you
@@ -8101,7 +8208,7 @@ function Get-DFToolPieceNote {
     }
     foreach ($folder in $Piece | Where-Object Type -eq 'deployed' | Group-Object { Split-Path $_.Key }) {
         if ($folder.Count -eq 1) { "$($folder.Group[0].Key) is gone; $redo puts it back" }
-        else { "$($folder.Count) of DotForge's files in $($folder.Name) are gone; $redo puts them back" }
+        else { "$($folder.Count) of $($Tool.name)'s files in $($folder.Name) are gone; $redo puts them back" }
     }
     foreach ($item in $Piece | Where-Object Type -eq 'gitConfig') {
         if ($item.Problem -eq 'gone') { "the git setting $($item.Key), which DotForge made, is gone; $redo puts it back" }
@@ -16037,7 +16144,8 @@ function Write-DFRemoveLeftover {
     .DESCRIPTION
         DotForge removes only the package. Seeded files are listed when they
         still exist; setup changes are listed as the tool's setup recorded
-        them (core doesn't know how to undo them). The setup record itself is
+        them (core doesn't know how to undo them). What DotForge didn't make,
+        or may not have, is never called its own. The setup record itself is
         kept, so a reinstall doesn't run setup again.
     .PARAMETER Tool
         The removed tool's record.
@@ -16047,24 +16155,35 @@ function Write-DFRemoveLeftover {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     $lines = [System.Collections.Generic.List[string]]::new()
+    $tools = (Get-DFMachineRecordState).Tools
+    $artifacts = @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] | Where-Object { $_ } })
     if ($Tool.setup.seed) {
         foreach ($seed in $Tool.setup.seed.PSObject.Properties) {
             $path = ConvertTo-DFPath (Expand-DFXdgPath $seed.Name)
-            if (Test-Path -LiteralPath $path) { $lines.Add("config file DotForge seeded: $path") }
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            $noted = $artifacts | Where-Object { $_['type'] -eq 'seed' -and $_['path'] -eq $path } | Select-Object -First 1
+            $lines.Add("$(if ($noted -and (Get-DFPieceOrigin -Artifact $noted) -eq 'Made') { 'config file DotForge seeded' } else { 'config file' }): $path")
         }
     }
-    $tools = (Get-DFMachineRecordState).Tools
-    foreach ($artifact in @(if ($tools -and $tools.ContainsKey($Tool.name)) { $tools[$Tool.name]['artifacts'] })) {
-        if ($artifact -and $artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) { $lines.Add("file DotForge copied: $($artifact['path'])") }
-        if ($artifact -and $artifact['type'] -eq 'gitConfig' -and -not $artifact['role'] -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
+    foreach ($artifact in $artifacts) {
+        if ($artifact['type'] -eq 'deployed' -and (Test-Path -LiteralPath $artifact['path'])) {
+            $origin = Get-DFPieceOrigin -Artifact $artifact
+            $lines.Add($(if ($origin -eq 'Made') { "file DotForge copied: $($artifact['path'])" } else { "file: $($artifact['path']) ($(Format-DFPieceOrigin -Origin $origin -Tool $Tool.name))" }))
+        }
+        if ($artifact['type'] -eq 'gitConfig' -and -not $artifact['role'] -and (Get-DFGitSetting -Name $artifact['name']).Value -eq $artifact['value']) {
             $lines.Add("git setting DotForge made: $($artifact['name']) = $($artifact['value']); remove it with: git config --global --unset $($artifact['name'])")
         }
     }
     $record = (Get-DFToolSetupState).PSObject.Properties[$Tool.name]?.Value
     foreach ($action in @(${record}?.actions | Where-Object { $_ })) {
         # Type first, then the other fields by name: a setup script's hashtable has no stable order.
-        $fields = @($action.PSObject.Properties | Where-Object Name -ne 'type' | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" })
-        $lines.Add("change its setup made: $(@($action.PSObject.Properties['type']?.Value) + $fields -join ' ')")
+        $fields = @($action.PSObject.Properties | Where-Object Name -notin 'type', 'made', 'created' | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" })
+        $text = @($action.PSObject.Properties['type']?.Value) + $fields -join ' '
+        # A change of a kind DotForge doesn't know is its script's own.
+        $artifact = if ($action -is [System.Management.Automation.PSCustomObject]) { ConvertTo-DFSetupArtifact -Action $action }
+        $origin = if ($artifact -and $artifact['type'] -ne 'setupAction') { Get-DFPieceOrigin -Artifact $artifact } else { 'Made' }
+        if ($origin -in 'Gone', 'Unreachable') { continue }
+        $lines.Add($(if ($origin -eq 'Made') { "change its setup made: $text" } else { "$text ($(Format-DFPieceOrigin -Origin $origin -Tool $Tool.name))" }))
     }
     if ($Tool.name -in @(Get-DFConfig Tools)) { $lines.Add("remove '$($Tool.name)' from Tools in your profile") }
     elseif ($script:DFSessionStatus -and "$($script:DFSessionStatus[$Tool.name]?.RequestedBy)" -like '+*' -and -not (Test-DFRecordGroup $script:DFSessionStatus[$Tool.name].RequestedBy)) { $lines.Add("add '$($Tool.name)' to ExcludeTools in your profile (a group requests it)") }
@@ -16076,7 +16195,7 @@ function Write-DFRemoveLeftover {
 function Remove-DFToolLinkSet {
     <#
     .SYNOPSIS
-        Removes the links DotForge made for a removed tool (never what they point to) and its ownership entry.
+        Removes the links DotForge made for a removed tool (never what they point to, and never a link of yours) and its ownership entry.
     .PARAMETER Name
         The removed tool.
     .OUTPUTS
@@ -16086,9 +16205,8 @@ function Remove-DFToolLinkSet {
     param([Parameter(Mandatory)][string]$Name)
     $ownership = Read-DFToolOwnership
     if ($null -eq $ownership -or -not $ownership.ContainsKey($Name)) { return }
-    foreach ($link in @($ownership[$Name].PSObject.Properties['links']?.Value)) {
-        # Only DotForge's own link: one you put there since, pointing elsewhere, stays.
-        if ($link -and (Get-DFToolLinkTarget -Path $link.path) -eq (ConvertTo-DFPath $link.target)) { Remove-DFToolLink -Path $link.path }
+    foreach ($artifact in (Get-DFMachineRecordState).Tools[$Name]['artifacts']) {
+        if ($artifact -and $artifact['type'] -eq 'link' -and (Get-DFPieceOrigin -Artifact $artifact) -eq 'Made') { Remove-DFToolLink -Path $artifact['path'] }
     }
     $ownership.Remove($Name)
     Save-DFToolOwnership -Ownership $ownership -Name $Name
@@ -16236,8 +16354,7 @@ function Complete-DFToolSetup {
         line, only once the script's work has actually succeeded. Merges an
         entry for -Name into the machine record,
         $XDG_STATE_HOME/dotforge/tools.json, recording the UTC time it
-        ran and an opaque -Actions record whose shape the calling tool
-        defines -- DotForge core never interprets it.
+        ran and what it changed (-Actions).
 
         Register-DFTool checks this state before dot-sourcing a tool's
         Tools/<name>.setup.ps1 again, so once an entry exists for a tool, its
@@ -16250,16 +16367,20 @@ function Complete-DFToolSetup {
         The tool name this setup record belongs to (matches the "name" field
         in the tool's Tools/<name>.json).
     .PARAMETER Actions
-        Free-form objects describing what the setup did, e.g.
-        @{ type = 'gitConfigInclude'; path = '...' }. Opaque to DotForge
-        core -- recorded verbatim for a future teardown command to read
-        back. Defaults to an empty array.
+        Objects describing what the setup changed. DotForge knows two kinds:
+        @{ type = 'gitConfigInclude'; path = '...'; made = $true } and
+        @{ type = 'seedConfig'; path = '...'; created = $true }. Say $false
+        when the line or file was there already: then it's the user's, and
+        DotForge never changes or removes it. Left out, it counts as not
+        known, which is treated the same. When setup runs again, what was
+        noted the first time stays. Any other object is recorded as it is.
+        Defaults to an empty array.
     .EXAMPLE
         Complete-DFToolSetup -Name 'delta' -Actions @(
-            @{ type = 'gitConfigInclude'; path = $resolvedIncludePath }
+            @{ type = 'gitConfigInclude'; path = $resolvedIncludePath; made = $added }
         )
 
-        Records that delta's setup ran, and what it changed.
+        Records that delta's setup ran, and whether it added the line or found it there.
     .EXAMPLE
         Complete-DFToolSetup -Name 'mdv'
 

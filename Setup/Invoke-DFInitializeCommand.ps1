@@ -109,8 +109,9 @@ function Invoke-DFAdoption {
         return
     }
     $question = Get-DFAdoptionQuestion -Item @(Get-DFAdoptionItem -Adoption $adoption)
-    # With nothing to change, what the report says is all there is.
-    if ($question -or $WhatIfPreference) { Write-DFAdoptionPlan -Adoption $adoption; Write-Host '' }
+    # With nothing to change, what the report says is all there is, unless DotForge has a newer version of a file it keeps.
+    $newer = @($adoption.Run.Decision.Values | Where-Object { ${_}.Plan.Newer })
+    if ($question -or $newer -or $WhatIfPreference) { Write-DFAdoptionPlan -Adoption $adoption; Write-Host '' }
     if ($WhatIfPreference) {
         if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
         return

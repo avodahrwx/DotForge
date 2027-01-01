@@ -9,8 +9,7 @@ function Complete-DFToolSetup {
         line, only once the script's work has actually succeeded. Merges an
         entry for -Name into the machine record,
         $XDG_STATE_HOME/dotforge/tools.json, recording the UTC time it
-        ran and an opaque -Actions record whose shape the calling tool
-        defines -- DotForge core never interprets it.
+        ran and what it changed (-Actions).
 
         Register-DFTool checks this state before dot-sourcing a tool's
         Tools/<name>.setup.ps1 again, so once an entry exists for a tool, its
@@ -23,16 +22,20 @@ function Complete-DFToolSetup {
         The tool name this setup record belongs to (matches the "name" field
         in the tool's Tools/<name>.json).
     .PARAMETER Actions
-        Free-form objects describing what the setup did, e.g.
-        @{ type = 'gitConfigInclude'; path = '...' }. Opaque to DotForge
-        core -- recorded verbatim for a future teardown command to read
-        back. Defaults to an empty array.
+        Objects describing what the setup changed. DotForge knows two kinds:
+        @{ type = 'gitConfigInclude'; path = '...'; made = $true } and
+        @{ type = 'seedConfig'; path = '...'; created = $true }. Say $false
+        when the line or file was there already: then it's the user's, and
+        DotForge never changes or removes it. Left out, it counts as not
+        known, which is treated the same. When setup runs again, what was
+        noted the first time stays. Any other object is recorded as it is.
+        Defaults to an empty array.
     .EXAMPLE
         Complete-DFToolSetup -Name 'delta' -Actions @(
-            @{ type = 'gitConfigInclude'; path = $resolvedIncludePath }
+            @{ type = 'gitConfigInclude'; path = $resolvedIncludePath; made = $added }
         )
 
-        Records that delta's setup ran, and what it changed.
+        Records that delta's setup ran, and whether it added the line or found it there.
     .EXAMPLE
         Complete-DFToolSetup -Name 'mdv'
 

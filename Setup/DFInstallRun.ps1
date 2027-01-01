@@ -585,7 +585,7 @@ function Write-DFInstallRun {
     Write-DFInstallPlan -Plan $Run.Install -NeededBy $Run.NeededBy
     $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
     # A tool on its install line with nothing else to change needs no second line.
-    $plans = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and ($_.Tool -notin $installing -or $_.Plan.Steps.Count) } | ForEach-Object { $_.Plan })
+    $plans = @($Run.Decision.Values | Where-Object { ($_.Action -eq 'Go' -and ($_.Tool -notin $installing -or $_.Plan.Steps.Count)) -or ($_.Action -in 'Go', 'Ready' -and $_.Plan.Newer) } | ForEach-Object { $_.Plan })
     $neededBy = @{}
     foreach ($name in $Run.NeededBy.Keys) { if ($name -notin $installing) { $neededBy[$name] = $Run.NeededBy[$name] } }
     $managed = @(if ($Ready) { Get-DFSetUpTool })

@@ -289,7 +289,7 @@ DotForge asks only the managers in the tool's own `packages` sources. It asks th
 An update can break a tool's setup: some packages delete the files beside the program, or set a variable to their own folder. `Update-DFTool` looks right before and right after each update, and puts DotForge's own files, links and desktop settings back:
 
 ```
-btop was updated. The update removed 4 files DotForge made; they're back.
+btop was updated. The update removed 4 files of its setup; they're back.
 fnm was updated. The update changed FNM_DIR for desktop apps; it's ~\.local\share\fnm again.
 ```
 

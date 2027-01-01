@@ -225,7 +225,7 @@ function Write-DFAdoptionPlan {
     Write-Host 'DotForge: adopt existing tools'
     Write-Host ''
     Write-DFToolSetupPlan -NeededBy $run.NeededBy `
-        -Plan @($items | Where-Object { $_.Kind -in 'Change', 'Finish', 'Undecided' -and ($_.Kind -ne 'Finish' -or -not $_.Text) } | ForEach-Object { $run.Decision[$_.Tool].Plan }) `
+        -Plan @($items | Where-Object { ($_.Kind -in 'Change', 'Finish', 'Undecided' -and ($_.Kind -ne 'Finish' -or -not $_.Text)) -or ($_.Kind -in 'Plain', 'Done' -and $run.Decision[$_.Tool].Plan.Newer) } | ForEach-Object { $run.Decision[$_.Tool].Plan }) `
         -Line @($items | Where-Object { $label.ContainsKey($_.Kind) -and ($_.Kind -ne 'Finish' -or $_.Text) } | ForEach-Object { [pscustomobject]@{ Tool = $_.Tool; Label = $label[$_.Kind]; Text = $_.Text -creplace '^(waits|its setup needs) ' -creplace '(Install-DFTool \S+) downloads it$', '$1'; Attention = $_.Kind -notin 'Skip', 'Finish' } }) `
         -Plain @($items | Where-Object Kind -eq 'Plain' | ForEach-Object { $_.Tool } | Sort-Object) -Complete @($items | Where-Object Kind -eq 'Done' | ForEach-Object { $_.Tool } | Sort-Object)
     Write-DFRunRemark -Run $run -Plan @($items | Where-Object Kind -in 'Change', 'Finish' | ForEach-Object { $run.Decision[$_.Tool].Plan })

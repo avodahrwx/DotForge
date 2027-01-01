@@ -228,7 +228,7 @@ Describe 'The pieces DotForge made for a tool' -Skip:(-not $IsWindows) {
             Remove-Item "$script:Themes/one.theme"
             Get-TestNote | Should -Be "$script:Themes\one.theme is gone; Install-DFTool piece -Redo puts it back"
             Remove-Item "$script:Themes/two.theme"
-            Get-TestNote | Should -Be "2 of DotForge's files in $script:Themes are gone; Install-DFTool piece -Redo puts them back"
+            Get-TestNote | Should -Be "2 of piece's files in $script:Themes are gone; Install-DFTool piece -Redo puts them back"
         }
         It 'names a link that is gone, and one whose place holds files' {
             Initialize-TestTool -Linked

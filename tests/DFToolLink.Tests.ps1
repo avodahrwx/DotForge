@@ -21,9 +21,9 @@ Describe 'DotForge links' {
         Get-DFToolLinkTarget -Path $script:Link | Should -Be (ConvertTo-DFPath $script:Target)
         Get-Content (Join-Path $script:Link 'sub' 'data.txt') | Should -Be 'keep me'
     }
-    It 'leaves an existing link to the same target alone' {
+    It 'leaves an existing link to the same target alone, and doesn''t say it made it' {
         $null = New-DFToolLink -Path $script:Link -Target $script:Target
-        (New-DFToolLink -Path $script:Link -Target $script:Target).Made | Should -BeTrue
+        (New-DFToolLink -Path $script:Link -Target $script:Target).Made | Should -BeFalse
         Get-DFToolLinkTarget -Path $script:Link | Should -Be (ConvertTo-DFPath $script:Target)
     }
     It 'refuses to replace a folder with files in it' {

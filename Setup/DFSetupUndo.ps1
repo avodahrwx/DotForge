@@ -199,7 +199,7 @@ function New-DFSetupUndoStep {
     .PARAMETER Tool
         The tool, for the copy kept of a file or folder that is there already.
     .OUTPUTS
-        System.Collections.Specialized.OrderedDictionary: kind, path, folders (the ones that don't exist yet), and target, to, backup or wasFolder.
+        System.Collections.Specialized.OrderedDictionary: kind, path, folders (the ones that don't exist yet), and target, to, backup (with dates, a file's own), or wasFolder.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes nothing but its own copies.')]
     [CmdletBinding()]
@@ -218,7 +218,7 @@ function New-DFSetupUndoStep {
         New-DFDirectory $folder | Out-Null
         $step['backup'] = Join-Path $folder (Split-Path $Path -Leaf)
         # .NET for a file: it may be a link, and what counts is what the link leads to.
-        if ([IO.File]::Exists($Path)) { [IO.File]::Copy($Path, $step['backup']) } else { Copy-Item -LiteralPath $Path -Destination $step['backup'] -Recurse -Force -ErrorAction Stop }
+        if ([IO.File]::Exists($Path)) { [IO.File]::Copy($Path, $step['backup']); if (-not (Get-DFToolLinkTarget -Path $Path)) { $step['dates'] = Get-DFPieceStamp -Path $Path } } else { Copy-Item -LiteralPath $Path -Destination $step['backup'] -Recurse -Force -ErrorAction Stop }
     }
     $step
 }
@@ -373,6 +373,9 @@ function Undo-DFSetupPath {
         # Written into the file, not over it: it may be a link into someone's dotfiles.
         $null = [IO.Directory]::CreateDirectory((Split-Path $path))
         [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes($backup))
+        # Its dates too: they tell DotForge's own file from one that took its place.
+        $made, $written = "$($Step['dates'])" -split ' ' | Where-Object { $_ } | ForEach-Object { [datetime]::Parse($_, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) }
+        if ($written) { [IO.File]::SetCreationTimeUtc($path, $made); [IO.File]::SetLastWriteTimeUtc($path, $written) }
         return
     }
     if ($exists) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }

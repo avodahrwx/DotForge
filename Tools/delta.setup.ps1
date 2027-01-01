@@ -16,7 +16,9 @@
 $_deployedPath = Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig'
 
 $_existing = git config --global --get-all include.path 2>$null
-if ($_existing -notcontains $_deployedPath) {
+# Yours, when it was there already: DotForge removes only a line it added.
+$_added = $_existing -notcontains $_deployedPath
+if ($_added) {
     Protect-DFSetupPath -Path (Get-DFGitConfigFile)
     git config --global --add include.path $_deployedPath
     if ($LASTEXITCODE -ne 0) { throw "git couldn't add the include line to your global config (exit code $LASTEXITCODE)" }
@@ -24,5 +26,5 @@ if ($_existing -notcontains $_deployedPath) {
 }
 
 Complete-DFToolSetup -Name 'delta' -Actions @(
-    @{ type = 'gitConfigInclude'; path = $_deployedPath }
+    @{ type = 'gitConfigInclude'; path = $_deployedPath; made = $_added }
 )
