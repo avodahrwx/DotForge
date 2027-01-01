@@ -5,6 +5,7 @@
 # Set-DFTestXdg's save stack. Initialized here (in the test file's script scope,
 # where this file is dot-sourced) so the helpers stay StrictMode-safe.
 $script:DFTestSavedXdg = [System.Collections.Generic.Stack[hashtable]]::new()
+$script:DFTestToolVariables = $null
 
 # Tools' old config locations (${HOME}, ${APPDATA}, ${LOCALAPPDATA}) resolve
 # under the test drive for every test file: activation looks there for config
@@ -197,6 +198,20 @@ function Get-DFTestModuleFile {
     }
 }
 
+function Get-DFTestToolVariable {
+    <#
+    .SYNOPSIS
+        Every variable that leads a tool to a folder or file of its own (xdg.vars in the tool records), read once.
+    .OUTPUTS
+        System.String.
+    #>
+    if (-not $script:DFTestToolVariables) {
+        $records = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../data/tool-registry.json') -Raw | ConvertFrom-Json -AsHashtable
+        $script:DFTestToolVariables = [string[]]@($records['tools'].Values | ForEach-Object { $vars = ${_}['record']['xdg']?['vars']; if ($vars) { $vars.Keys } } | Where-Object { $_ -notlike 'XDG_*' -and $_ -ne 'GIT_CONFIG_GLOBAL' } | Select-Object -Unique)
+    }
+    $script:DFTestToolVariables
+}
+
 function Set-DFTestXdg {
     <#
     .SYNOPSIS
@@ -207,7 +222,9 @@ function Set-DFTestXdg {
         writer must redirect them all. Pair with Restore-DFTestXdg:
             BeforeEach { Set-DFTestXdg }
             AfterEach  { Restore-DFTestXdg }
-        Folders are not created; DotForge creates what it writes.
+        Folders are not created; DotForge creates what it writes. The variables
+        that lead tools to their folders (xdg.vars in the records) are unset
+        until Restore-DFTestXdg.
     .PARAMETER Root
         Parent folder for the five homes. Default: $TestDrive\xdg.
     .OUTPUTS
@@ -224,6 +241,11 @@ function Set-DFTestXdg {
     }
     # git's global config too: activating delta runs `git config --global`, and no
     # test may ever change the developer's real one. (Restored with the XDG folders.)
+    # And every variable that leads a tool to its folder: with the developer's own, a test that reads the real records would reach their real files.
+    foreach ($name in Get-DFTestToolVariable) {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+        [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
+    }
     $saved['GIT_CONFIG_GLOBAL'] = [Environment]::GetEnvironmentVariable('GIT_CONFIG_GLOBAL', 'Process')
     New-Item -ItemType Directory -Path $Root -Force | Out-Null
     [Environment]::SetEnvironmentVariable('GIT_CONFIG_GLOBAL', (Join-Path $Root 'gitconfig'), 'Process')
