@@ -106,8 +106,10 @@ function Find-DFToolSource {
         A hashtable kept for one command run, so each manager is asked once.
     .PARAMETER ToolsPath
         The Tools folder (for Tools/<manager>.manage.ps1).
+    .PARAMETER All
+        Every manager that lists the tool, not only the first. Nothing when none does.
     .OUTPUTS
-        PSCustomObject: Tool, Source, Manager, Block, Id, Installed, Detail. Manager is $null when not found; Detail says why.
+        PSCustomObject: Tool, Source, Manager, Block, Id, Feed (when the manager lists it), Installed, Detail. Manager is $null when not found; Detail says why.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -115,7 +117,8 @@ function Find-DFToolSource {
         [Parameter(Mandatory)][pscustomobject]$Tool,
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [hashtable]$Cache = @{},
-        [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools')
+        [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'),
+        [switch]$All
     )
     $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties | Where-Object { Get-DFPackageRef $_.Value } | ForEach-Object { $_.Name } })
     $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
@@ -140,17 +143,19 @@ function Find-DFToolSource {
             $rows = @(Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb)
             $row = foreach ($id in $ids) { $rows | Where-Object Id -eq $id | Select-Object -First 1 }
             $row = $row | Select-Object -First 1
-            if ($row) {
-                return [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Installed = $row.Installed; Detail = "via $($manager.name)" }
-            }
+            if (-not $row) { continue }
+            $found = [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Feed = "$($row.PSObject.Properties['Feed']?.Value)"; Installed = $row.Installed; Detail = "via $($manager.name)" }
+            if (-not $All) { return $found }
+            $found
         }
     }
+    if ($All) { return }
     # A version manager (fnm, mise) can't list what it installed by the tool's
     # id (node's is "--lts"), so an installed tool no listing manager claims is
     # credited to the first installed one, in precedence.
     if ($unlisted -and (Test-DFToolFound -Tool $Tool)) {
-        return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }
+        return [pscustomobject]@{ Tool = $Tool.name; Source = $unlisted.Source; Manager = $unlisted.Manager; Block = $unlisted.Block; Id = $unlisted.Id; Feed = ''; Installed = $null; Detail = "via $($unlisted.Manager.name) (it can't list what it installed)" }
     }
     $detail = if (-not $sources) { 'its record lists no packages' } elseif ($asked.Count) { "not installed through any of: $($asked -join ', ')" } else { "no manager for $($sources -join ', ') is installed" }
-    [pscustomobject]@{ Tool = $Tool.name; Source = $null; Manager = $null; Block = $null; Id = $null; Installed = $null; Detail = $detail }
+    [pscustomobject]@{ Tool = $Tool.name; Source = $null; Manager = $null; Block = $null; Id = $null; Feed = ''; Installed = $null; Detail = $detail }
 }

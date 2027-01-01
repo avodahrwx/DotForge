@@ -15,7 +15,7 @@ function Get-DFScoopRows {
     .PARAMETER Outdated
         Parse scoop status: Installed Version and Latest Version.
     .OUTPUTS
-        PSCustomObject: Id, Installed, Available.
+        PSCustomObject: Id, Installed, Available, and Feed (the bucket) for scoop list.
     #>
     param([pscustomobject]$Result, [switch]$Outdated)
     if ($Result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($Result.Output)) { return }
@@ -35,13 +35,16 @@ function Get-DFScoopRows {
     $nameAt = & $column 'Name'
     $installedAt = if ($Outdated) { & $column 'Installed Version' } else { & $column 'Version' }
     $latestAt = & $column 'Latest Version'
+    $feedAt = & $column 'Source'
     if ($nameAt -lt 0 -or $installedAt -lt 0 -or ($Outdated -and $latestAt -lt 0)) { return }
     foreach ($line in $lines | Select-Object -Skip ($dashAt + 1)) {
         $id = & $cell $line $nameAt
         if (-not $id) { continue }
         $available = if ($Outdated) { & $cell $line $latestAt } else { $null }
         if ($Outdated -and -not $available) { continue }
-        [pscustomobject]@{ Id = $id; Installed = (& $cell $line $installedAt); Available = $available }
+        $row = [pscustomobject]@{ Id = $id; Installed = (& $cell $line $installedAt); Available = $available }
+        if ($feedAt -ge 0) { $row | Add-Member -NotePropertyName Feed -NotePropertyValue (& $cell $line $feedAt) }
+        $row
     }
 }
 

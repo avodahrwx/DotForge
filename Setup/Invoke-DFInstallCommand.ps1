@@ -161,8 +161,12 @@ function Invoke-DFInstallCommand {
     Set-DFSetupCheckResult -Result $results -ToolDb $db
     if ($everything) { $results = @($results | Where-Object Result -ne 'Ready') }
     foreach ($tool in $gitRelease) { Undo-DFGitRole -Tool $db[$tool] }
-    $uninstall = @($removal | Where-Object Action -eq 'Uninstall' | ForEach-Object { $_.Tool })
-    $all = $results + $untouched + @(if ($uninstall) { Remove-DFTool -Name $uninstall -Confirm:$false @pathArgs })
+    $uninstall = @($removal | Where-Object Action -eq 'Uninstall')
+    $all = $results + $untouched + @(if ($uninstall) {
+        $uninstallRun = New-DFUninstallRun -Name @($uninstall | ForEach-Object { $_.Tool }) -ToolDb $db -Approved @($uninstall | ForEach-Object { $_.Plan }) @pathArgs
+        $uninstallRun.Result
+        Invoke-DFUninstallRun -Run $uninstallRun -ToolDb $db -Again 'Sync-DFTool -Prune' @pathArgs
+    })
     Write-DFInstallSummary -Result $all
     Write-DFSetupFailure
     Write-DFPendingMissing -Name $missing

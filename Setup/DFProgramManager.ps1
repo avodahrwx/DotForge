@@ -69,7 +69,8 @@ function Get-DFManagerFolder {
     .DESCRIPTION
         A folder that follows a setting counts in every form it can have: the
         variable, the folder in the machine record, DotForge's, and the tool's
-        own default. One that doesn't exist does no harm.
+        own default. One that doesn't exist does no harm. A folder for one
+        package ({id} in it) isn't one of these: see Get-DFPackagePlace.
     .PARAMETER Manager
         A manager of New-DFManagerFinder's Source: Tool and Block.
     .PARAMETER Finder
@@ -82,16 +83,33 @@ function Get-DFManagerFolder {
     param([Parameter(Mandatory)][pscustomobject]$Manager, [Parameter(Mandatory)][pscustomobject]$Finder)
     $key = "$($Manager.Tool.name)|$($Manager.Block.from)"
     if (-not $Finder.Folder.ContainsKey($key)) {
-        $Finder.Folder[$key] = [string[]]@(foreach ($template in $Manager.Block.putsIn) {
-            $root, $rest = if ($template -match '^\$\{(\w+)\}[\\/]*(.*)$') { @(Get-DFFolderSetting -Name $Matches[1] -Manager $Manager.Tool -Finder $Finder), $Matches[2] } else { @($template), '' }
-            foreach ($folder in $root | Where-Object { $_ }) {
-                $path = ConvertTo-DFPath ([IO.Path]::Combine($folder, $rest))
-                # It follows the links above a file, so it gets one to look at.
-                if ([IO.Path]::IsPathRooted($path)) { [IO.Path]::GetDirectoryName((Resolve-DFProgramFolderLink -Path (Join-Path -Path $path -ChildPath 'x'))) }
-            }
-        }) | Select-Object -Unique
+        $Finder.Folder[$key] = [string[]]@(foreach ($template in $Manager.Block.putsIn -notlike '*{id}*') { Resolve-DFManagerTemplate -Template $template -Manager $Manager.Tool -Finder $Finder }) | Select-Object -Unique
     }
     $Finder.Folder[$key]
+}
+
+function Resolve-DFManagerTemplate {
+    <#
+    .SYNOPSIS
+        The real folders one entry of installs.putsIn stands for, without links.
+    .PARAMETER Template
+        A folder that starts with a variable or a drive.
+    .PARAMETER Manager
+        The manager's tool record.
+    .PARAMETER Finder
+        New-DFManagerFinder's result.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Template, [Parameter(Mandatory)][pscustomobject]$Manager, [Parameter(Mandatory)][pscustomobject]$Finder)
+    $root, $rest = if ($Template -match '^\$\{(\w+)\}[\\/]*(.*)$') { @(Get-DFFolderSetting -Name $Matches[1] -Manager $Manager -Finder $Finder), $Matches[2] } else { @($Template), '' }
+    foreach ($folder in $root | Where-Object { $_ }) {
+        $path = ConvertTo-DFPath ([IO.Path]::Combine($folder, $rest))
+        # It follows the links above a file, so it gets one to look at.
+        if ([IO.Path]::IsPathRooted($path)) { [IO.Path]::GetDirectoryName((Resolve-DFProgramFolderLink -Path (Join-Path -Path $path -ChildPath 'x'))) }
+    }
 }
 
 function Get-DFFolderSetting {
@@ -99,7 +117,7 @@ function Get-DFFolderSetting {
     .SYNOPSIS
         The folders a name in installs.putsIn can stand for.
     .PARAMETER Name
-        EXECUTABLE_DIR (beside the manager's own program), a root that xdg.native takes (HOME, APPDATA, …, XDG_DATA_HOME), or a variable. Another tool's record can hold that one: CARGO_HOME is rustup's.
+        EXECUTABLE_DIR (beside the manager's own program), DOCUMENTS (the user's Documents folder, wherever it is), a root that xdg.native takes (HOME, APPDATA, …, XDG_DATA_HOME), or a variable. Another tool's record can hold that one: CARGO_HOME is rustup's.
     .PARAMETER Manager
         The manager's tool record.
     .PARAMETER Finder
@@ -115,6 +133,7 @@ function Get-DFFolderSetting {
         if ($program) { [IO.Path]::GetDirectoryName($program) }
         return
     }
+    if ($Name -eq 'DOCUMENTS') { return [Environment]::GetFolderPath('MyDocuments') }
     if ($Name -match '^(HOME|APPDATA|LOCALAPPDATA|PROGRAMFILES|SCOOP|XDG_\w+)$') { return Expand-DFNativePath ('${' + $Name + '}') }
     [Environment]::GetEnvironmentVariable($Name, 'Process')
     foreach ($tool in $Finder.ToolDb.Values | Where-Object { $_.xdg?.vars -and $_.xdg.vars.PSObject.Properties[$Name] }) {

@@ -1211,7 +1211,7 @@
       }
     },
     "choco": {
-      "sha256": "853620ee56622b1145057f31f1e94bc075dcdeba7b828cc9e01e9d4c6f10d299",
+      "sha256": "61bdff882e8267afb68c10ad8cb5aa3033a3fbc1205436e3cb082a0d75853e85",
       "record": {
         "name": "choco",
         "executable": "choco.exe",
@@ -1304,7 +1304,9 @@
             "elevate": true,
             "reactivate": false,
             "foundAfterLoad": false,
-            "putsIn": [],
+            "putsIn": [
+              "${ChocolateyInstall}/lib/{id}"
+            ],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -4091,7 +4093,7 @@
       }
     },
     "gnupg": {
-      "sha256": "3e1b5cc9c4dbd8b44941a27a185e778ec1840bce4d8eca18b107d7d31d0210e0",
+      "sha256": "698cfc7d952d4cb50262b2962791f76428c7c8f403dd38881c3d22cabb520697",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -4103,7 +4105,12 @@
           "security"
         ],
         "packages": {
-          "winget": "GnuPG.Gpg4win",
+          "winget": {
+            "id": "GnuPG.Gpg4win",
+            "overlaps": [
+              "GnuPG.GnuPG"
+            ]
+          },
           "scoop": {
             "id": "gpg4win",
             "feed": {
@@ -8251,7 +8258,7 @@
       }
     },
     "psresource": {
-      "sha256": "10c57998f7a533791fbab7ea1d73d80e73413cdcfb3346960c04833f5387f468",
+      "sha256": "ce9128d84378e4ac603315a3c5ad2b4b48447bec915750e26d0a530f1ba92d4e",
       "record": {
         "name": "psresource",
         "executable": "Microsoft.PowerShell.PSResourceGet",
@@ -8336,7 +8343,9 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
-            "putsIn": [],
+            "putsIn": [
+              "${DOCUMENTS}/PowerShell/Modules/{id}"
+            ],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -8932,7 +8941,7 @@
       }
     },
     "scoop": {
-      "sha256": "325465eec61e0dad5475e9d9cb15e0fa4dd4e99334824e8adadafda1e0bc2b8b",
+      "sha256": "77caa09776c588f3e7bdbb8ec214aca9d9b92531f93e3cdb9c60c35d6906b9f9",
       "record": {
         "name": "scoop",
         "executable": "scoop.cmd",
@@ -9020,7 +9029,11 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
-            "putsIn": [],
+            "putsIn": [
+              "${SCOOP}/apps/{id}",
+              "${SCOOP_GLOBAL}/apps/{id}",
+              "${ProgramData}/scoop/apps/{id}"
+            ],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -11109,7 +11122,7 @@
       }
     },
     "winget": {
-      "sha256": "839e2c6980884c7d00c13e94fb49f778f628b279b6a19a24c6d8533739817eff",
+      "sha256": "a480f59136a1948d24f1c9087802040ee9bdcaa3aa443f5ca4bf53e477d297d7",
       "record": {
         "name": "winget",
         "executable": "winget.exe",
@@ -11211,7 +11224,10 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
-            "putsIn": [],
+            "putsIn": [
+              "${LOCALAPPDATA}/Microsoft/WinGet/Packages/{id}_*",
+              "${PROGRAMFILES}/WinGet/Packages/{id}_*"
+            ],
             "offPath": false,
             "launchers": false,
             "restartCode": null,

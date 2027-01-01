@@ -72,6 +72,8 @@ function Get-DFPackagesSchemaError ([PSCustomObject]$Tool) {
                 if ($null -ne $onlyNamed -and $onlyNamed -isnot [bool]) { "packages.$($p.Name).onlyNamed must be true or false" }
                 $with = $v.PSObject.Properties['with']?.Value
                 if ($null -ne $with -and ($with -isnot [array] -or @($with | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).with must be a list of tools" }
+                $overlaps = $v.PSObject.Properties['overlaps']?.Value
+                if ($null -ne $overlaps -and ($overlaps -isnot [array] -or @($overlaps | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) { "packages.$($p.Name).overlaps must be a list of package ids" }
             }
             if ($v -is [pscustomobject]) { Get-DFPackageInstallFieldError -Package $v -Path "packages.$($p.Name)" }
         }

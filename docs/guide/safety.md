@@ -87,6 +87,37 @@ A few things still happen on every load, each for a reason:
 | Writes your theme to Claude Code's settings when you changed it in your config | Claude Code has no variable for it |
 | Shows the startup banner, with `ShowBanner = $true` | You asked for it |
 
+## What an uninstall takes
+
+Installing a program twice is common: Windows has a `curl`, Git brings another, and scoop a third. So before `Remove-DFTool` asks, it shows which package goes, which installation that is, and which ones stay:
+
+```text
+  curl
+    Package manager   scoop
+    Package           curl 8.24.0_5
+    Installation      ~\scoop\apps\curl\current\bin\curl.exe
+    In use            C:\Windows\System32\curl.exe
+
+  C:\Windows\System32\curl.exe stays
+```
+
+DotForge knows which installation a package is in two cases: the program is where that package manager puts its programs, or it's the file DotForge noted when it installed the package, and that file hasn't changed.
+
+| What DotForge finds | `Remove-DFTool` | `Sync-DFTool -Prune` |
+| --- | --- | --- |
+| It knows which installation the package is | Asks, and names the others | Offers it, if DotForge installed that package |
+| One program, and nothing shows that it came from this package (an ordinary installer from winget) | Asks, and says what it doesn't know | Keeps it |
+| No program, though the package is listed | Asks, and says so | Keeps it |
+| Several, and it can't tell which one | Uninstalls nothing | Keeps it |
+| The program is in another package's folder | Uninstalls nothing | Keeps it |
+| Several packages for one program, such as Gpg4win and GnuPG | Uninstalls nothing | Keeps it |
+
+When it uninstalls nothing, it says why and shows the package manager's own command. `-Force` doesn't change that.
+
+**What you agreed to is what goes.** Right before each uninstall DotForge looks again. If the package, its version, the program or the other installations are no longer what you saw, that tool stays.
+
+For a PowerShell module, all its versions in your own module folder go. A copy for all users stays.
+
 ## Files DotForge writes
 
 "Setting up" stands for `Install-DFTool`, `Initialize-DFTool` and `Sync-DFTool`.

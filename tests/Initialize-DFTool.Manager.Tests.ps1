@@ -148,7 +148,7 @@ Describe 'installs.putsIn' {
     }
     It 'names only variables that mean something' {
         $db = Import-DFToolDb -ToolsPath "$PSScriptRoot/../Tools" -Force
-        $known = @($db.Values | Where-Object { $_.xdg?.vars } | ForEach-Object { $_.xdg.vars.PSObject.Properties.Name }) + 'EXECUTABLE_DIR', 'XDG_DATA_HOME', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP', 'MISE_DATA_DIR'
+        $known = @($db.Values | Where-Object { $_.xdg?.vars } | ForEach-Object { $_.xdg.vars.PSObject.Properties.Name }) + 'EXECUTABLE_DIR', 'XDG_DATA_HOME', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SCOOP', 'MISE_DATA_DIR', 'SCOOP_GLOBAL', 'ProgramData', 'ChocolateyInstall', 'DOCUMENTS'
         foreach ($tool in $db.Values) { foreach ($template in $tool.installs | Where-Object { $_ } | ForEach-Object { $_.putsIn }) { [regex]::Match($template, '^\$\{(\w+)\}').Groups[1].Value | Should -BeIn $known -Because "$($tool.name) has it" } }
     }
     It 'has to be a list of folders' {

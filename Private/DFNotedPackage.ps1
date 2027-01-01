@@ -24,6 +24,28 @@ function Get-DFPackageListId {
     if ($Feed -and ${Block}?.feeds) { $Block.feeds.id.Replace('{feed}', $Feed).Replace('{id}', $Id) }
 }
 
+function Test-DFNotedPackage {
+    <#
+    .SYNOPSIS
+        Whether what a package manager lists is the package DotForge noted when it installed a tool.
+    .PARAMETER Entry
+        The tool's machine record entry.
+    .PARAMETER Found
+        Find-DFToolSource's result.
+    .OUTPUTS
+        System.Boolean. $false for a manager that can't list what it has, and for a note without a package.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][pscustomobject]$Found)
+    $noted = ${Entry}?['package']
+    if (-not $noted -or -not $Found.Manager -or -not $Found.Installed -or $Found.Source -ne $Entry['source']) { return $false }
+    # A list that names the feed has to name the noted one.
+    $feed = $Found.PSObject.Properties['Feed']?.Value
+    if ($feed -and $noted['feed'] -and $feed -ne $noted['feed']) { return $false }
+    $Found.Id -in @(Get-DFPackageListId -Id $noted['id'] -Feed $noted['feed'] -Block $Found.Block)
+}
+
 function Format-DFNotedPackage {
     <#
     .SYNOPSIS

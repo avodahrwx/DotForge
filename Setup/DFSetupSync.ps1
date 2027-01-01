@@ -64,7 +64,7 @@ function Get-DFSyncRemoval {
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
-        pscustomobject per tool: Tool; Action (Uninstall or Keep); Reason.
+        pscustomobject per tool: Tool; Action (Uninstall or Keep); Reason; Plan (Get-DFUninstallPlan's result, for one to uninstall).
     #>
     [CmdletBinding()]
     param(
@@ -77,9 +77,10 @@ function Get-DFSyncRemoval {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $cache = @{}
+    $lookup = New-DFUninstallLookup -ToolDb $ToolDb
     $rows = @(foreach ($name in $Dropped) {
         if (-not (& $IsAvailable $ToolDb[$name])) { continue }
-        $row = [pscustomobject]@{ Tool = $name; Action = 'Keep'; Reason = "DotForge didn't install it" }
+        $row = [pscustomobject]@{ Tool = $name; Action = 'Keep'; Reason = "DotForge didn't install it"; Plan = $null }
         $row
         if ($name -in $Using) { $row.Reason = 'this run installs with it'; continue }
         $entry = Get-DFSetupEntry -Name $name
@@ -89,18 +90,19 @@ function Get-DFSyncRemoval {
         if (Test-DFRunningProgram -Tool $ToolDb[$name]) { $row.Reason = 'DotForge runs in it'; continue }
         # An older note doesn't say which package. Today's record isn't asked: it may name another one.
         if (-not $entry['package']) { $row.Reason = "$from, but didn't note which package. To uninstall it: Remove-DFTool $name"; continue }
-        $found = Find-DFToolSource -Tool $ToolDb[$name] -ToolDb $ToolDb -Cache $cache @pathArgs
-        # Installed is empty for a source that can't list what it has: then nobody can say whose copy it is.
-        $same = $found.Manager -and $found.Source -eq $source -and $found.Installed -and $found.Id -in @(Get-DFPackageListId -Id $entry['package']['id'] -Feed $entry['package']['feed'] -Block $found.Block)
-        if (-not $same) { $row.Reason = "$from, but can't confirm that this is that copy"; continue }
+        $plan = Get-DFUninstallPlan -Tool $ToolDb[$name] -Lookup $lookup -Cache $cache @pathArgs
+        if (-not $plan.Noted) { $row.Reason = "$from, but can't confirm that this is that copy"; continue }
         $packages = @(Get-DFManagerPackage -Manager $ToolDb[$name] -ToolDb $ToolDb @pathArgs)
         if ($packages) { $row.Reason = if ($packages -contains '?') { "can't tell which packages of its own it still has" } else { 'it still has packages of its own' }; continue }
         $shared = @(Get-DFSharedPackageTool -Tool $ToolDb[$name] -ToolDb $ToolDb -Source $source | Where-Object { Test-DFSharedPackageInUse -Tool $_ -Dropped $Dropped } | ForEach-Object { $_.name })
         if ($shared) { $row.Reason = "$($shared -join ', ') comes from the same package"; continue }
-        $inUse = Get-DFInUseReason -Tool $ToolDb[$name] -Found $found -Operation remove
+        $inUse = Get-DFInUseReason -Tool $ToolDb[$name] -Found $plan.Found -Operation remove
         if ($inUse) { $row.Reason = $inUse; continue }
+        $answer = Get-DFUninstallAnswer -Plan $plan -For Prune
+        if (-not $answer.Go) { $row.Reason = "$($answer.Text)$(if ((Get-DFUninstallAnswer -Plan $plan -For Remove).Go) { ". To uninstall it anyway: Remove-DFTool $name" })"; continue }
         $row.Action = 'Uninstall'
-        $row.Reason = $from
+        $row.Plan = $plan
+        $row.Reason = "$($plan.Found.Manager.name)'s $(Format-DFListedPackage -Package $plan.Found), which DotForge installed: $(Format-DFHomePath $plan.Program)$(if ($plan.Version) { " ($($plan.Version))" })"
     })
     # Loaded or not, a program on this PC may need one of them.
     $others = @(Get-DFToolOnPC -ToolDb $ToolDb -Without $Dropped)
@@ -141,6 +143,7 @@ function Write-DFSyncRemoval {
         $color = if ($row.Action -eq 'Uninstall') { @{ ForegroundColor = 'Yellow' } } else { @{} }
         $git = if ($row.Action -eq 'Uninstall' -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
         Write-Host ("  {0}  {1,-9} {2}{3}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason, $git) @color
+        foreach ($path in ${row}.Plan?.Others) { Write-Host "  $(' ' * [int]$width)            $(Format-DFHomePath $path) stays" }
     }
 }
 

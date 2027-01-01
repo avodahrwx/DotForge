@@ -2,7 +2,8 @@
 
 # Where a program is that DotForge installs or updates: its file, date and size, in the tool's machine record entry (program). It lets
 # Get-DFToolStatus say "installed" when this shell can't find the program, and tell two tools with one program name apart. It is evidence, not proof:
-# nothing that uninstalls or replaces reads it, and no load does. See docs/superpowers/specs/2026-12-31-tool-status-design.md (V12).
+# no load reads it, and for an uninstall it only answers which installation a package is, while the file is unchanged and the package is the noted one
+# (Test-DFCopyFromPackage). See docs/superpowers/specs/2026-12-31-tool-status-design.md (V12) and 2027-01-01-install-notes-design.md (C5).
 
 function Get-DFProgramBefore {
     <#

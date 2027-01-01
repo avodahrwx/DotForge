@@ -19,7 +19,7 @@
     }
   },
   "packages": {
-    "winget": "GnuPG.Gpg4win",
+    "winget": { "id": "GnuPG.Gpg4win", "overlaps": ["GnuPG.GnuPG"] },
     "scoop": { "id": "gpg4win", "feed": { "name": "extras", "url": "https://github.com/ScoopInstaller/Extras" } },
     "choco": "gpg4win"
   },

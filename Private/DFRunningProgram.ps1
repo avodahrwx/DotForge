@@ -31,6 +31,31 @@ function Test-DFRunningProgram {
     $Tool.type -eq 'exe' -and [IO.Path]::GetFileName("$(Get-DFSessionProgram)") -eq $Tool.executable
 }
 
+function Format-DFManagerCommand {
+    <#
+    .SYNOPSIS
+        The command a person types to update or remove a package themselves.
+    .PARAMETER Block
+        The manager's installs block.
+    .PARAMETER Operation
+        update or remove.
+    .PARAMETER Id
+        The package's id.
+    .OUTPUTS
+        System.String; empty when the manager has no such command.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Block, [Parameter(Mandatory)][ValidateSet('update', 'remove')][string]$Operation, [Parameter(Mandatory)][string]$Id)
+    $command = $Block.$Operation
+    if ($command -is [pscustomobject] -and $command.PSObject.Properties['function']?.Value) {
+        $arguments = foreach ($argument in $command.PSObject.Properties['args']?.Value.PSObject.Properties) { if ($argument.Value -is [string]) { "-$($argument.Name) $($argument.Value.Replace('{id}', $Id))" } elseif ($argument.Value -eq $true) { "-$($argument.Name)" } }
+        return @($command.function) + @($arguments) -join ' '
+    }
+    if (-not $command -or @($command)[0] -isnot [string]) { return '' }
+    (Expand-DFInstallArgv -Template @($command) -Values @{ ids = @($Id) }) -join ' '
+}
+
 function Format-DFRunningProgramHint {
     <#
     .SYNOPSIS
@@ -51,8 +76,8 @@ function Format-DFRunningProgramHint {
         [Parameter(Mandatory)][pscustomobject]$Found,
         [Parameter(Mandatory)][ValidateSet('update', 'remove')][string]$Operation
     )
-    $command = @(if ($Found.Manager) { $Found.Block.$Operation })
-    $how = if ($command -and $command[0] -is [string]) { "$((Expand-DFInstallArgv -Template $command -Values @{ ids = @($Found.Id) }) -join ' ')" } else { "$Operation it there" }
+    $command = if ($Found.Manager) { Format-DFManagerCommand -Block $Found.Block -Operation $Operation -Id $Found.Id }
+    $how = if ($command) { $command } else { "$Operation it there" }
     $admin = if ($command -and $Found.Block.elevate) { ' as administrator' }
     "DotForge runs in it. Close every $($Tool.executable), then in cmd$($admin): $how"
 }

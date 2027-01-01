@@ -1244,7 +1244,9 @@ Removes tools through the package manager each one came from, then lists what Do
 Remove-DFTool [-Name] <string[]> [-Force] [-IncludeDependents] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Each tool's manager is found by asking the managers of its own sources (as Update-DFTool does). Only the package is removed.
+Before it asks, it shows which package manager uninstalls which package, which installation that is, and the other ones that stay. With -WhatIf it shows the same. Only the package is removed.
+
+It doesn't uninstall anything when it can't tell which of several installations the package is, when the package manager lists several packages for one program, or when the program is another package's. It says why, and how to do it with the package manager. -Force doesn't change that. Right before each uninstall it looks again, and stops when something isn't what you agreed to.
 
 Dependents: a tool that another tool on this PC needs, loaded in this shell or not (directly, or as the only member of a required role it has), is refused, naming the dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the requires chains and removes the dependents too, dependents first, after one confirmation for the whole list.
 

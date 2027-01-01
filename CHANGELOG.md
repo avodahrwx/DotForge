@@ -44,6 +44,11 @@ All notable changes to DotForge are documented here.
   in a folder that isn't on `PATH`.
 - **DotForge notes which package it installed,** not only where from, and `Sync-DFTool -Prune` offers to uninstall only that package. A tool that
   DotForge installed before this stays, and you're told the command that uninstalls it. `Get-DFToolStatus <tool>` names the package.
+- **`Remove-DFTool` shows what goes before it asks:** the package manager, the package with its version, the program, and the other
+  installations that stay. `Sync-DFTool -Prune` shows it too. It uninstalls nothing when it can't tell which of several installations a package
+  is, when the program is another package's, or when a package manager lists several packages for one program (Gpg4win and GnuPG). Then it
+  names them, and the package manager's own command. Right before an uninstall it looks again, and stops if something isn't what you agreed to.
+  See [What an uninstall takes](docs/guide/safety.md#what-an-uninstall-takes).
 - **DotForge notes whether it made a file, link or git line, or found it there,** and updates and removes only what it made. Before, a file of
   yours that was the same as DotForge's (delta's theme, a completion spec, a btop theme) was overwritten when a newer one came, and a link
   of yours that led to the right place was removed with the tool. Now they stay, and `Install-DFTool` says when there is a newer version and

@@ -226,7 +226,7 @@ Describe 'Git settings for the tool that signs commits' -Skip:(-not $IsWindows) 
         }
         It 'puts them back when the tool is removed, though your config still names it' {
             Mock Invoke-DFManagerCommand { Remove-Item (Join-Path $script:Bin 'sshy.exe'); [pscustomobject]@{ ExitCode = 0; Output = '' } }
-            Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'sshy'; Source = 'winget'; Id = 'sshy'; Manager = [pscustomobject]@{ name = 'winget' }; Block = [pscustomobject]@{ remove = @('winget', '{id}') } } }
+            Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'sshy'; Source = 'winget'; Id = 'sshy'; Installed = '1'; Manager = [pscustomobject]@{ name = 'winget' }; Block = [pscustomobject]@{ from = 'winget'; list = 'Get-TestList'; putsIn = @(); remove = @('winget', '{id}') } } }
             (Remove-DFTool sshy -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
             Get-Content $script:HomeFile, $script:XdgFile -Raw | Should -Be $script:Files
             (Get-TestEntry sshy)['gitRoles'] | Should -BeNullOrEmpty

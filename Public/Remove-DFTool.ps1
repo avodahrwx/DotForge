@@ -5,8 +5,16 @@ function Remove-DFTool {
     .SYNOPSIS
         Removes tools through the package manager each one came from, then lists what DotForge left behind.
     .DESCRIPTION
-        Each tool's manager is found by asking the managers of its own sources
-        (as Update-DFTool does). Only the package is removed.
+        Before it asks, it shows which package manager uninstalls which package,
+        which installation that is, and the other ones that stay. With -WhatIf
+        it shows the same. Only the package is removed.
+
+        It doesn't uninstall anything when it can't tell which of several
+        installations the package is, when the package manager lists several
+        packages for one program, or when the program is another package's. It
+        says why, and how to do it with the package manager. -Force doesn't
+        change that. Right before each uninstall it looks again, and stops when
+        something isn't what you agreed to.
 
         Dependents: a tool that another tool on this PC needs, loaded in this
         shell or not (directly, or as the only member of a required role it
@@ -61,95 +69,11 @@ function Remove-DFTool {
         [string]$ToolsPath
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $db = Import-DFToolDb @pathArgs
-    # Loaded or not: a program on this PC may need the one that goes.
-    $here = @(@(Get-DFSessionTool -State Active) + @(Get-DFToolOnPC -ToolDb $db) | Select-Object -Unique)
-    $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
-
-    $cache = @{}
-    # Tool -> the others that its package takes along.
-    $along = @{}
-    # Tools whose package is here for its other tool only.
-    $absent = [System.Collections.Generic.List[string]]::new()
-
-    # The removal order: each name after its dependents (with -IncludeDependents).
-    $order = [System.Collections.Generic.List[string]]::new()
-    foreach ($toolName in $Name) {
-        if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
-        $null = Enable-DFToolNeed -Tool $db[$toolName] @pathArgs
-        if ((Test-DFRunningProgram -Tool $db[$toolName]) -or (Get-DFSessionBlock -Tool $db[$toolName])) {
-            $inUse = Get-DFInUseReason -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove
-            if ($inUse) { & $refuse $toolName $inUse; continue }
-        }
-        # Dependents named in this call are removed with it, first.
-        $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $here -Transitive)
-        $unnamed = @($dependents | Where-Object { $_ -notin $Name })
-        if ($unnamed -and -not $Force -and -not $IncludeDependents) {
-            & $refuse $toolName "required by $($unnamed -join ', '): use -IncludeDependents to remove them too, or -Force"
-            continue
-        }
-        $chain = @(if ($IncludeDependents) { $dependents } else { $dependents | Where-Object { $_ -in $Name } }) + $toolName
-        foreach ($member in $chain) { $null = Enable-DFToolNeed -Tool $db[$member] @pathArgs }
-        $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] -ToolDb $db @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
-        if ($busy -and -not $Force) {
-            $first = $busy[0].Manager
-            $ids = @($busy | Where-Object Manager -eq $first | ForEach-Object { $_.Id })
-            $detail = if ('?' -in $ids) { "can't tell what $first has installed (use -Force to remove it anyway)" }
-                else { "$first still has packages installed: $($ids -join ', ') (use -Force to remove it anyway)" }
-            & $refuse $toolName $detail
-            continue
-        }
-        $shared = @(foreach ($member in $chain) {
-            if (-not (Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db)) { continue }
-            if (-not (Test-DFToolFound -Tool $db[$member] -Force)) { $absent.Add($member); continue }
-            $found = Find-DFToolSource -Tool $db[$member] -ToolDb $db -Cache $cache @pathArgs
-            if (-not $found.Manager) { continue }
-            $along[$member] = @(Get-DFSharedPackageTool -Tool $db[$member] -ToolDb $db -Source $found.Source)
-            $along[$member] | Where-Object { $_.name -notin @($Name) + $chain -and (Test-DFSharedPackageInUse -Tool $_) } | ForEach-Object { $_.name }
-        })
-        if ($shared) {
-            & $refuse $toolName "$($shared -join ', ') $(if ($shared.Count -eq 1) { 'comes' } else { 'come' }) from the same package, and you use it: to remove both, Remove-DFTool $(@($toolName) + $shared -join ', ')"
-            continue
-        }
-        foreach ($member in $chain) { if (-not $order.Contains($member)) { $order.Add($member) } }
-    }
-    $what = @(foreach ($toolName in $order) {
-        $extra = @($along[$toolName] | Where-Object { $_ -and $_.name -notin $order } | ForEach-Object { $_.name })
-        if ($extra) { "$toolName (with $($extra -join ', '), from the same package)" } else { $toolName }
-    }) -join ', '
-    if (-not $order.Count -or -not $PSCmdlet.ShouldProcess($what, 'Remove (in this order)')) { return }
-
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    $done = @{}
-    foreach ($toolName in $order) {
-        if ($toolName -in $absent) { Undo-DFGitRole -Tool $db[$toolName]; [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = "it isn't on this PC" }; continue }
-        $found = Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs
-        if (-not $found.Manager) {
-            # Uninstalled another way: git may still have its settings.
-            if (-not (Test-DFToolInstalled -Tool $db[$toolName])) { Undo-DFGitRole -Tool $db[$toolName] }
-            [pscustomobject]@{ Tool = $toolName; Result = 'NotInstalled'; Detail = $found.Detail }
-            continue
-        }
-        # The package of two tools named together is removed once. Its other tool's service is stopped too.
-        $package = "$($found.Manager.name)|$($found.Id)"
-        if (-not $done[$package]) { $done[$package] = @(Invoke-DFManagerOperation -Operation remove -Found $found -Tool (@($db[$toolName]) + @($along[$toolName] | Where-Object { $_ })) -Ids @($found.Id) -ToolDb $db)[0] }
-        $outcome = $done[$package]
-        $result = ConvertTo-DFManagerResult -Tool $toolName -Outcome $outcome -Manager $found.Manager.name -Success 'Removed'
-        if ($result.Result -eq 'Removed') {
-            Set-DFRemovedToolStatus -Name $toolName
-            Remove-DFToolLinkSet -Name $toolName
-            Undo-DFGitRole -Tool $db[$toolName]
-            Clear-DFToolRequest -Name $toolName
-            # Like its links, its desktop variables never stop a removal that already happened.
-            try {
-                $desktopState = Read-DFDesktopEnvState
-                if ($null -ne $desktopState) {
-                    $null = Remove-DFDesktopEnvSet -Tool $toolName -State $desktopState -ErrorAction SilentlyContinue -ErrorVariable desktopErrors
-                    foreach ($desktopError in $desktopErrors) { Write-Warning "$desktopError" }
-                } else { Write-Warning "DotForge: $(Get-DFMachineRecordError), so $toolName's desktop variables and Path entries weren't removed. Fix or delete it, then run Remove-DFDesktopEnv $toolName." }
-            } catch { Write-Warning "DotForge: couldn't remove $toolName's desktop variables and Path entries ($($_.Exception.Message)); see Remove-DFDesktopEnv." }
-            Write-DFRemoveLeftover -Tool $db[$toolName]
-        }
-        $result
-    }
+    $db = Import-DFToolDb @pathArgs
+    $run = New-DFUninstallRun -Name $Name -ToolDb $db -Force:$Force -IncludeDependents:$IncludeDependents @pathArgs
+    $run.Result
+    if (-not $run.Order) { return }
+    Write-DFUninstallPlan -Plan @($run.Order | ForEach-Object { $run.Plans[$_] } | Where-Object { $_ }) -Gone $run.Gone -Note (Get-DFUninstallNote -Run $run)
+    if ($PSCmdlet.ShouldProcess($run.Order -join ', ', 'Remove (in this order)')) { Invoke-DFUninstallRun -Run $run -ToolDb $db -Force:$Force @pathArgs }
 }

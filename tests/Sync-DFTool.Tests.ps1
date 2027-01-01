@@ -14,6 +14,8 @@ BeforeAll {
     function Sync-Test([hashtable]$With = @{}) { Sync-DFTool @With -PassThru -ToolsPath $script:Tools -ErrorAction SilentlyContinue -WarningVariable script:Warned -ErrorVariable script:Problem 3>$null 2>$null 6>$null }
     function Prune-Test([hashtable]$With = @{}) { Sync-Test (@{ Prune = $true } + $With) }
     function Get-PruneText { Sync-DFTool -Prune -WhatIf -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 300 }
+    # Its program, in the folder scoop has for that package: without it, nobody can say which installation a package is.
+    function Add-TestProgram([string]$Name, [string]$Id = $Name) { $folder = Join-Path $script:Apps $Id; $null = [IO.Directory]::CreateDirectory($folder); [IO.File]::WriteAllText((Join-Path $folder "$Name.exe"), $Name) }
     # A tool DotForge installed because the config named it.
     function New-TestEntry([string]$Source, [string]$By = 'config') { $entry = [ordered]@{ state = 'ready'; requestedBy = $By }; if ($Source) { $entry['source'] = $Source }; $entry }
 }
@@ -24,7 +26,9 @@ Describe 'Sync-DFTool' {
         Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig $null
         $script:DFSessionConfigured = $false; $script:DFConfigFromFile = $false
         $script:Tools = Join-Path $TestDrive 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
-        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoopInstalled' } }
+        $script:Apps = Join-Path $TestDrive 'apps'
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); remove = @('scoop', 'uninstall', '{id}'); list = 'Get-FakeScoopInstalled'; putsIn = @("$($script:Apps.Replace('\', '/'))/{id}") } }
+        foreach ($name in 'keep', 'ours', 'theirs', 'needs') { Add-TestProgram $name }
         foreach ($name in 'keep', 'ours', 'theirs') { Set-TestRecord $name }
         Set-TestRecord needs @{ requires = @('ours') }
         $script:Installed = @('scoop.exe', 'keep.exe', 'ours.exe', 'theirs.exe')
@@ -37,7 +41,7 @@ Describe 'Sync-DFTool' {
         Mock Get-DFManagerInstalled { foreach ($id in $script:Listed) { [pscustomobject]@{ Id = $id; Installed = '1' } } }
         Mock Invoke-DFManagerCommand {
             $script:Calls.Add($Argv -join ' ')
-            if ($Argv[1] -eq 'install') { $script:Installed += "$($Argv[2]).exe" } else { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }) }
+            if ($Argv[1] -eq 'install') { $script:Installed += "$($Argv[2]).exe" } else { $script:Installed = @($script:Installed | Where-Object { $_ -ne "$($Argv[2]).exe" }); $script:Listed = @($script:Listed | Where-Object { $_ -ne $Argv[2] }); $folder = Join-Path $script:Apps $Argv[2]; if (Test-Path $folder) { [IO.Directory]::Delete($folder, $true) } }
             [pscustomobject]@{ ExitCode = 0; Output = '' }
         }
         Mock Update-DFPathFromRegistry {}
@@ -183,7 +187,7 @@ Describe 'Sync-DFTool' {
         It 'uninstalls the package it noted, when today''s record names another one: <Case>' -ForEach @(
             @{ Case = 'only the noted one is there'; Also = @() }, @{ Case = 'both are there'; Also = @('ours') }
         ) {
-            $script:Listed = @('keep') + $Also + 'ours-old'
+            $script:Listed = @('keep') + $Also + 'ours-old'; Add-TestProgram ours 'ours-old'
             Mock Invoke-DFManagerCommand { $script:Calls.Add($Argv -join ' '); [pscustomobject]@{ ExitCode = 0; Output = '' } }
             $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'ours-old' }
             Set-TestEntry @{ ours = $entry }
@@ -248,7 +252,7 @@ Describe 'Sync-DFTool' {
         }
         It 'keeps a package that also holds a tool you use, and removes it once when both go' {
             foreach ($name in 'client', 'server') { Set-TestRecord $name; $file = Join-Path $script:Tools "$name.json"; (Get-Content $file -Raw).Replace("`"scoop`": `"$name`"", '"scoop": "pair"') | Set-Content $file }
-            $script:Installed += 'client.exe', 'server.exe'; $script:Listed += 'pair'
+            $script:Installed += 'client.exe', 'server.exe'; $script:Listed += 'pair'; Add-TestProgram client pair; Add-TestProgram server pair
             $pair = { $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'pair' }; $entry }
             Set-TestEntry @{ client = (& $pair); server = (& $pair) }
             Set-TestConfigFile "@{ Tools = @('keep', 'client') }"
@@ -257,6 +261,22 @@ Describe 'Sync-DFTool' {
             Set-TestConfigFile "@{ Tools = @('keep') }"
             (Prune-Test).Result | Should -Be @('Removed', 'Removed')
             $script:Calls | Should -Be 'scoop uninstall pair'
+        }
+        It 'keeps one when it isn''t certain which installation the package is, and says how you can' {
+            [IO.Directory]::Delete((Join-Path $script:Apps 'ours'), $true); $script:Installed = @('scoop.exe', 'keep.exe', 'ours.exe')
+            Set-TestEntry @{ ours = (New-TestEntry scoop) }
+            Get-PruneText | Should -Match "ours\s+keep\s+No ours was found on this PC\. Uninstalling removes what scoop still has of it\. To uninstall it anyway: Remove-DFTool ours"
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'stops when the package isn''t the one you said yes to any more, and the others go' {
+            Set-TestEntry @{ ours = (New-TestEntry scoop); theirs = (New-TestEntry scoop) }
+            Mock Get-DFManagerInstalled { foreach ($id in $script:Listed) { [pscustomobject]@{ Id = $id; Installed = $(if ($id -eq 'ours' -and $script:Asked.Count) { '2' } else { '1' }) } } }
+            $rows = Prune-Test
+            @($rows | ForEach-Object { "$($_.Tool) $($_.Result)" }) | Should -Be 'ours Refused', 'theirs Removed'
+            $rows[0].Detail | Should -Be "when you agreed it was scoop's ours 1, and now it's 2"
+            $script:Calls | Should -Be 'scoop uninstall theirs'
+            (Get-TestEntry ours)['requestedBy'] | Should -Be 'config'
         }
         It 'uninstalls both when both go' {
             $script:Installed += 'needs.exe'; $script:Listed += 'needs'
@@ -281,7 +301,7 @@ Describe 'Sync-DFTool' {
         It 'you say no' { $script:Reply = 'n'; Prune-Test | Should -BeNullOrEmpty; $script:Asked.Count | Should -Be 1 }
         It '-WhatIf shows what it would offer' {
             $text = Get-PruneText
-            $text | Should -Match 'ours\s+uninstall\s+DotForge installed it from scoop'
+            $text | Should -Match 'ours\s+uninstall scoop''s ours 1, which DotForge installed: \S.*ours\.exe'
             $text | Should -Match 'theirs\s+keep'
             $script:Asked | Should -BeNullOrEmpty
         }
