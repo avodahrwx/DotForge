@@ -249,12 +249,15 @@ function ConvertTo-DFPowerShellLiteral {
         An argument as PowerShell source: bare when plainly safe, else a single-quoted literal.
     .PARAMETER Value
         The argument.
+    .PARAMETER Quoted
+        Always a literal: for an argument of a method, where bare text is a mistake.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyString()][string]$Value)
-    if ($Value -match '^[A-Za-z0-9_./:=+,@-]+$') { return $Value }
-    "'" + $Value.Replace("'", "''") + "'"
+    param([AllowEmptyString()][string]$Value, [switch]$Quoted)
+    if (-not $Quoted -and $Value -match '^[A-Za-z0-9_./:=+,@-]+$') { return $Value }
+    # PowerShell takes a typographic apostrophe for a quote as well.
+    "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Value) + "'"
 }

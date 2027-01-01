@@ -9,22 +9,21 @@
 # docs/superpowers/specs/2026-09-04-delta-catppuccin-design.md Section 3.
 #
 # Writes: one include.path entry in the user's global git config (git config
-# --global). To undo: git config --global --unset-all include.path "<path printed
-# at setup>". Because the machine record persists, the line is never re-added
+# --global). To undo: the command it prints (--fixed-value: git would read the
+# path as a pattern). Because the machine record persists, the line is never re-added
 # after you remove it. To skip this script entirely: $DFConfig.SkipSetup = @('delta').
 
 $_deployedPath = Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig'
 
 # The same file in any way git takes it: ~/…, forward slashes, or from the folder of the config file.
-$_from = [IO.Path]::GetDirectoryName((ConvertTo-DFPath (Get-DFGitConfigFile)))
-$_existing = @(git config --global --get-all include.path 2>$null | Where-Object { $_ } | ForEach-Object { ConvertTo-DFPath $(if ($_ -match '^(~?[\\/]|[A-Za-z]:)') { $_ } else { [IO.Path]::Combine($_from, $_) }) })
+$_existing = @((Get-DFGitInclude).Lines | Where-Object Name -eq 'include.path' | ForEach-Object { $_.Path })
 # Yours, when it was there already: DotForge removes only a line it added.
 $_added = $_existing -notcontains $_deployedPath
 if ($_added) {
     Protect-DFSetupPath -Path (Get-DFGitConfigFile)
     git config --global --add include.path $_deployedPath
     if ($LASTEXITCODE -ne 0) { throw "git couldn't add the include line to your global config (exit code $LASTEXITCODE)" }
-    Write-Host "DotForge: added catppuccin theme include to your global git config — remove with: git config --global --unset-all include.path `"$_deployedPath`"" -ForegroundColor Green
+    Write-Host "DotForge: added catppuccin theme include to your global git config — remove with: $(Format-DFGitRemoval -Name include.path -File (Get-DFGitConfigFile) -Value $_deployedPath)" -ForegroundColor Green
 }
 
 Complete-DFToolSetup -Name 'delta' -Actions @(

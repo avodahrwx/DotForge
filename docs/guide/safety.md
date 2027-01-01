@@ -173,7 +173,7 @@ When `Install-DFTool` sets delta up on a machine, it runs `git config --global -
 
 ```powershell
 git config --global --get-all include.path
-git config --global --unset-all include.path "$Env:XDG_CONFIG_HOME\delta\catppuccin.gitconfig"
+git config --global --fixed-value --unset-all include.path "$Env:XDG_CONFIG_HOME\delta\catppuccin.gitconfig"
 ```
 
 The first line shows your includes; the second removes DotForge's. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before you set delta up. Your existing delta settings aren't changed.

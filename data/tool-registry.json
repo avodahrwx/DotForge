@@ -577,6 +577,7 @@
             "tells broot its br function is handled, so it never offers to edit your shell profiles"
           ],
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -590,7 +591,7 @@
       }
     },
     "btop": {
-      "sha256": "abf2a8d534787e5346c397269ef9cce351774842b034044aceb7e2490c2ad7f0",
+      "sha256": "1823627a0536c8d91f40d9884d94b875b255e6b3cf8e904cf14ed8b1598f9334",
       "record": {
         "name": "btop",
         "executable": "btop.exe",
@@ -690,6 +691,15 @@
           "service": null,
           "changes": [],
           "installChanges": [],
+          "usedBy": [
+            {
+              "git": "",
+              "file": "${EXECUTABLE_DIR}/btop.conf",
+              "match": [
+                "{name}"
+              ]
+            }
+          ],
           "downloads": null
         },
         "banner": null,
@@ -958,6 +968,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -1469,6 +1480,7 @@
             "adds PowerShell and Git Bash settings to Claude Code's settings.json, keeping any you set"
           ],
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -1646,6 +1658,7 @@
           "installChanges": [
             "turns off the commands in coreutils that another of your tools has (cat with bat; ls with eza or lsd). Needs administrator rights"
           ],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -1747,7 +1760,7 @@
       }
     },
     "delta": {
-      "sha256": "d517da4b4aa1ae3a7704c16d5a33bc96f3a1a1b3dea472f05ae433dfee5e5a8b",
+      "sha256": "08b593ac7da6f0af51d5435e40f0d2bd29864e9e44e28c65b1dc502c7d0dc4f0",
       "record": {
         "name": "delta",
         "executable": "delta.exe",
@@ -1839,6 +1852,15 @@
             "adds an include.path line to your global git config, if it isn't there"
           ],
           "installChanges": [],
+          "usedBy": [
+            {
+              "git": "delta.features",
+              "file": "",
+              "match": [
+                "catppuccin-"
+              ]
+            }
+          ],
           "downloads": null
         },
         "banner": null,
@@ -2728,6 +2750,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": {
@@ -3259,6 +3282,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -3441,6 +3465,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -4093,7 +4118,7 @@
       }
     },
     "gnupg": {
-      "sha256": "698cfc7d952d4cb50262b2962791f76428c7c8f403dd38881c3d22cabb520697",
+      "sha256": "b841e1d05e38bef55f1166d81f672fbf0e12a67f6ab44f90cd2ccf272cd86f1f",
       "record": {
         "name": "gnupg",
         "executable": "gpg.exe",
@@ -4254,6 +4279,33 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [
+            {
+              "git": "user.signingkey",
+              "file": "",
+              "match": []
+            },
+            {
+              "git": "commit.gpgsign",
+              "file": "",
+              "match": [
+                "true",
+                "yes",
+                "on",
+                "1"
+              ]
+            },
+            {
+              "git": "tag.gpgsign",
+              "file": "",
+              "match": [
+                "true",
+                "yes",
+                "on",
+                "1"
+              ]
+            }
+          ],
           "downloads": null
         },
         "banner": null,
@@ -4346,6 +4398,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -4659,6 +4712,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -4984,6 +5038,7 @@
             "unpacks its completion specs into ~/.inshellisense, if they're missing or out of date"
           ],
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -5370,6 +5425,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -5743,6 +5799,7 @@
             "writes config.yaml with your theme in mdv's config folder, if there is none"
           ],
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -5957,6 +6014,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -6235,6 +6293,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -7060,6 +7119,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -8139,6 +8199,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -8813,6 +8874,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -9576,6 +9638,7 @@
           },
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -9696,6 +9759,7 @@
           "service": null,
           "changes": [],
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -9819,6 +9883,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -10012,6 +10077,7 @@
           "service": null,
           "changes": [],
           "installChanges": [],
+          "usedBy": [],
           "downloads": {
             "what": "television's channels",
             "unless": "${TELEVISION_CONFIG}/cable"
@@ -10195,6 +10261,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -10375,6 +10442,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -10556,6 +10624,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -10905,6 +10974,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -11011,6 +11081,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,
@@ -11458,6 +11529,7 @@
           "service": null,
           "changes": null,
           "installChanges": [],
+          "usedBy": [],
           "downloads": null
         },
         "banner": null,

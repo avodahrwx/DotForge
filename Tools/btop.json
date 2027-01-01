@@ -25,6 +25,7 @@
       "${EXECUTABLE_DIR}/themes/catppuccin_macchiato.theme": "btop/catppuccin_macchiato.theme",
       "${EXECUTABLE_DIR}/themes/catppuccin_mocha.theme": "btop/catppuccin_mocha.theme"
     },
+    "usedBy": [{ "file": "${EXECUTABLE_DIR}/btop.conf", "match": "{name}" }],
     "changes": []
   },
   "aliases": {},

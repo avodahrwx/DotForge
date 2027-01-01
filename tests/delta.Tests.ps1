@@ -27,6 +27,7 @@ Describe 'delta tool sidecar' {
         # These tests run the real git against a private GIT_CONFIG_GLOBAL. A git
         # function or alias left by another test file would swallow those calls.
         $shadow = Get-Command git -CommandType Function, Alias -ErrorAction Ignore
+        $script:RealGit = (Get-Command git -CommandType Application | Select-Object -First 1).Source
         if ($shadow) { throw "A '$($shadow.CommandType)' named git shadows git.exe; an earlier test did not clean it up (use Remove-DFTestGlobal)." }
     }
     BeforeEach { Reset-DFTestSession;
@@ -35,7 +36,7 @@ Describe 'delta tool sidecar' {
         $script:SavedFeat  = $Env:DELTA_FEATURES
         $Env:DELTA_FEATURES = $null
         Set-DFTestConfig $null
-        Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\delta.exe' } }
+        Mock Get-Command { [PSCustomObject]@{ Path = 'C:\fake\delta.exe'; Source = $(if ("$Name" -eq 'git') { $script:RealGit }) } }
         # These tests fake "installed" with Mock Get-Command / Get-Module; route the PATH and module probes through them.
         Mock Test-DFExecutableOnPath { [bool](Get-Command $Name -ErrorAction Ignore) }
         Mock Test-DFModuleOnPath { [bool](Get-Module -ListAvailable -Name $Name -ErrorAction Ignore) }
@@ -126,7 +127,10 @@ Describe 'delta tool sidecar' {
 
     It 'prints a visible confirmation naming the removal command on first add' {
         $out = Register-DFTestTool -Name 'delta' -ToolsPath $script:RealTools 6>&1 | Out-String
-        $out | Should -Match 'git config --global --unset-all include\.path'
+        $out | Should -Match 'git config --global --fixed-value --unset-all include\.path'
+        # And it works: git reads a path as a pattern without --fixed-value.
+        & ([scriptblock]::Create([regex]::Match($out, 'git config --global --fixed-value .+').Value.Trim()))
+        git config --global --get-all include.path | Should -BeNullOrEmpty
     }
 }
 

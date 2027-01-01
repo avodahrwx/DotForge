@@ -109,17 +109,18 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 **You'll notice:** nothing yet.
 
-**Files:** new `Setup/DFReleasePlan.ps1`.
+**Files:** new `Setup/DFReleasePlan.ps1`, and the first part of `Setup/DFReleaseAccess.ps1` (is a place there?); the records of btop, delta and gnupg.
 **Tests:** new `DFReleasePlan`.
 
-- [ ] **The rule from the lifecycle page in one function.** It gets the facts about one change and answers: undo, or stay with a reason. Each row is a test, for each kind of change
-- [ ] The facts come from the notes and from looking at the thing itself: the link's target, the file's hash, the setting's value
-- [ ] Each change is marked as the tool's, the installation's, or both, as in the lifecycle page's table. Nothing uses it yet. A test goes through every kind, and fails for a new one without a mark
-- [ ] **Still needed (R14):** another managed tool's notes or record, a git line that stays, a variable that leads to your data. When another managed tool needs it, the note goes to that tool, with who made it unchanged
-- [ ] A link to a folder stays, whoever made it (R15), and only a link to a file can go
-- [ ] What always stays is listed with its reason: default config files, copies that were renamed, what setup scripts did, and the service
-- [ ] Older notes: every kind, with the command to remove it yourself when there is one
-- [ ] Commit
+- [x] **The rule from the lifecycle page in one function.** It gets the facts about one change and answers: undo, or stay with a reason. Each row is a test, for each kind of change
+- [x] The facts come from the notes and from looking at the thing itself: the link's target, the file's hash, the setting's value
+- [x] Each change is marked as the tool's, the installation's, or both, as in the lifecycle page's table. Nothing uses it yet. A test goes through every kind, and fails for a new one without a mark
+- [x] **Still needed (R14):** another managed tool's notes or record, a git line that stays, a variable that leads to your data. When another managed tool needs it, the note goes to that tool, with who made it unchanged
+- [x] A link to a folder stays, whoever made it (R15), and only a link to a file can go
+- [x] What always stays is listed with its reason: default config files, copies that were renamed, what setup scripts did, and the service
+- [x] Older notes: every kind, with the command to remove it yourself when there is one
+- [x] **A setting of yours that uses one of DotForge's files (R17):** it stays. Found while building this task
+- [x] Commit
 
 **Later tasks use:** for each tool a list of changes, each with what it is, whose it is, undo or stay, and the reason.
 
@@ -133,7 +134,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [ ] For each tool: its variables, the real path on this PC, and whether the program finds it without DotForge. Custom XDG folders, a folder chosen with `Get-DFToolLocation`, and a link each have a test
 - [ ] No line when the variable is saved in the Windows account or for the whole PC, when it came from outside DotForge, when it only leads to a cache, when nothing is there, or when the program looks there by itself
 - [ ] The desktop settings that stay are in the plan, with the command that removes them
-- [ ] **Whether a place is there has three answers:** yes, no, and can't be reached. Only a certain no lets a setting go. Test without access, with a drive that isn't there, and with a network name that doesn't answer, and measure how long that one takes
+- [x] **Whether a place is there has three answers:** yes, no, and can't be reached. Only a certain no lets a setting go. Test without access, with a drive that isn't there, and with a network name that doesn't answer, and measure how long that one takes
 - [ ] A program that only this shell finds, through a folder DotForge puts on `PATH`: the plan names the folder
 - [ ] **The other ways (R16):** the XDG variable, an argument and a PowerShell command. The record says which, and a test fails for a record that names such a file and doesn't say. Programs are only tried with a folder of their own: zoxide ignores a redirected one
 - [ ] The line and the command are made in one place, and a test runs both in a fresh PowerShell. Tests 1 and 2 from "Watch for these"
@@ -254,3 +255,14 @@ A new shell takes as long as before: 2.09 to 2.19 s without released tools, 2.01
 - **The question's default is no** when a released tool is in the plan. With only other tools it's still yes.
 - **Different from the plan:** a tool whose package manager you released (cargo) is adopted, and the line says that new shells may not find it. Piece 3 decided the same for a manager you excluded. To install something, DotForge takes another source, or says that you released the manager.
 - **A released package manager that isn't here** isn't picked to install something else either. That wasn't in R2's table.
+
+### Task 4, 2027-01-01
+
+89 new tests (`tests/DFReleasePlan.Tests.ps1`), with the real git and real links, and the related test files pass. Planning all tools on this PC takes 2.1 s and changes nothing: the record is the same, byte for byte.
+
+- **Done here instead of in task 5:** whether a place is there. Windows says "not there" for something in a folder you have no access to, so a no needs proof: the drive answers, and the nearest folder above can be read. A network folder that doesn't
+  answer takes 3 seconds, and is asked once a minute at most.
+- **New: R17.** btop, delta and gnupg have something that a setting of yours may use.
+- **Settings for signing stay together.** When you changed one of them, the others stay, because your key is no use with the settings for another kind of key.
+- **A bug that was there already:** the command DotForge printed for removing delta's line from your git settings did nothing, because git read the path as a pattern. It has `--fixed-value` now, and a test runs it.
+- **The advice for a variable** uses `[NullString]::Value`. With `$null`, this PowerShell leaves an empty variable behind.

@@ -77,6 +77,51 @@ function Invoke-DFSetupGitConfig {
     }
 }
 
+function Get-DFGitInclude {
+    <#
+    .SYNOPSIS
+        Every line in your git settings that includes another file, outside any repository. Changes nothing.
+    .OUTPUTS
+        pscustomobject: Status (Read; NoGit: git isn't installed; Failed: git can't read its settings); Lines ({ File: the settings file it is in; Name: include.path or includeif.<condition>.path; Value: as written; Path: the file as a full path }).
+    #>
+    [CmdletBinding()]
+    param()
+    $git = (Get-Command -Name git -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if (-not $git) { return [pscustomobject]@{ Status = 'NoGit'; Lines = [object[]]@() } }
+    $PSNativeCommandUseErrorActionPreference = $false   # "none" is exit code 1
+    $parts = (@(& $git -C ([IO.Path]::GetPathRoot($HOME)) config --show-origin --null --get-regexp '^include(if\..*)?\.path$' 2>$null) -join "`n") -split "`0"
+    if ($LASTEXITCODE -notin 0, 1) { return [pscustomobject]@{ Status = 'Failed'; Lines = [object[]]@() } }
+    $lines = for ($n = 0; $n + 1 -lt $parts.Count; $n += 2) {
+        $file = ConvertTo-DFPath ($parts[$n] -replace '^file:')
+        $name, $value = $parts[$n + 1] -split "`n", 2
+        if (-not $value) { continue }
+        # As git takes it: a full path, one from your home folder, or one from the folder of the settings file.
+        $path = ConvertTo-DFPath $(if ($value -match '^(~?[\\/]|[A-Za-z]:)') { $value } else { [IO.Path]::Combine([IO.Path]::GetDirectoryName($file), $value) })
+        [pscustomobject]@{ File = $file; Name = $name; Value = $value; Path = $path }
+    }
+    [pscustomobject]@{ Status = 'Read'; Lines = [object[]]@($lines) }
+}
+
+function Format-DFGitRemoval {
+    <#
+    .SYNOPSIS
+        The command that removes a setting, or one line of it, from a git settings file.
+    .PARAMETER Name
+        The setting.
+    .PARAMETER File
+        The settings file it is in.
+    .PARAMETER Value
+        Only the line with this value, as it is written there. Without --fixed-value git would read a path as a pattern, and find nothing.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$File, [string]$Value)
+    $where = if ((ConvertTo-DFPath $File) -eq (ConvertTo-DFPath (Get-DFGitConfigFile))) { '--global' } else { "--file $(ConvertTo-DFPowerShellLiteral $File)" }
+    if ($Value) { "git config $where --fixed-value --unset-all $Name $(ConvertTo-DFPowerShellLiteral $Value)" } else { "git config $where --unset-all $Name" }
+}
+
 function Set-DFGitSetting {
     <#
     .SYNOPSIS

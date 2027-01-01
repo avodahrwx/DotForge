@@ -405,6 +405,8 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **The command that removes delta's line from your git settings works.** DotForge printed one that did nothing, because git took the path for
+  a pattern. It now has `--fixed-value`, also in the guide.
 - **`Install-DFTool python` offers to install Python on a fresh Windows.** The empty `python.exe` that Windows brings only opens the Store, and no longer counts as Python. An empty module folder, which an
   uninstall can leave, no longer counts as the module.
 - **`-Confirm` asks one question**, in `Install-DFTool` and `Sync-DFTool`: whether to carry out the plan. It asked again for every file and folder. When nobody can answer, nothing changes.

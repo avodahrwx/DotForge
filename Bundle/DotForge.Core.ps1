@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: f652f8c25dd71f88a516084d0fb274d24c1da4acc9d742ff7df41f11f90b3b4b
+# sources-sha256: 41eb0e6f589c76276b3dc093b02bfd50c067e86909d4a97b948ceb7f00fa1de8
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3321,6 +3321,9 @@ function ConvertTo-DFSetupBlock {
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
         installChanges = [string[]]@(Get-DFToolRecordProperty $RawSetup 'installChanges' @())
+        usedBy = [object[]]@(foreach ($use in @(Get-DFToolRecordProperty $RawSetup 'usedBy' @())) {
+            [pscustomobject]@{ git = "$(Get-DFToolRecordProperty $use 'git' '')"; file = "$(Get-DFToolRecordProperty $use 'file' '')"; match = [string[]]@(Get-DFToolRecordProperty $use 'match' @()) }
+        })
         downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }
@@ -4355,7 +4358,7 @@ function Get-DFOrderingSchemaError ([PSCustomObject]$Tool) {
 function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
     <#
     .SYNOPSIS
-        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes, setup.installChanges and setup.downloads.
+        Schema errors in setup, setup.seed, setup.deploy, setup.deployText, setup.notes, setup.gitConfig, setup.service, setup.changes, setup.installChanges, setup.usedBy and setup.downloads.
     #>
     $setup = $Tool.PSObject.Properties['setup']?.Value
     if ($null -ne $setup) {
@@ -4404,6 +4407,16 @@ function Get-DFSetupSchemaError ([PSCustomObject]$Tool) {
             if ($changes -and ($changes.Value -isnot [array] -or @($changes.Value | Where-Object { $_ -isnot [string] -or -not $_ }).Count)) {
                 "setup.$field must be an array of strings: what the setup script changes$(if ($field -eq 'changes') { ' ([] when it changes nothing)' } else { ' only when this run installs the tool' })"
             }
+        }
+        $usedBy = $null   # assigned directly, like notes
+        if ($setup -is [pscustomobject]) { $usedBy = $setup.PSObject.Properties['usedBy']?.Value }
+        if ($null -ne $usedBy) {
+            $bad = $usedBy -isnot [array] -or @($usedBy | Where-Object {
+                $git = Get-DFSchemaProperty $_ 'git'; $file = Get-DFSchemaProperty $_ 'file'; $match = Get-DFSchemaProperty $_ 'match'
+                [bool]$git -eq [bool]$file -or ($git -and $git -notmatch '^[A-Za-z][\w-]*(\..+)?\.[A-Za-z][\w-]*$') -or
+                ($file -and $file -cnotmatch '^\$\{(XDG_(CONFIG|DATA|STATE|CACHE)_HOME|EXECUTABLE_DIR)\}[\\/]') -or @($match | Where-Object { $null -ne $_ -and ($_ -isnot [string] -or -not $_) }).Count
+            }).Count
+            if ($bad) { 'setup.usedBy must be an array of { git, match? } or { file, match? }: a git setting, or a file starting with ${XDG_..._HOME} or ${EXECUTABLE_DIR}, and the texts in it that mean it uses what DotForge set up' }
         }
         $downloads = if ($setup -is [pscustomobject]) { $setup.PSObject.Properties['downloads']?.Value }
         if ($null -ne $downloads) {
@@ -4653,7 +4666,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
-        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes', 'downloads'
+        setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes', 'downloads', 'usedBy'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
@@ -10726,14 +10739,17 @@ function ConvertTo-DFPowerShellLiteral {
         An argument as PowerShell source: bare when plainly safe, else a single-quoted literal.
     .PARAMETER Value
         The argument.
+    .PARAMETER Quoted
+        Always a literal: for an argument of a method, where bare text is a mistake.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyString()][string]$Value)
-    if ($Value -match '^[A-Za-z0-9_./:=+,@-]+$') { return $Value }
-    "'" + $Value.Replace("'", "''") + "'"
+    param([AllowEmptyString()][string]$Value, [switch]$Quoted)
+    if (-not $Quoted -and $Value -match '^[A-Za-z0-9_./:=+,@-]+$') { return $Value }
+    # PowerShell takes a typographic apostrophe for a quote as well.
+    "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Value) + "'"
 }
 
 # ---- Private/Get-DFRoleDb.ps1

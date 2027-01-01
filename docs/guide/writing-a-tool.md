@@ -344,6 +344,16 @@ Setting a tool up happens once per machine, when it's installed (`Install-DFTool
 
 **Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. DotForge notes each copy with its hash, its dates and who made it. It updates only a file it made itself that is still as it left it. One that the user edited or replaced, or that was there already, stays, also when it's the same; the plan then says that there is a newer version and how to take it. When the files are named after something else, say what they are with `"deployText": "Tab completions for {name}"`: the plan shows that, with the file names in place of `{name}`.
 
+**When a setting of the user's uses it.** Releasing a tool removes a file or a git setting that DotForge made. If the user may have pointed a setting of their own at it, name that place in `setup.usedBy`, and DotForge leaves the file while the setting uses it:
+
+<!-- fragment -->
+
+```json
+"setup": { "usedBy": [{ "file": "${EXECUTABLE_DIR}/btop.conf", "match": "{name}" }] }
+```
+
+Each entry has a `file` (starting with an `${XDG_…_HOME}` token or `${EXECUTABLE_DIR}`) or a `git` setting. `match` is a text, or a list of texts, that means it's used; `{name}` is the deployed file's name without its extension. Without `match`, any value counts. When DotForge can't read the place, it leaves the file too, and says why.
+
 **Seeding a default config file.** Ship the file under `Tools/<name>/` and declare it in `setup.seed`, keyed by its destination:
 
 ```json

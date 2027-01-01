@@ -98,7 +98,7 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 | A link to a folder | Stays, and the plan says how to remove it ([R15](#r15-links-to-folders)) | 2 (bitwarden, uv): stay. It also isn't known for certain who made them |
 | One of DotForge's files | Removed, if DotForge made it and you didn't change it | 27 (carapace, delta): stay. Not known who made them, and 3 came from your dotfiles |
 | A line or setting in git | Gets back the value it had, or is removed if it had none | 1 (delta's theme): stays. Not known who made it |
-| A file that something staying needs | Stays, such as delta's theme while git's line for it stays | |
+| A file that something staying needs | Stays, such as delta's theme while git's line for it stays, or btop's while `btop.conf` uses it ([R17](#r17-a-setting-of-yours-that-uses-one-of-dotforges-files)) | |
 | A variable or `Path` folder for desktop apps | Stays when what it leads to is there or can't be checked, and is yours from then on ([R1](#r1-settings-and-data)) | 3 (1 of fnm, 2 of npm): stay |
 | Commands turned on or off in Microsoft's coreutils | As they were before. Needs administrator rights | 0 |
 | A default config file | Stays ([R9](#r9-default-config-files)) | 15 |
@@ -131,6 +131,7 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 | R14 | How DotForge knows that something is still needed | selected | From its notes, and two cases it checks |
 | R15 | Links to folders | proposed | They stay, because other programs may have stored a path through them |
 | R16 | Settings that don't come through the tool's own variable | proposed | The tool's record says how the program gets them, and you get that line |
+| R17 | A setting of yours that uses one of DotForge's files | proposed | The file stays while your setting uses it. The tool's record says where to look |
 
 ### R12. Adopting a released tool again, from a list
 
@@ -473,6 +474,26 @@ I tried real programs without DotForge, in an isolated folder. There are four wa
 | Only variables, as planned | Nothing to add | PSReadLine's history and fzf's settings would be gone from sight without a word |
 | DotForge says for every tool where its folder is, and nothing else | Simple | You'd have to find out yourself how to tell the program |
 
+### R17. A setting of yours that uses one of DotForge's files
+
+R14 covers other tools and git's lines. Going through all records, I found a third case: **you may have pointed a setting of your own at something DotForge put there**, in three tools because DotForge told you to, or because git needs it.
+
+| Tool | DotForge's | Your setting that uses it |
+| --- | --- | --- |
+| btop | Four themes beside the program | `color_theme` in `btop.conf`, which DotForge's note tells you to set |
+| delta | The theme file, and git's line for it | `delta.features = catppuccin-mocha` in git |
+| gnupg | git's `gpg.program` | `user.signingkey`, `commit.gpgsign`, `tag.gpgsign`: you sign your commits with it |
+
+Without a check, releasing btop would leave it with a theme that's gone, and releasing gnupg could stop your signed commits.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **The tool's record names the setting, and the file or git setting stays while yours uses it** _(proposed)_ | Nothing breaks. No tool's name in core code. Three short entries | DotForge reads that one config file or git setting. A new record can forget to name it |
+| Remove it, and say so in the plan | No new field | Breaks something you set up, which R4 rules out for what is still needed |
+| Files beside a program, and `gpg.program`, always stay | Simplest | Leaves things behind that nobody uses, and doesn't cover delta |
+
+When the place can't be read, DotForge can't tell, so the file stays and the plan says why. Git settings that the same release puts back count as they will be afterwards.
+
 ## What changes for you
 
 | You do | Today | After |
@@ -501,6 +522,7 @@ Numbers in the last column are from your review.
 | Another managed tool needs one of its changes | It stays, that tool is responsible for it, and who made it is unchanged. Test with made, found and unknown | 10 |
 | Two tools that share a file, released together: both work; the first fails; the second fails | It goes; it stays; it stays or is put back | |
 | git's line for delta's theme stays | The theme file stays | 10 |
+| btop's theme while `btop.conf` uses it; `gpg.program` while you sign with it; the same when the place can't be read | Stays in each case, with the reason (R17) | |
 | A file you edited, a desktop variable you changed, a git setting you changed | All three stay, and are named | |
 | A link to a file | Only the link is removed. Its target is unchanged. A file in its place is left alone | |
 | A link to a folder | It stays, whoever made it, and the plan has the command that removes it (R15) | |

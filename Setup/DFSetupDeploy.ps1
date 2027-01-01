@@ -3,6 +3,29 @@
 # The files a tool's record deploys (setup.deploy). DotForge keeps those it made current, and records each with its hash, who made it and its dates,
 # so that one you edited, replaced or had already is noticed and kept (Get-DFPieceOrigin).
 
+function Expand-DFProgramPath {
+    <#
+    .SYNOPSIS
+        A path from a tool's record with its folders filled in: ${XDG_..._HOME}, and ${EXECUTABLE_DIR} for the folder the program is in.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER Template
+        The path as the record has it.
+    .OUTPUTS
+        System.String; empty while the program it belongs beside isn't found.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][string]$Template)
+    $token = '${EXECUTABLE_DIR}'
+    if ($Template.StartsWith($token)) {
+        $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+        if (-not $program) { return '' }
+        $Template = (Split-Path (Resolve-DFExecutableTarget -Path $program)) + $Template.Substring($token.Length)
+    }
+    ConvertTo-DFPath (Expand-DFXdgPath $Template)
+}
+
 function Get-DFSetupDeployFile {
     <#
     .SYNOPSIS
@@ -12,26 +35,21 @@ function Get-DFSetupDeployFile {
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
     .OUTPUTS
-        pscustomobject per file: Path (still a template while the program it belongs beside isn't found), Source, Found.
+        pscustomobject per file: Path (still a template while the program it belongs beside isn't found), Source, Found, Beside (it goes beside the program).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
     $folder = Get-DFToolFolder -Tool $Tool -Default $ToolsPath
     if (-not $Tool.setup?.deploy -or -not $folder) { return }
-    $token = '${EXECUTABLE_DIR}'
     foreach ($entry in $Tool.setup.deploy.PSObject.Properties) {
-        $target = $entry.Name
-        $found = $true
-        if ($target.StartsWith($token)) {
-            $program = (Get-Command -Name $Tool.executable -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
-            $found = [bool]$program
-            if ($found) { $target = (Split-Path (Resolve-DFExecutableTarget -Path $program)) + $target.Substring($token.Length) }
-        }
-        if ($found) { $target = ConvertTo-DFPath (Expand-DFXdgPath $target) }
+        $path = Expand-DFProgramPath -Tool $Tool -Template $entry.Name
+        $found = [bool]$path
+        $target = if ($found) { $path } else { $entry.Name }
+        $beside = $entry.Name.StartsWith('${EXECUTABLE_DIR}')
         $source = Join-Path $folder $entry.Value
-        if (-not (Test-Path -LiteralPath $source -PathType Container)) { [pscustomobject]@{ Path = $target; Source = $source; Found = $found }; continue }
+        if (-not (Test-Path -LiteralPath $source -PathType Container)) { [pscustomobject]@{ Path = $target; Source = $source; Found = $found; Beside = $beside }; continue }
         foreach ($file in Get-ChildItem -LiteralPath $source -File | Sort-Object Name) {
-            [pscustomobject]@{ Path = Join-Path $target $file.Name; Source = $file.FullName; Found = $found }
+            [pscustomobject]@{ Path = Join-Path $target $file.Name; Source = $file.FullName; Found = $found; Beside = $beside }
         }
     }
 }

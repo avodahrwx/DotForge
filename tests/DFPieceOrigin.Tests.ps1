@@ -233,14 +233,15 @@ Describe 'Whose a change is that a setup script notes' {
         Write-DFRemoveLeftover -Tool (ConvertTo-DFToolRecord ('{ "name": "runa", "executable": "runa.exe" }' | ConvertFrom-Json)) 6>&1 | ForEach-Object { "$_" } | Should -Contain "  $Type path=$other (it was there when DotForge set runa up)"
     }
     It 'delta''s line in your git config: <Case>, also after -Redo' -ForEach @(@{ Case = 'added'; Yours = $false }, @{ Case = 'yours already'; Yours = $true }) {
-        $script:Lines = @(if ($Yours) { Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig' })
-        # As git does: prints each value, and adds one without saying anything.
-        function git { if ($args -contains '--add') { $script:Lines += $args[-1] } else { $script:Lines }; $global:LASTEXITCODE = 0 }
-        Mock Get-DFGitConfigFile { Join-Path $TestDrive 'gitconfig' }
-        foreach ($run in 1, 2) {
-            . "$PSScriptRoot/../Tools/delta.setup.ps1" 6>$null
-            $script:Lines.Count | Should -Be 1
-            Get-DFPieceOrigin -Artifact @((Get-DFMachineRecordState).Tools['delta']['artifacts'])[0] | Should -Be $(if ($Yours) { 'Found' } else { 'Made' })
-        }
+        # The real git, with a settings file of its own.
+        $saved = $Env:GIT_CONFIG_GLOBAL; $Env:GIT_CONFIG_GLOBAL = Join-Path $TestDrive 'gitconfig'
+        try {
+            if ($Yours) { git config --global --add include.path (Expand-DFXdgPath '${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig') }
+            foreach ($run in 1, 2) {
+                . "$PSScriptRoot/../Tools/delta.setup.ps1" 6>$null
+                @(git config --global --get-all include.path).Count | Should -Be 1
+                Get-DFPieceOrigin -Artifact @((Get-DFMachineRecordState).Tools['delta']['artifacts'])[0] | Should -Be $(if ($Yours) { 'Found' } else { 'Made' })
+            }
+        } finally { $Env:GIT_CONFIG_GLOBAL = $saved }
     }
 }

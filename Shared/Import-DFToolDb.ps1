@@ -500,6 +500,9 @@ function ConvertTo-DFSetupBlock {
         service = Get-DFToolRecordProperty $RawSetup 'service' $null
         changes = $changes
         installChanges = [string[]]@(Get-DFToolRecordProperty $RawSetup 'installChanges' @())
+        usedBy = [object[]]@(foreach ($use in @(Get-DFToolRecordProperty $RawSetup 'usedBy' @())) {
+            [pscustomobject]@{ git = "$(Get-DFToolRecordProperty $use 'git' '')"; file = "$(Get-DFToolRecordProperty $use 'file' '')"; match = [string[]]@(Get-DFToolRecordProperty $use 'match' @()) }
+        })
         downloads = Get-DFToolRecordProperty $RawSetup 'downloads' $null
     }
 }

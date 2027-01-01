@@ -45,6 +45,7 @@
   },
   "desktop": ["GNUPGHOME"],
   "setup": {
+    "usedBy": [{ "git": "user.signingkey" }, { "git": "commit.gpgsign", "match": ["true", "yes", "on", "1"] }, { "git": "tag.gpgsign", "match": ["true", "yes", "on", "1"] }],
     "gitConfig": {
       "gpg.program": { "value": "${EXECUTABLE}", "same": ["gpg.openpgp.program"] }
     },
