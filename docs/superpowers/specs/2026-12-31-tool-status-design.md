@@ -303,7 +303,7 @@ launcher for Git's `sh.exe` in the same folder as the ones for uutils, so that w
 **GnuPG** has the same problem, and setup solves it by asking the program which folder it uses. A status never starts a program, so its record also names the files that give Git's copy away
 (`xdg.folderCheck.notBeside`, _my addition while building_).
 
-**findutils** has it too, which the review found: the `xargs.exe` of Git is GNU's, and the one in Microsoft's coreutils is Microsoft's. So the 35 tools in the example above are 34 now.
+**findutils** has it too, which the review found: the `xargs.exe` of Git is GNU's, and the one in Microsoft's coreutils is Microsoft's. So the 35 tools in "What changes for you" are 34 on this PC now.
 
 **python** has another kind of wrong "yes". A fresh Windows has an empty `python.exe` that only opens the Store. So python's record names the apps whose file isn't Python (`appAlias`):
 with App Installer's alone it isn't installed, and with Python's install manager it's unknown, because that may have no Python yet. _(my addition, found in the virtual machine and by the review)_

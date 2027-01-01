@@ -184,6 +184,8 @@ function Get-DFStatusNextLine {
         if ($Row.Installed -eq $false) { return "a new shell will ask for it, and it isn't installed: Install-DFTool $($Row.Name)" }
         # Without the record nobody knows; the last line of Detail says so.
         $obstacle = if ($null -ne $Row.Managed) { Get-DFNextObstacle -Tool $Tool -Lookup $Lookup }
+        # This shell left it out for the same reason, and its own line says so.
+        if ($obstacle -like 'leave *' -and $Row.State -eq 'Excluded') { return }
         if ($obstacle) { "a new shell will $(if ($obstacle.StartsWith('leave ')) { $obstacle } else { "ask for it, and $obstacle" })" }
         elseif ($Row.Installed -and $Row.Available -and $null -ne $Row.Managed) { 'a new shell will load it' }
         else { 'a new shell will ask for it' }

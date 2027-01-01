@@ -68,7 +68,7 @@ Describe 'A load and the machine record' {
     }
     It 'writes nothing but caches' {
         Set-DFTestToolReady loada, loadb
-        foreach ($kind in 'CONFIG', 'DATA', 'STATE', 'CACHE') { New-DFDirectory ([Environment]::GetEnvironmentVariable("XDG_${kind}_HOME")) }
+        foreach ($kind in 'CONFIG', 'DATA', 'STATE', 'CACHE', 'BIN') { New-DFDirectory ([Environment]::GetEnvironmentVariable("XDG_${kind}_HOME")) }
         $before = Get-HomeListing
         Start-DFSession -Config @{ Tools = @('loada', 'loadb', 'plain') } 3>$null
         (Get-DFToolStatus loadb).State | Should -Be 'Active'

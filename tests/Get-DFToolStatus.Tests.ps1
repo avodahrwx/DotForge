@@ -111,8 +111,10 @@ Describe 'Get-DFToolStatus' {
             Set-TestRecord glow @{ nerdFont = 'required' }
             Set-TestConfigFile "@{ Tools = @('glow'); NerdFont = `$false }"
             (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will leave it out, because icons are off \(see NerdFont\)'
+            Start-TestShell
+            (Get-DFToolStatus glow).Detail | Should -Be 'needs a Nerd Font (icons are off; see NerdFont); DotForge has no record of installing it'
             Set-TestConfigFile "@{ Tools = @('glow'); NerdFont = `$true }"
-            (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
+            (Get-DFToolStatus glow).Detail | Should -Match 'a new shell will load it'
         }
         It 'can''t load a tool without what it requires: <Case>' -ForEach @(
             @{ Case = 'not installed'; Do = { Remove-Item "$script:Root\bin\btop.exe" }; Says = "it needs btop, which isn't installed: Install-DFTool btop" }
