@@ -132,8 +132,8 @@ Unknown never counts as yes or no, so only `-All` and a name show those.
 
 **Why:** these are the filters in your documents. Three rules go with them:
 
-- **The old filters** (`-Missing`, `-Failed`, `-NotSetUp`, `-NeedsAction`) keep looking at this shell's tools only. So `Get-DFToolStatus -Missing | Install-DFTool` never
-  offers a tool you didn't ask for.
+- **The old filters** (`-Missing`, `-Failed`, `-NotSetUp`, `-NeedsAction`) keep looking at this shell's tools only. So `Get-DFToolStatus -Missing` never
+  lists a tool you didn't ask for, and `Install-DFTool -Missing` installs the same ones.
 - **A name** finds any tool DotForge knows. Today `Get-DFToolStatus hexyl` prints nothing at all, and so does a misspelled name. A name it doesn't know will give a
   warning, with the closest one.
 - **They work before `Start-DFSession`.** Without a filter or a name, and without a session, you get today's message, with `-Installed` added to it.

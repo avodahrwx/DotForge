@@ -1,0 +1,254 @@
+# Adopting existing tools: plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to work through the tasks in order.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** `Initialize-DFTool` adopts tools that are already on this PC: DotForge manages them from then on. It never installs, downloads, replaces, updates or removes a program, and it leaves the shell as it was.
+
+**How:** it uses the plan, the questions, the steps and the way of backing out that `Install-DFTool` has, without its installing part. What is on the PC comes from the code behind
+`Get-DFToolStatus`, and what loads next from the code that judges a new shell. Three rules are corrected on the way, for both commands: what counts as a program, what a tool needs comes along, and
+which command a message names.
+
+**Built with:** PowerShell 7.2+, Pester 6.
+
+**Spec:** [Adopting existing tools](../specs/2027-01-01-set-up-existing-tools-design.md). Read it first: the decisions (E1 to E15), the tables and the tests are there, not here.
+The words are in the [glossary](../../glossary.md). **Adopt** is what the user wants, and **set up** is the work it can take.
+
+## The tasks
+
+| Task | What you get | Decisions | What changes for you |
+| --- | --- | --- | --- |
+| 1 | The assumptions are checked, and the words are in the glossary | E14 | nothing |
+| 2 | One idea of what counts as a program | E12 | `Install-DFTool python` works on a fresh Windows |
+| 3 | What a tool needs is set up with it | E3 | `Install-DFTool PSFzf` also sets up fzf |
+| 4 | Downloads in a setup are declared, and skipped when they aren't needed | E2 | television keeps the channels you have |
+| 5 | `Initialize-DFTool`, as a preview only | E5, E6, E9, E10, E13, E15 | **you can look at what it would do** |
+| 6 | It really adopts, and the shell stays as it was | E1, E7, E8 | **the command works** |
+| 7 | A program from cargo, npm and the like gets its manager | E11 | nothing on this PC |
+| 8 | Every message names the simplest command, in the new words | E4, E14 | the notice, the status, the guide |
+| 9 | An independent review, a real trial, merge | | nothing new |
+
+All of it is built in a worktree, `../DotForge-set-up-existing`, and merged once, after task 9. Tasks 2, 3 and 4 don't depend on each other. Each is a correction that is useful without the rest.
+
+## Rules for every task
+
+- Each test is written first and seen to fail. Tests use `tests/TestSupport.ps1`, and none runs a real package manager.
+- **You say what you want, and never need to know how DotForge keeps track** (`CLAUDE.md`, "Design Around User Intent"). Read every new message with that in mind: no word about the record or its marks.
+- **The same tools give the same result,** whichever way they come in. Nothing may ask how a name was passed.
+- No tool or manager name in core code (`Private/`, `Public/`, `Shared/`, `Setup/`). What is true of one tool is in its record.
+- **Unknown is never a yes or a no.** Nothing is set up on a guess.
+- **A new shell does nothing more than now.** Only tasks 2 and 8 touch code that runs then, and each measures it.
+- After a change in `Tools/*.json` or a setup script: rebuild the registry. In `Shared/`, `Private/` or `Public/`: the bundle. In help text: the reference.
+- Run the tests of the files you touched during a task, and the full suite in task 9.
+- Nothing on this PC's SSH, network or installed programs changes. On this PC, real setups only in an isolated folder, and never of a tool whose files go beside its program (btop) or
+  that has desktop settings. Everything else in the virtual machine `DotForge-test`.
+
+## Watch for these
+
+The spec doesn't mention them, and they could easily go wrong. Each has its test in the task named.
+
+1. **The same tool twice, in other capitals, in a name and a group, and an unknown name among them.** Each tool once, and one warning. (Task 5)
+2. **A tool record of the user's own,** without a package source, or with a setup script in the user's folder. It's adopted by the same rules, and its script can't install either. (Task 6)
+3. **Two shells that adopt the same tool at the same time.** The second leaves it alone and says why. (Task 6)
+4. **A tool that is loaded in this shell already.** Its variables, aliases and keys stay as they are, also when its setup adds something. (Task 6)
+5. **A setup script that goes to another folder, or changes a preference.** The shell is where it was, with its own preferences. (Task 6)
+
+## Task 1: check the assumptions
+
+No code changes. The glossary gets the words first: discover, install, adopt, set up, manage, enable, load, disable, release, uninstall. Release is marked as not built yet. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
+
+- [ ] **The reason a tool is here:** today the record knows three (`manual`, `config`, `dependency`). A tool you adopt needs a fourth, `adopted`. Go through every place that reads the reason, and
+  write down what each must do with the fourth. Check that an older DotForge can still read such a record
+- [ ] **What setting up changes in the shell:** run each kind of step, and each of the nine setup scripts, in an isolated folder. Compare the variables, `PATH`, aliases, functions, the folder, preferences
+  and DotForge's own memory before and after. Is there anything that can't be put back?
+- [ ] Does any step need the tool to be loaded, or this shell to keep what it changed?
+- [ ] **Installed, and not found by this shell:** for each reason the status gives, does a new shell find the program once the tool is set up? A program in a folder of its own (7-Zip) and one behind another
+  tool's copy (uutils) should, and one in a quoted `PATH` folder shouldn't
+- [ ] **Where each manager puts programs,** and how a record can say it: cargo, bun, pnpm, mise, fnm, and npm under each kind of Node. Can npm's folder be known without starting npm? When it can't, that program
+  gets no note
+- [ ] What each setup script starts, and that only television's downloads
+- [ ] **Who calls `Invoke-DFManagerCommand`,** and which calls aren't about packages: turning coreutils' commands on and off, and starting a service. Can either happen while a tool is adopted, or while that is undone? Is there a download that doesn't go
+  through it?
+- [ ] What DotForge remembers in this shell: which of it is about the shell (put back), and which about the PC (looked up again)
+- [ ] Which messages, help texts and pages name `Install-DFTool` for a tool that is here already. List them for task 8
+- [ ] Save, for task 9: the time a new shell takes, and what `Install-DFTool` prints today for hexyl, PSFzf, television, fnm and a tool that is set up
+
+## Task 2: what counts as a program (T-114)
+
+**You'll notice:** on a fresh Windows, `Install-DFTool python` offers to install Python.
+
+**Files:** `Private/Test-DFToolAvailable.ps1` and its callers; `Setup/DFSetupProgramFolder.ps1`, `Setup/DFToolInventory.ps1`; `TODO.md`.
+**Tests:** `Test-DFToolAvailable`, `DFSetupProgramFolder`, `Install-DFTool`, `Activation.Record`.
+
+- [ ] A file of Windows that only opens the Store isn't the program. A real copy further down `PATH` still counts, as now. Only a tool whose record has `appAlias` gets the extra look
+- [ ] The rule for such a file, and the one for a module folder, have one home. The status and a new shell both use it
+- [ ] A `PATH` folder in quotes isn't searched, because PowerShell doesn't search it. `Install-DFTool` finds the program there through the status's code, doesn't install a second copy, and says what to correct
+- [ ] An empty module folder isn't a module. A folder with only versions in it is one when a version holds the module
+- [ ] Test: for each case, the status, `Install-DFTool` and a new shell say the same
+- [ ] Measure a new shell: no difference from task 1
+- [ ] Take T-114 out of `TODO.md` and commit (`Closes T-114`)
+
+## Task 3: what a tool needs comes along
+
+**You'll notice:** `Install-DFTool PSFzf` with fzf on the PC sets up both, and says "needed by PSFzf".
+
+**Files:** `Setup/DFInstallRun.ps1`, `Setup/Write-DFToolSetupPlan.ps1`.
+**Tests:** `Install-DFTool.Setup`, `Sync-DFTool`, `ToolsDecide`.
+
+- [ ] `Get-DFMissingRequirement` only adds needed tools that aren't installed. It also has to add those that are here and not set up, and what those need in turn. Its new name is `Get-DFOpenRequirement`
+- [ ] It passes over a tool without packages of its own today. That must not hide what such a tool needs: cargo needs rustup, and has no packages
+- [ ] Each needed tool is in the plan once, before the tools that need it, with who needs it
+- [ ] **A needed tool that can't go on holds back those that need it:** not installed and can't be installed, excluded, skipped, undecided, or with a problem. Today that only works for tools that are being installed
+- [ ] **A needed tool whose setup fails** holds them back too. They aren't touched, and are reported as not set up, with the reason
+- [ ] The rest of the run goes on. A needed role (any Python for glances) never holds anything back, as now
+- [ ] `-Existing` counts for the tools that were asked for, not for those that only come along. One of those with open data waits for a decision, and so does the tool that needs it
+- [ ] **An earlier skip stands** for a tool that comes along, and with `-UseDefaults` for every tool. The rule that `-Pending` has for it, with a skip from the config, gets one home that all commands use
+- [ ] Test each row of the table in E3, for a name, `-Pending`, `-Missing` and `Sync-DFTool`. Also two tools that need fzf, and a chain of three
+- [ ] Try it: PSFzf in an isolated folder, first with `-WhatIf`, then for real
+- [ ] Commit
+
+**Later tasks use:** `Get-DFOpenRequirement`, and the run's `Waiting`: each tool that is held back, and what it waits for.
+
+## Task 4: downloads in a setup
+
+**You'll notice:** `Install-DFTool television` leaves channels you already have as they are.
+
+**Files:** `Tools/television.json`, `Tools/television.setup.ps1`, `Shared/Test-DFToolSchema.ps1`, `Shared/Import-DFToolDb.ps1`, `Setup/Get-DFToolSetupPlan.ps1`, `docs/guide/writing-a-tool.md`.
+**Tests:** `Get-DFToolSetupPlan`, `ToolRegistry`, television's own; new `SetupScripts.Contract`.
+
+- [ ] **A new field in a tool record,** `setup.downloads`: what is downloaded, in words, and the folder or file that makes it unnecessary when it has content
+- [ ] The plan says whether the download is needed. It isn't when that content is there, or when the tool is in `SkipSetup`
+- [ ] **A script asks before it downloads,** through one function of DotForge's. While tools are adopted, that function stops the script, which is then backed out like any failure. So it holds when something
+  disappears between the plan and the run
+- [ ] Television's script looks at the same place first, and starts nothing when the channels are there. The guide shows this as the pattern to follow
+- [ ] **A test that goes through every setup script:** each program one starts is in a list in the test, with "only works on this PC" or "downloads". A program that isn't in the list fails the test, and so does a
+  download without `setup.downloads`, or one that doesn't ask first
+- [ ] The guide says what a setup may do: use what is on the PC and start the tool itself. Whatever it downloads is declared
+- [ ] Test: no channels, channels, an empty channels folder, `SkipSetup`, a download that fails, and channels that are deleted after the plan
+- [ ] Rebuild the registry and commit
+
+**Later tasks use:** the plan's `Download`: what would be downloaded, and empty when nothing is.
+
+## Task 5: `Initialize-DFTool`, as a preview
+
+**You'll notice:** `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf` shows what adopting your tools would change. Without `-WhatIf` the command says that it isn't finished, until task 6.
+
+**Files:** new `Public/Initialize-DFTool.ps1`, `Setup/Invoke-DFInitializeCommand.ps1`, `Setup/DFInitializeRun.ps1`; `Setup/Write-DFToolSetupPlan.ps1`, `Setup/DFSetupUndo.ps1`, `Setup/DFToolInventory.ps1`, `DotForge.psd1`.
+**Tests:** new `Initialize-DFTool`; `Install-DFTool.Setup`, `DFSetupUndo`.
+
+- [ ] **What can be piped in, settled first (E15):** names, and objects that stand for a tool. A file, a folder, a process or a command isn't bound by its `Name`: the command stops before it does anything, and says what
+  it takes. Each row of E15's table is a test
+- [ ] **Names, a group and piped tools** all end in one list. It's worked on once, when the last one is in. `-Requested` is the other way, and can't be combined with names
+- [ ] An empty list does nothing and says so. Test 1 from "Watch for these"
+- [ ] Only the name is taken from an object. Test with a status object whose `Installed`, `Path` and `Source` were changed
+- [ ] **`-Requested`** takes what `Get-DFNextShell` says a new shell asks for
+- [ ] **What is here** comes from `Get-DFToolInventory`. Installed and unknown each go their own way, with the command or advice from E9's table. Task 1 says which tools that this shell can't find go on
+- [ ] No manager is loaded in this shell to look for a program, as `Install-DFTool` does. Test that `Enable-DFToolNeed` isn't called
+- [ ] **The plan** is made by the code `Install-DFTool` uses: existing data and `-Existing`, `SkipSetup`, `DesktopConfig`, what each tool needs (task 3), downloads (task 4), and checks such as fnm's. For a check it names
+  the command, and never offers to install
+- [ ] Test each row of the table in E3 for this command. A needed tool that isn't installed holds back those that need it, and the line names `Install-DFTool`
+- [ ] A tool you skipped earlier stays skipped, for every way of selecting it, and with `-UseDefaults` and `-Confirm:$false`. `-Existing` changes that, and so does a config that now says something else (E13)
+- [ ] **Earlier runs that were cut off** are looked at first. When putting one back takes a package manager, the command stops there, for the preview too. It says which tool, and names `Install-DFTool <tool>`
+- [ ] **The preview,** as in the spec: a line for every tool, the counts for more than one, and the two closing sentences. `Install-DFTool` uses the same lines: "No configuration changes needed: hexyl", also with `-WhatIf`
+- [ ] A mistake in the config stops it, in the words `Install-DFTool` uses
+- [ ] `-WhatIf` changes no file, no variable and not the record. An older record isn't taken over either
+- [ ] With `-PassThru`, one object for each tool, with the new results `Adopted`, `Missing`, `Unknown` and `NeedsDownload`
+- [ ] Try it on this PC, from the worktree: all 34 tools with `-WhatIf`. Compare the counts with the spec, and check that nothing changed
+- [ ] Complete help, the reference, and commit
+
+**Later tasks use:** the run object, in the shape `Invoke-DFInstallRun` takes, with nothing to install.
+
+## Task 6: adopting for real
+
+**You'll notice:** the command works, and the shell you're in stays as it was.
+
+**Files:** `Setup/Invoke-DFInitializeCommand.ps1`, `Setup/DFInitializeRun.ps1`, new `Setup/DFShellState.ps1`; `Setup/DFSetupRecord.ps1`, `Private/DFToolSetupState.ps1`, `Private/Invoke-DFManagerCommand.ps1`, `Setup/DFSetupCommandSwitch.ps1`, `Private/DFToolService.ps1`, `Setup/DFSetupUndo.ps1`.
+**Tests:** `Initialize-DFTool`, `DFSetupRecord`, `Sync-DFTool`, `ToolsDecide`, new `DFShellState`.
+
+- [ ] **One question** for the whole list, and none with `-UseDefaults` or `-Confirm:$false`, as with `Install-DFTool`
+- [ ] **After your yes, each program is looked at again:** same path, date and size as in the plan. One that is gone or changed is left alone, with those that need it. The others go on
+- [ ] **Running a program as administrator and running a package manager become two things.** Coreutils' commands and Windows services use the first, and `Invoke-DFManagerCommand` uses it too. Nothing else changes for them
+- [ ] **It can't install, even by mistake.** The run is marked, and `Invoke-DFManagerCommand`, the only place a manager is started, refuses every call while it lasts. Test it with a step that tries, with one that is backed out, and with test 2 from
+  "Watch for these". Coreutils with a choice in `Commands` still works
+- [ ] **The shell is put back:** variables, `PATH`, the folder and preferences, in one place that runs on every way out. Test success, your no, a failing step, an unexpected error, Ctrl+C, and a pipeline that stops early.
+  Test 4 and 5 from "Watch for these"
+- [ ] **What is new on the PC counts at once.** What DotForge remembers about the PC is looked up again. Test the status and `Register-DFTool` right after, in the same shell
+- [ ] Nothing is loaded: the aliases, functions, roles, and the list of loaded tools are the same before and after
+- [ ] **The reason in the record** is `config` for a tool in `Tools`, `dependency` for one that only came along, and `adopted` for the others. `adopted` is only written for a tool that wasn't managed, or that was there as a
+  `dependency`. It never replaces `manual` or `config`, and `config` never replaces it
+- [ ] A tool that is managed and complete isn't touched: the record is the same file as before. Test it with a tool DotForge installed, and that `Sync-DFTool -Prune` offers the same as before
+- [ ] `source` and `program` are never written. Test that `Sync-DFTool -Prune` offers none of these tools, also after one was in `Tools` for a while
+- [ ] A skip is recorded as `Install-DFTool` does, and so is a tool that still needs something: fnm without Node is set up and "needs action", and the line names the command that installs Node
+- [ ] An earlier setup that was cut off is put back first, when that takes no package manager. Test 3 from "Watch for these"
+- [ ] **The last lines** say what a new shell does with these tools, by asking `Get-DFNextShell` after the run. They name the place your settings came from: the file, or `Start-DFSession -Config`. Test with `+manual`, `+managed`, a name, a
+  group, an exclusion, and no config at all
+- [ ] "Adopted" is for a tool that wasn't managed. One that was, and got what was missing, is "already managed. Its setup was completed"
+- [ ] Test: the same tools by position, with `-Name`, and piped in two ways give the same files and the same record
+- [ ] Try it on this PC in an isolated folder, with peco, hexyl and PSFzf. Then the same again: "already managed"
+- [ ] Commit
+
+## Task 7: programs that came from a package manager
+
+**You'll notice:** nothing on this PC. Elsewhere, a program you installed with cargo is found by new shells once it's adopted.
+
+**Files:** the records of the managers that have `foundAfterLoad`; `Shared/Test-DFToolSchema.ps1`, `Shared/Import-DFToolDb.ps1`, `Setup/DFSetupRecord.ps1`, `Setup/DFInitializeRun.ps1`.
+**Tests:** `Initialize-DFTool`, `DFSetupRecord`, `ToolsDecide`, `Installs.Schema`.
+
+- [ ] **A new field in a manager's `installs`:** the folders it puts programs in, as task 1 found them. They follow the manager's own folder settings, which another tool's record may hold (`CARGO_HOME` is rustup's)
+- [ ] A manager fits when the real file, after launchers and links, lies in one of these folders, and the tool's record says that it can install the tool. Paths are compared in DotForge's one form
+- [ ] One that fits is noted in `needs`. With two, none is, and the plan says so. `source` stays empty
+- [ ] The manager joins the plan when it isn't set up, with what it needs in turn: "cargo, needed by sd" and "rustup, needed by cargo"
+- [ ] An excluded, skipped or undecided manager doesn't hold the tool back. The plan says that new shells may not find it
+- [ ] `Install-DFTool` notes the same for a tool that is here already, also with `-Redo`. A note from a real installation is never replaced by a guess
+- [ ] Test: `sd` with cargo in each state; node and an npm program in one folder; a link that leaves the folder; a folder written in another way
+- [ ] Try it: the preview for `sd` on this PC names cargo and rustup, and says that both are set up
+- [ ] Rebuild the registry and commit
+
+## Task 8: every message names the simplest command
+
+**You'll notice:** the notice in a new shell, the status and the guide lead you to `Initialize-DFTool`.
+
+**Files:** new `Private/Get-DFNextCommand.ps1`; `Private/Invoke-DFSessionActivation.ps1`, `Setup/DFToolStatusView.ps1`, `Setup/DFNextShell.ps1`, `Private/DFToolSetupState.ps1`, `Private/Get-DFToolSetupState.ps1`, `Public/Start-DFSession.ps1`; the help of both commands, `Sync-DFTool` and
+`Get-DFToolStatus`; the guide, `README.md`, `examples/`, `docs/glossary.md`, `CHANGELOG.md`.
+**Tests:** `Get-DFToolStatus`, `Activation.Record`, `Install-DFTool.Setup`, new `Get-DFNextCommand`; the documentation tests.
+
+- [ ] **E4's table in one function.** It gets a situation and the tools, and returns the command. The notice, the status and the summaries all use it
+- [ ] The notice in a new shell, in the spec's form, with the preview first. Missing tools stay a message of their own
+- [ ] The status says "can be adopted", and with one tool also the command. A tool that needs no setup keeps its own line: it only has to be in `Tools`. Television gets the install command, and a tool that is managed
+  and not loaded gets `Register-DFTool` and `Tools`
+- [ ] Go through task 1's list. A test looks for messages that still name `Install-DFTool` for a tool that is here and only needs setting up
+- [ ] **Getting started** opens with what DotForge is for, in the spec's words: install new tools, or adopt the ones you have. Then it leads with what you have: look, preview, adopt, add to `Tools`. Release is only named as coming. The pages on configuration, troubleshooting, changing over and safety follow. Every example runs in the documentation tests or is marked
+- [ ] The guide says in one table which command is for which wish, as at the top of the spec
+- [ ] "Adopt" and "set up" are used as E14 says, in every message, help text and page. `+manual` and `+managed` are explained in plain words
+- [ ] Measure a new shell with four tools that aren't set up: no difference from task 1
+- [ ] Update T-112 in `TODO.md` (only letting go of a tool is left), and commit
+
+## Task 9: review, trial, merge
+
+- [ ] The full suite, and the project's checks
+- [ ] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask it for three things: a way to make the command install, download or uninstall
+  something; a way to get two results for the same tools; and a message that needs knowledge of how DotForge works. Correct what it finds, with a test that fails on the code from before
+- [ ] **The trial in the virtual machine:** a PC with tools from scoop, winget and cargo, and no DotForge record. Follow only the new getting-started page:
+  - [ ] Look, preview, adopt everything in one go, and compare each file, the variables and `PATH` before and after
+  - [ ] Open new shells with an empty `Tools`, names, `+managed`, and `+manual`. Compare with what the last lines said
+  - [ ] Television without a network; PSFzf with fzf; fnm without Node; `sd` from cargo; Python as Windows brings it; `tldr` from nobody knows where
+  - [ ] Close the window in the middle of a setup, then run it again. Do the same in the middle of a real installation, and see that it stops
+  - [ ] Remove a program between the preview and the real run
+- [ ] On this PC: the same tools load as before, in the same time. `-WhatIf` for the 34 tools shows what the spec shows
+- [ ] Write the results below, and correct the spec where the code ended up different
+- [ ] The full suite on the last commit, merge into `main`, push, wait for CI, and remove the worktree
+- [ ] The public page of the spec links to this plan in the repository
+- [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
+
+## What was checked
+
+While writing this plan (2027-01-01, read-only):
+
+- **How names come in:** piped names, status objects and other objects with a `Name` all bind to one parameter, one at a time, so one plan for all has to wait for the last. An empty pipeline doesn't ask for a name.
+- **Ctrl+C:** code in `finally` runs when a command is cancelled, and when a pipeline stops early. So the shell can be put back in those cases too.
+- **What changes the shell during a setup:** four places set variables (`DFInstallerVariable`, `DFSetupRedo`, `DFSetupUndo`, and `Invoke-DFToolSetupPlan`), and two add a folder to `PATH` (both in `DFSetupProgramFolder`).
+  The setup scripts themselves do neither.
+- **The reason in the record** is read in nine places, in `Private/DFSharedPackage.ps1`, `Private/DFToolSetupState.ps1`, `Private/Get-DFToolDependent.ps1`, `Setup/DFInstallRun.ps1`, `Setup/DFSetupRecord.ps1` and `Setup/DFSetupSync.ps1`.
+- **A failed tool that others need:** `Invoke-DFInstallRun` tells the tools it installs, and not the ones that were here already. Task 3 corrects that.
+- **Today's wording** is in 31 places in tests, the guide and the changelog.
+- **Television** has no channels on this PC, so it's the one tool of the 34 that needs its download.

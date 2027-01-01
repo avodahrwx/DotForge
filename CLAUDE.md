@@ -30,6 +30,23 @@ documented reasoning.** Check every new alias (general-helper or per-tool) again
 incident that prompted it: **`docs/builtin-safety-policy.md`** — read it before
 adding any new alias.
 
+## Core Invariant: Design Around User Intent
+
+**Users say what they want their environment to contain and how it should behave. DotForge works out the
+operations, and keeps whatever state it needs for them.** Agreed on 2027-01-01, for every command name,
+parameter, setting, preview, warning, status message and page of documentation.
+
+- **Ordinary work never requires knowing** the machine record, its marks (`requestedBy`), ownership,
+  dependency bookkeeping, state changes or any other implementation detail. Don't add a switch whose meaning
+  depends on one.
+- **The same intent gives the same behavior, whatever the input method:** typed names, `-Name`, a pipeline
+  or a group. Only names are taken from a piped object; its other properties may be old.
+- **Messages say what the user will notice and what they can do next,** with the simplest command that does
+  it. Not "initialized but not marked as manual", but "btop was adopted. To load it in every shell, add it to
+  Tools".
+- **Judge an interface by asking:** what does the user want to accomplish, and what is the simplest way for
+  them to say that?
+
 ## Structure
 
 ```
