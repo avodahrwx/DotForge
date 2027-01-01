@@ -60,6 +60,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/herdr/config.toml": {"looks": ["${XDG_CONFIG_HOME}/herdr/config.toml"]}
+    },
     "native": {
       "${XDG_CONFIG_HOME}/herdr/config.toml": [
         "${APPDATA}/herdr/config.toml"

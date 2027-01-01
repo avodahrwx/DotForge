@@ -118,6 +118,28 @@ The object form `{ "paths": [...], "guide": "..." }` adds a guide: what to do be
 5. When an installer leaves files in a default location, name them: `"ignore": ["common.conf", "*.lock"]` in the object form. A folder with only those files counts as empty. File names only, and never a file that can hold something the user would miss.
 6. Caches need no entry. `tests/ToolNative.Coverage.Tests.ps1` fails when a relocated config, data or state path has none.
 
+### `xdg.without`
+
+When somebody stops using DotForge for your tool, the program has to go on finding its settings. For a file or folder that one of `xdg.vars` leads to, DotForge knows the answer: that variable. For any other one, say it here:
+
+```json
+"without": {
+  "${XDG_CONFIG_HOME}/peco/config.json": { "looks": ["${HOME}/.config/peco/config.json", "${XDG_CONFIG_HOME}/peco/config.json"] },
+  "${XDG_CONFIG_HOME}/fzf/fzfrc": { "variable": "FZF_DEFAULT_OPTS_FILE" }
+}
+```
+
+The key is the path as it is in the rest of the record, or the name of one of `xdg.vars`. Each value has at least one of these:
+
+| Field | Meaning |
+| --- | --- |
+| `looks` | The places where the program looks by itself. One that starts with an XDG folder counts only while that variable is set |
+| `variable` | A variable that leads the program there |
+| `command` | A PowerShell command that does it, with `{path}` in it |
+| `none` | Why nothing is needed, for a file that something else names |
+
+A file that an argument in `wrapper` names needs no entry. A test fails when a record has a file that nothing leads to.
+
 ### `xdg.folderCheck`
 
 The same program can come from several sources, and some builds ignore the variable DotForge sets: a portable build always uses its own folder, and one of Git's Unix programs can't read a Windows path. `folderCheck` lets setup ask the program itself:

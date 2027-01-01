@@ -8,6 +8,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/dust/config.toml": {"looks": ["${HOME}/.config/dust/config.toml", "${XDG_CONFIG_HOME}/dust/config.toml"]}
+    },
     "instructions": "dust reads $XDG_CONFIG_HOME/dust/config.toml itself (verified dust 1.2.6), and also ~/.dust.toml."
   },
   "aliases": {},

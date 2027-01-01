@@ -14,7 +14,11 @@
   },
   "xdg": {
     "compliance": "full",
-    "method": "default"
+    "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/chezmoi": {"looks": ["${HOME}/.config/chezmoi", "${XDG_CONFIG_HOME}/chezmoi"]},
+      "${XDG_DATA_HOME}/chezmoi": {"looks": ["${HOME}/.local/share/chezmoi", "${XDG_DATA_HOME}/chezmoi"]}
+    }
   },
   "aliases": {
     "cz": {

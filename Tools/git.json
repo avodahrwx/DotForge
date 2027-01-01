@@ -7,6 +7,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/git": {"looks": ["${HOME}/.config/git", "${XDG_CONFIG_HOME}/git"]}
+    },
     "instructions": "git reads $XDG_CONFIG_HOME/git/config itself, and ~/.gitconfig after it. DotForge moves neither."
   },
   "aliases": {},

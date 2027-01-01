@@ -14,7 +14,10 @@
   },
   "xdg": {
     "compliance": "none",
-    "method": "default"
+    "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/gh": {"looks": ["${XDG_CONFIG_HOME}/gh"], "variable": "GH_CONFIG_DIR"}
+    }
   },
   "aliases": {},
   "picker": [

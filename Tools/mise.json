@@ -9,6 +9,10 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": {"looks": ["${HOME}/.config/mise/conf.d/dotenv.toml", "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml"]},
+      "${XDG_DATA_HOME}/mise": {"looks": ["${XDG_DATA_HOME}/mise"], "variable": "MISE_DATA_DIR"}
+    },
     "native": { "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": [] }
   },
   "setup": {

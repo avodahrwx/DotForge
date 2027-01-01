@@ -9,6 +9,9 @@
   "xdg": {
     "compliance": "partial",
     "method": "env",
+    "without": {
+      "${XDG_STATE_HOME}/psreadline/history": {"command": "Set-PSReadLineOption -HistorySavePath {path}"}
+    },
     "dirs": ["${XDG_STATE_HOME}/psreadline"],
     "native": {
       "${XDG_STATE_HOME}/psreadline/history": [

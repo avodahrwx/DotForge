@@ -237,6 +237,7 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
+        without      = ConvertTo-DFWithoutMap (Get-DFToolRecordProperty $RawXdg 'without' $null)
         folderCheck  = ConvertTo-DFFolderCheck (Get-DFToolRecordProperty $RawXdg 'folderCheck' $null)
     }
 }
@@ -312,6 +313,28 @@ function ConvertTo-DFNativeMap {
                 ignore = [string[]]@(Get-DFToolRecordProperty $p.Value 'ignore' @())
             }
         } else { [pscustomobject]@{ paths = [string[]]@($p.Value); guide = $null; setting = $null; ignore = [string[]]@() } }
+    }
+    [pscustomobject]$map
+}
+
+function ConvertTo-DFWithoutMap {
+    <#
+    .SYNOPSIS
+        Normalizes xdg.without: for each file or folder, how the program finds it when DotForge isn't there, as { looks, variable, command, none }.
+    .PARAMETER RawWithout
+        See the synopsis.
+    #>
+    param($RawWithout)
+
+    if (-not $RawWithout) { return $null }
+    $map = [ordered]@{}
+    foreach ($p in $RawWithout.PSObject.Properties) {
+        $map[$p.Name] = [pscustomobject]@{
+            looks = [string[]]@(Get-DFToolRecordProperty $p.Value 'looks' @())
+            variable = "$(Get-DFToolRecordProperty $p.Value 'variable' '')"
+            command = "$(Get-DFToolRecordProperty $p.Value 'command' '')"
+            none = "$(Get-DFToolRecordProperty $p.Value 'none' '')"
+        }
     }
     [pscustomobject]$map
 }

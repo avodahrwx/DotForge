@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 41eb0e6f589c76276b3dc093b02bfd50c067e86909d4a97b948ceb7f00fa1de8
+# sources-sha256: c719e1537e9fe728f0f73bdfe14e4ef3e9cae29702dbf68afae36fb549126f5c
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3058,6 +3058,7 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
+        without      = ConvertTo-DFWithoutMap (Get-DFToolRecordProperty $RawXdg 'without' $null)
         folderCheck  = ConvertTo-DFFolderCheck (Get-DFToolRecordProperty $RawXdg 'folderCheck' $null)
     }
 }
@@ -3133,6 +3134,28 @@ function ConvertTo-DFNativeMap {
                 ignore = [string[]]@(Get-DFToolRecordProperty $p.Value 'ignore' @())
             }
         } else { [pscustomobject]@{ paths = [string[]]@($p.Value); guide = $null; setting = $null; ignore = [string[]]@() } }
+    }
+    [pscustomobject]$map
+}
+
+function ConvertTo-DFWithoutMap {
+    <#
+    .SYNOPSIS
+        Normalizes xdg.without: for each file or folder, how the program finds it when DotForge isn't there, as { looks, variable, command, none }.
+    .PARAMETER RawWithout
+        See the synopsis.
+    #>
+    param($RawWithout)
+
+    if (-not $RawWithout) { return $null }
+    $map = [ordered]@{}
+    foreach ($p in $RawWithout.PSObject.Properties) {
+        $map[$p.Name] = [pscustomobject]@{
+            looks = [string[]]@(Get-DFToolRecordProperty $p.Value 'looks' @())
+            variable = "$(Get-DFToolRecordProperty $p.Value 'variable' '')"
+            command = "$(Get-DFToolRecordProperty $p.Value 'command' '')"
+            none = "$(Get-DFToolRecordProperty $p.Value 'none' '')"
+        }
     }
     [pscustomobject]$map
 }
@@ -4589,8 +4612,8 @@ function Get-DFNativeSchemaError ([PSCustomObject]$Tool) {
     $native = Get-DFSchemaProperty $xdg 'native'
     if ($null -eq $native) { return }
     if ($native -isnot [pscustomobject]) { return 'xdg.native must be an object' }
-    $vars = @((Get-DFSchemaProperty $xdg 'vars')?.PSObject.Properties.Name)
-    $seeds = @((Get-DFSchemaProperty (Get-DFSchemaProperty $Tool 'setup') 'seed')?.PSObject.Properties.Name)
+    $vars = @(foreach ($block in Get-DFSchemaProperty $xdg 'vars') { if ($block) { $block.PSObject.Properties.Name } })
+    $seeds = @(foreach ($block in Get-DFSchemaProperty (Get-DFSchemaProperty $Tool 'setup') 'seed') { if ($block) { $block.PSObject.Properties.Name } })
     foreach ($p in $native.PSObject.Properties) {
         if ($p.Name -cnotin $vars -and $p.Name -cnotin $seeds -and $p.Name -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE)_HOME\}') {
             "xdg.native key '$($p.Name)' must name an xdg.vars variable, a setup.seed target, or start with `${XDG_CONFIG_HOME}, `${XDG_DATA_HOME} or `${XDG_STATE_HOME}"
@@ -4605,6 +4628,32 @@ function Get-DFNativeSchemaError ([PSCustomObject]$Tool) {
             $setting = Get-DFSchemaProperty $entry 'setting'
             if ($null -ne $setting -and $setting -isnot [string]) { "xdg.native.$($p.Name).setting must name a settings field" }
         } elseif (@($entry | Where-Object { $_ -isnot [string] })) { "xdg.native.$($p.Name) must be a list of paths or an object" }
+    }
+}
+
+function Get-DFWithoutSchemaError ([PSCustomObject]$Tool) {
+    <#
+    .SYNOPSIS
+        Schema errors in xdg.without: how the program finds a file or folder when DotForge isn't there.
+    #>
+    $xdg = Get-DFSchemaProperty $Tool 'xdg'
+    $without = Get-DFSchemaProperty $xdg 'without'
+    if ($null -eq $without) { return }
+    if ($without -isnot [pscustomobject]) { return 'xdg.without must be an object' }
+    $vars = @(foreach ($block in Get-DFSchemaProperty $xdg 'vars') { if ($block) { $block.PSObject.Properties.Name } })
+    foreach ($p in $without.PSObject.Properties) {
+        $at = "xdg.without.$($p.Name)"
+        if ($p.Name -cnotin $vars -and $p.Name -cnotmatch '^\$\{XDG_(CONFIG|DATA|STATE)_HOME\}[\\/]') { "xdg.without key '$($p.Name)' must name an xdg.vars variable, or start with `${XDG_CONFIG_HOME}, `${XDG_DATA_HOME} or `${XDG_STATE_HOME}" }
+        $fields = @(if ($p.Value -is [pscustomobject]) { $p.Value.PSObject.Properties.Name })
+        if (-not $fields -or @($fields | Where-Object { $_ -cnotin 'looks', 'variable', 'command', 'none' })) { "$at must be an object with looks, variable, command or none"; continue }
+        $looks = $p.Value.PSObject.Properties['looks']?.Value
+        if ($null -ne $looks -and ($looks -isnot [array] -or @($looks | Where-Object { $_ -isnot [string] -or $_ -cnotmatch '^\$\{(HOME|APPDATA|LOCALAPPDATA|XDG_(CONFIG|DATA|STATE)_HOME)\}[\\/]' }).Count)) { "$at.looks must be a list of paths that start with `${HOME}, `${APPDATA}, `${LOCALAPPDATA} or an XDG folder" }
+        $variable = Get-DFSchemaProperty $p.Value 'variable'
+        if ($null -ne $variable -and ($variable -isnot [string] -or $variable -notmatch '^\w+$')) { "$at.variable must be the name of a variable" }
+        $command = Get-DFSchemaProperty $p.Value 'command'
+        if ($null -ne $command -and ($command -isnot [string] -or -not $command.Contains('{path}'))) { "$at.command must be a PowerShell command with {path} in it" }
+        $none = Get-DFSchemaProperty $p.Value 'none'
+        if ($null -ne $none -and ($none -isnot [string] -or -not $none)) { "$at.none must say why nothing is needed" }
     }
 }
 
@@ -4665,7 +4714,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
                  'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'appAlias', 'installerOnly', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
-        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
+        xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck', 'without'
         setup  = 'seed', 'deploy', 'deployText', 'notes', 'gitConfig', 'service', 'changes', 'downloads', 'usedBy'
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
@@ -4754,6 +4803,7 @@ function Test-DFToolSchema {
         Get-DFOrderingSchemaError $Tool
         Get-DFSetupSchemaError $Tool
         Get-DFNativeSchemaError $Tool
+        Get-DFWithoutSchemaError $Tool
         Get-DFFolderCheckSchemaError $Tool
         Get-DFBannerSchemaError $Tool
         Get-DFInstallsSchemaError $Tool

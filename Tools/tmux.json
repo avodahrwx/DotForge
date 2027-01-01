@@ -89,6 +89,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/tmux/tmux.conf": {"looks": ["${HOME}/.config/tmux/tmux.conf", "${XDG_CONFIG_HOME}/tmux/tmux.conf"]}
+    },
     "native": {
       "${XDG_CONFIG_HOME}/tmux/tmux.conf": [
         "${HOME}/.tmux.conf"

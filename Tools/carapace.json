@@ -15,7 +15,10 @@
   "after": ["fnm", "psreadline", "inshellisense"],
   "xdg": {
     "compliance": "full",
-    "method": "default"
+    "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/carapace/specs": {"looks": ["${XDG_CONFIG_HOME}/carapace/specs"]}
+    }
   },
   "setup": { "deploy": { "${XDG_CONFIG_HOME}/carapace/specs": "carapace/specs" }, "deployText": "Tab completions for {name}" },
   "aliases": {},

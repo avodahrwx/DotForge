@@ -10,6 +10,9 @@
   "xdg": {
     "compliance": "none",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/vivid/filetypes.yml": {"variable": "VIVID_DATABASE"}
+    },
     "native": { "${XDG_CONFIG_HOME}/vivid/filetypes.yml": ["${APPDATA}/vivid/filetypes.yml"] }
   },
   "setup": {

@@ -56,6 +56,9 @@
   "xdg": {
     "compliance": "partial",
     "method": "env",
+    "without": {
+      "PSMUX_CONFIG_FILE": {"looks": ["${HOME}/.config/psmux/psmux.conf"]}
+    },
     "vars": {
       "PSMUX_CONFIG_FILE": "${XDG_CONFIG_HOME}/psmux/psmux.conf"
     },

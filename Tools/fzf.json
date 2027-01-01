@@ -16,6 +16,9 @@
   "xdg": {
     "compliance": "partial",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/fzf/fzfrc": {"variable": "FZF_DEFAULT_OPTS_FILE"}
+    },
     "native": { "${XDG_CONFIG_HOME}/fzf/fzfrc": [] }
   },
   "setup": {

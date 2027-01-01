@@ -12,6 +12,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/nano/nanorc": {"looks": ["${XDG_CONFIG_HOME}/nano/nanorc"]}
+    },
     "instructions": "nano 2.9 and later read $XDG_CONFIG_HOME/nano/nanorc on their own. NANORC is not a variable nano reads."
   },
   "aliases": {},

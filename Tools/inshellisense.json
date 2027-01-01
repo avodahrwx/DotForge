@@ -16,6 +16,9 @@
   "xdg": {
     "compliance": "partial",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/inshellisense/rc.toml": {"looks": ["${HOME}/.config/inshellisense/rc.toml"]}
+    },
     "native": { "${XDG_CONFIG_HOME}/inshellisense/rc.toml": ["${HOME}/.inshellisenserc"] }
   },
   "setup": {

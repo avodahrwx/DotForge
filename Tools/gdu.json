@@ -13,6 +13,9 @@
   "xdg": {
     "compliance": "none",
     "method": "wrapper",
+    "without": {
+      "${XDG_CONFIG_HOME}/gdu/gdu.yaml": {"looks": ["${HOME}/.config/gdu/gdu.yaml"]}
+    },
     "native": {
       "${XDG_CONFIG_HOME}/gdu/gdu.yaml": ["${HOME}/.gdu.yaml"]
     },

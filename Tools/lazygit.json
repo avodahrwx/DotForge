@@ -16,6 +16,9 @@
   "xdg": {
     "compliance": "partial",
     "method": "env",
+    "without": {
+      "LG_CONFIG_FILE": {"looks": ["${XDG_CONFIG_HOME}/lazygit/config.yml"]}
+    },
     "vars": {
       "LG_CONFIG_FILE": "${XDG_CONFIG_HOME}/lazygit/config.yml"
     },

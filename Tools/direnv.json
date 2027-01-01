@@ -10,7 +10,11 @@
   },
   "xdg": {
     "compliance": "full",
-    "method": "default"
+    "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/direnv": {"looks": ["${XDG_CONFIG_HOME}/direnv"]},
+      "${XDG_DATA_HOME}/direnv": {"looks": ["${XDG_DATA_HOME}/direnv"]}
+    }
   },
   "aliases": {},
   "picker": null

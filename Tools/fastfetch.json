@@ -11,6 +11,9 @@
   "xdg": {
     "compliance": "none",
     "method": "wrapper",
+    "without": {
+      "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": {"looks": ["${HOME}/.config/fastfetch/config.jsonc"]}
+    },
     "native": {
       "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": {
         "paths": ["${HOME}/.config/fastfetch/config.jsonc", "${APPDATA}/fastfetch/config.jsonc", "${LOCALAPPDATA}/fastfetch/config.jsonc", "${HOME}/fastfetch/config.jsonc", "${HOME}/Library/Preferences/fastfetch/config.jsonc"],

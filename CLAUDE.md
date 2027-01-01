@@ -263,6 +263,9 @@ Each `Tools/*.json` must have at minimum:
   DotForge sets (`Setup/DFSetupProgramFolder.ps1`): setup asks the program, with a folder that doesn't exist. A build that
   always uses its own folder gets a location with `how: program` and no variable; one that can't use a Windows folder
   doesn't count as installed. Never asked at load. When an unusable copy comes first on `PATH`, setup records the right one's folder (`programFolder`) and a load puts it first. Try every source before writing a record (`TODO-Tools.md`).
+- `xdg.without` (optional): how the program finds a file or folder when DotForge isn't there, keyed by an `xdg.vars` variable or a `${XDG_…_HOME}/…` path: `{ looks, variable, command, none }`
+  (`looks`: where it looks by itself; `variable`: one that leads it there; `command`: PowerShell with `{path}`; `none`: why nothing is needed). Needed for every file that no variable of the record leads to and no
+  `wrapper` argument names; a test fails without it. `Get-DFReleaseAccess` (`Setup/DFReleaseAccess.ps1`) makes the lines you get at a release from it.
 - `desktop` (optional): variables from `xdg.vars`/`env` that programs started outside pwsh need
   (komorebi at sign-in). Written to `HKCU\Environment` by `Install-DFTool` (`Setup/DFSetupDesktop.ps1`; off with
   `DesktopConfig = $false`), never at load,

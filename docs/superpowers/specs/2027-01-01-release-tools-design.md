@@ -474,6 +474,15 @@ I tried real programs without DotForge, in an isolated folder. There are four wa
 | Only variables, as planned | Nothing to add | PSReadLine's history and fzf's settings would be gone from sight without a word |
 | DotForge says for every tool where its folder is, and nothing else | Simple | You'd have to find out yourself how to tell the program |
 
+What building it showed (22 records have an entry):
+
+- **Two programs would have lost more than settings.** Without `XDG_CONFIG_HOME`, `gh` looks in `%APPDATA%` and seems signed out. Without `XDG_DATA_HOME`, mise looks for its installed programs in `%LOCALAPPDATA%`. DotForge sets nothing of their own for them, so only the record can say it.
+- **No line when the program looks there anyway.** fastfetch, gdu, micro, mise, peco, psmux, tmux and a few more look in `~\.config` by themselves. They need a line only when your config folder is somewhere else.
+- **For one program no line helps:** inshellisense looks at two fixed places. With another config folder, the plan says where to copy the file.
+- **Your profile is read as text** for variables it sets and for lines you already have. Nothing in it runs. What it loads from other files isn't followed, so you may then get a line you don't need.
+- **When nothing stays managed,** DotForge also gives the lines for the XDG folders and `~\.local\bin`, unless your Windows account has them. It sets those in every shell, and programs it doesn't manage may use them.
+- **A program that PowerShell finds only because of DotForge** gets a line for its folder. Where that folder is a new one for each shell, as with fnm, the plan says that your profile has to load the package manager.
+
 ### R17. A setting of yours that uses one of DotForge's files
 
 R14 covers other tools and git's lines. Going through all records, I found a third case: **you may have pointed a setting of your own at something DotForge put there**, in three tools because DotForge told you to, or because git needs it.

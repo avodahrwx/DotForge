@@ -15,6 +15,9 @@
   "xdg": {
     "compliance": "full",
     "method": "default",
+    "without": {
+      "${XDG_CONFIG_HOME}/ImageMagick": {"looks": ["${XDG_CONFIG_HOME}/ImageMagick"]}
+    },
     "native": {
       "${XDG_CONFIG_HOME}/ImageMagick": [
         "${LOCALAPPDATA}/ImageMagick"

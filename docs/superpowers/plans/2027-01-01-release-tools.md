@@ -131,15 +131,15 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** new `Setup/DFReleaseAccess.ps1`; tool records where task 1 found that a variable isn't enough.
 **Tests:** new `DFReleaseAccess`.
 
-- [ ] For each tool: its variables, the real path on this PC, and whether the program finds it without DotForge. Custom XDG folders, a folder chosen with `Get-DFToolLocation`, and a link each have a test
-- [ ] No line when the variable is saved in the Windows account or for the whole PC, when it came from outside DotForge, when it only leads to a cache, when nothing is there, or when the program looks there by itself
-- [ ] The desktop settings that stay are in the plan, with the command that removes them
+- [x] For each tool: its variables, the real path on this PC, and whether the program finds it without DotForge. Custom XDG folders, a folder chosen with `Get-DFToolLocation`, and a link each have a test
+- [x] No line when the variable is saved in the Windows account or for the whole PC, when it came from outside DotForge, when it only leads to a cache, when nothing is there, or when the program looks there by itself
+- [x] The desktop settings that stay are in the plan, with the command that removes them
 - [x] **Whether a place is there has three answers:** yes, no, and can't be reached. Only a certain no lets a setting go. Test without access, with a drive that isn't there, and with a network name that doesn't answer, and measure how long that one takes
-- [ ] A program that only this shell finds, through a folder DotForge puts on `PATH`: the plan names the folder
-- [ ] **The other ways (R16):** the XDG variable, an argument and a PowerShell command. The record says which, and a test fails for a record that names such a file and doesn't say. Programs are only tried with a folder of their own: zoxide ignores a redirected one
-- [ ] The line and the command are made in one place, and a test runs both in a fresh PowerShell. Tests 1 and 2 from "Watch for these"
-- [ ] A test makes a folder that can't be read, for a made-up tool and for GnuPG's record, and plans a release. Nothing tries to open it
-- [ ] Commit
+- [x] A program that only this shell finds, through a folder DotForge puts on `PATH`: the plan names the folder
+- [x] **The other ways (R16):** the XDG variable, an argument and a PowerShell command. The record says which, and a test fails for a record that names such a file and doesn't say. Programs are only tried with a folder of their own: zoxide ignores a redirected one
+- [x] The line and the command are made in one place, and a test runs both in a fresh PowerShell. Tests 1 and 2 from "Watch for these"
+- [x] A test makes a folder that can't be read, for a made-up tool and for GnuPG's record, and plans a release. Nothing tries to open it
+- [x] Commit
 
 ## Task 6: `Reset-DFTool`, as a preview
 
@@ -266,3 +266,12 @@ A new shell takes as long as before: 2.09 to 2.19 s without released tools, 2.01
 - **Settings for signing stay together.** When you changed one of them, the others stay, because your key is no use with the settings for another kind of key.
 - **A bug that was there already:** the command DotForge printed for removing delta's line from your git settings did nothing, because git read the path as a pattern. It has `--fixed-value` now, and a test runs it.
 - **The advice for a variable** uses `[NullString]::Value`. With `$null`, this PowerShell leaves an empty variable behind.
+
+### Task 5, 2027-01-01
+
+56 new tests (`tests/DFReleaseAccess.Tests.ps1`), and the related test files pass. Each kind of line, and the command for the Windows account, ran in a fresh PowerShell, with an apostrophe, a space, a `$`, a backtick and typographic quotes in the path.
+
+- **On this PC,** releasing everything would give 16 lines for variables and one for PSReadLine's history. With the `Path` of a new shell, no program needs a line for its folder. Working all of that out takes about 2 s, and only looks.
+- **The sources of ten programs were read** to see where they look (peco, inshellisense, vivid, dust, gh, direnv, mise, chezmoi, git, nano). tmux was tried for real, with its own home folder.
+- **A second copy of a program:** when PowerShell finds another copy without DotForge, no line is given, except when setup chose this copy because the other can't be used. Then the line puts the folder first.
+- **Different from the plan:** the files and folders come from the record and DotForge's notes, and not from `Get-DFToolLocation`. That function answers for this shell, where a variable of yours counts first.

@@ -26,6 +26,7 @@
           "instructions": "7z keeps no files of its own. Its window, 7-Zip File Manager, keeps its settings in the registry.",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -110,6 +111,7 @@
           "instructions": "age keeps no files of its own and reads no config (verified 1.4.0). You name the key file on each call.",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -201,6 +203,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -295,6 +298,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -362,6 +366,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -511,6 +516,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -613,6 +619,7 @@
           "instructions": "btop4win keeps btop.conf and its themes folder beside btop.exe (scoop persists them) and has no config flag, so it can't be relocated. Setup copies the catppuccin themes into that themes folder; choosing one (color_theme in btop.conf, or btop's options menu) is yours.",
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -760,6 +767,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -872,7 +880,7 @@
       }
     },
     "carapace": {
-      "sha256": "bb51b2b836e399914f1f59c5a74e83a6f0547297d806394156fb667785d4c94b",
+      "sha256": "a6ded089650f7e8420816d54efddda047d17691c998a0474bcd733558745c2c4",
       "record": {
         "name": "carapace",
         "executable": "carapace.exe",
@@ -894,6 +902,16 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/carapace/specs": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/carapace/specs"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -1107,6 +1125,7 @@
           "instructions": "chafa keeps no files and reads no config (verified 1.18.3).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1143,7 +1162,7 @@
       }
     },
     "chezmoi": {
-      "sha256": "4b680c7d78fbeed403dbce66b6d9fd0d10220d4e428af12441466b5cf5815544",
+      "sha256": "79ac9513cfa7f1f664273d274855d6c916a63e160dbbc3d506e63d7e85e4e84f",
       "record": {
         "name": "chezmoi",
         "executable": "chezmoi.exe",
@@ -1166,6 +1185,26 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/chezmoi": {
+              "looks": [
+                "${HOME}/.config/chezmoi",
+                "${XDG_CONFIG_HOME}/chezmoi"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            },
+            "${XDG_DATA_HOME}/chezmoi": {
+              "looks": [
+                "${HOME}/.local/share/chezmoi",
+                "${XDG_DATA_HOME}/chezmoi"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -1240,6 +1279,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1388,6 +1428,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1517,6 +1558,7 @@
           "instructions": "The commands keep no files and read no config (verified 2026.9.3).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1706,6 +1748,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1760,7 +1803,7 @@
       }
     },
     "delta": {
-      "sha256": "08b593ac7da6f0af51d5435e40f0d2bd29864e9e44e28c65b1dc502c7d0dc4f0",
+      "sha256": "ae034f729901f9a42cf852e3d1bfc946ec0917e80b65df6b355419be8673868d",
       "record": {
         "name": "delta",
         "executable": "delta.exe",
@@ -1783,6 +1826,14 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/delta/catppuccin.gitconfig": {
+              "looks": [],
+              "variable": "",
+              "command": "",
+              "none": "the line in your git settings names it"
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -1899,6 +1950,7 @@
           "instructions": "difftastic keeps no files and reads no config, only flags and DFT_ variables (verified 0.72.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -1984,6 +2036,7 @@
           "instructions": "The diffutils keep no files and read no config (verified 2.8.7).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2025,7 +2078,7 @@
       }
     },
     "direnv": {
-      "sha256": "1d17108dc1a238f596725aed925c90c04c18605ded64200e33f5b818b0aeea75",
+      "sha256": "5d721e479242207b9a22d48b977de8fbf83fca63ac1b5e5f2e2dd25035c77fe1",
       "record": {
         "name": "direnv",
         "executable": "direnv.exe",
@@ -2047,6 +2100,24 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/direnv": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/direnv"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            },
+            "${XDG_DATA_HOME}/direnv": {
+              "looks": [
+                "${XDG_DATA_HOME}/direnv"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -2134,6 +2205,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2219,6 +2291,7 @@
           "instructions": "dua reads %APPDATA%\\dua-cli\\config.toml whatever XDG_CONFIG_HOME says, and has no config flag (verified dua 2.46.0), so it can't be relocated.",
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2294,6 +2367,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2387,7 +2461,7 @@
       }
     },
     "dust": {
-      "sha256": "33eb355127374cebee0c72cf21a3af41f0d2f0223ae972810656f3df23106c0c",
+      "sha256": "3cb8b45341deff0d5f8ca22dc6d6ae9da0e1338535cdfdd10657c834877fcfa9",
       "record": {
         "name": "dust",
         "executable": "dust.exe",
@@ -2409,6 +2483,17 @@
           "instructions": "dust reads $XDG_CONFIG_HOME/dust/config.toml itself (verified dust 1.2.6), and also ~/.dust.toml.",
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/dust/config.toml": {
+              "looks": [
+                "${HOME}/.config/dust/config.toml",
+                "${XDG_CONFIG_HOME}/dust/config.toml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -2487,6 +2572,7 @@
           "instructions": "ExifTool reads .ExifTool_config in your home folder, or in the folder EXIFTOOL_HOME names (verified 13.72). Few people have one, so DotForge leaves it there.",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2548,6 +2634,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2648,7 +2735,7 @@
       }
     },
     "fastfetch": {
-      "sha256": "d22e67dd0947198c9e1d9feb9c24fd55535cc534748f95444e8b32b7844ea8f0",
+      "sha256": "5b758266c94c24e90478841711738310fa6394014b5956fdbe807166e5671f5c",
       "record": {
         "name": "fastfetch",
         "executable": "fastfetch.exe",
@@ -2680,6 +2767,16 @@
               "guide": null,
               "setting": "configPath",
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/fastfetch/config.jsonc": {
+              "looks": [
+                "${HOME}/.config/fastfetch/config.jsonc"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -2793,6 +2890,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2891,6 +2989,7 @@
           "instructions": "ffmpeg has no config file (verified 9.1). Your own presets go in ~/.ffmpeg or the folder FFMPEG_DATADIR names.",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -2950,6 +3049,7 @@
           "instructions": "file keeps no files and reads no config (verified 5.45).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3009,6 +3109,7 @@
           "instructions": "find and xargs keep no files and read no config (verified 0.11.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3094,6 +3195,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3227,6 +3329,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3296,7 +3399,7 @@
       }
     },
     "fzf": {
-      "sha256": "df2ab1641b9982f79900d486bd6c6a09babf258fdd21544258d998323adeead9",
+      "sha256": "a18e26291845a7dccae53567f2b946dd925c54601ee2b4a263ce107be0e8395a",
       "record": {
         "name": "fzf",
         "executable": "fzf.exe",
@@ -3324,6 +3427,14 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/fzf/fzfrc": {
+              "looks": [],
+              "variable": "FZF_DEFAULT_OPTS_FILE",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -3479,7 +3590,7 @@
       }
     },
     "gdu": {
-      "sha256": "8223b273f2e94cf73a3cfaec29ea23f0f46d1b3fbb55c6aabafe91cdd5205456",
+      "sha256": "44015b76276b7e1f40b1193ee285e373cad881f290909bad6d95cac6df3c9a02",
       "record": {
         "name": "gdu",
         "executable": "gdu.exe",
@@ -3508,6 +3619,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/gdu/gdu.yaml": {
+              "looks": [
+                "${HOME}/.config/gdu/gdu.yaml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -3598,6 +3719,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3654,7 +3776,7 @@
       }
     },
     "gh": {
-      "sha256": "6ca080c527eedaaa1b193c71f63a125624807171173c5a6ef5620298d269b8dd",
+      "sha256": "5921c501f9502ac42ea2fc3e646d9160b44edfbad616a57211ea57941b3d7229",
       "record": {
         "name": "gh",
         "executable": "gh.exe",
@@ -3677,6 +3799,16 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/gh": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/gh"
+              ],
+              "variable": "GH_CONFIG_DIR",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -3740,7 +3872,7 @@
       }
     },
     "git": {
-      "sha256": "2f82a739b22960f967100f908997ace9d1b76abe63b49174836cad9f78f74d55",
+      "sha256": "49085e9584bb6cd463b3591c0d5e9c3a7e5a73576a8c6e1be6119e5fd8c3a9f7",
       "record": {
         "name": "git",
         "executable": "git.exe",
@@ -3763,6 +3895,17 @@
           "instructions": "git reads $XDG_CONFIG_HOME/git/config itself, and ~/.gitconfig after it. DotForge moves neither.",
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/git": {
+              "looks": [
+                "${HOME}/.config/git",
+                "${XDG_CONFIG_HOME}/git"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -3821,6 +3964,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -3913,6 +4057,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4025,6 +4170,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4168,6 +4314,7 @@
               ]
             }
           },
+          "without": null,
           "folderCheck": {
             "variable": "GNUPGHOME",
             "args": [
@@ -4343,6 +4490,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4436,6 +4584,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4512,6 +4661,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4576,7 +4726,7 @@
       }
     },
     "herdr": {
-      "sha256": "35edcbf07a7d4ba979e797fa4bda3bc695228d9a1d76ca4e67e741c668b0e9e8",
+      "sha256": "847d62eacc56e510578832707a7da0ccf72f985694019eb7693b24353b45c3b9",
       "record": {
         "name": "herdr",
         "executable": "herdr.exe",
@@ -4622,6 +4772,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/herdr/config.toml": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/herdr/config.toml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -4751,6 +4911,7 @@
           "instructions": "hexyl keeps no files and reads no config (verified 0.17.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4817,6 +4978,7 @@
           "instructions": "hyperfine keeps no files and reads no config (verified 2.0.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -4861,7 +5023,7 @@
       }
     },
     "imagemagick": {
-      "sha256": "0c76828d3017e13e6c8ea12b2bfe807d28a0f206e2ef9573bd94da1ef946abd0",
+      "sha256": "7fc5b8548699fc455b57c629f3478cfb5cf58a358c2560b9cdecf94a9ff76b47",
       "record": {
         "name": "imagemagick",
         "executable": "magick.exe",
@@ -4894,6 +5056,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/ImageMagick": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/ImageMagick"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -4932,7 +5104,7 @@
       }
     },
     "inshellisense": {
-      "sha256": "47c7c2b3822c26a832c1176e8ba7dc22a375e5537211c37cf3ac2a4a893d1a1d",
+      "sha256": "c2c17be674fa2b854ccfe57e058313b8af6287ca08d051c19cea86da36063c3e",
       "record": {
         "name": "inshellisense",
         "executable": "is",
@@ -4960,6 +5132,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/inshellisense/rc.toml": {
+              "looks": [
+                "${HOME}/.config/inshellisense/rc.toml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -5075,6 +5257,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5171,6 +5354,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5209,7 +5393,7 @@
       }
     },
     "lazygit": {
-      "sha256": "946055f340c93044e2d2bf98696ccc730ae180104bd25f0fa07a9ed05919e8fe",
+      "sha256": "707ac880386a832c5866815a702f8c017a96c8242c1711d51de08d97a2bd9b45",
       "record": {
         "name": "lazygit",
         "executable": "lazygit.exe",
@@ -5248,6 +5432,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "LG_CONFIG_FILE": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/lazygit/config.yml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -5351,6 +5545,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5472,6 +5667,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5614,6 +5810,7 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5724,6 +5921,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -5813,7 +6011,7 @@
       }
     },
     "micro": {
-      "sha256": "409290c033727c2e6ab1dcece85e7e3c8d5909d254f9a2993a878b33b29705cb",
+      "sha256": "e1f583009ca4251fd29980edc6292fe657a71765481f5aa2352374d3c9c953ca",
       "record": {
         "name": "micro",
         "executable": "micro.exe",
@@ -5847,6 +6045,17 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "MICRO_CONFIG_HOME": {
+              "looks": [
+                "${HOME}/.config/micro",
+                "${XDG_CONFIG_HOME}/micro"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -5906,7 +6115,7 @@
       }
     },
     "mise": {
-      "sha256": "eeec31c8cb9ad1ecc3a61bcc4f3821b3d2930259b8cbc0994e0e76c09a71a587",
+      "sha256": "06303a00ec5ee3291e555efcdf1766d04f8efd47e9d5f4fbb20e1b1a09c39d14",
       "record": {
         "name": "mise",
         "executable": "mise.exe",
@@ -5934,6 +6143,25 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml": {
+              "looks": [
+                "${HOME}/.config/mise/conf.d/dotenv.toml",
+                "${XDG_CONFIG_HOME}/mise/conf.d/dotenv.toml"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            },
+            "${XDG_DATA_HOME}/mise": {
+              "looks": [
+                "${XDG_DATA_HOME}/mise"
+              ],
+              "variable": "MISE_DATA_DIR",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -6082,6 +6310,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6161,7 +6390,7 @@
       }
     },
     "nano": {
-      "sha256": "76e4edf11949dbd2e7f9e4252870636aa0105f179ab9586b9d3b5fde791c7394",
+      "sha256": "f42306043a03ba4507a396877029df184535a6a155355fcbfbaf565b9f10987f",
       "record": {
         "name": "nano",
         "executable": "nano.exe",
@@ -6181,6 +6410,16 @@
           "instructions": "nano 2.9 and later read $XDG_CONFIG_HOME/nano/nanorc on their own. NANORC is not a variable nano reads.",
           "compliance": "full",
           "native": null,
+          "without": {
+            "${XDG_CONFIG_HOME}/nano/nanorc": {
+              "looks": [
+                "${XDG_CONFIG_HOME}/nano/nanorc"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
+            }
+          },
           "folderCheck": null
         },
         "env": null,
@@ -6238,6 +6477,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6435,6 +6675,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6566,6 +6807,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6656,6 +6898,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6767,6 +7010,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6860,6 +7104,7 @@
           "instructions": "ouch keeps no files of its own and reads no config (verified 0.8.3).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -6941,6 +7186,7 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7024,7 +7270,7 @@
       }
     },
     "peco": {
-      "sha256": "6d8c58a3c11a896896ab4e3b75f473646c4977cbec309042c871cab79373c0f6",
+      "sha256": "57e468a5519729bf2b178061e19a605a7c89b75106aa8422161f9fb9659c0697",
       "record": {
         "name": "peco",
         "executable": "peco.exe",
@@ -7054,6 +7300,17 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/peco/config.json": {
+              "looks": [
+                "${HOME}/.config/peco/config.json",
+                "${XDG_CONFIG_HOME}/peco/config.json"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -7176,6 +7433,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7306,6 +7564,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7432,6 +7691,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7553,6 +7813,7 @@
           "instructions": "The poppler programs have no config file (verified 26.09).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7611,6 +7872,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7672,6 +7934,7 @@
           "instructions": "PowerShell's profile and modules live in Documents\\PowerShell, a place it doesn't let you change.",
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7740,6 +8003,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7867,6 +8131,7 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -7943,6 +8208,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -8054,7 +8320,7 @@
       }
     },
     "psmux": {
-      "sha256": "e1e037526e060ac1cc65971be01559c51bc9b3915eba86fc587fee022e828a12",
+      "sha256": "c9efe0255a60e1e5a12e9ac35bc37178ea8b2a60ece512f34aebe7b93aeca4aa",
       "record": {
         "name": "psmux",
         "executable": "psmux.exe",
@@ -8100,6 +8366,16 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "PSMUX_CONFIG_FILE": {
+              "looks": [
+                "${HOME}/.config/psmux/psmux.conf"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -8213,7 +8489,7 @@
       }
     },
     "psreadline": {
-      "sha256": "6cce15768aba0a721c147a4c52f6c67f9465401fc50beeb934289cd413023af8",
+      "sha256": "5e08c99333f611f19b876b8306c4fb19cfd91af47fbe9c61b2d90a8d9fe68df9",
       "record": {
         "name": "psreadline",
         "executable": "PSReadLine",
@@ -8244,6 +8520,14 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_STATE_HOME}/psreadline/history": {
+              "looks": [],
+              "variable": "",
+              "command": "Set-PSReadLineOption -HistorySavePath {path}",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -8445,6 +8729,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -8630,6 +8915,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -8719,6 +9005,7 @@
           "instructions": "rage keeps no files of its own and reads no config (verified 0.13.0). You name the key file on each call.",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -8821,6 +9108,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -8933,6 +9221,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9021,6 +9310,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9144,6 +9434,7 @@
           "instructions": null,
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9238,6 +9529,7 @@
           "instructions": "sd keeps no files and reads no config (verified 1.1.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9305,6 +9597,7 @@
           "instructions": "sed keeps no files and reads no config (verified 4.9).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9364,6 +9657,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": {
@@ -9602,6 +9896,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9688,6 +9983,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9816,6 +10112,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -9971,6 +10268,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10115,6 +10413,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10194,6 +10493,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10279,7 +10579,7 @@
       }
     },
     "tmux": {
-      "sha256": "4d3ec6e9293ea8c3190d4c63228187cd7a05fbb0838b627bdc9d27e3e7d76396",
+      "sha256": "cca304109005ab1fbbdc9f2233c29e0966d2fb860ed9812633a920101dac1f91",
       "record": {
         "name": "tmux",
         "executable": "tmux.exe",
@@ -10337,6 +10637,17 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/tmux/tmux.conf": {
+              "looks": [
+                "${HOME}/.config/tmux/tmux.conf",
+                "${XDG_CONFIG_HOME}/tmux/tmux.conf"
+              ],
+              "variable": "",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -10480,6 +10791,7 @@
           "instructions": "The commands keep no files and read no config (verified 0.13.0).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10698,6 +11010,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10862,6 +11175,7 @@
           "instructions": null,
           "compliance": "partial",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -10898,7 +11212,7 @@
       }
     },
     "vivid": {
-      "sha256": "1330500b146ed90bfc7bb6f98017df3a791f566ddaf4dc970466d3bfe2300871",
+      "sha256": "425a70577536ec24c36341d84120db2e0ed2b971a1152e1c741671c440a4421d",
       "record": {
         "name": "vivid",
         "executable": "vivid.exe",
@@ -10927,6 +11241,14 @@
               "guide": null,
               "setting": null,
               "ignore": []
+            }
+          },
+          "without": {
+            "${XDG_CONFIG_HOME}/vivid/filetypes.yml": {
+              "looks": [],
+              "variable": "VIVID_DATABASE",
+              "command": "",
+              "none": ""
             }
           },
           "folderCheck": null
@@ -11028,6 +11350,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -11113,6 +11436,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -11211,6 +11535,7 @@
           "instructions": null,
           "compliance": "none",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -11360,6 +11685,7 @@
           "instructions": "yq keeps no files and reads no config (verified 4.55.1).",
           "compliance": "full",
           "native": null,
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -11442,6 +11768,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,
@@ -11580,6 +11907,7 @@
               "ignore": []
             }
           },
+          "without": null,
           "folderCheck": null
         },
         "env": null,

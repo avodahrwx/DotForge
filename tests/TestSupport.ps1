@@ -13,6 +13,9 @@ $script:DFTestSavedXdg = [System.Collections.Generic.Stack[hashtable]]::new()
 # could outlive the run in a live shell); a test that needs other roots mocks it.
 $script:DFTestNativeRoot = Join-Path $TestDrive 'native-roots'
 
+# What a release reads to see which variables your profile sets (Get-DFProfileUse): never the developer's own.
+$script:DFTestProfilePath = Join-Path $TestDrive 'no-profile.ps1'
+
 # Desktop variables (HKCU\Environment) go to a scratch key instead, for every test file:
 # Get-DFDesktopEnvKey reads this script variable, and Send-DFEnvironmentChange broadcasts
 # nothing while it is set. Tests that write remove the key afterwards.
