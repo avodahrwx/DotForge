@@ -324,7 +324,7 @@ Describe 'Initialize-DFTool, for real' {
             Mock Invoke-DFManagerCommand { & $script:RealManager -Operation $Operation -Manager $Manager -Argv $Argv }
             Set-TestScript base 'Invoke-DFManagerCommand -Operation install -Manager ([pscustomobject]@{ name = "scoop" }) -Argv "scoop", "install", "x"'
             Get-Short (Invoke-Test base) | Should -Be 'base NotSetUp'
-            $script:Said | Should -Match 'nothing is installed while tools are adopted'
+            $script:Said | Should -Match 'nothing is installed or uninstalled while tools are adopted or released'
             $script:Said | Should -Match 'To fix .*Initialize-DFTool base'
             Should -Invoke Invoke-DFNativeCommand -Times 0
         }

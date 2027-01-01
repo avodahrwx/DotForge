@@ -57,6 +57,24 @@ function Get-DFSetupRun {
     $script:DFSetupRun
 }
 
+function New-DFSetupUndoList {
+    <#
+    .SYNOPSIS
+        An empty undo list for an entry: which run and process it belongs to, and the entry as it is now.
+    .PARAMETER Entry
+        The entry, inside Update-DFMachineRecord.
+    .OUTPUTS
+        System.Collections.Specialized.OrderedDictionary: run, process, before, steps.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.IDictionary]$Entry)
+    $before = [ordered]@{}
+    foreach ($field in $Entry.Keys) { if ($field -ne 'undo') { $before[$field] = $Entry[$field] } }
+    [ordered]@{ run = (Get-DFSetupRun).Id; process = Get-DFSetupProcess; before = $before; steps = @() }
+}
+
 function Start-DFSetupUndo {
     <#
     .SYNOPSIS
@@ -66,7 +84,7 @@ function Start-DFSetupUndo {
     .PARAMETER Installed
         For a program this run is about to install: { manager, source, id, feed (empty for the manager's own), needs (the tools it's only found with) }.
     .OUTPUTS
-        None. Throws when the machine record can't be changed.
+        None. Throws when the machine record can't be changed, or another shell began to work on the tool since it was planned.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
     [CmdletBinding()]
@@ -78,16 +96,16 @@ function Start-DFSetupUndo {
     $run.Variables[$Tool.name] = @(foreach ($variable in @(if ($Tool.xdg?.vars) { $Tool.xdg.vars.PSObject.Properties.Name })) {
             [pscustomobject]@{ Name = $variable; Value = [Environment]::GetEnvironmentVariable($variable, 'Process'); Written = $written[$variable] }
         })
-    $undo = [ordered]@{ run = $run.Id; process = Get-DFSetupProcess; before = $null; steps = @() }
-    if ($Installed) { $undo['installed'] = $Installed }
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Tool.name
-        $before = [ordered]@{}
-        foreach ($field in $entry.Keys) { if ($field -ne 'undo') { $before[$field] = $entry[$field] } }
-        $undo['before'] = $before
+        # Its list is the only way back for what it did.
+        $busy = Get-DFSetupUndoProblem -Entry $entry
+        if ($busy) { throw $busy }
+        $undo = New-DFSetupUndoList -Entry $entry
+        if ($Installed) { $undo['installed'] = $Installed }
         $entry['undo'] = $undo
-        if (Test-DFSetupFinished -Entry $before) { return }
+        if (Test-DFSetupFinished -Entry $undo['before']) { return }
         # What's true if this run never comes back: a load leaves the tool alone.
         $entry['state'] = 'not-set-up'
         $entry['problem'] = [ordered]@{ step = ''; reason = 'it was interrupted' }
@@ -185,9 +203,10 @@ function Get-DFSetupUndoProblem {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
     $undo = $Entry['undo']
     if (-not $undo -or $undo['run'] -eq (Get-DFSetupRun).Id) { return }
-    if (Test-DFSetupBusy -Undo $undo) { return 'another shell is setting it up; try again when that is done' }
-    if ($undo['left']) { return "an earlier setup failed, and this couldn't be put back: $($undo['left'] -join '; ')" }
-    "an earlier setup was cut off; it's put back before anything else is done"
+    $release = $undo['release']
+    if (Test-DFSetupBusy -Undo $undo) { return "another shell is $(if ($release) { 'releasing it' } else { 'setting it up' }); try again when that is done" }
+    if ($undo['left']) { return "an earlier $(if ($release) { 'release' } else { 'setup' }) failed, and this couldn't be put back: $($undo['left'] -join '; ')" }
+    "an earlier $(if ($release) { 'release' } else { 'setup' }) was cut off; it's put back before anything else is done"
 }
 
 function New-DFSetupUndoStep {
@@ -294,7 +313,7 @@ function Set-DFSetupUndoHash {
     Update-DFMachineRecord {
         param([hashtable]$Tools)
         foreach ($step in (Get-DFMachineRecordEntry -Tools $Tools -Name $Name)['undo']['steps']) {
-            if ($step['kind'] -eq 'path' -and -not $step['hash'] -and [IO.File]::Exists($step['path'])) { $step['hash'] = (Get-FileHash -LiteralPath $step['path']).Hash }
+            if ($step['kind'] -in 'path', 'gitEdit' -and -not $step['hash'] -and [IO.File]::Exists($step['path'])) { $step['hash'] = (Get-FileHash -LiteralPath $step['path']).Hash }
         }
     }
 }
@@ -375,12 +394,7 @@ function Undo-DFSetupPath {
     }
     if ($isFile -and -not $backup) { [IO.File]::Delete($path); return }
     if ($backup -and [IO.File]::Exists($backup)) {
-        # Written into the file, not over it: it may be a link into someone's dotfiles.
-        $null = [IO.Directory]::CreateDirectory((Split-Path $path))
-        [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes($backup))
-        # Its dates too: they tell DotForge's own file from one that took its place.
-        $made, $written = "$($Step['dates'])" -split ' ' | Where-Object { $_ } | Select-Object -First 2 | ForEach-Object { [datetime]::Parse($_, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) }
-        if ($written) { [IO.File]::SetCreationTimeUtc($path, $made); [IO.File]::SetLastWriteTimeUtc($path, $written) }
+        Restore-DFSetupFile -Step $Step
         return
     }
     if ($exists) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
@@ -404,7 +418,7 @@ function Test-DFSetupStepMade {
         'aside' { return Test-Path -LiteralPath $Step['to'] }
         'unlink' { return -not (Get-DFToolLinkTarget -Path $path) }
         'link' { return (Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target']) }
-        { $_ -in 'gitRole', 'commandSwitch' } { return $false }   # not files or folders, which the report counts
+        { $_ -in 'gitRole', 'commandSwitch', 'gitEdit', 'removed', 'accountVariable', 'accountPath' } { return $false }   # not files or folders that a setup made, which the report counts
         'folder' { return [bool]@($Step['folders'] | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) }
     }
     $backup = $Step['backup']
@@ -416,18 +430,21 @@ function Test-DFSetupStepMade {
 function Restore-DFSetupLink {
     <#
     .SYNOPSIS
-        Makes a link again whose data is gone. Windows links only to a folder that exists, so it exists for that moment.
+        Makes a link again. Its data may be gone, and Windows links only to a folder that exists, so it exists for that moment.
     .PARAMETER Path
         The link.
     .PARAMETER Target
         Where it led.
+    .PARAMETER File
+        It led to a file.
     .OUTPUTS
         None. Throws when the link can't be made.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target, [switch]$File)
     if (Get-DFToolLinkTarget -Path $Path) { return }
+    if ($File) { $null = [IO.Directory]::CreateDirectory((Split-Path $Path)); New-DFFileSymlink -Path $Path -Target $Target; return }
     $made = @(Get-DFMissingFolder -Path $Target)
     try {
         $null = [IO.Directory]::CreateDirectory($Target)
@@ -470,7 +487,8 @@ function Undo-DFSetupStep {
             }
         }
         'commandSwitch' { Undo-DFCommandSwitch -Step $Step }
-        'unlink' { Restore-DFSetupLink -Path $path -Target $Step['target'] }
+        'unlink' { Restore-DFSetupLink -Path $path -Target $Step['target'] -File:([bool]$Step['file']) }
+        { $_ -in 'gitEdit', 'removed', 'accountVariable', 'accountPath' } { Undo-DFReleaseStep -Step $Step }
         'link' {
             if ((Get-DFToolLinkTarget -Path $path) -eq (ConvertTo-DFPath $Step['target'])) { Remove-DFToolLink -Path $path }
             if ($Step['wasFolder'] -and -not (Test-Path -LiteralPath $path)) { $null = [IO.Directory]::CreateDirectory($path) }
@@ -631,7 +649,7 @@ function Invoke-DFSetupUndo {
         }
         catch {
             $leftSteps.Insert(0, $item)
-            $left.Add("$(Format-DFHomePath $item['path']) ($($_.Exception.Message))")
+            $left.Add("$($item['what'] ?? (Format-DFHomePath $item['path'])) ($($_.Exception.Message))")
         }
     }
     if ($undo['installed'] -and -not $undo['installed']['done']) {
@@ -655,13 +673,19 @@ function Invoke-DFSetupUndo {
             foreach ($field in $undo['before'].Keys) { $restored[$field] = $undo['before'][$field] }
             # It couldn't be uninstalled, so DotForge still is who installed it.
             if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { Set-DFEntryInstalled -Entry $restored -Installed $undo['installed'] }
-            # One that waits for you to adopt another installation goes on waiting, and one you released stays released.
-            if (-not $report.Ready -and $restored['state'] -notin 'needs-adoption', 'released') {
+            # A link that was made again has a new date. It's DotForge's own as before.
+            foreach ($link in $steps | Where-Object { $_['kind'] -eq 'unlink' -and $_['made'] -and (Get-DFToolLinkTarget -Path $_['path']) -eq (ConvertTo-DFPath $_['target']) }) {
+                foreach ($note in $restored['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'link' -and $_['path'] -eq $link['path'] }) { $note['stamp'] = Get-DFPieceStamp -Path $link['path'] -Link }
+            }
+            # A release that couldn't be put back completely leaves the tool out of new shells. One that waits for you to adopt another
+            # installation goes on waiting, and one you released stays released.
+            if ((-not $report.Ready -or ($undo['release'] -and $left.Count)) -and $restored['state'] -notin 'needs-adoption', 'released') {
                 $restored['state'] = 'not-set-up'
                 $restored['problem'] = [ordered]@{ step = $Step; reason = $Reason }
             }
             if ($left.Count) {
                 $restored['undo'] = [ordered]@{ run = ''; process = ''; before = $undo['before']; steps = $leftSteps.ToArray(); left = $left.ToArray() }
+                if ($undo['release']) { $restored['undo']['release'] = $true }
                 if ($entry['restore']) { $restored['restore'] = $entry['restore'] }
                 if ($desktop.Left) { $restored['artifacts'] = @(@($restored['artifacts'] | Where-Object { $_ }) + $desktop.Left) }
             }
@@ -721,7 +745,7 @@ function Get-DFInterruptedSetup {
     .SYNOPSIS
         The tools whose setup was cut off, or couldn't be put back completely: what Restore-DFInterruptedSetup backs out. Not one that another shell is setting up now.
     .OUTPUTS
-        pscustomobject: Tool; CutOff (the run never ended; $false when some of it couldn't be put back); Installed (that run installed the program, so a package manager removes it again).
+        pscustomobject: Tool; CutOff (the run never ended; $false when some of it couldn't be put back); Installed (that run installed the program, so a package manager removes it again); Release (it was releasing the tool).
     #>
     [CmdletBinding()]
     param()
@@ -730,7 +754,7 @@ function Get-DFInterruptedSetup {
     foreach ($name in @($tools.Keys | Where-Object { $tools[$_]['undo'] } | Sort-Object)) {
         $undo = $tools[$name]['undo']
         if (Test-DFSetupBusy -Undo $undo) { continue }
-        [pscustomobject]@{ Tool = $name; CutOff = -not $undo['left']; Installed = [bool]($undo['installed'] -and $undo['installed']['done']) }
+        [pscustomobject]@{ Tool = $name; CutOff = -not $undo['left']; Installed = [bool]($undo['installed'] -and $undo['installed']['done']); Release = [bool]$undo['release'] }
     }
 }
 
@@ -755,8 +779,9 @@ function Restore-DFInterruptedSetup {
         $name = $item.Tool
         $entry = Get-DFSetupEntry -Name $name
         $report = Invoke-DFSetupUndo -Tool $name -Step "$($entry['problem']?['step'])" -Reason "$($entry['problem']?['reason'])" -ToolDb $ToolDb -ToolsPath $ToolsPath -Interrupted
-        $what = if ($item.CutOff) { 'an earlier setup was cut off' } else { "an earlier setup wasn't put back completely" }
-        Write-Host "DotForge: ${name}: $what. $(if ($report.Left) { "Still there: $($report.Left -join '; ')" } else { 'It is put back now.' })" -ForegroundColor Yellow
+        $kind = if ($item.Release) { 'release' } else { 'setup' }
+        $what = if ($item.CutOff) { "an earlier $kind was cut off" } else { "an earlier $kind wasn't put back completely" }
+        Write-Host "DotForge: ${name}: $what. $(if ($report.Left) { "Still there: $($report.Left -join '; ')" } else { "It is put back now$(if ($item.Release) { ', and managed as before' })." })" -ForegroundColor Yellow
         foreach ($text in $report.Kept) { Write-Host "  Kept $text" }
     }
 }

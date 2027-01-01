@@ -219,7 +219,7 @@ function Invoke-DFSetupPlacement {
         [switch]$KeepReady
     )
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Unlink') {
-        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo ([ordered]@{ kind = 'unlink'; path = $step.Path; target = $step.Target })
+        Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo ([ordered]@{ kind = 'unlink'; path = $step.Path; target = $step.Target; made = $true })
         Invoke-DFSetupRetry { Remove-DFToolLink -Path $step.Path }
     }
     $aside = @($Plan.Steps | Where-Object Action -eq 'Aside')

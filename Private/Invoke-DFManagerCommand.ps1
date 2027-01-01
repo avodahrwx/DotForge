@@ -74,7 +74,7 @@ function Invoke-DFManagerCommand {
         [pscustomobject]$Elevation,
         [System.Collections.IDictionary]$Environment
     )
-    if (Test-DFLocalOnly) { throw "nothing is installed while tools are adopted, so $($Manager.name) wasn't started" }
+    if (Test-DFLocalOnly) { throw "nothing is installed or uninstalled while tools are adopted or released, so $($Manager.name) wasn't started" }
     $changes = @(if ($Environment) { Set-DFCommandEnvironment -Environment $Environment -Manager $Manager.name })
     try {
         if ($Function) {

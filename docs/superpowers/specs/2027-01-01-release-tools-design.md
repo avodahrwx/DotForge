@@ -78,6 +78,9 @@ After:
 To keep using bat's settings, add this to your PowerShell profile:
   $Env:BAT_CONFIG_PATH = "$HOME\.config\bat\bat.conf"
 
+The page below also says what to do for programs you don't start from PowerShell, and what else is left.
+
+Saved for you to read:   ~\dotforge-released-2027-01-01.md
 To see this again:       Get-DFToolStatus -Released
 To adopt one again:      Initialize-DFTool bat
 To stop asking for them: add 'bat', 'delta', 'eza' to ExcludeTools in ~\.config\dotforge\config.psd1
@@ -356,6 +359,7 @@ like that.
 
 - **You have to name something.** Releasing everything is `+managed`. An empty list releases nothing, and says so.
 - **Every tool is in the plan,** also one with nothing to undo.
+- **Pressing Enter releases nothing.** The question is "Release bat and delta?", and only a yes goes on. My choice: releasing is rare, and you just read a plan that may scroll. For installing, Enter still means yes.
 - **`-WhatIf`** shows the plan and changes nothing. **`-Confirm:$false`** answers yes, for scripts. Where nobody can answer and it isn't given, nothing changes.
 - **`-PassThru`** gives one result per tool: `Released`, `NotManaged`, `Needed` or `Failed`, with the details and the variables it needs.
 - **It never starts a package manager,** installs or uninstalls anything, or adopts another tool.
@@ -393,6 +397,7 @@ On this PC: fzf (for PSFzf), git (lazygit), node (npm) and rustup (cargo).
 | Nothing | Clean | R2 isn't possible, and a file that stayed can't be explained later |
 | Everything | Adopting again could restore the same state | DotForge would act on old facts |
 
+- **The note has** the date, what stayed and why, the files and folders with your settings, and the lines for your profile. It has nothing from inside your files.
 - **DotForge gives up its claim to every installation of the tool,** also one it installed itself. Adopting it again doesn't bring the claim back.
 - **The note ends when the tool has really been adopted or installed again.** An attempt that fails or that you decline leaves it as it is.
 - **What stayed is yours.** When you adopt the tool again, DotForge treats it like anything else it finds.
@@ -414,11 +419,10 @@ When you leave DotForge, `Get-DFToolStatus` is gone too.
 2. The settings and data you keep, and where they are
 3. What DotForge changed and left in place, why, and how to undo it yourself
 4. What to add to your PowerShell profile, as one block to copy
-5. What to run for programs you don't start from PowerShell, as one block. You don't need both for the same tool
+5. What to run for programs you don't start from PowerShell, as one block. Your profile then doesn't need its lines for the same variables
 6. What else is left to do, such as taking tools out of your config
 
 - **The plan shows where it will be saved,** also with `-WhatIf`, which saves nothing.
-- **No page when there's nothing to keep:** no line to add, nothing that stays, and your config doesn't ask for the tools anymore.
 - **It never goes over a file that exists.** On a second release the same day it's `dotforge-released-2027-01-01-2.md`.
 - **It has names, paths and commands,** and never credentials, tokens, keys or anything from inside your files. A setting whose value isn't a path is named without its value.
 - **If it can't be saved,** the release still counts. DotForge says so clearly, the instructions are on the screen, and `Get-DFToolStatus -Released` has them.

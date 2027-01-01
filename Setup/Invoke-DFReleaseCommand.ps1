@@ -58,8 +58,37 @@ function Invoke-DFRelease {
     $release = New-DFRelease -Name $Name -ToolDb $db @pathArgs
     if (-not $release.Items) { Write-Host "DotForge: there's nothing to release."; return }
     Write-DFReleasePlan -Release $release
-    if (-not $WhatIfPreference) { Write-Error 'DotForge: this version of Reset-DFTool only shows its plan. Add -WhatIf.'; return }
-    if ($PassThru) { Get-DFReleaseLeftAlone -Release $release }
+    if ($WhatIfPreference -or -not $release.Order) { if ($PassThru) { Get-DFReleaseLeftAlone -Release $release }; return }
+    if (-not $SkipConfirm -and -not (Confirm-DFRelease -Name $release.Order)) { return }
+    $results = @(Invoke-DFReleaseRun -Release $release @pathArgs)
+    $outcome = New-DFReleaseOutcome -Release $release -Result $results
+    if (Test-DFReleaseInstruction -Release $outcome) { $outcome.Page = Save-DFReleasePage -Outcome $outcome }
+    Write-DFReleaseResult -Outcome $outcome -Result $results
+    if ($PassThru) { Get-DFReleaseRow -Release $release -Result $results }
+}
+
+function Confirm-DFRelease {
+    <#
+    .SYNOPSIS
+        Asks the one question of a release. Enter releases nothing.
+    .PARAMETER Name
+        The tools that would be released.
+    .OUTPUTS
+        System.Boolean. Writes an error when nobody can answer.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Reset-DFTool.')]
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string[]]$Name)
+    if (-not (Test-DFInteractiveHost)) {
+        Write-Error 'DotForge: nothing was released, because nobody can answer the question here. In a script, -Confirm:$false says yes to the plan.'
+        return $false
+    }
+    Write-Host ''
+    $what = if ($Name.Count -gt 8) { "these $($Name.Count) tools" } else { Join-DFNameList -Name @($Name | Sort-Object) }
+    if ((Read-DFInstallChoice -Prompt "Release ${what}?" -Options 'y', 'n' -Default 'n') -eq 'y') { return $true }
+    Write-Host 'Nothing was released.'
+    $false
 }
 
 function Get-DFReleaseEntry {
@@ -93,7 +122,9 @@ function Get-DFReleaseObstacle {
     param([Parameter(Mandatory)][string]$Name)
     $undo = (Get-DFSetupEntry -Name $Name)['undo']
     if (-not $undo) { return '' }
-    if (Test-DFSetupBusy -Undo $undo) { return "another window is setting it up now. Try again when that's done" }
+    if (Test-DFSetupBusy -Undo $undo) { return "another window is $(if ($undo['release']) { 'releasing it' } else { 'setting it up' }) now. Try again when that's done" }
+    # Putting it back was tried again just now.
+    if ($undo['left'] -and -not $WhatIfPreference) { return Get-DFSetupUndoProblem -Entry (Get-DFSetupEntry -Name $Name) }
     if ($undo['installed']?['done']) { return "installing it was cut off earlier, and putting that back can uninstall it. First run $(Get-DFNextCommand -For Missing -Name $Name)" }
     ''
 }
@@ -318,6 +349,31 @@ function New-DFReleaseAsked {
         if ($needs) { $others[$tool] = [string[]]$needs }
     }
     [pscustomobject]@{ Unknown = [bool]$Next.Problem; Tools = $tools; Others = $others }
+}
+
+function Get-DFReleaseRow {
+    <#
+    .SYNOPSIS
+        Result rows for every named tool, in the order you named them.
+    .PARAMETER Release
+        New-DFRelease's result.
+    .PARAMETER Result
+        Invoke-DFReleaseRun's results.
+    .OUTPUTS
+        pscustomobject: Tool, Result (Released, NotManaged, Needed or Failed), Detail, Lines (what to add to your PowerShell profile for it).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Release, [AllowEmptyCollection()][object[]]$Result = @())
+    $alone = @(Get-DFReleaseLeftAlone -Release $Release)
+    foreach ($item in $Release.Items) {
+        $done = $Result | Where-Object Tool -eq $item.Tool | Select-Object -First 1
+        if (-not $done) { $alone | Where-Object Tool -eq $item.Tool; continue }
+        $released = $done.Result -eq 'Released'
+        [pscustomobject]@{
+            Tool = $item.Tool; Result = $done.Result; Detail = $(if ($released) { @(Get-DFReleaseStay -Change $done.Changes | ForEach-Object { "$($_.What) stays: $($_.Reason)" }) -join '; ' } else { $done.Detail })
+            Lines = [string[]]@(if ($released) { $item.Access | Where-Object Line | ForEach-Object { $_.Line } | Select-Object -Unique })
+        }
+    }
 }
 
 function Get-DFReleaseLeftAlone {

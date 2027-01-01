@@ -45,18 +45,21 @@ function Set-DFEntryReleased {
     .PARAMETER Entry
         The entry, inside Update-DFMachineRecord.
     .PARAMETER Stayed
-        What stayed on this PC: { path or name, why }.
-    .PARAMETER Variable
-        The variables DotForge set for the program in each shell -> their paths, as they were then.
+        What DotForge changed and left in place: { what, why }, in words.
+    .PARAMETER File
+        Your settings and data, as paths.
+    .PARAMETER Line
+        What to add to your PowerShell profile, so that the program finds them without DotForge.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [System.Collections.IDictionary]$Variable = @{})
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @())
     $note = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
     if ($Stayed) { $note['stayed'] = $Stayed }
-    if ($Variable.Count) { $note['variables'] = $Variable }
+    if ($File) { $note['files'] = $File }
+    if ($Line) { $note['lines'] = $Line }
     $Entry.Clear()
     $Entry['state'] = 'released'
     $Entry['released'] = $note

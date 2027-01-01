@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: a5bfb7966af093c0b8e5565a260c56531cec5b31c967e906a97ad8eda70384c6
+# sources-sha256: 65d585a45649fbff3c98a43a6d7d21a8b625101107a4919da47f0d6a8bfe935a
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -180,19 +180,38 @@ function Set-DFDesktopEnvValue {
         The variable.
     .PARAMETER Value
         Its value.
+    .PARAMETER Expand
+        Make a new value ExpandString: it has %VARIABLES% in it.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value)
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [switch]$Expand)
     # A failed write throws (a terminating error): callers must never go on as if it were written.
     $key = $null
     try {
         $key = Open-DFDesktopEnvKey -Create
-        $kind = if ($key.GetValueNames() -contains $Name) { $key.GetValueKind($Name) } else { [Microsoft.Win32.RegistryValueKind]::String }
+        $kind = if ($key.GetValueNames() -contains $Name) { $key.GetValueKind($Name) } elseif ($Expand) { [Microsoft.Win32.RegistryValueKind]::ExpandString } else { [Microsoft.Win32.RegistryValueKind]::String }
         if ($kind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) { $kind = [Microsoft.Win32.RegistryValueKind]::String }
         $key.SetValue($Name, $Value, $kind)
     } catch { throw } finally { if ($key) { $key.Dispose() } }
+}
+
+function Test-DFDesktopEnvExpand {
+    <#
+    .SYNOPSIS
+        Whether Windows expands %VARIABLES% in a variable of the user environment (ExpandString).
+    .PARAMETER Name
+        The variable.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name)
+    $key = Open-DFDesktopEnvKey
+    if (-not $key) { return $false }
+    try { $key.GetValueNames() -contains $Name -and $key.GetValueKind($Name) -eq [Microsoft.Win32.RegistryValueKind]::ExpandString } finally { $key.Dispose() }
 }
 
 function Remove-DFDesktopEnvValue {
@@ -7185,18 +7204,21 @@ function Set-DFEntryReleased {
     .PARAMETER Entry
         The entry, inside Update-DFMachineRecord.
     .PARAMETER Stayed
-        What stayed on this PC: { path or name, why }.
-    .PARAMETER Variable
-        The variables DotForge set for the program in each shell -> their paths, as they were then.
+        What DotForge changed and left in place: { what, why }, in words.
+    .PARAMETER File
+        Your settings and data, as paths.
+    .PARAMETER Line
+        What to add to your PowerShell profile, so that the program finds them without DotForge.
     .OUTPUTS
         None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [System.Collections.IDictionary]$Variable = @{})
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Stayed = @(), [AllowEmptyCollection()][string[]]$File = @(), [AllowEmptyCollection()][string[]]$Line = @())
     $note = [ordered]@{ at = [DateTime]::UtcNow.ToString('o') }
     if ($Stayed) { $note['stayed'] = $Stayed }
-    if ($Variable.Count) { $note['variables'] = $Variable }
+    if ($File) { $note['files'] = $File }
+    if ($Line) { $note['lines'] = $Line }
     $Entry.Clear()
     $Entry['state'] = 'released'
     $Entry['released'] = $note
@@ -8887,6 +8909,9 @@ function Get-DFHeldTool {
             $open = $record -and (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)
             if ($name -in $Named -and -not $open) { continue }
             $held[$name] = [pscustomobject]@{ State = 'Released'; Detail = "$(Format-DFReleased -Entry $entry). To adopt it again: $(& $setUp $name $record)"; Failed = '' }
+        } elseif ($entry['state'] -eq 'not-set-up' -and $entry['undo']?['release']) {
+            $what = if ($entry['undo']['left']) { 'releasing it failed, and not everything could be put back' } else { 'releasing it was cut off' }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Initialize-DFTool $name puts it back, and Reset-DFTool $name releases it"; Failed = $what }
         } elseif ($entry['state'] -eq 'not-set-up') {
             $record = $Records | Where-Object name -eq $name | Select-Object -First 1
             $problem = $entry['problem']
@@ -11615,15 +11640,19 @@ function Invoke-DFInstallPlan {
                 param($it)
                 @(Get-DFPackageListId -Id $it.Ref.Id -Feed ($it.Ref.Feed?.name) -Block $blk)[-1]
             }
-            # One call for the whole batch when the manager supports it, else one per tool.
-            $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
             $had = Get-DFPackageBefore -Item $ready -Manager $m -Block $blk -ToolDb $ToolDb @pathArgs
             foreach ($it in $ready) { $earlier[$it.Tool] = $had[$it.Tool] }
             # Recorded first, so a run that is cut off here can be backed out.
             foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) -and $earlier[$_.Tool] -ne 'There' }) {
-                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) })
+                try { Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) }) }
+                # You released it, or another shell works on it, since the plan was made.
+                catch { & $set $it.Tool 'Skipped' "skipped: $($_.Exception.Message)" }
             }
+            $ready = @($ready | Where-Object { -not $result.Contains($_.Tool) })
+            if (-not $ready) { continue }
+            # One call for the whole batch when the manager supports it, else one per tool.
+            $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {
@@ -11999,7 +12028,7 @@ function Invoke-DFManagerCommand {
         [pscustomobject]$Elevation,
         [System.Collections.IDictionary]$Environment
     )
-    if (Test-DFLocalOnly) { throw "nothing is installed while tools are adopted, so $($Manager.name) wasn't started" }
+    if (Test-DFLocalOnly) { throw "nothing is installed or uninstalled while tools are adopted or released, so $($Manager.name) wasn't started" }
     $changes = @(if ($Environment) { Set-DFCommandEnvironment -Environment $Environment -Manager $Manager.name })
     try {
         if ($Function) {

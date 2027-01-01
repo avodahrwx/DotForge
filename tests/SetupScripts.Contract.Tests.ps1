@@ -11,7 +11,7 @@ BeforeAll {
     $script:Judged = @{
         'broot: ($_broot ?? ''broot'') --set-install-state' = 'here'
         'coreutils: Set-DFCommandSwitch -Tool $_toolDb[''coreutils''] -Off' = 'here'    # coreutils itself turns names off
-        'delta: git config --global --get-all' = 'here'
+        'delta: Get-DFGitInclude' = 'here'           # git config --get-regexp
         'delta: git config --global --add' = 'here'
         'claude-code: git --exec-path' = 'here'
         'inshellisense: $command init' = 'here'      # makes its scripts
@@ -19,7 +19,7 @@ BeforeAll {
         'television: ($_tv ?? ''tv'') update-channels' = 'downloads'
     }
     # PowerShell's and DotForge's commands that start no program of their own and use no network.
-    $script:Quiet = @('Add-DFToolNote', 'Add-DFToolSetupNote', 'Complete-DFToolSetup', 'ConvertFrom-Json', 'ConvertTo-DFPath', 'Copy-Item', 'Expand-DFXdgPath', 'ForEach-Object', 'Get-ChildItem', 'Get-Command', 'Get-Content', 'Get-DFCommandConflict',
+    $script:Quiet = @('Add-DFToolNote', 'Add-DFToolSetupNote', 'Complete-DFToolSetup', 'ConvertFrom-Json', 'ConvertTo-DFPath', 'Copy-Item', 'Expand-DFXdgPath', 'ForEach-Object', 'Format-DFGitRemoval', 'Get-ChildItem', 'Get-Command', 'Get-Content', 'Get-DFCommandConflict',
         'Get-DFGitConfigFile', 'Get-DFLoadName', 'Get-DFSessionRequest', 'Get-DFSetupEntry', 'Get-DFToolLocation', 'Get-DFToolTheme', 'Get-DFXdgPath', 'Get-Item', 'Import-DFToolDb', 'Join-Path', 'Move-Item', 'New-DFDirectory', 'New-Item', 'Out-Null', 'Protect-DFSetupPath',
         'Remove-DFToolNote', 'Remove-Item', 'Request-DFSetupDownload', 'Resolve-DFExecutableTarget', 'Select-Object', 'Select-String', 'Set-Content', 'Sort-Object', 'Split-Path', 'Test-Path', 'Where-Object', 'Write-DFFileAtomic', 'Write-Host', 'Write-Verbose', 'Write-Warning')
 

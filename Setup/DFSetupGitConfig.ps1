@@ -142,6 +142,59 @@ function Set-DFGitSetting {
     if ($LASTEXITCODE -ne 0) { throw "git couldn't write it (exit code $LASTEXITCODE): $($output -join ' ')" }
 }
 
+function Edit-DFGitFile {
+    <#
+    .SYNOPSIS
+        Writes or removes one setting in a git settings file.
+    .PARAMETER File
+        The file.
+    .PARAMETER Name
+        The setting.
+    .PARAMETER Value
+        Its value: replaces the one that is there.
+    .PARAMETER Add
+        Add a line with Value, next to others of the same name.
+    .PARAMETER Remove
+        Remove the line with this value, as it is written there. When there are several, git refuses.
+    .OUTPUTS
+        None. Throws when git can't write it.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Write')]
+    param(
+        [Parameter(Mandatory)][string]$File, [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory, ParameterSetName = 'Write')][AllowEmptyString()][string]$Value, [Parameter(ParameterSetName = 'Write')][switch]$Add,
+        [Parameter(Mandatory, ParameterSetName = 'Remove')][AllowEmptyString()][string]$Remove
+    )
+    $PSNativeCommandUseErrorActionPreference = $false
+    $git = (Get-Command -Name git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    # A path is a pattern for git without --fixed-value, and then finds nothing.
+    $arguments = if ($PSCmdlet.ParameterSetName -eq 'Remove') { '--fixed-value', '--unset', $Name, $Remove } elseif ($Add) { '--add', $Name, $Value } else { $Name, $Value }
+    $output = @(& $git config --file $File @arguments 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "git couldn't write $(Format-DFHomePath $File) (exit code $LASTEXITCODE): $($output -join ' ')" }
+}
+
+function Get-DFGitFileValue {
+    <#
+    .SYNOPSIS
+        Every value a setting has in one git settings file, as written there.
+    .PARAMETER File
+        The file.
+    .PARAMETER Name
+        The setting.
+    .OUTPUTS
+        System.String. Throws when git can't read the file.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$File, [Parameter(Mandatory)][string]$Name)
+    if (-not [IO.File]::Exists($File)) { return }
+    $PSNativeCommandUseErrorActionPreference = $false   # "no value" is exit code 1
+    $git = (Get-Command -Name git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $output = (@(& $git config --file $File --null --get-all $Name 2>$null) -join "`n")
+    if ($LASTEXITCODE -notin 0, 1) { throw "git can't read $(Format-DFHomePath $File) (exit code $LASTEXITCODE)" }
+    $output -split "`0" | Where-Object { $_ }
+}
+
 function Get-DFGitConfigFile {
     <#
     .SYNOPSIS

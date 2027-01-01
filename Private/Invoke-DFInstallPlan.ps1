@@ -111,15 +111,19 @@ function Invoke-DFInstallPlan {
                 param($it)
                 @(Get-DFPackageListId -Id $it.Ref.Id -Feed ($it.Ref.Feed?.name) -Block $blk)[-1]
             }
-            # One call for the whole batch when the manager supports it, else one per tool.
-            $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
             $had = Get-DFPackageBefore -Item $ready -Manager $m -Block $blk -ToolDb $ToolDb @pathArgs
             foreach ($it in $ready) { $earlier[$it.Tool] = $had[$it.Tool] }
             # Recorded first, so a run that is cut off here can be backed out.
             foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) -and $earlier[$_.Tool] -ne 'There' }) {
-                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) })
+                try { Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) }) }
+                # You released it, or another shell works on it, since the plan was made.
+                catch { & $set $it.Tool 'Skipped' "skipped: $($_.Exception.Message)" }
             }
+            $ready = @($ready | Where-Object { -not $result.Contains($_.Tool) })
+            if (-not $ready) { continue }
+            # One call for the whole batch when the manager supports it, else one per tool.
+            $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1
             for ($n = 0; $n -lt $ready.Count; $n++) {

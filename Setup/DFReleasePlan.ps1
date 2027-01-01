@@ -81,16 +81,18 @@ function New-DFReleaseChange {
         How to remove it yourself.
     .PARAMETER Advice
         What else to know for that, or how to do it where there's no command.
+    .PARAMETER Edit
+        For a git setting or line: File; Name; Was (the value to take out, as written there); Write (the one you had, or $null to remove it).
     .OUTPUTS
         pscustomobject: Kind; Key; What; Belongs; Origin; Do (Undo, Stay or Gone); Why (a word for the reason) with Detail; Reason (the same in words);
-        To (the managed tool that takes it over); Say (the plan names it: false for what was yours all along); After; On; Off; Command; Advice; Artifact.
+        To (the managed tool that takes it over); Say (the plan names it: false for what was yours all along); After; On; Off; Command; Advice; Edit; Artifact.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Kind, [Parameter(Mandatory)][AllowEmptyString()][string]$Key, [Parameter(Mandatory)][string]$Origin,
         [AllowNull()][pscustomobject]$Need, [string]$Always, [string]$What, [string]$Belongs, [AllowNull()][System.Collections.IDictionary]$Artifact,
-        [string]$After, [string[]]$On = @(), [string[]]$Off = @(), [string]$Command, [string]$Advice
+        [string]$After, [string[]]$On = @(), [string[]]$Off = @(), [string]$Command, [string]$Advice, [AllowNull()][pscustomobject]$Edit
     )
     $needed = if ($Always) { 'Yes' } elseif ($Need) { $Need.Needed } else { 'No' }
     $do = Get-DFUndoAnswer -Origin $Origin -Needed $needed
@@ -100,7 +102,7 @@ function New-DFReleaseChange {
         Kind = $Kind; Key = $Key; What = $What ? $What : $Key; Belongs = $Belongs ? $Belongs : (Get-DFChangeMark)[$Kind]?.Belongs ?? 'Tool'
         Origin = $Origin; Do = $do; Why = $why; Detail = $detail; Reason = $(if ($why) { Format-DFStayReason -Why $why -Detail $detail })
         To = $(if ($do -ne 'Gone' -and ${Need}?.Why -eq 'Tool') { $Need.Detail } else { '' }); Say = $do -ne 'Gone' -and $Origin -ne 'Found'
-        After = $After; On = $On; Off = $Off; Command = $Command; Advice = $Advice; Artifact = $Artifact
+        After = $After; On = $On; Off = $Off; Command = $Command; Advice = $Advice; Edit = $Edit; Artifact = $Artifact
     }
 }
 
@@ -145,6 +147,7 @@ function Format-DFStayReason {
         'Moved' { 'it''s what you had before you adopted the tool' }
         'NotOurs' { 'the tool''s record isn''t DotForge''s own, so DotForge runs nothing from it as administrator' }
         'Later' { 'a later version of DotForge made it' }
+        'NotShown' { 'the plan you agreed to didn''t have it' }
         default { "DotForge can't tell whether something needs $them" }
     }
 }
@@ -295,12 +298,15 @@ function Get-DFReleaseSigning {
     $plan = Get-DFSetupGitRole -Tool $Tool -Entry $Entry -Release
     $silent = (Get-DFGitSetting -Name 'user.signingkey').Status -in 'NoGit', 'Failed'
     $yours = @($plan.Changes | Where-Object { $_.Yours -and $_.Current } | ForEach-Object { $_.Name })
+    # git changes a setting only when it's there once.
+    $twice = @($plan.Changes | Where-Object { -not $_.Yours -and @(Get-DFGitFileValue -File $_.File -Name $_.Name).Count -gt 1 } | ForEach-Object { $_.Name })
     foreach ($note in $notes) {
         $change = $plan.Changes | Where-Object Name -eq $note['name'] | Select-Object -First 1
         $origin = if ($silent) { 'Unreachable' } elseif (-not $change) { 'Unknown' } elseif (-not $change.Yours) { 'Made' } elseif ($change.Current) { 'Edited' } else { 'Gone' }
-        $others = @($notes | Where-Object { $_['role'] -eq $note['role'] -and $_['name'] -in $yours })
+        $others = @($notes | Where-Object { $_['role'] -eq $note['role'] -and $_['name'] -in $yours + $twice })
         New-DFReleaseChange -Kind gitConfig -Key $note['name'] -Origin $origin -Artifact $note -After "$(${change}?.Final)" -Belongs $(if ($note['name'] -like '*.program') { 'Installation' } else { 'Tool' }) `
-            -Need $(if ($others) { New-DFReleaseNeed -Needed Yes -Why Signing }) -Command (Format-DFGitRemoval -Name $note['name'] -File ($note['file'] ?? (Get-DFGitConfigFile)))
+            -Need $(if ($note['name'] -in $twice) { New-DFReleaseNeed -Needed Unknown -Why Twice } elseif ($others) { New-DFReleaseNeed -Needed Yes -Why Signing }) -Command (Format-DFGitRemoval -Name $note['name'] -File ($note['file'] ?? (Get-DFGitConfigFile))) `
+            -Edit $(if ($origin -eq 'Made') { [pscustomobject]@{ File = $change.File; Name = $note['name']; Was = $change.Current; Write = $change.Write } })
     }
 }
 
@@ -329,10 +335,11 @@ function Get-DFReleaseGitSetting {
             elseif ($now.Status -eq 'Unset') { 'Gone' }
             elseif ($now.Value -cne $note['value']) { 'Edited' }
             # The same value, and in a file that DotForge didn't write to.
-            elseif (-not @(Get-DFGitLayer -Name $name | Where-Object { $_.File -eq $file -and $_.Value -ceq $note['value'] })) { 'Replaced' }
+            elseif (-not ($lines = @(Get-DFGitLayer -Name $name | Where-Object { $_.File -eq $file -and $_.Value -ceq $note['value'] }))) { 'Replaced' }
             else { 'Made' }
         New-DFReleaseChange -Kind gitConfig -Key $name -Origin $origin -Artifact $note -Belongs $(if ($name -like '*.program') { 'Installation' } else { 'Tool' }) `
-            -Need (Select-DFReleaseNeed -Need (Get-DFToolUse -Need $Need -Key "git $name"), (Get-DFOwnUse -Tool $Tool -After $After)) -Command (Format-DFGitRemoval -Name $name -File $file)
+            -Need (Select-DFReleaseNeed -Need (Get-DFToolUse -Need $Need -Key "git $name"), $(if ($origin -eq 'Made' -and $lines.Count -gt 1) { New-DFReleaseNeed -Needed Unknown -Why Twice }), (Get-DFOwnUse -Tool $Tool -After $After)) `
+            -Command (Format-DFGitRemoval -Name $name -File $file) -Edit ([pscustomobject]@{ File = $file; Name = $name; Was = $note['value']; Write = $null })
     }
 }
 
@@ -365,7 +372,8 @@ function Get-DFReleaseFile {
         $origin = if ($include.Status -ne 'Read') { 'Unreachable' } elseif (-not $lines) { 'Gone' } else { Get-DFPieceOrigin -Artifact $note }
         $change = New-DFReleaseChange -Kind gitInclude -Key $path -What "the line for $(Format-DFHomePath $path) in your git settings" -Origin $origin -Artifact $note `
             -Need (Select-DFReleaseNeed -Need (Get-DFToolUse -Need $Need -Key "line $path"), $(if ($lines.Count -gt 1) { New-DFReleaseNeed -Needed Unknown -Why Twice }), (Get-DFOwnUse -Tool $Tool -File $path -After $After)) `
-            -Command (@($lines | ForEach-Object { Format-DFGitRemoval -Name $_.Name -File $_.File -Value $_.Value } | Select-Object -Unique) -join '; ')
+            -Command (@($lines | ForEach-Object { Format-DFGitRemoval -Name $_.Name -File $_.File -Value $_.Value } | Select-Object -Unique) -join '; ') `
+            -Edit $(if ($lines) { [pscustomobject]@{ File = $lines[0].File; Name = $lines[0].Name; Was = $lines[0].Value; Write = $null } })
         $change
         if ($change.Do -eq 'Undo') { $include.Lines = [object[]]@($include.Lines | Where-Object { $_ -notin $lines }) }
     })

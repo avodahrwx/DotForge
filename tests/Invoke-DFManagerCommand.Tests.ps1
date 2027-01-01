@@ -109,7 +109,7 @@ Describe 'Invoke-DFNativeCommand' {
 Describe 'Invoke-DFManagerCommand, while nothing may be installed' {
     BeforeEach { Mock Invoke-DFNativeCommand { throw 'started' }; $script:Ran = $false; function Invoke-DFTestRan { $script:Ran = $true } }
     It 'refuses <_>' -ForEach 'install', 'update', 'remove', 'list', 'outdated' {
-        { Invoke-DFLocalOnly { Invoke-DFManagerCommand -Operation $_ -Manager ([pscustomobject]@{ name = 'm' }) -Argv 'm', 'x' } } | Should -Throw 'nothing is installed while tools are adopted, so m wasn''t started'
+        { Invoke-DFLocalOnly { Invoke-DFManagerCommand -Operation $_ -Manager ([pscustomobject]@{ name = 'm' }) -Argv 'm', 'x' } } | Should -Throw 'nothing is installed or uninstalled while tools are adopted or released, so m wasn''t started'
         { Invoke-DFLocalOnly { Invoke-DFManagerCommand -Operation $_ -Manager ([pscustomobject]@{ name = 'm' }) -Function Invoke-DFTestRan } } | Should -Throw 'nothing is installed*'
         $script:Ran | Should -BeFalse
         Should -Invoke Invoke-DFNativeCommand -Times 0

@@ -221,6 +221,7 @@ function Get-DFNextHold {
     $detail = switch ($kind) {
         'Skipped' { "it's left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $Tool.name)" }
         { $_ -in 'Stayed', 'Released' } { $held.Detail }
+        { $_ -eq 'Failed' -and $held.Failed.StartsWith('releasing') } { $held.Detail; break }
         'Failed' { "$(if ($held.Failed.StartsWith("couldn't")) { 'its setup ' })$($held.Failed): $command tries again" }
         default { "it isn't set up: $command" }
     }

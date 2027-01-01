@@ -131,7 +131,10 @@ Describe 'The pieces DotForge made for a tool' -Skip:(-not $IsWindows) {
             (Invoke-TestSetup -Redo).Report.Left | Should -BeNullOrEmpty
             Get-DFToolLinkTarget $script:Data | Should -Be $script:Old
             Test-Path $script:Old | Should -BeFalse
-            Get-TestEntry | ConvertTo-Json -Depth 9 | Should -Be $before
+            # The link is a new one, so its date is another. It's still DotForge's.
+            $stamp = '"stamp": "made [^"]+"'
+            (Get-TestEntry | ConvertTo-Json -Depth 9) -replace $stamp | Should -Be ($before -replace $stamp)
+            Get-DFPieceOrigin -Artifact @((Get-TestEntry)['artifacts'] | Where-Object { $_['type'] -eq 'link' })[0] | Should -Be 'Made'
         }
         It 'a setting that can''t be put back yet is tried again by the next run' {
             Initialize-TestTool

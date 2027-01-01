@@ -10,7 +10,7 @@ fails.
 
 **Built with:** PowerShell 7.2+, Pester 6.
 
-**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R16), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
+**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R17), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
 [The tool lifecycle](../../tool-lifecycle.md). The words are in the [glossary](../../glossary.md).
 
 **Comes after:** [the corrections](2027-01-01-install-notes.md), merged. This plan uses their notes about who made a change.
@@ -165,22 +165,22 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Setup/Invoke-DFReleaseCommand.ps1`, new `Setup/DFReleaseRun.ps1`, `Setup/DFSetupUndo.ps1`, `Private/Invoke-DFManagerCommand.ps1`.
 **Tests:** `Reset-DFTool`, `DFSetupUndo`.
 
-- [ ] One question for the whole list. None with `-Confirm:$false`. Nobody to answer: nothing changes
-- [ ] **It can't install or uninstall, even by mistake.** The same refusal as for adopting holds while it runs
-- [ ] **Before each change, it's noted how to put it back,** with the code that setting up uses. Just before, the thing is looked at again: changed since the plan means that it stays
-- [ ] **What is put back is DotForge's again.** A link that was removed and made again has a new date, and counts as somebody else's today. That is wrong for `-Redo` too, so correct it there
-- [ ] **A step that fails** puts that tool back, and it stays managed. The tools it needs stay managed too, and the others go on. Test a failure at every step, for every kind of change
-- [ ] **Putting back fails too:** it says what is missing, doesn't call the tool restored, and the tool doesn't load. Both commands it names finish it. Test each
-- [ ] A release that is cut off at any step is put back by each of the four commands in R6
-- [ ] The note is written in the same moment the tool stops being managed
-- [ ] Nothing in this shell changes: variables, aliases, functions, keys, roles, and the list of loaded tools
-- [ ] **The result:** what was released, the instructions, and the page with its six parts (R13). Test that the page reads well as Markdown, that its profile block works in a fresh PowerShell, that it never replaces a file, and that nothing from inside a file gets
+- [x] One question for the whole list. None with `-Confirm:$false`. Nobody to answer: nothing changes
+- [x] **It can't install or uninstall, even by mistake.** The same refusal as for adopting holds while it runs
+- [x] **Before each change, it's noted how to put it back,** with the code that setting up uses. Just before, the thing is looked at again: changed since the plan means that it stays
+- [x] **What is put back is DotForge's again.** A link that was removed and made again has a new date, and counts as somebody else's today. That is wrong for `-Redo` too, so correct it there
+- [x] **A step that fails** puts that tool back, and it stays managed. The tools it needs stay managed too, and the others go on. Test a failure at every step, for every kind of change
+- [x] **Putting back fails too:** it says what is missing, doesn't call the tool restored, and the tool doesn't load. Both commands it names finish it. Test each
+- [x] A release that is cut off at any step is put back by each of the four commands in R6
+- [x] The note is written in the same moment the tool stops being managed
+- [x] Nothing in this shell changes: variables, aliases, functions, keys, roles, and the list of loaded tools
+- [x] **The result:** what was released, the instructions, and the page with its six parts (R13). Test that the page reads well as Markdown, that its profile block works in a fresh PowerShell, that it never replaces a file, and that nothing from inside a file gets
   into it. When it can't be saved, the release counts, and the instructions are on the screen and in the status
-- [ ] **Something shared goes last,** when every tool that needs it has really been released. Test two tools with one file: both work, either one fails, and putting back (R14)
-- [ ] `-PassThru`, with the results in R8
-- [ ] Test 3 from "Watch for these"
-- [ ] Try it in an isolated folder: adopt bat, delta, btop and PSFzf, release them, and compare with before. Then the same with notes from before the corrections
-- [ ] Commit
+- [x] **Something shared goes last,** when every tool that needs it has really been released. Test two tools with one file: both work, either one fails, and putting back (R14)
+- [x] `-PassThru`, with the results in R8
+- [x] Test 3 from "Watch for these"
+- [x] Try it in an isolated folder: adopt bat, delta, btop and PSFzf, release them, and compare with before. Then the same with notes from before the corrections
+- [x] Commit
 
 ## Task 8: messages, guide and glossary
 
@@ -289,3 +289,25 @@ A new shell takes as long as before: 2.09 to 2.19 s without released tools, 2.01
 **A tool whose program is gone** gets no line for your profile. The plan says that it isn't installed any more, and where your settings are.
 
 **A mistake in your config doesn't keep you from leaving.** DotForge then says that it can't tell whether the config still asks for the tools.
+
+### Task 7, 2027-01-01
+
+79 new tests, in two files: `tests/Reset-DFTool.Run.Tests.ps1` for what you see, and `tests/Reset-DFTool.Undo.Tests.ps1` for putting back. They use the real git, links, files and a test copy of the Windows account.
+
+**Every one of the nine kinds of change is undone, and put back when something fails.** A test makes the release fail before and after each one. Another cuts it off there, and then each of the four commands in R6 puts it back.
+
+**The trial,** in a folder of its own with the real bat, delta, btop, fzf and PSFzf:
+
+| Adopted with | Gone after the release | Still there |
+| --- | --- | --- |
+| This version | delta's line and file, btop's four themes. Your git settings are the same as before, byte for byte | fzf's settings file, which is yours from the start (R9), three empty folders, and the page |
+| A version from before the corrections | nothing | the same, and delta's line and file and the themes, each with the reason and a command to undo it yourself |
+
+With the line from the page, bat found its settings in a fresh PowerShell. Adopting all five again worked. The real settings, home folder and Windows account were the same afterwards.
+
+**The trial showed three mistakes in the page,** corrected, with a test: a git line was shown as code in full, "It stays" was said of four files, and there was an empty line too many.
+
+**Different from the plan:**
+
+- **What you changed while the question was open** stays, also when the plan said it would be undone. The result says so.
+- **A tool that couldn't be put back completely** counts as not set up. It doesn't load, and the status names both commands.

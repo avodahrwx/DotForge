@@ -293,6 +293,9 @@ function Get-DFHeldTool {
             $open = $record -and (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)
             if ($name -in $Named -and -not $open) { continue }
             $held[$name] = [pscustomobject]@{ State = 'Released'; Detail = "$(Format-DFReleased -Entry $entry). To adopt it again: $(& $setUp $name $record)"; Failed = '' }
+        } elseif ($entry['state'] -eq 'not-set-up' -and $entry['undo']?['release']) {
+            $what = if ($entry['undo']['left']) { 'releasing it failed, and not everything could be put back' } else { 'releasing it was cut off' }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Initialize-DFTool $name puts it back, and Reset-DFTool $name releases it"; Failed = $what }
         } elseif ($entry['state'] -eq 'not-set-up') {
             $record = $Records | Where-Object name -eq $name | Select-Object -First 1
             $problem = $entry['problem']

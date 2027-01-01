@@ -38,6 +38,14 @@ Describe 'A tool you released' {
     }
     AfterEach { $script:DFSessionConfigured = $false; Stop-TestPc }
 
+    It 'another window began to work on it since the plan: it isn''t installed, and the rest goes on' {
+        Set-TestRecord more; Set-TestPerson 'y'
+        Mock Read-DFInstallChoice { Set-TestEntry gone @{ state = 'not-set-up'; undo = @{ run = 'x'; process = 'other'; release = $true; before = @{ state = 'ready' }; steps = @() } }; Mock Test-DFSetupBusy { $true }; 'y' }
+        Invoke-Test Install-DFTool @{ Name = 'gone', 'more' } | Should -Be 'gone Skipped', 'more Installed'
+        ($script:Rows | Where-Object Tool -eq 'gone').Detail | Should -Be 'skipped: another shell is releasing it; try again when that is done'
+        $script:Calls | Should -Be 'scoop install more'; (Get-TestEntry gone)['undo']['run'] | Should -Be 'x'
+    }
+
     Context 'nobody named it' {
         It 'stays released, and is named once: <Title>' -ForEach @(
             @{ Title = 'a group'; Command = 'Initialize-DFTool'; With = @{ Name = '+set'; Confirm = $false }; Others = 'gone Missing', 'other Adopted', 'plain Released' }

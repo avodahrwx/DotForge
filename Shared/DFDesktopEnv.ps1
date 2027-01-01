@@ -88,19 +88,38 @@ function Set-DFDesktopEnvValue {
         The variable.
     .PARAMETER Value
         Its value.
+    .PARAMETER Expand
+        Make a new value ExpandString: it has %VARIABLES% in it.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value)
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [switch]$Expand)
     # A failed write throws (a terminating error): callers must never go on as if it were written.
     $key = $null
     try {
         $key = Open-DFDesktopEnvKey -Create
-        $kind = if ($key.GetValueNames() -contains $Name) { $key.GetValueKind($Name) } else { [Microsoft.Win32.RegistryValueKind]::String }
+        $kind = if ($key.GetValueNames() -contains $Name) { $key.GetValueKind($Name) } elseif ($Expand) { [Microsoft.Win32.RegistryValueKind]::ExpandString } else { [Microsoft.Win32.RegistryValueKind]::String }
         if ($kind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) { $kind = [Microsoft.Win32.RegistryValueKind]::String }
         $key.SetValue($Name, $Value, $kind)
     } catch { throw } finally { if ($key) { $key.Dispose() } }
+}
+
+function Test-DFDesktopEnvExpand {
+    <#
+    .SYNOPSIS
+        Whether Windows expands %VARIABLES% in a variable of the user environment (ExpandString).
+    .PARAMETER Name
+        The variable.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Name)
+    $key = Open-DFDesktopEnvKey
+    if (-not $key) { return $false }
+    try { $key.GetValueNames() -contains $Name -and $key.GetValueKind($Name) -eq [Microsoft.Win32.RegistryValueKind]::ExpandString } finally { $key.Dispose() }
 }
 
 function Remove-DFDesktopEnvValue {

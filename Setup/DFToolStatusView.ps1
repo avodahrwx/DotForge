@@ -210,6 +210,10 @@ function Get-DFReleasedLine {
         "your config still asks for it $through, and it doesn't load by itself"
     } elseif ($null -eq $Row.Enabled) { "can't tell whether your config still asks for it, because of the mistake in the config" }
     if (-not $Full) { return }
+    $note = $Lookup.Entries[$Row.Name]['released']
+    if ($note['files']) { "your settings and data stay in $(Join-DFNameList -Name @($note['files'] | ForEach-Object { Format-DFHomePath $_ }))" }
+    if ($note['lines']) { "to keep using it as before, your PowerShell profile needs: $($note['lines'] -join '; ')" }
+    foreach ($stay in $note['stayed'] | Where-Object { $_ }) { "$($stay['what']) stayed: $($stay['why'])" }
     $tool = $Lookup.ToolDb[$Row.Name]
     if ($Row.Installed -eq $false) { "to install it again: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
     elseif ($Lookup.Unsure.Contains($Row.Name)) { "to adopt it again: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
