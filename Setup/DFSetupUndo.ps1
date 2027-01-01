@@ -740,6 +740,8 @@ function Restore-DFInterruptedSetup {
         Backs out every setup that was cut off, or that couldn't be put back completely, and says so. With -WhatIf it changes nothing.
     .PARAMETER ToolDb
         Every tool record.
+    .PARAMETER KeepInstalled
+        Leave one alone whose program was installed by that run: a package manager would have to uninstall it.
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
@@ -747,9 +749,9 @@ function Restore-DFInterruptedSetup {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Install-DFTool.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [switch]$KeepInstalled, [string]$ToolsPath)
     if ($WhatIfPreference) { return }
-    foreach ($item in @(Get-DFInterruptedSetup)) {
+    foreach ($item in @(Get-DFInterruptedSetup | Where-Object { -not $KeepInstalled -or -not $_.Installed })) {
         $name = $item.Tool
         $entry = Get-DFSetupEntry -Name $name
         $report = Invoke-DFSetupUndo -Tool $name -Step "$($entry['problem']?['step'])" -Reason "$($entry['problem']?['reason'])" -ToolDb $ToolDb -ToolsPath $ToolsPath -Interrupted

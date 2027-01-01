@@ -110,6 +110,9 @@ Describe 'How a program finds your settings without DotForge' -Skip:(-not $IsWin
             Set-DFDesktopEnvValue -Name XDG_CONFIG_HOME -Value (Split-Path $script:Folder); Get-Access runb | Should -BeNullOrEmpty
             # Set to another folder, it doesn't lead there.
             Set-DFDesktopEnvValue -Name XDG_CONFIG_HOME -Value 'C:\elsewhere'; @(Get-Access runb).Count | Should -Be 1
+            # While DotForge still manages something, your shells go on starting it, and it sets the folder.
+            $view = New-DFAccessView -ToolDb $script:Db -Running; Get-DFReleaseAccess -Tool $script:Db.runb -Entry (New-TestEntry) -ToolDb $script:Db -View $view | Should -BeNullOrEmpty
+            @(Get-DFReleaseAccess -Tool $script:Db.runa -Entry (New-TestEntry) -ToolDb $script:Db -View $view).Name | Should -Be 'RUN_A'
         }
         It 'nothing stays managed: a line for each XDG folder that is there, unless it''s set without DotForge' {
             $null = New-Item -ItemType Directory -Force $Env:XDG_DATA_HOME, $Env:XDG_CACHE_HOME; $Env:XDG_BIN_HOME = Join-Path $script:Root 'no-bin'

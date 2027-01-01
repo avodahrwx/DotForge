@@ -382,6 +382,7 @@ On this PC: fzf (for PSFzf), git (lazygit), node (npm) and rustup (cargo).
 - **Every managed tool counts,** loaded in this shell or not, and also one that needs it through another tool.
 - **Name both and both are released,** the one that needs the other first. If that one fails, the other stays managed.
 - **A need can come from the installation.** A program from cargo needs rustup only because it came from cargo. DotForge notes those separately already, and asks both notes. So a later switch can end one without touching the other.
+- **A role counts too:** a tool that needs some JavaScript runtime keeps the last one managed, and not a second one.
 - **A package manager can be released while its packages stay managed,** unless one of them is only found once the manager has loaded.
 
 ### R11. What DotForge remembers
@@ -417,6 +418,7 @@ When you leave DotForge, `Get-DFToolStatus` is gone too.
 6. What else is left to do, such as taking tools out of your config
 
 - **The plan shows where it will be saved,** also with `-WhatIf`, which saves nothing.
+- **No page when there's nothing to keep:** no line to add, nothing that stays, and your config doesn't ask for the tools anymore.
 - **It never goes over a file that exists.** On a second release the same day it's `dotforge-released-2027-01-01-2.md`.
 - **It has names, paths and commands,** and never credentials, tokens, keys or anything from inside your files. A setting whose value isn't a path is named without its value.
 - **If it can't be saved,** the release still counts. DotForge says so clearly, the instructions are on the screen, and `Get-DFToolStatus -Released` has them.
@@ -480,7 +482,7 @@ What building it showed (22 records have an entry):
 - **No line when the program looks there anyway.** fastfetch, gdu, micro, mise, peco, psmux, tmux and a few more look in `~\.config` by themselves. They need a line only when your config folder is somewhere else.
 - **For one program no line helps:** inshellisense looks at two fixed places. With another config folder, the plan says where to copy the file.
 - **Your profile is read as text** for variables it sets and for lines you already have. Nothing in it runs. What it loads from other files isn't followed, so you may then get a line you don't need.
-- **When nothing stays managed,** DotForge also gives the lines for the XDG folders and `~\.local\bin`, unless your Windows account has them. It sets those in every shell, and programs it doesn't manage may use them.
+- **When nothing stays managed,** DotForge also gives the lines for the XDG folders and `~\.local\bin`, unless your Windows account has them. It sets those in every shell, and programs it doesn't manage may use them. While other tools stay managed, your shells go on starting DotForge, so nobody needs those lines yet.
 - **A program that PowerShell finds only because of DotForge** gets a line for its folder. Where that folder is a new one for each shell, as with fnm, the plan says that your profile has to load the package manager.
 
 ### R17. A setting of yours that uses one of DotForge's files
@@ -569,5 +571,5 @@ Numbers in the last column are from your review.
 ## Later
 
 - Saving the missing variables in your Windows account for you, if the instructions turn out to be too much work. It's the third option in R1, and could be a switch.
-- Offering to release helpers that nothing needs any more, as T-110 does for uninstalling.
+- Offering to release helpers that nothing needs anymore, as T-110 does for uninstalling.
 - Pieces 5 to 7: [what waits for which piece](../../tool-lifecycle.md#what-waits-for-which-piece).

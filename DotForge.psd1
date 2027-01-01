@@ -28,6 +28,7 @@
         # Layer 3 — Tool Operations
         'Install-DFTool',
         'Initialize-DFTool',
+        'Reset-DFTool',
         'Sync-DFTool',
         'Update-DFTool',
         'Update-DFModule',

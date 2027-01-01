@@ -31,6 +31,31 @@ function Get-DFPipedToolName {
     $null
 }
 
+function New-DFNotAToolError {
+    <#
+    .SYNOPSIS
+        What a command says when something that isn't a tool was piped in. Nothing has been done yet: all tools are worked on together, when the last one is in.
+    .PARAMETER InputObject
+        What it got.
+    .PARAMETER Command
+        The command.
+    .PARAMETER Verb
+        What it does, as in "To adopt one tool".
+    .PARAMETER Done
+        The same as in "nothing was adopted".
+    .OUTPUTS
+        System.Management.Automation.ErrorRecord.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
+    [CmdletBinding()]
+    [OutputType([System.Management.Automation.ErrorRecord])]
+    param([Parameter(Mandatory)][object]$InputObject, [Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Verb, [Parameter(Mandatory)][string]$Done)
+    $what = "$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
+    [System.Management.Automation.ErrorRecord]::new(
+        [System.ArgumentException]::new("DotForge: nothing was $Done. $Command takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To $Verb one tool: $Command bat"),
+        'NotATool', 'InvalidArgument', $InputObject)
+}
+
 function New-DFAdoption {
     <#
     .SYNOPSIS

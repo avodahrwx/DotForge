@@ -145,18 +145,18 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 **You'll notice:** `Reset-DFTool +managed -WhatIf` shows what leaving DotForge would change. Without `-WhatIf` it says that it isn't finished, until task 7.
 
-**Files:** new `Public/Reset-DFTool.ps1`, `Setup/Invoke-DFReleaseCommand.ps1`; `DotForge.psd1`.
+**Files:** new `Public/Reset-DFTool.ps1`, `Setup/Invoke-DFReleaseCommand.ps1`, `Setup/DFReleaseReport.ps1`; `DotForge.psd1`.
 **Tests:** new `Reset-DFTool`.
 
-- [ ] Names, groups and piped tools end in one list, by the same code as `Initialize-DFTool`. What can be piped in is the same
-- [ ] An empty list, no name at all, the same tool twice, an unknown name, a tool that isn't managed, one that is skipped, and one that only loads because it needs no setup
-- [ ] **Tools that need each other (R10):** every managed tool on the PC counts, directly and through others, and with what its installation needs. Named together they go in the right order
-- [ ] The plan as in the spec: every tool has a line, then the block with instructions, what your config still asks for, and the closing sentences. What changes at once for other programs is said when there is such a thing
-- [ ] An earlier run that was cut off is looked at first. When finishing it can take a package manager, that tool isn't released, and the line names the command
-- [ ] `-WhatIf` changes no file, variable, git setting or note, and saves no page. It does say where the page would be
-- [ ] Test 5 from "Watch for these"
-- [ ] Try it on this PC from the worktree: all 57 tools, with `-WhatIf`. Compare with the spec's table, and check that nothing changed
-- [ ] Complete help, the reference, and commit
+- [x] Names, groups and piped tools end in one list, by the same code as `Initialize-DFTool`. What can be piped in is the same
+- [x] An empty list, no name at all, the same tool twice, an unknown name, a tool that isn't managed, one that is skipped, and one that only loads because it needs no setup
+- [x] **Tools that need each other (R10):** every managed tool on the PC counts, directly and through others, and with what its installation needs. Named together they go in the right order
+- [x] The plan as in the spec: every tool has a line, then the block with instructions, what your config still asks for, and the closing sentences. What changes at once for other programs is said when there is such a thing
+- [x] An earlier run that was cut off is looked at first. When finishing it can take a package manager, that tool isn't released, and the line names the command
+- [x] `-WhatIf` changes no file, variable, git setting or note, and saves no page. It does say where the page would be
+- [x] Test 5 from "Watch for these"
+- [x] Try it on this PC from the worktree: all 57 tools, with `-WhatIf`. Compare with the spec's table, and check that nothing changed
+- [x] Complete help, the reference, and commit
 
 ## Task 7: releasing for real
 
@@ -275,3 +275,17 @@ A new shell takes as long as before: 2.09 to 2.19 s without released tools, 2.01
 - **The sources of ten programs were read** to see where they look (peco, inshellisense, vivid, dust, gh, direnv, mise, chezmoi, git, nano). tmux was tried for real, with its own home folder.
 - **A second copy of a program:** when PowerShell finds another copy without DotForge, no line is given, except when setup chose this copy because the other can't be used. Then the line puts the folder first.
 - **Different from the plan:** the files and folders come from the record and DotForge's notes, and not from `Get-DFToolLocation`. That function answers for this shell, where a variable of yours counts first.
+
+### Task 6, 2027-01-01
+
+**On this PC,** `Reset-DFTool` with every tool but GnuPG, and `-WhatIf`: 56 are released, and pipx is the one that isn't managed. 16 programs need a variable and PSReadLine needs its history line, as in task 5. Everything from before the corrections stays, each with its reason. The machine record, your git settings, the Windows account, this shell and your home folder were the same afterwards.
+
+**GnuPG was left out by name.** What stays managed is only looked up in DotForge's own notes, so its folder wasn't opened.
+
+**It took 5.7 seconds at first.** Half of that was asking for every pair of tools whether one needs the other. Now it's worked out once, and planning all 56 takes under 3.
+
+**XDG folders:** the first version told you to set `XDG_CONFIG_HOME` for one released tool while others stayed managed. Your shells still start DotForge then, and it sets that variable. The line now comes only when nothing stays managed.
+
+**A tool whose program is gone** gets no line for your profile. The plan says that it isn't installed any more, and where your settings are.
+
+**A mistake in your config doesn't keep you from leaving.** DotForge then says that it can't tell whether the config still asks for the tools.

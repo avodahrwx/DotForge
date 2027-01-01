@@ -105,13 +105,7 @@ function Initialize-DFTool {
             param($Item)
             if ($null -eq $Item) { return }
             $tool = Get-DFPipedToolName -InputObject $Item
-            if ($null -eq $tool) {
-                # Nothing has been done yet: all tools are worked on together, when the last one is in.
-                $what = "$($Item.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
-                $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                    [System.ArgumentException]::new("DotForge: nothing was adopted. Initialize-DFTool takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To adopt one tool: Initialize-DFTool bat"),
-                    'NotATool', 'InvalidArgument', $Item))
-            }
+            if ($null -eq $tool) { $PSCmdlet.ThrowTerminatingError((New-DFNotAToolError -InputObject $Item -Command 'Initialize-DFTool' -Verb 'adopt' -Done 'adopted')) }
             if ($tool) { $names.Add($tool) }
         }
         foreach ($item in $Name) { . $add $item }

@@ -125,17 +125,20 @@ function New-DFAccessView {
         What is there without DotForge, looked up once for a whole release.
     .PARAMETER ToolDb
         Every tool record.
+    .PARAMETER Running
+        DotForge still manages other tools, so your shells go on starting it. It sets the XDG folders in each, and adds the Bin folder to Path.
     .OUTPUTS
-        pscustomobject: Profile (Get-DFProfileUse); Folders (the folders on the Windows account's and the PC's Path, each as written and as the real folder); Finder (New-DFManagerFinder).
+        pscustomobject: Running; Profile (Get-DFProfileUse); Folders (the folders on the Windows account's and the PC's Path, each as written and as the real folder); Finder (New-DFManagerFinder).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][hashtable]$ToolDb)
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [switch]$Running)
     $folders = foreach ($segment in "$(Get-DFUserPathValue);$(Get-DFSystemPathValue)" -split ';') {
         $folder = ConvertTo-DFDesktopPathText -Segment $segment
         if ($folder) { $folder; Get-DFRealPath -Path $folder }
     }
-    [pscustomobject]@{ Profile = Get-DFProfileUse; Folders = [string[]]@($folders | Select-Object -Unique); Finder = New-DFManagerFinder -ToolDb $ToolDb }
+    if ($Running) { $folders = @($folders) + (Get-DFXdgPath Bin) }
+    [pscustomobject]@{ Running = [bool]$Running; Profile = Get-DFProfileUse; Folders = [string[]]@($folders | Where-Object { $_ } | Select-Object -Unique); Finder = New-DFManagerFinder -ToolDb $ToolDb }
 }
 
 function Test-DFVariableElsewhere {
@@ -147,7 +150,7 @@ function Test-DFVariableElsewhere {
     .PARAMETER Value
         The path it has to lead to.
     .PARAMETER Same
-        It only counts when it leads to that path: for a folder that many programs share. Otherwise any value of yours is your decision.
+        For an XDG folder, which many programs share: it only counts when it leads to that path, and DotForge sets it as long as it runs. Otherwise any value of yours is your decision.
     .PARAMETER View
         New-DFAccessView's result.
     .OUTPUTS
@@ -156,6 +159,7 @@ function Test-DFVariableElsewhere {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [switch]$Same, [Parameter(Mandatory)][pscustomobject]$View)
+    if ($Same -and $View.Running) { return $true }
     foreach ($saved in (Get-DFDesktopEnvValue -Name $Name), (Get-DFSystemEnvValue -Name $Name)) {
         if ($saved -and (-not $Same -or (Test-DFDesktopEnvMatch -Current $saved -Value $Value))) { return $true }
     }
@@ -173,6 +177,7 @@ function Get-DFSettingsPlace {
         pscustomobject: Key (as the record has it), Path, Variable (empty when none of the record's own variables leads there).
     #>
     [CmdletBinding()]
+    [OutputType([object[]])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     $relocated = @(Get-DFToolRelocation -Tool $Tool)
     $covered = @(foreach ($item in $relocated | Where-Object { -not $_.Key.StartsWith('${') }) {
@@ -523,7 +528,7 @@ function Get-DFReleaseAccess {
 function Get-DFLeavingAccess {
     <#
     .SYNOPSIS
-        What to do for your other programs when DotForge manages nothing anymore: it sets the XDG folders in every shell, and adds the Bin folder to Path.
+        What to do for your other programs when you take DotForge out of your profile: it sets the XDG folders in every shell, and adds the Bin folder to Path.
     .DESCRIPTION
         One line for each folder that exists and whose variable isn't set
         without DotForge. None for the cache: programs fill a new one. One for

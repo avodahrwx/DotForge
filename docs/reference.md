@@ -35,6 +35,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Register-DFTool](#register-dftool) |  | Adds one or more tools to the current session, without restarting the shell. |
 | [Remove-DFDesktopEnv](#remove-dfdesktopenv) |  | Removes the desktop variables and Path entries DotForge wrote to the Windows user environment (Install-DFTool), for some tools or all. |
 | [Remove-DFTool](#remove-dftool) |  | Removes tools through the package manager each one came from, then lists what DotForge left behind. |
+| [Reset-DFTool](#reset-dftool) |  | Releases tools: DotForge stops managing them. The programs, your settings and your data stay. |
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Show-DFCommand](#show-dfcommand) | `whence` | Says what runs when you type a command name, with the flags of zsh's whence. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
@@ -1291,6 +1292,59 @@ Remove-DFTool -Name fzf -IncludeDependents -WhatIf
 ```
 
 Shows that PSFzf would be removed first, then fzf, without removing anything.
+
+**See also:** [getting-started](guide/getting-started.md)
+
+### Reset-DFTool
+
+Releases tools: DotForge stops managing them. The programs, your settings and your data stay.
+
+```text
+Reset-DFTool [[-Name] <Object[]>] [-InputObject <Object>] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+The programs stay installed, and every file of yours stays where it is. DotForge undoes only what it knows it made, that you didn't change, and that nothing else needs: a line in your git settings, a theme file, a link to a file. Everything else stays, and the plan says why.
+
+Some programs only find your settings because DotForge tells them where they are. For those you get a line for your PowerShell profile. The instructions are on the screen, and saved as a page in your home folder (dotforge-released-&lt;date&gt;.md), which is still there when you have uninstalled DotForge.
+
+The plan is shown first, and confirmed once, also for many tools. With -WhatIf you only see the plan. What is loaded in this shell stays loaded.
+
+A released tool doesn't come back by itself: new shells leave it out, also when your config still asks for it, until you adopt it again with Initialize-DFTool. Get-DFToolStatus -Released lists the tools you released, with what stayed and how to use their settings.
+
+A tool that another managed tool needs isn't released, unless you name both. It never installs, updates or uninstalls anything. To uninstall a tool, use Remove-DFTool.
+
+| Parameter | Type | Default | Required | Pipeline | Description |
+| --- | --- | --- | --- | --- | --- |
+| `-Name` | object[] |  |  |  | Tools (and +groups) to release. +managed stands for every tool DotForge manages. |
+| `-InputObject` | object |  |  | value | Names, or objects that stand for a tool, from the pipeline: what Get-DFToolStatus or Get-DFTool returns, or objects of your own with a Name. Only the name is used. Anything else, such as a file, stops the command before it does anything. |
+| `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). With -WhatIf, only for the tools that would be left alone. |
+| `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
+
+**Outputs:** None, or with -PassThru PSCustomObject. One per tool: Tool, Result (Released, NotManaged, Needed or Failed), Detail, Lines. Needed: another managed tool needs it, so it stays managed. Lines: what to add to your PowerShell profile for it.
+
+**Example 1**
+
+```powershell
+Reset-DFTool bat -WhatIf
+```
+
+Shows what releasing bat would change, and what it needs afterwards.
+
+**Example 2**
+
+```powershell
+Reset-DFTool bat, delta
+```
+
+Releases both. They stay installed.
+
+**Example 3**
+
+```powershell
+Reset-DFTool +managed
+```
+
+Releases every tool, for example before you uninstall DotForge.
 
 **See also:** [getting-started](guide/getting-started.md)
 
