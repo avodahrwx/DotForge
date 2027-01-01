@@ -131,14 +131,14 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 ## Task 6: review, trial, merge
 
-- [ ] The full suite, and the project's checks
+- [x] The full suite, and the project's checks
 - [x] **An independent review** by a separate agent that gets the spec and the code. Ask it for three things: a way to uninstall something the plan didn't show, a way to make DotForge call something its own that it didn't make, and a way to have a file of yours overwritten. Correct what it
   finds, with a test that fails on the code from before
 - [x] **The trial in the virtual machine:** curl from scoop beside Windows'. Uninstall scoop's, and in a second round the one in use. GnuPG with both of winget's packages listed. A program installed without a package manager that winget lists all
   the same. A delta line and theme file of your own, then a newer theme in DotForge, and then an uninstall
 - [x] On this PC: a new shell loads the same tools in the same time
 - [x] `CHANGELOG.md`, and the state of this piece in `docs/tool-lifecycle.md`. Write the results below, and correct the spec where the code ended up different
-- [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
+- [x] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 - [ ] Ask whether to install the new development build on this PC. Tools set up before that don't get the better notes. It isn't installed without a yes
 
 ## What was checked
@@ -188,3 +188,5 @@ One more came from correcting the first: an older note that a tool needs cargo s
 - **GnuPG:** it stops, with both commands. What the trial showed about the two packages is in the spec's C5 and in T-117.
 
 **Task 6, this PC.** A new shell loads the same 57 tools, in the same time as before (2.9 s in both, the middle of five runs each). `-WhatIf` for curl, less, nano, 7zip, bat and gh shows the right installations, and the record didn't change.
+
+**The end.** The full suite passed on the last commit (6,737 tests). Merged and pushed as `97ceea7`, and GitHub's check passed.
