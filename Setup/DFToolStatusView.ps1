@@ -9,7 +9,8 @@ function New-DFStatusLookup {
     .SYNOPSIS
         What every tool's facts are read from: the tool records, the machine record, and what a new shell loads.
     .OUTPUTS
-        pscustomobject: ToolDb; Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result).
+        pscustomobject: ToolDb; Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result);
+        Unsure (the tools whose program could be another tool's: Add-DFStatusProgram fills it).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
@@ -20,6 +21,7 @@ function New-DFStatusLookup {
         Entries = (Get-DFMachineRecordState).Tools
         SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFSetUpTool), [StringComparer]::OrdinalIgnoreCase)
         Next    = Get-DFNextShell @pathArgs
+        Unsure  = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     }
 }
 
@@ -119,6 +121,10 @@ function Add-DFStatusProgram {
         if (-not $answer) { $why[$item.Name] = "can't tell whether it's installed without its tool record"; continue }
         $item.Installed = $answer.Installed; $item.Available = $answer.Available; $item.Path = $answer.Path
         if ($answer.Why) { $why[$item.Name] = $answer.Why }
+        if ($answer.Because -eq 'Shared') {
+            $null = $Lookup.Unsure.Add($item.Name)
+            for ($i = 0; $i -lt $item.DetailItems.Count; $i++) { $item.DetailItems[$i] = Format-DFUnsureLine -Text $item.DetailItems[$i] -Name $item.Name }
+        }
         # What the load said is from before: it's here now, or nobody can tell.
         if ($item.State -eq 'Missing' -and $answer.Installed -ne $false) { $null = $item.DetailItems.Remove("'$($Lookup.ToolDb[$item.Name].executable)' is not installed") }
     }
@@ -188,6 +194,7 @@ function Get-DFStatusNextLine {
         $obstacle = if ($null -ne $Row.Managed) { Get-DFNextObstacle -Tool $Tool -Lookup $Lookup }
         # This shell left it out for the same reason, and its own line says so.
         if ($obstacle -like 'leave *' -and $Row.State -eq 'Excluded') { return }
+        if ($obstacle -and $Lookup.Unsure.Contains($Row.Name)) { $obstacle = Format-DFUnsureLine -Text $obstacle -Name $Row.Name }
         if ($obstacle) { "a new shell will $(Format-DFNextObstacle -Obstacle $obstacle)" }
         elseif ($Row.Installed -and $Row.Available -and $null -ne $Row.Managed) { 'a new shell will load it' }
         else { 'a new shell will ask for it' }
@@ -204,7 +211,24 @@ function Get-DFStatusNextLine {
         elseif ($Single) { "Already installed. $(if ($held.Download) { 'Its setup needs a download' } else { 'DotForge can adopt it' }): $($held.Command)" }
         elseif ($held.Download) { "can be set up, with a download: $($held.Command)" }
         else { 'can be adopted' }
-    }
+    } elseif ($Lookup.Unsure.Contains($Row.Name) -and $Row.Enabled -eq $false -and $Row.Managed -eq $false) { "if it's $($Row.Name): $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
+}
+
+function Format-DFUnsureLine {
+    <#
+    .SYNOPSIS
+        A line about a tool whose program could be another tool's, with the command that works for it: Initialize-DFTool never guesses whose it is.
+    .PARAMETER Text
+        The line.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [Parameter(Mandatory)][string]$Name)
+    $Text.Replace((Get-DFNextCommand -For NotSetUp -Name $Name), (Get-DFNextCommand -For Missing -Name $Name))
 }
 
 function Set-DFStatusLook {

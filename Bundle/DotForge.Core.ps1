@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: d8895a611017084d747ebe4c9ee1c44dfa25af388e7d96856c7170cf46805e34
+# sources-sha256: 43cbd6a5ac7e77057a686db982dc171c2b0b7d1e33f539fa3ad08dfbb232e980
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -1936,6 +1936,23 @@ function Remove-DFEmptyFolder {
     if (@($folders | Where-Object LinkTarget).Count) { throw "$Path holds a link" }
     foreach ($folder in $folders | Sort-Object { $_.FullName.Length } -Descending) { [IO.Directory]::Delete($folder.FullName) }
     [IO.Directory]::Delete($Path)
+}
+
+function Test-DFLinkWaiting {
+    <#
+    .SYNOPSIS
+        Whether a link can't be made yet, because it's to a single file and Developer Mode is off. The tool uses the file where it is meanwhile.
+    .PARAMETER Path
+        Where the link would be.
+    .PARAMETER Target
+        What it would point to.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target)
+    (Test-Path -LiteralPath $Target -PathType Leaf) -and -not (Test-DFDeveloperMode) -and (Get-DFToolLinkTarget -Path $Path) -ne (ConvertTo-DFPath $Target)
 }
 
 function New-DFToolLink {

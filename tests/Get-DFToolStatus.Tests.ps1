@@ -154,6 +154,15 @@ Describe 'Get-DFToolStatus' {
             $detail = (Get-DFToolStatus tlrc).Detail
             $detail | Should -Match 'a new shell will ask for it'; $detail | Should -Not -Match 'will load it'
         }
+        It 'names the command that works for a program only you can tell apart: <Case>' -ForEach @(
+            @{ Case = 'not asked for'; Tools = ''; Says = "tldr.exe found; it could also be tealdeer's; if it's tlrc: Install-DFTool tlrc" }
+            @{ Case = 'a new shell will ask'; Tools = 'tlrc'; Says = "tldr.exe found; it could also be tealdeer's; a new shell will ask for it, and it isn't set up: Install-DFTool tlrc" }
+            @{ Case = 'this shell asked'; Tools = 'tlrc'; Load = $true; Says = "not set up on this PC yet. Install-DFTool tlrc sets it up; tldr.exe found; it could also be tealdeer's" }
+        ) {
+            New-TestProgram tldr; Set-TestConfigFile "@{ Tools = @('$Tools') }"
+            if ($_['Load']) { Start-TestShell }
+            (Get-DFToolStatus tlrc).Detail | Should -Be $Says
+        }
         It 'a program that came after this shell started: not called missing any more' {
             (Get-DFToolStatus zoxide).Detail | Should -Match "'zoxide\.exe' is not installed"
             New-TestProgram zoxide

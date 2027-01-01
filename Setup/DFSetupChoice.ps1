@@ -122,7 +122,8 @@ function Resolve-DFSetupChoice {
         if ($asked) { return & $answer $asked 'asked' }
         return & $answer '' '' 'left for later'
     }
-    & $answer '' '' "$(Get-DFExistingDataText -Plan $Plan): choose with -Existing, or ExistingData in your config"
+    $command = if (Test-DFLocalOnly) { 'Initialize-DFTool' } else { 'Install-DFTool' }
+    & $answer '' '' "$(Get-DFExistingDataText -Plan $Plan). Decide with $command $($Plan.Tool) -Existing $(if ($both) { 'Follow, KeepXdg or Skip' } else { 'Follow, or Skip' })"
 }
 
 function Read-DFSetupChoice {

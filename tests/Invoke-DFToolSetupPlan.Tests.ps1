@@ -98,13 +98,17 @@ Describe 'Invoke-DFToolSetupPlan' {
             (Get-TestEntry)['choice'] | Should -Be 'Follow'
             $Env:RUN_A | Should -Match 'mine$'
         }
-        It 'is ready, with a note, when a file link has to wait for Developer Mode, and offers the link again' {
+        It 'is ready, with a note, when a file link has to wait for Developer Mode, and has nothing to do until that is on' {
             New-TestFile "$script:Old/cfg"
             $tool = New-TestTool @{ xdg = @{ method = 'env'; vars = @{ RUN_A = '${XDG_CONFIG_HOME}/runa/cfg' }; native = @{ RUN_A = @('${HOME}/.runa/cfg') } } }
             Mock Test-DFDeveloperMode { $false }
             $run = Invoke-TestRun $tool Follow
             $run.State | Should -Be 'ready'
             $run.Notes | Should -Match 'Developer Mode'
+            $plan = Get-DFToolSetupPlan -Tool $tool
+            $plan.Done | Should -BeTrue -Because 'a step that can''t be done isn''t work'
+            $plan.Notes | Should -Match 'Developer Mode'
+            Mock Test-DFDeveloperMode { $true }
             (Get-DFToolSetupPlan -Tool $tool).Steps[0].Action | Should -Be 'Link'
         }
     }

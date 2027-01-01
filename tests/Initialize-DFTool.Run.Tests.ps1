@@ -215,6 +215,7 @@ Describe 'Initialize-DFTool, for real' {
             $script:Said | Should -Match "(?m)data wasn't adopted: it already has data in .*\.data\.$"
             $script:Said | Should -Match '(?m)^To use that data: Initialize-DFTool data -Existing Follow$'
             $script:Said | Should -Match '(?m)^To leave data alone: Initialize-DFTool data -Existing Skip$'
+            (Invoke-Test data).Detail | Should -Match '\. Decide with Initialize-DFTool data -Existing Follow, or Skip$'
             Get-TestEntry data | Should -BeNullOrEmpty
         }
         It 'leaves the tool alone with -Existing Skip, and then stays so with <_>' -ForEach 'typing', 'piping', '-UseDefaults', '-Confirm:$false' {
@@ -230,6 +231,16 @@ Describe 'Initialize-DFTool, for real' {
             Get-RecordText | Should -Be $record
             $script:Said | Should -Match "data was left alone, as you decided earlier\.\s+To adopt it with your existing configuration: Initialize-DFTool data -Existing Follow"
             Get-Short (Invoke-Test data @{ Existing = 'Follow' }) | Should -Be 'data Adopted'
+        }
+        It 'is used where it is while a file can''t be linked, and the next time there is nothing to do' {
+            Set-TestRecord data @{ xdg = @{ method = 'env'; vars = @{ INIT_DATA = '${XDG_CONFIG_HOME}/data/cfg' }; native = @{ INIT_DATA = @('${HOME}/.data/cfg') } } }
+            Mock Test-DFDeveloperMode { $false }
+            Show-Test data @{ Existing = 'Follow' } | Should -Not -Match '(?m)^\s*data\s+link'
+            Get-Short (Invoke-Test data @{ Existing = 'Follow' }) | Should -Be 'data Adopted'
+            $script:Said | Should -Match 'data was adopted\..* It uses your existing data in .*\.data\Wcfg\.'
+            $script:Said | Should -Match 'turn on Developer Mode to let DotForge link'
+            Get-Short (Invoke-Test data) | Should -Be 'data Ready'
+            $script:Said | Should -Not -Match 'completed|Developer Mode'
         }
         It 'a tool that needs a skipped one waits, with -Existing too' {
             New-TestData base; Set-TestEntry base @{ state = 'skipped'; chosenBy = 'asked'; choice = 'Skip' }

@@ -89,6 +89,23 @@ function Remove-DFEmptyFolder {
     [IO.Directory]::Delete($Path)
 }
 
+function Test-DFLinkWaiting {
+    <#
+    .SYNOPSIS
+        Whether a link can't be made yet, because it's to a single file and Developer Mode is off. The tool uses the file where it is meanwhile.
+    .PARAMETER Path
+        Where the link would be.
+    .PARAMETER Target
+        What it would point to.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target)
+    (Test-Path -LiteralPath $Target -PathType Leaf) -and -not (Test-DFDeveloperMode) -and (Get-DFToolLinkTarget -Path $Path) -ne (ConvertTo-DFPath $Target)
+}
+
 function New-DFToolLink {
     <#
     .SYNOPSIS

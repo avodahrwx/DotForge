@@ -183,7 +183,7 @@ function Get-DFSetupPlacement {
         if ($owned.how -eq 'linked') { $place.Links = @($owned.links) }
         foreach ($link in @($Entry['unlink'] | Where-Object { $_ })) { $steps.Add((New-DFSetupStep -Action Unlink -Path $link.Path -Target $link.Target)) }
         # Recorded but never made: it waited for Developer Mode, or failed.
-        foreach ($link in $place.Links) { if (-not $link.made) { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) } }
+        $toLink = @($place.Links | Where-Object { -not $_.made })
     } else {
         $found = @((Find-DFToolConflict -Tool $Tool -Ownership @{} -Written (Get-DFEnvState).Written).Conflicts)
         if ($found -and -not $Choice) { $place.Question = $found; return $place }
@@ -196,9 +196,13 @@ function Get-DFSetupPlacement {
         }
         $aside = if ($Choice -eq 'KeepXdg') { @($both | ForEach-Object { $_.OldPaths }) } else { @($both | ForEach-Object { $_.Target }) }
         foreach ($path in $aside | Select-Object -Unique) { $steps.Add((New-DFSetupStep -Action Aside -Path $path)) }
-        foreach ($item in $toLink) { $steps.Add((New-DFSetupStep -Action Link -Path $item.Target -Target $item.Existing)) }
-        $place.Links = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
+        $toLink = @(foreach ($item in $toLink) { [pscustomobject]@{ key = $item.Key; path = $item.Target; target = $item.Existing; made = $false } })
+        $place.Links = $toLink
         $place.Unrecorded = [bool]@(Get-DFToolRelocation -Tool $Tool).Count
+    }
+    foreach ($link in $toLink) {
+        if (Test-DFLinkWaiting -Path $link.path -Target $link.target) { $place.Notes += "$(Format-DFHomePath $link.target) where it is. A link to it needs Developer Mode" }
+        else { $steps.Add((New-DFSetupStep -Action Link -Path $link.path -Target $link.target)) }
     }
     if ($Tool.xdg -and $Tool.xdg.method -eq 'env') {
         foreach ($folder in @($Tool.xdg.dirs | Where-Object { $_ })) {

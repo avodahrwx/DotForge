@@ -93,10 +93,11 @@ function Get-DFAdoptionWork {
     param([Parameter(Mandatory)][pscustomobject]$Plan)
     $steps = @($Plan.Steps)
     $files = @($steps | Where-Object Action -in 'Seed', 'Deploy')
-    $links = @($steps | Where-Object Action -eq 'Link')
-    if (-not $steps) { 'No configuration changes were needed.' }
-    elseif (@($steps | Where-Object Action -notin 'Folder', 'Seed', 'Deploy', 'Link')) { 'The configuration changes above were made.' }
-    elseif ($links) { "It uses your existing data in $(Format-DFHomePath $links[0].Target)$(if ($files) { ', and its other configuration files were created' })." }
+    # One that waits for Developer Mode has no step, and the tool uses that data all the same.
+    $links = @($Plan.Links | Where-Object { $_ -and -not $_.made })
+    if (@($steps | Where-Object Action -notin 'Folder', 'Seed', 'Deploy', 'Link')) { 'The configuration changes above were made.' }
+    elseif ($links) { "It uses your existing data in $(Format-DFHomePath $links[0].target)$(if ($files) { ', and its other configuration files were created' })." }
+    elseif (-not $steps) { 'No configuration changes were needed.' }
     elseif ($files) { "Its configuration file$(if ($files.Count -gt 1) { 's were' } else { ' was' }) created." }
     elseif ($steps.Count -gt 1) { 'Its folders were created.' }
     else { "Its $(if ((ConvertTo-DFPath $steps[0].Path).StartsWith("$(Get-DFXdgPath Config)$([IO.Path]::DirectorySeparatorChar)", [StringComparison]::OrdinalIgnoreCase)) { 'configuration ' })folder was created." }

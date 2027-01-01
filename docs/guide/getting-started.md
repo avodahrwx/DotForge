@@ -37,7 +37,7 @@ $PSVersionTable.PSVersion.ToString()
 7.6.6
 ```
 
-Read the [safety page](safety.md) before you run DotForge on a machine you care about. Configuring a tool can move where it keeps its files. For example, DotForge points rustup at `~\.local\share\rustup`, and a toolchain installed in the old location is no longer found.
+Read the [safety page](safety.md) before you run DotForge on a machine you care about. DotForge keeps the files of your tools under `~\.config` and `~\.local`. When a tool already has data somewhere else, you choose first what happens to it, and DotForge never deletes it.
 
 ## Step 1: install the module
 

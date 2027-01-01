@@ -63,7 +63,7 @@ Describe 'Choosing what to do with existing data' {
         ) {
             $result = Resolve-DFSetupChoice -Plan (New-TestPlan -Both:([bool]$_['Both'])) @With
             "$($result.Choice)/$($result.ChosenBy)" | Should -Be $Is
-            if ($Is -eq '/') { $result.Reason | Should -Match 'choose with -Existing, or ExistingData' } else { $result.Reason | Should -Be '' }
+            if ($Is -eq '/') { $result.Reason | Should -Match "\. Decide with Install-DFTool plana -Existing Follow, $(if ($_['Both']) { 'KeepXdg ' })or Skip$" } else { $result.Reason | Should -Be '' }
         }
         It 'asks when someone can answer, and Enter leaves it for later' {
             Mock Read-Host { '' }

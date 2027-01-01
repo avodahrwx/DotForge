@@ -57,7 +57,8 @@ All notable changes to DotForge are documented here.
   - `Get-DFToolStatus` names links and files DotForge made that are gone, and desktop variables an update
     changed, with the command that puts them back.
   - When a tool already has data, you choose first: follow it where it is, keep the XDG copy, skip the tool,
-    or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good.
+    or decide later. `-Existing` answers for one call, and the new `ExistingData` config key for good. A tool nobody
+    decided about is listed with the command that decides.
     The copy that isn't used is renamed, never deleted.
   - A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and
     a program the run had just installed is uninstalled again. You're told what failed, why and how to fix it,

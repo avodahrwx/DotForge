@@ -55,7 +55,7 @@ Describe 'Install-DFTool' {
         $r = Install-DFTool glow -UseDefaults -PassThru -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
         $row = $r | Where-Object Tool -eq glow
         $row.Result | Should -Be 'Undecided'
-        $row.Detail | Should -Match 'both .* hold data: choose with -Existing'
+        $row.Detail | Should -Match 'both .* hold data\. Decide with Install-DFTool glow -Existing Follow, KeepXdg or Skip$'
         $script:Calls | Should -BeNullOrEmpty
     }
     It 'reports a tool whose setup script fails as NotSetUp, and does not load it' {

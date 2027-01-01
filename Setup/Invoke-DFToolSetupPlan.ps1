@@ -243,11 +243,13 @@ function Invoke-DFSetupPlacement {
             Set-DFEntryOwnership -Entry $entry -Ownership $ownership
             if ($Plan.OwnFolder) { $entry['locations'] = [ordered]@{ $Tool.xdg.folderCheck.variable = [ordered]@{ path = $Plan.OwnFolder; how = 'program' } } }
         }
+        # Said once, with the choice itself: the tool uses these files where they are, and a later plan links them when it can.
+        $now = @($Plan.Steps | Where-Object Action -eq 'Link' | ForEach-Object { $_.Path })
+        foreach ($link in $Plan.Links) { if ($link.path -notin $now) { $Run.Notes += "turn on Developer Mode to let DotForge link $($link.path) to $($link.target)" } }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Link') {
         Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo (New-DFSetupUndoStep -Kind link -Path $step.Path -Target $step.Target -Tool $Tool.name)
         $link = Invoke-DFSetupRetry { New-DFToolLink -Path $step.Path -Target $step.Target }
-        # Without Developer Mode a file can't be linked: the tool uses it where it is, and the next plan has this step again.
         if ($link.Made) { Set-DFSetupLinkMade -Name $Tool.name -Path $step.Path } else { $Run.Notes += $link.Note }
     }
     foreach ($step in $Plan.Steps | Where-Object Action -eq 'Folder') {

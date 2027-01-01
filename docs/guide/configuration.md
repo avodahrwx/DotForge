@@ -407,7 +407,7 @@ DotForge never moves or hides it:
 
 1. A tool you don't list in `Tools` is never touched.
 2. A tool you list isn't loaded until you adopt it with `Initialize-DFTool`, or set it up with `Install-DFTool`. Until then it works as it did before DotForge.
-3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
+3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on, and is used where it is until then), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
 4. A new shell never looks for data and never makes links. It uses what was decided at setup.
 
 ### Deciding what happens to your data

@@ -72,7 +72,7 @@ Describe 'Install-DFTool sets tools up' {
             New-TestFile "$script:Old/cfg"
             $row = Install-Test @{ Name = 'runa' }
             $row.Result | Should -Be 'Undecided'
-            $row.Detail | Should -Match 'already has data in .*\.runa: choose with -Existing'
+            $row.Detail | Should -Match 'already has data in .*\.runa\. Decide with Install-DFTool runa -Existing Follow, or Skip$'
             Get-TestEntry | Should -BeNullOrEmpty
             (Install-Test @{ Name = 'runa'; Existing = 'Follow' }).Result | Should -Be 'SetUp'
             Get-DFToolLinkTarget $script:Xdg | Should -Be $script:Old
