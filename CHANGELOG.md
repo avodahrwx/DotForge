@@ -17,6 +17,8 @@ All notable changes to DotForge are documented here.
   installation stays as it is: this command never installs, updates, removes or downloads anything. It shows a plan, asks once, and leaves the
   shell you're in alone. `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf` shows what adopting everything you have would
   change. Whether a tool loads is still up to `Tools` in your config.
+- **A program you installed with cargo, npm, bun, pnpm, fnm or mise works like one DotForge installed:** adopting it, or setting it up with
+  `Install-DFTool`, also sets up that package manager when it has to load first, and a new shell that loads the tool loads the manager too.
 - **See what you have, and what loads.** `Get-DFToolStatus` now says whether a tool is installed, whether this shell finds it, whether DotForge
   set it up, and whether a new shell will ask for it and why. `-Installed`, `-Managed`, `-Unmanaged`, `-Enabled`, `-Loaded` and `-All` look at every
   tool DotForge knows, so `Get-DFToolStatus -Installed -Unmanaged` lists what you have and haven't set up. What it can't tell shows as `?`, with the

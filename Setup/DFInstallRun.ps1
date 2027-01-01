@@ -25,6 +25,8 @@ function Get-DFInstallRequest {
         Get-DFExistingDataSetting's result.
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
+    .PARAMETER Finder
+        New-DFManagerFinder's result, to let the package manager come along in whose folder a program is.
     .OUTPUTS
         pscustomobject: Names (what a tool needs before the tool); Needed (those of them that only come along, because another one requires them); Mark (name -> config, manual or dependency); Config (the tools in Tools); Dropped (Sync: those deleted from it).
     #>
@@ -35,6 +37,7 @@ function Get-DFInstallRequest {
         [Parameter(Mandatory)][hashtable]$ToolDb,
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
         [hashtable]$Setting = @{},
+        [pscustomobject]$Finder,
         [string]$ToolsPath
     )
     $groups = Get-DFGroupDb
@@ -52,7 +55,7 @@ function Get-DFInstallRequest {
         'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }
     }
     $names = @($names | Where-Object { $ToolDb.ContainsKey($_) } | Select-Object -Unique)
-    $needed = @(Get-DFOpenRequirement -Name $names -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -InstalledOnly:($Mode -in 'Pending', 'Sync'))
+    $needed = @(Get-DFOpenRequirement -Name $names -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Finder $Finder -ToolsPath $ToolsPath -InstalledOnly:($Mode -in 'Pending', 'Sync'))
     $mark = @{}
     foreach ($tool in $names) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($Mode -eq 'Name') { 'manual' } else { 'dependency' } }
     foreach ($tool in $needed) { $mark[$tool] = if ($tool -in $config) { 'config' } else { 'dependency' } }
@@ -138,6 +141,8 @@ function Get-DFOpenRequirement {
         Only those that are on this PC.
     .PARAMETER Uncertain
         See New-DFInstallRun.
+    .PARAMETER Finder
+        New-DFManagerFinder's result, to let the package manager come along in whose folder a program is.
     .OUTPUTS
         System.String[].
     #>
@@ -149,6 +154,7 @@ function Get-DFOpenRequirement {
         [Parameter(Mandatory)][scriptblock]$IsAvailable,
         [hashtable]$Setting = @{},
         [hashtable]$Uncertain = @{},
+        [pscustomobject]$Finder,
         [string]$ToolsPath,
         [switch]$InstalledOnly
     )
@@ -159,11 +165,20 @@ function Get-DFOpenRequirement {
         foreach ($needed in Get-DFRequiredTool -Tool $tool) {
             if ($needed -in $all -or -not $ToolDb.ContainsKey($needed)) { continue }
             $obstacle = Get-DFRequirementObstacle -Name $needed -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Uncertain $Uncertain -ToolsPath $ToolsPath
-            $joins = $obstacle.Kind -eq 'NotSetUp' -or ($obstacle.Kind -eq 'Missing' -and $ownPackages -and -not $InstalledOnly)
+            # With nothing to set up it works as it is, unless its package manager has to be noted.
+            $joins = $obstacle.Kind -eq 'NotSetUp' -or ($obstacle.Kind -eq 'Missing' -and $ownPackages -and -not $InstalledOnly) -or
+                (-not $obstacle -and $Finder -and @(Get-DFFoundManager -Tool $ToolDb[$needed] -Finder $Finder).Count -eq 1)
             if ($joins) { $needed }
             # One that is ready can still need one that isn't.
             if ($joins -or -not $obstacle) { $all.Add($needed) }
         }
+        # The manager whose folder it's in: set up too when that's possible, and no reason to hold the tool back.
+        $manager = @(if ($Finder) { Get-DFFoundManager -Tool $tool -Finder $Finder })
+        if ($manager.Count -ne 1 -or $manager[0] -in $all) { continue }
+        $obstacle = Get-DFRequirementObstacle -Name $manager[0] -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -Uncertain $Uncertain -ToolsPath $ToolsPath
+        if ($obstacle -and $obstacle.Kind -ne 'NotSetUp') { continue }
+        $all.Add($manager[0])
+        if (-not (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $manager[0]))) { $manager[0] }
     }
 }
 
@@ -374,6 +389,8 @@ function New-DFInstallRun {
         For the tools in -Names: see Get-DFToolSetupPlan.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
+    .PARAMETER Finder
+        New-DFManagerFinder's result, to let the package manager come along in whose folder a program is.
     .OUTPUTS
         pscustomobject: Install (New-DFInstallPlan's result); Decision (name -> Get-DFSetupDecision's result); Waiting (name -> Get-DFHeldBackTool's result);
         NeededBy (name -> the tools it only comes along for); Check (Get-DFSetupCheck's results).
@@ -389,6 +406,7 @@ function New-DFInstallRun {
         [ValidateSet('Default', 'Ask', 'None')][string]$AskManager = 'None',
         [ValidateSet('Default', 'Ask', 'Later', 'None')][string]$AskFinish = 'None',
         [hashtable]$Uncertain = @{},
+        [pscustomobject]$Finder,
         [switch]$Redo,
         [string]$ToolsPath
     )
@@ -427,8 +445,10 @@ function New-DFInstallRun {
     }
     foreach ($item in @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool })) { $item.Included = $false; $item.Text = $item.Message }
     $neededBy = @{}
-    foreach ($name in $Needed) { $neededBy[$name] = [string[]]@(@($decision.Keys) + @($waiting.Keys) | Where-Object { $name -in @(Get-DFRequiredTool -Tool $ToolDb[$_]) } | Sort-Object) }
-    [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting; NeededBy = $neededBy; Check = @($check) }
+    foreach ($name in $Needed) { $neededBy[$name] = [string[]]@(@($decision.Keys) + @($waiting.Keys) | Where-Object { $name -in @(Get-DFRequiredTool -Tool $ToolDb[$_]) -or ($Finder -and $name -eq (@(Get-DFFoundManager -Tool $ToolDb[$_] -Finder $Finder) -join ',')) } | Sort-Object) }
+    $run = [pscustomobject]@{ Install = $plan; Decision = $decision; Waiting = $waiting; NeededBy = $neededBy; Check = @($check); Remark = [string[]]@() }
+    if ($Finder) { $run.Remark = [string[]]@(Get-DFManagerRemark -Run $run -Finder $Finder) }
+    $run
 }
 
 function Get-DFHeldBackTool {
@@ -571,6 +591,7 @@ function Write-DFRunRemark {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Run, [AllowEmptyCollection()][object[]]$Plan = @())
     foreach ($check in $Run.Check | Where-Object Text) { Write-Host "  $($check.Tool): $($check.Text)" -ForegroundColor Yellow }
+    foreach ($text in $Run.Remark) { Write-Host "  $text" }
     if (@($Plan | ForEach-Object { $_.Steps } | Where-Object Action -in 'DesktopVariable', 'DesktopPath')) {
         Write-Host '  Desktop settings go to your Windows user environment. Programs that are already running see them after a restart.'
     }

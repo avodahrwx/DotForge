@@ -76,7 +76,9 @@ function Invoke-DFInstallCommand {
         }
         $dfInstallChecked[$r.name]
     }
-    $request = Get-DFInstallRequest -Mode $Mode -Name $Name -ToolDb $db -IsAvailable $isAvailable -Setting $setting @pathArgs
+    $finder = New-DFManagerFinder -ToolDb $db
+    if ($Redo) { $finder.Again = [string[]]@(Resolve-DFRequestedTools -Tools $Name -GroupDb (Get-DFGroupDb) -KnownTools @($db.Keys) 3>$null | ForEach-Object { $_.Name }) }
+    $request = Get-DFInstallRequest -Mode $Mode -Name $Name -ToolDb $db -IsAvailable $isAvailable -Setting $setting -Finder $finder @pathArgs
 
     $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
     $viaMap = @{}
@@ -92,7 +94,7 @@ function Invoke-DFInstallCommand {
     $run = New-DFInstallRun -Names $request.Names -Needed $request.Needed -ToolDb $db -IsAvailable $isAvailable -Via $viaMap @pathArgs `
         -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
         -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
-        -Redo:$Redo -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
+        -Finder $finder -Redo:$Redo -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
     Write-DFInstallRun -Run $run -Ready:($Mode -eq 'Name')
     $removal = @(if ($Prune -and $request.Dropped) {
         $obstacle = Get-DFPruneObstacle -Config $request.Config
@@ -119,6 +121,7 @@ function Invoke-DFInstallCommand {
     $missing = @(if ($Mode -eq 'Pending') { Get-DFPendingMissing -Config $request.Config -ToolDb $db -IsAvailable $isAvailable })
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
         $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current)
+        Save-DFFoundManager -Name $recorded -Finder $finder
         Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC has what your config asks for' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } elseif ($recorded.Count -eq 1) { 'is now in' } else { 'are now in' }) DotForge's record" })."
         Write-DFPendingMissing -Name $missing
         & $sayDropped
@@ -137,11 +140,13 @@ function Invoke-DFInstallCommand {
     }
 
     $late = @(Get-DFLateReadyTool -Run $run -ToolDb $db)
-    $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Without $late -Everything:$current
+    $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Without $late -Everything:$current)
 
     # Installing changes what's available: the runner gets uncached checks.
     $fresh = { param($r) $r -and (Test-DFToolPresent -Tool $r @pathArgs) }
     $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh -Mark $request.Mark @pathArgs)
+    # Before they load: a program in a package manager's folder is found with that manager.
+    Save-DFFoundManager -Name @($results | Where-Object { $_.Result -eq 'SetUp' -or ($_.Result -eq 'Ready' -and $_.Tool -in @($recorded + $late + $finder.Again)) } | ForEach-Object { $_.Tool }) -Finder $finder
     # A tool that only waited for what it needs works from now on.
     Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' -or $_.Tool -in $late }) -Mark $request.Mark @pathArgs
     Set-DFSetupCheckResult -Result $results -ToolDb $db

@@ -535,6 +535,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
                 $value = $ins.PSObject.Properties[$op]?.Value
                 if ($null -ne $value -and $value -isnot [string]) { "$at.$op must be a function name" }
             }
+            $putsIn = $ins.PSObject.Properties['putsIn']?.Value   # read directly: a helper would unroll ["x"]
+            if ($null -ne $putsIn -and ($putsIn -isnot [array] -or @($putsIn | Where-Object { $_ -isnot [string] -or $_ -notmatch '^(\$\{\w+\}|[A-Za-z]:)([\\/]|$)' }))) { "$at.putsIn must be a list of folders that start with a variable, such as `${CARGO_HOME}/bin" }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
             $retry = Get-DFSchemaProperty $ins 'retry'
@@ -727,7 +729,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
         appAlias = 'placeholder', 'launcher'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'putsIn', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }

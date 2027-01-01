@@ -5,7 +5,7 @@
   "tags": ["version-manager", "environment-vars", "dev"],
   "after": ["oh-my-posh",  "starship"],
   "packages": { "scoop": "mise", "winget": "jdx.mise", "choco": "mise" },
-  "installs": { "from": "mise", "install": ["mise", "use", "--global", "{id}"], "reactivate": true, "foundAfterLoad": true, "launchers": true },
+  "installs": { "from": "mise", "install": ["mise", "use", "--global", "{id}"], "reactivate": true, "foundAfterLoad": true, "putsIn": ["${MISE_DATA_DIR}/shims", "${MISE_DATA_DIR}/installs", "${XDG_DATA_HOME}/mise/shims", "${XDG_DATA_HOME}/mise/installs", "${LOCALAPPDATA}/mise/shims", "${LOCALAPPDATA}/mise/installs"], "launchers": true },
   "xdg": {
     "compliance": "full",
     "method": "default",

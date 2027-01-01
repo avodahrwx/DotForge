@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 8bc3efd21281ba9015ea333d9add310e5041b3a360bcc38c5da5cc22c23552a7
+# sources-sha256: 9e12fa784ebed313022496eac38e7bb372a68242a0bc248ef9df23105b7ba244
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -3203,6 +3203,8 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
             foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
+            # The folders it puts programs in, for one that is here already (Get-DFFoundManager).
+            putsIn         = [string[]]@(Get-DFToolRecordProperty $block 'putsIn' @())
             offPath        = [bool](Get-DFToolRecordProperty $block 'offPath' $false)
             # What it puts on PATH only starts the program, and can't be followed to it: the record doesn't note where the program is.
             launchers  = [bool](Get-DFToolRecordProperty $block 'launchers' $false)
@@ -3403,7 +3405,8 @@ function ConvertTo-DFToolRecord {
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
         $null), function, args, batch, elevate, reactivate,
-        foundAfterLoad, offPath and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        foundAfterLoad, offPath and launchers ($false by default), putsIn
+        (string[], empty by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used
@@ -4298,6 +4301,8 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
                 $value = $ins.PSObject.Properties[$op]?.Value
                 if ($null -ne $value -and $value -isnot [string]) { "$at.$op must be a function name" }
             }
+            $putsIn = $ins.PSObject.Properties['putsIn']?.Value   # read directly: a helper would unroll ["x"]
+            if ($null -ne $putsIn -and ($putsIn -isnot [array] -or @($putsIn | Where-Object { $_ -isnot [string] -or $_ -notmatch '^(\$\{\w+\}|[A-Za-z]:)([\\/]|$)' }))) { "$at.putsIn must be a list of folders that start with a variable, such as `${CARGO_HOME}/bin" }
             $restart = Get-DFSchemaProperty $ins 'restartCode'
             if ($null -ne $restart -and $restart -isnot [int] -and $restart -isnot [long]) { "$at.restartCode must be an exit code (a number)" }
             $retry = Get-DFSchemaProperty $ins 'retry'
@@ -4490,7 +4495,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
         appAlias = 'placeholder', 'launcher'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'putsIn', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }

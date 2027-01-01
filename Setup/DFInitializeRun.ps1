@@ -49,7 +49,7 @@ function New-DFAdoption {
         Tools folder, when not the module's.
     .OUTPUTS
         pscustomobject: Names (the tools asked for); Presence (name -> Get-DFToolPresence's result, those they need too); Managed (the tools that were managed before);
-        Run (New-DFInstallRun's result, with nothing to install); Mark (name -> config, adopted or dependency); Again.
+        Run (New-DFInstallRun's result, with nothing to install); Mark (name -> config, adopted or dependency); Finder (New-DFManagerFinder's result); Again.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
@@ -79,21 +79,28 @@ function New-DFAdoption {
     }
 
     $presence = Get-DFToolPresence -Name @(Get-DFToolWithNeed -Name $names -ToolDb $ToolDb) -ToolDb $ToolDb
+    # The managers in whose folders they are join, with what those need.
+    $finder = New-DFManagerFinder -ToolDb $ToolDb
+    for ($more = @($presence.Keys); $more) {
+        $managers = @($more | Where-Object { $presence[$_].Kind -eq 'Here' } | ForEach-Object { Get-DFFoundManager -Tool $ToolDb[$_] -Finder $finder } | Select-Object -Unique)
+        $more = @(Get-DFToolWithNeed -Name $managers -ToolDb $ToolDb | Where-Object { -not $presence.ContainsKey($_) })
+        if ($more) { $new = Get-DFToolPresence -Name $more -ToolDb $ToolDb; foreach ($tool in $new.Keys) { $presence[$tool] = $new[$tool] } }
+    }
     $isHere = { param($Record) $Record -and $presence[$Record.name]?.Kind -eq 'Here' }
     $uncertain = @{}
     foreach ($tool in $presence.Keys) { if ($presence[$tool].Kind -in 'Unknown', 'Problem') { $uncertain[$tool] = "which may not be here: $($presence[$tool].Why)" } }
     $here = @($names | Where-Object { $presence[$_].Kind -eq 'Here' })
-    $needed = @(Get-DFOpenRequirement -Name $here -ToolDb $ToolDb -IsAvailable $isHere -Setting $Answer['Setting'] -Uncertain $uncertain -InstalledOnly @pathArgs)
+    $needed = @(Get-DFOpenRequirement -Name $here -ToolDb $ToolDb -IsAvailable $isHere -Setting $Answer['Setting'] -Uncertain $uncertain -Finder $finder -InstalledOnly @pathArgs)
     $records = @($here + $needed | ForEach-Object { $ToolDb[$_] })
     $ordered = @(Invoke-DFTopoSort -Tools $records -ExtraEdges (Get-DFRequireEdge -Tools $records) | ForEach-Object { $_.name })
-    $run = New-DFInstallRun -Names $ordered -Needed @($needed + $along) -ToolDb $ToolDb -IsAvailable $isHere -Answer $Answer -Uncertain $uncertain @pathArgs
+    $run = New-DFInstallRun -Names $ordered -Needed @($needed + $along) -ToolDb $ToolDb -IsAvailable $isHere -Answer $Answer -Uncertain $uncertain -Finder $finder @pathArgs
 
     # What is wrong in Tools is for a load and the status to say. (With 3>$null, it would still be in a caller's -WarningVariable.)
     $selected = @(Resolve-DFRequestedTools -Tools @(if (${script:DFConfigProblem}?.Kind -ne 'NoFile') { Get-DFConfig Tools }) -GroupDb $groups -RecordGroup (Get-DFRecordGroup) -KnownTools $known 3>&1 | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })
     $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
     $mark = @{}
     foreach ($tool in $ordered) { $mark[$tool] = if ($tool -in $config) { 'config' } elseif ($tool -in $needed -or $tool -in $along) { 'dependency' } else { 'adopted' } }
-    [pscustomobject]@{ Names = [string[]]$names; Presence = $presence; Managed = [string[]]@(Get-DFSetUpTool); Run = $run; Mark = $mark; Again = [string[]]$Again }
+    [pscustomobject]@{ Names = [string[]]$names; Presence = $presence; Managed = [string[]]@(Get-DFSetUpTool); Run = $run; Mark = $mark; Finder = $finder; Again = [string[]]$Again }
 }
 
 function Get-DFToolPresence {
@@ -317,6 +324,8 @@ function Invoke-DFAdoptionRun {
     param([Parameter(Mandatory)][pscustomobject]$Adoption, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $run = $Adoption.Run
+    # The first tools on this PC get all of today's setup steps, as with Install-DFTool.
+    $first = -not (Get-DFMachineRecordState).Tools.Count
     # Only DotForge's own notes about it are open: nothing for a tool that works.
     foreach ($item in Get-DFAdoptionItem -Adoption $Adoption | Where-Object Kind -eq 'Done') { $run.Decision[$item.Tool].Action = 'Ready' }
     $plain = @($run.Decision.Values | Where-Object { $_.Action -eq 'Ready' -and $_.Tool -notin $Adoption.Managed } | ForEach-Object { $_.Tool })
@@ -325,13 +334,17 @@ function Invoke-DFAdoptionRun {
 
     $setUp = @(Get-DFSetUpTool)
     foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $setUp }) { $row.Result = 'NotSetUp'; $row.Detail = "it couldn't be recorded as adopted" }
+    Save-DFFoundManager -Name @($rows | Where-Object { $_.Result -eq 'SetUp' -or ($_.Result -eq 'Ready' -and $_.Tool -notin $Adoption.Managed) } | ForEach-Object { $_.Tool }) -Finder $Adoption.Finder
     # A managed tool without a reason has been here since before DotForge wrote them down: it stays like that.
     $marks = @{}
     foreach ($row in $rows) {
         $entry = Get-DFSetupEntry -Name $row.Tool
         if ($entry.Count -and ($entry['requestedBy'] -or $row.Tool -notin $Adoption.Managed)) { $marks[$row.Tool] = $Adoption.Mark[$row.Tool] ?? 'dependency' }
     }
-    try { Set-DFToolRequestedBy -Mark $marks }
+    try {
+        Set-DFToolRequestedBy -Mark $marks
+        if ($first -and $marks.Count) { Update-DFMachineRecord -SetupVersion (Get-DFSetupVersion) { param([hashtable]$Tools) } }
+    }
     catch { Write-Warning "DotForge: couldn't record that you asked for these tools ($($_.Exception.Message))." }
     Set-DFSetupCheckResult -Result $rows -ToolDb $ToolDb
     foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $Adoption.Managed }) { $row.Result = 'Adopted'; $row.Detail = 'adopted' }

@@ -25,7 +25,8 @@ function Write-DFAdoptionReport {
     if ($Adoption.Names.Count -eq 1) {
         # The one you asked for first, then what came along.
         foreach ($row in @($Result | Where-Object Tool -eq $Adoption.Names[0]) + @($Result | Where-Object Tool -ne $Adoption.Names[0])) {
-            Write-Host (Get-DFAdoptionSentence -Row $row -Adoption $Adoption -Loads:($row.Tool -in ${next}?.Loads))
+            # Some have more than one line, and Write-Host would join them.
+            Get-DFAdoptionSentence -Row $row -Adoption $Adoption -Loads:($row.Tool -in ${next}?.Loads) | ForEach-Object { Write-Host $_ }
         }
     } else { Write-DFAdoptionResultCount -Result $Result -Adoption $Adoption }
     Write-DFSetupFailure
@@ -69,7 +70,7 @@ function Get-DFAdoptionSentence {
         }
         'NeedsDownload' { "$name couldn't be adopted, because $($Row.Detail)." }
         'Skipped' {
-            if ($Adoption.Run.Waiting.Contains($name)) { "$name wasn't adopted: it $($Row.Detail)" }
+            if ($Adoption.Run.Waiting.Contains($name)) { "$name wasn't adopted: it $($Row.Detail.TrimEnd('.'))." }
             elseif ($Row.Detail.StartsWith('left alone')) { "$name was $($Row.Detail)$(if (-not $decision.Earlier) { '.' })" } else { "$name was left alone: $($Row.Detail)." }
         }
         'Missing' { "$name isn't installed: Install-DFTool $name" }

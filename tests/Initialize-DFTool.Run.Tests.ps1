@@ -172,6 +172,22 @@ Describe 'Initialize-DFTool, for real' {
         }
     }
 
+    Context 'the first tool on a PC' {
+        It 'leaves no notice about new setup steps, as with Install-DFTool: <_>' -ForEach 'plain', 'data' {
+            Set-TestRecord plain
+            if ($_ -eq 'data') { Set-TestSetupRecord data }
+            Initialize-DFTool $_ -ToolsPath $script:Tools *>$null
+            (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
+            Test-DFNewSetupStep | Should -BeFalse
+        }
+        It 'leaves an older version as it is: the other tools still have their new steps to do' {
+            Set-TestRecord plain
+            Update-DFMachineRecord -SetupVersion 'older' { param([hashtable]$Tools) $Tools['other'] = @{ state = 'ready'; requestedBy = 'manual' } }
+            Initialize-DFTool plain -ToolsPath $script:Tools *>$null
+            (Get-DFMachineRecordState).SetupVersion | Should -Be 'older'
+        }
+    }
+
     Context 'your existing data' {
         BeforeEach { New-TestData data }
         It 'is followed with -Existing Follow, and nothing of it changes' {
@@ -181,9 +197,9 @@ Describe 'Initialize-DFTool, for real' {
         }
         It 'keeps the tool waiting when nobody decides, and it says how' {
             Get-Short (Invoke-Test data) | Should -Be 'data Undecided'
-            $script:Said | Should -Match "data wasn't adopted: it already has data in .*\.data\."
-            $script:Said | Should -Match 'To use that data: Initialize-DFTool data -Existing Follow'
-            $script:Said | Should -Match 'To leave data alone: Initialize-DFTool data -Existing Skip'
+            $script:Said | Should -Match "(?m)data wasn't adopted: it already has data in .*\.data\.$"
+            $script:Said | Should -Match '(?m)^To use that data: Initialize-DFTool data -Existing Follow$'
+            $script:Said | Should -Match '(?m)^To leave data alone: Initialize-DFTool data -Existing Skip$'
             Get-TestEntry data | Should -BeNullOrEmpty
         }
         It 'leaves the tool alone with -Existing Skip, and then stays so with <_>' -ForEach 'typing', 'piping', '-UseDefaults', '-Confirm:$false' {

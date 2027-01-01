@@ -243,7 +243,8 @@ Each `Tools/*.json` must have at minimum:
   (optional) maps a source that installs it badly to the reason, ranked last unless the user names it.
 - `installs` (optional): makes the tool a package manager — `from` (its source), `install` (argv,
   `{id}`) or `function`/`args`, `update`/`remove` (argv or `{ function, args }`), `list`/`outdated` (function
-  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `offPath` (it may use a folder that isn't on `PATH`: pip), `launchers` (`true`: what it puts on `PATH` only starts the program and can't be followed, so no `program` is recorded), `feeds`, `restartCode`,
+  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `putsIn` (with it: the folders it
+  puts programs in, so one that is here already gets the same `needs`: `Setup/DFProgramManager.ps1`), `offPath` (it may use a folder that isn't on `PATH`: pip), `launchers` (`true`: what it puts on `PATH` only starts the program and can't be followed, so no `program` is recorded), `feeds`, `restartCode`,
   `exitCodes` (code → what it means), `retry` (a second command when the first fails with its `exitCode`). A list of blocks when it
   installs from several sources (uv); records always normalize to a list, read one with
   `Get-DFInstallBlock -Manager -Source`. Core never names a manager.

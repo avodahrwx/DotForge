@@ -6,7 +6,7 @@
   "roles": { "js-runtime": { "priority": 10 }, "js-package-manager": { "priority": 10 } },
   "after": ["role:version-manager"],
   "packages": { "scoop": "bun", "winget": "Oven-sh.Bun", "npm": "bun" },
-  "installs": { "from": "npm", "install": ["bun", "add", "-g", "{id}"], "batch": true, "foundAfterLoad": true, "launchers": true, "update": ["bun", "add", "-g", "{id}@latest"], "remove": ["bun", "remove", "-g", "{id}"], "list": "Get-DFBunInstalled" },
+  "installs": { "from": "npm", "install": ["bun", "add", "-g", "{id}"], "batch": true, "foundAfterLoad": true, "putsIn": ["${BUN_INSTALL}/bin"], "launchers": true, "update": ["bun", "add", "-g", "{id}@latest"], "remove": ["bun", "remove", "-g", "{id}"], "list": "Get-DFBunInstalled" },
   "xdg": {
     "compliance": "full",
     "method": "env",

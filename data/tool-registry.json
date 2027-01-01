@@ -701,7 +701,7 @@
       }
     },
     "bun": {
-      "sha256": "871e836be1754cffacc2c5c45add55fb16d28f8a4a337f6d31384506d9dd7872",
+      "sha256": "3cc165c6b3ef803e905fa88a2267214cb9fb3743a31549267f5dfaf19720468d",
       "record": {
         "name": "bun",
         "executable": "bun.exe",
@@ -840,6 +840,9 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${BUN_INSTALL}/bin"
+            ],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -965,7 +968,7 @@
       }
     },
     "cargo": {
-      "sha256": "fec23f2c5fddff4c1ac59f5ff8b7122c899a3a5ccbecd31175159b473f3226c9",
+      "sha256": "7e66bb953eb28ff324ba04c06d15f8fcccb26b0aa0bd6b5a58123fc1acda0695",
       "record": {
         "name": "cargo",
         "executable": "cargo.exe",
@@ -1048,6 +1051,9 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${CARGO_HOME}/bin"
+            ],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -1295,6 +1301,7 @@
             "elevate": true,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -3015,7 +3022,7 @@
       }
     },
     "fnm": {
-      "sha256": "7829ef457055aa07f5056c8c7c100b796f6279fcd3d61d1e218bbe2a228133c1",
+      "sha256": "80818504eba323b430d285cbf35123677162c6e4989fb86432ee816d79c20b13",
       "record": {
         "name": "fnm",
         "executable": "fnm.exe",
@@ -3139,6 +3146,9 @@
             "elevate": false,
             "reactivate": true,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${FNM_DIR}/node-versions"
+            ],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -5817,7 +5827,7 @@
       }
     },
     "mise": {
-      "sha256": "58f010dbf1ce5103281afcad0e44b3b767087ba38721655b3485dbac2e372183",
+      "sha256": "eeec31c8cb9ad1ecc3a61bcc4f3821b3d2930259b8cbc0994e0e76c09a71a587",
       "record": {
         "name": "mise",
         "executable": "mise.exe",
@@ -5946,6 +5956,14 @@
             "elevate": false,
             "reactivate": true,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${MISE_DATA_DIR}/shims",
+              "${MISE_DATA_DIR}/installs",
+              "${XDG_DATA_HOME}/mise/shims",
+              "${XDG_DATA_HOME}/mise/installs",
+              "${LOCALAPPDATA}/mise/shims",
+              "${LOCALAPPDATA}/mise/installs"
+            ],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -6283,7 +6301,7 @@
       }
     },
     "npm": {
-      "sha256": "e2f088e203a75f027a5348791652b95be9ad98017e0ea0b547a4c35ffbd420a7",
+      "sha256": "7f178f0ec8e8e184ae226b83266fa128491abc44986d11a7aa9e270d522ef577",
       "record": {
         "name": "npm",
         "executable": "npm.cmd",
@@ -6422,6 +6440,10 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${EXECUTABLE_DIR}",
+              "${APPDATA}/npm"
+            ],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -7145,6 +7167,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": true,
             "launchers": true,
             "restartCode": null,
@@ -7270,6 +7293,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -7287,7 +7311,7 @@
       }
     },
     "pnpm": {
-      "sha256": "1bbda80160bc64d195cc4c6ef83a3d671faf1af6104b64e859c9c8e94b775ad0",
+      "sha256": "b72a6aa8ec6284acd76c648741502295143cb1e3033a26e79e873d007df01fc2",
       "record": {
         "name": "pnpm",
         "executable": "pnpm",
@@ -7398,6 +7422,9 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": true,
+            "putsIn": [
+              "${PNPM_HOME}"
+            ],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -8290,6 +8317,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -8457,6 +8485,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -8971,6 +9000,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -9071,6 +9101,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": false,
             "restartCode": null,
@@ -10648,6 +10679,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -10674,6 +10706,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": true,
             "restartCode": null,
@@ -11023,6 +11056,7 @@
             "elevate": true,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": false,
             "restartCode": 3010,
@@ -11148,6 +11182,7 @@
             "elevate": false,
             "reactivate": false,
             "foundAfterLoad": false,
+            "putsIn": [],
             "offPath": false,
             "launchers": false,
             "restartCode": null,

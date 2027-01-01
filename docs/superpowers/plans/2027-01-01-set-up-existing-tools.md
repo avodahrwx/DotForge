@@ -194,15 +194,15 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** the records of the managers that have `foundAfterLoad`; `Shared/Test-DFToolSchema.ps1`, `Shared/Import-DFToolDb.ps1`, `Setup/DFSetupRecord.ps1`, `Setup/DFInitializeRun.ps1`.
 **Tests:** `Initialize-DFTool`, `DFSetupRecord`, `ToolsDecide`, `Installs.Schema`.
 
-- [ ] **A new field in a manager's `installs`:** the folders it puts programs in, as task 1 found them. They follow the manager's own folder settings, which another tool's record may hold (`CARGO_HOME` is rustup's)
-- [ ] A manager fits when the real file, after launchers and links, lies in one of these folders, and the tool's record says that it can install the tool. Paths are compared in DotForge's one form
-- [ ] One that fits is noted in `needs`. With two, none is, and the plan says so. `source` stays empty
-- [ ] The manager joins the plan when it isn't set up, with what it needs in turn: "cargo, needed by sd" and "rustup, needed by cargo"
-- [ ] An excluded, skipped or undecided manager doesn't hold the tool back. The plan says that new shells may not find it
-- [ ] `Install-DFTool` notes the same for a tool that is here already, also with `-Redo`. A note from a real installation is never replaced by a guess
-- [ ] Test: `sd` with cargo in each state; node and an npm program in one folder; a link that leaves the folder; a folder written in another way
-- [ ] Try it: the preview for `sd` on this PC names cargo and rustup, and says that both are set up
-- [ ] Rebuild the registry and commit
+- [x] **A new field in a manager's `installs`:** the folders it puts programs in, as task 1 found them. They follow the manager's own folder settings, which another tool's record may hold (`CARGO_HOME` is rustup's)
+- [x] A manager fits when the real file, after launchers and links, lies in one of these folders, and the tool's record says that it can install the tool. Paths are compared in DotForge's one form
+- [x] One that fits is noted in `needs`. With two, none is, and the plan says so. `source` stays empty
+- [x] The manager joins the plan when it isn't set up, with what it needs in turn: "cargo, needed by sd" and "rustup, needed by cargo"
+- [x] An excluded, skipped or undecided manager doesn't hold the tool back. The plan says that new shells may not find it
+- [x] `Install-DFTool` notes the same for a tool that is here already, also with `-Redo`. A note from a real installation is never replaced by a guess
+- [x] Test: `sd` with cargo in each state; node and an npm program in one folder; a link that leaves the folder; a folder written in another way
+- [x] Try it: the preview for `sd` on this PC names cargo and rustup, and says that both are set up
+- [x] Rebuild the registry and commit
 
 ## Task 8: every message names the simplest command
 
@@ -357,3 +357,17 @@ Task 4 (2027-01-01):
 - **After a failed setup** the advice is the command you ran: "then run: Initialize-DFTool btop".
 - Running a program as administrator is `Invoke-DFNativeCommand` now. Only package managers, Windows services and coreutils' command switch may use it, and a test holds that.
 - Tests: `Initialize-DFTool.Run` 64, `DFShellState` 5, and 24 files around them. All passed.
+
+### Task 7
+
+- **The field is `putsIn`,** required for every manager with `foundAfterLoad` (a test holds that). The lookup is in `Setup/DFProgramManager.ps1`. A folder that follows a setting counts in every form it can have: the variable, the folder in the
+  record, the XDG folder and the tool's own default.
+- **On this PC** the preview for `sd` says "sd is in cargo's folder, so a new shell that loads it also loads cargo and rustup", and changes nothing. Of the tools set up earlier, inshellisense (npm), mdv (cargo) and node (fnm) would get the note
+  the next time they're set up.
+- **Tried in three isolated home folders,** each with a new shell afterwards whose `PATH` lacks the folder: `sd` in DotForge's cargo folder, `sd` in `~/.cargo`, and node in a shell whose profile runs `fnm env`. In all three the new shell didn't find
+  the program before loading, and found it after. With `~/.cargo`, rustup first asked about the existing data, as it should; once that was decided, `sd` worked without adopting it again.
+- **What it can't solve:** when `rustup.exe` is only in cargo's folder, and that folder is on `PATH` in one shell only, a new shell can't find rustup, and so not `sd` either. rustup's installer puts the folder on `PATH`, unless it's told not to. A
+  program that DotForge installed has the same limit.
+- **Two mistakes from task 6 came out.** After the first adoption on a fresh PC, every new shell said that there are new setup steps: `Initialize-DFTool` now records the setup version there, as `Install-DFTool` does. And the commands for a decision
+  about existing data were printed on one line.
+- Tests: `Initialize-DFTool.Manager` 23 (new), `Initialize-DFTool.Run` 67, and 16 files around them. All passed.
