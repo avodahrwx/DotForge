@@ -90,7 +90,7 @@ function Find-DFToolSource {
     .DESCRIPTION
         Asks only the managers of the sources in the tool's packages: first the
         one DotForge recorded when it installed the tool (winget also lists what
-        choco installed), then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
+        choco installed), and there the package it noted before the one in the tool's record, which may name another by now. Then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
         install.prefer, InstallOrder, DotForge's order), then any source that
         order left out (IncludeSources, ExcludeSources), since a tool may have
         been installed through it before. Managers that aren't installed are skipped. The first
@@ -118,23 +118,28 @@ function Find-DFToolSource {
         [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools')
     )
     $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties | Where-Object { Get-DFPackageRef $_.Value } | ForEach-Object { $_.Name } })
-    $recorded = @((Get-DFMachineRecordState).Tools?[$Tool.name]?['source'] | Where-Object { $_ -in $have })
+    $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
+    $noted = ${entry}?['package']
+    $recorded = @(${entry}?['source'] | Where-Object { $_ -and ($_ -in $have -or $noted) })
     $sources = @($recorded + @(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
     $asked = [System.Collections.Generic.List[string]]::new()
     $unlisted = $null
     foreach ($source in $sources) {
-        $ref = Get-DFPackageRef $Tool.packages.$source
+        $ref = Get-DFPackageRef $Tool.packages?.PSObject.Properties[$source]?.Value
+        $own = if ($source -in $recorded) { $noted }
         foreach ($manager in Get-DFSourceManager -Source $source -ToolDb $ToolDb) {
             if (-not (Test-DFToolFound -Tool $manager)) { continue }
             $block = Get-DFInstallBlock -Manager $manager -Source $source
             if (-not $asked.Contains($manager.name)) { $asked.Add($manager.name) }
             if (-not $block.list) {
-                if (-not $unlisted) { $unlisted = [pscustomobject]@{ Source = $source; Manager = $manager; Block = $block; Id = $ref.Id } }
+                if (-not $unlisted) { $unlisted = [pscustomobject]@{ Source = $source; Manager = $manager; Block = $block; Id = ${own}?['id'] ?? $ref.Id } }
                 continue
             }
             Import-DFManagerOps -Manager $manager -ToolsPath $ToolsPath
-            $ids = @($ref.Id) + @(if ($ref.Feed -and $block.feeds) { $block.feeds.id.Replace('{feed}', $ref.Feed.name).Replace('{id}', $ref.Id) })
-            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb | Where-Object { $_.Id -in $ids } | Select-Object -First 1
+            $ids = @(Get-DFPackageListId -Id (${own}?['id']) -Feed (${own}?['feed']) -Block $block) + @(Get-DFPackageListId -Id (${ref}?.Id) -Feed (${ref}?.Feed?.name) -Block $block)
+            $rows = @(Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb)
+            $row = foreach ($id in $ids) { $rows | Where-Object Id -eq $id | Select-Object -First 1 }
+            $row = $row | Select-Object -First 1
             if ($row) {
                 return [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Installed = $row.Installed; Detail = "via $($manager.name)" }
             }

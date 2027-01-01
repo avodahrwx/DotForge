@@ -61,7 +61,7 @@ function Start-DFSetupUndo {
     .PARAMETER Tool
         The tool record.
     .PARAMETER Installed
-        For a program this run is about to install: { manager, source, id, needs (the tools it's only found with) }.
+        For a program this run is about to install: { manager, source, id, feed (empty for the manager's own), needs (the tools it's only found with) }.
     .OUTPUTS
         None. Throws when the machine record can't be changed.
     #>
@@ -115,11 +115,11 @@ function Confirm-DFSetupInstall {
 function Set-DFEntryInstalled {
     <#
     .SYNOPSIS
-        Notes in an entry where DotForge installed the program from, which tools it's only found with, and its file once that is known. Replaces what an earlier install noted.
+        Notes in an entry where DotForge installed the program from, as which package, which tools it's only found with, and its file once that is known. Replaces what an earlier install noted.
     .PARAMETER Entry
         The entry, inside Update-DFMachineRecord.
     .PARAMETER Installed
-        The undo list's installed: { manager, source, id, needs, program (Save-DFProgramNote) }.
+        The undo list's installed: { manager, source, id, feed, needs, program (Save-DFProgramNote) }.
     .OUTPUTS
         None.
     #>
@@ -127,6 +127,8 @@ function Set-DFEntryInstalled {
     [CmdletBinding()]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][System.Collections.IDictionary]$Installed)
     $Entry['source'] = $Installed['source']
+    $Entry['package'] = [ordered]@{ id = $Installed['id'] }
+    if ($Installed['feed']) { $Entry['package']['feed'] = $Installed['feed'] }
     $needs = @($Installed['needs'] | Where-Object { $_ })
     if ($needs) { $Entry['needs'] = $needs } else { $Entry.Remove('needs') }
     if ($Installed['program']) { $Entry['program'] = $Installed['program'] } else { $Entry.Remove('program') }

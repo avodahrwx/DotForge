@@ -42,6 +42,8 @@ All notable changes to DotForge are documented here.
   the ones you have, and says who needs them. When one of them can't go on, the tool that needs it is left as it is too. DotForge never updates or removes the PowerShell it runs in: it shows the command to run in `cmd`.
 - **7-Zip and ouch**, in a new `archiver` category. `7z` works from every source, also when winget installed it, or you did,
   in a folder that isn't on `PATH`.
+- **DotForge notes which package it installed,** not only where from, and `Sync-DFTool -Prune` offers to uninstall only that package. A tool that
+  DotForge installed before this stays, and you're told the command that uninstalls it. `Get-DFToolStatus <tool>` names the package.
 - `Update-DFTool` and `Remove-DFTool` first ask the package manager that DotForge installed the tool with. winget also lists
   what Chocolatey installed, so it used to remove Chocolatey's packages.
 - **`Install-DFTool` sets tools up, not only installs them.** It works on tools you already have, lists every

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: d8f2f36115949a0a22c8a83e8b1cfbf0d557c286d453bd6cd76a0d7f97911e4d
+# sources-sha256: 32c3791f3cc77a0534556784d9b5c37a5665d7c0d21e0eb26627869921ae627e
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -6636,6 +6636,52 @@ function Write-DFNerdFontNotice {
     }
 }
 
+# ---- Private/DFNotedPackage.ps1
+#Requires -Version 7.2
+
+# The package DotForge noted when it installed a tool (package in the machine record, next to source): its id, and its feed when it has one.
+# It's written once, with the installation, and never filled in from a tool record later: that one can name another package by then.
+
+function Get-DFPackageListId {
+    <#
+    .SYNOPSIS
+        The names a package manager can list a package under: its id, and the id with its feed.
+    .PARAMETER Id
+        The package's id.
+    .PARAMETER Feed
+        The name of its feed, if it has one (a scoop bucket).
+    .PARAMETER Block
+        The manager's installs block, whose feeds.id forms the second one.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyString()][AllowNull()][string]$Id, [AllowEmptyString()][AllowNull()][string]$Feed, [AllowNull()][pscustomobject]$Block)
+    if (-not $Id) { return }
+    $Id
+    if ($Feed -and ${Block}?.feeds) { $Block.feeds.id.Replace('{feed}', $Feed).Replace('{id}', $Id) }
+}
+
+function Format-DFNotedPackage {
+    <#
+    .SYNOPSIS
+        Where DotForge installed a tool from, as shown to a person: "scoop (bat)", or "scoop" when the package wasn't noted.
+    .PARAMETER Entry
+        The tool's machine record entry.
+    .OUTPUTS
+        System.String; empty when DotForge didn't install it.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][System.Collections.IDictionary]$Entry)
+    $source = ${Entry}?['source']
+    if (-not $source) { return '' }
+    $package = $Entry['package']
+    if (-not ${package}?['id']) { return "$source" }
+    "$source ($($package['id'])$(if ($package['feed']) { " from $($package['feed'])" }))"
+}
+
 # ---- Private/DFOutsideUpdate.ps1
 #Requires -Version 7.2
 
@@ -8292,7 +8338,7 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'needs', 'program', 'locations') { $entry.Remove($field) }
+            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'package', 'needs', 'program', 'locations') { $entry.Remove($field) }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
@@ -8861,7 +8907,7 @@ function Find-DFToolSource {
     .DESCRIPTION
         Asks only the managers of the sources in the tool's packages: first the
         one DotForge recorded when it installed the tool (winget also lists what
-        choco installed), then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
+        choco installed), and there the package it noted before the one in the tool's record, which may name another by now. Then in install precedence (Get-DFInstallSourceOrder: InstallVia, the tool's
         install.prefer, InstallOrder, DotForge's order), then any source that
         order left out (IncludeSources, ExcludeSources), since a tool may have
         been installed through it before. Managers that aren't installed are skipped. The first
@@ -8889,23 +8935,28 @@ function Find-DFToolSource {
         [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools')
     )
     $have = @(if ($Tool.packages) { $Tool.packages.PSObject.Properties | Where-Object { Get-DFPackageRef $_.Value } | ForEach-Object { $_.Name } })
-    $recorded = @((Get-DFMachineRecordState).Tools?[$Tool.name]?['source'] | Where-Object { $_ -in $have })
+    $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
+    $noted = ${entry}?['package']
+    $recorded = @(${entry}?['source'] | Where-Object { $_ -and ($_ -in $have -or $noted) })
     $sources = @($recorded + @(Get-DFInstallSourceOrder -Tool $Tool -ToolDb $ToolDb 3>$null) + $have | Select-Object -Unique)
     $asked = [System.Collections.Generic.List[string]]::new()
     $unlisted = $null
     foreach ($source in $sources) {
-        $ref = Get-DFPackageRef $Tool.packages.$source
+        $ref = Get-DFPackageRef $Tool.packages?.PSObject.Properties[$source]?.Value
+        $own = if ($source -in $recorded) { $noted }
         foreach ($manager in Get-DFSourceManager -Source $source -ToolDb $ToolDb) {
             if (-not (Test-DFToolFound -Tool $manager)) { continue }
             $block = Get-DFInstallBlock -Manager $manager -Source $source
             if (-not $asked.Contains($manager.name)) { $asked.Add($manager.name) }
             if (-not $block.list) {
-                if (-not $unlisted) { $unlisted = [pscustomobject]@{ Source = $source; Manager = $manager; Block = $block; Id = $ref.Id } }
+                if (-not $unlisted) { $unlisted = [pscustomobject]@{ Source = $source; Manager = $manager; Block = $block; Id = ${own}?['id'] ?? $ref.Id } }
                 continue
             }
             Import-DFManagerOps -Manager $manager -ToolsPath $ToolsPath
-            $ids = @($ref.Id) + @(if ($ref.Feed -and $block.feeds) { $block.feeds.id.Replace('{feed}', $ref.Feed.name).Replace('{id}', $ref.Id) })
-            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb | Where-Object { $_.Id -in $ids } | Select-Object -First 1
+            $ids = @(Get-DFPackageListId -Id (${own}?['id']) -Feed (${own}?['feed']) -Block $block) + @(Get-DFPackageListId -Id (${ref}?.Id) -Feed (${ref}?.Feed?.name) -Block $block)
+            $rows = @(Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb)
+            $row = foreach ($id in $ids) { $rows | Where-Object Id -eq $id | Select-Object -First 1 }
+            $row = $row | Select-Object -First 1
             if ($row) {
                 return [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Installed = $row.Installed; Detail = "via $($manager.name)" }
             }
@@ -11042,15 +11093,14 @@ function Invoke-DFInstallPlan {
             }
             $idOf = {
                 param($it)
-                if ($it.Ref.Feed -and $blk.feeds) { $blk.feeds.id.Replace('{feed}', $it.Ref.Feed.name).Replace('{id}', $it.Ref.Id) }
-                else { $it.Ref.Id }
+                @(Get-DFPackageListId -Id $it.Ref.Id -Feed ($it.Ref.Feed?.name) -Block $blk)[-1]
             }
             # One call for the whole batch when the manager supports it, else one per tool.
             $ids = [string[]]@($ready | ForEach-Object { & $idOf $_ })
             $environment = Get-DFInstallEnvironment -Tool @($ready | ForEach-Object { $ToolDb[$_.Tool] }) -Manager $m -ToolDb $ToolDb -Setup $Setup
             # Recorded first, so a run that is cut off here can be backed out.
             foreach ($it in $ready | Where-Object { $Setup.ContainsKey($_.Tool) }) {
-                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; needs = @(if ($blk.foundAfterLoad) { $m.name }) })
+                Start-DFSetupUndo -Tool $ToolDb[$it.Tool] -Installed ([ordered]@{ manager = $m.name; source = $it.Source; id = $it.Ref.Id; feed = "$($it.Ref.Feed?.name)"; needs = @(if ($blk.foundAfterLoad) { $m.name }) })
             }
             $results = @(Invoke-DFManagerBatch -Operation install -Manager $m -Block $blk -Ids $ids -Options $ready[0].Ref.Options -Elevation $batch.Elevation -Environment $environment)
             $batched = $blk.batch -and $ready.Count -gt 1

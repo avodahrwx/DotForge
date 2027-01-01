@@ -74,6 +74,13 @@ Describe 'Get-DFToolStatus' {
             $status.Path | Should -Be $path; $status.Source | Should -Be 'crates'
             $status.Detail | Should -Be "DotForge installed it from crates; this shell can't find it, because cargo isn't loaded; to use it here: Register-DFTool hexyl; to load it in every shell, add it to Tools"
         }
+        It 'installed by DotForge, as which package: only when it''s the one tool you ask for, and only when that was noted' {
+            New-TestProgram hexyl -Folder cargo
+            $program = [ordered]@{ path = "$script:Root\cargo\hexyl.exe"; stamp = (Get-DFFileStamp -Path "$script:Root\cargo\hexyl.exe") }
+            Set-TestEntry @{ hexyl = (New-TestEntry config @{ source = 'crates'; package = [ordered]@{ id = 'hexyl-bin' }; needs = @('cargo'); program = $program }) }
+            (Get-DFToolStatus hexyl).Detail | Should -Match '^DotForge installed it from crates \(hexyl-bin\); '
+            (Get-DFToolStatus hexyl, lsd | Where-Object Name -eq hexyl).Detail | Should -Not -Match 'hexyl-bin|installed it from'
+        }
         It 'set up, and not in Tools: what you can do, and not in a list' {
             (Get-DFToolStatus lsd).Detail | Should -Be 'to use it here: Register-DFTool lsd; to load it in every shell, add it to Tools; DotForge has no record of installing it'
             (Get-DFToolStatus lsd, btop | Where-Object Name -eq lsd).Detail | Should -Be ''

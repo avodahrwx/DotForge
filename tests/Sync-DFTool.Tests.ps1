@@ -5,7 +5,11 @@ BeforeAll {
 
     function Set-TestRecord([string]$Name, [hashtable]$Field = @{}) { (@{ name = $Name; executable = "$Name.exe"; packages = @{ scoop = $Name } } + $Field) | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json") }
     function Set-TestConfigFile([string]$Text) { $path = Get-DFConfigFilePath; $null = New-Item -ItemType Directory -Force (Split-Path $path); Set-Content -LiteralPath $path $Text }
-    function Set-TestEntry([hashtable]$Entries) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } } }
+    # DotForge notes the package with the source: here it has the tool's name, unless a test says otherwise.
+    function Set-TestEntry([hashtable]$Entries) {
+        foreach ($name in $Entries.Keys) { $entry = $Entries[$name]; if ($entry['source'] -and -not $entry.Contains('package')) { $entry['package'] = [ordered]@{ id = $name } } }
+        Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } }
+    }
     function Get-TestEntry([string]$Name) { (Get-DFMachineRecordState).Tools[$Name] }
     function Sync-Test([hashtable]$With = @{}) { Sync-DFTool @With -PassThru -ToolsPath $script:Tools -ErrorAction SilentlyContinue -WarningVariable script:Warned -ErrorVariable script:Problem 3>$null 2>$null 6>$null }
     function Prune-Test([hashtable]$With = @{}) { Sync-Test (@{ Prune = $true } + $With) }
@@ -56,7 +60,7 @@ Describe 'Sync-DFTool' {
             Set-TestConfigFile "@{ Tools = @('keep', 'ours') }"
             (Sync-Test).Result | Should -Be 'Installed'
             $script:Calls | Should -Be 'scoop install ours'
-            "$((Get-TestEntry ours)['source']) $((Get-TestEntry ours)['requestedBy'])" | Should -Be 'scoop config'
+            "$((Get-TestEntry ours)['source']) $((Get-TestEntry ours)['package']['id']) $((Get-TestEntry ours)['requestedBy'])" | Should -Be 'scoop ours config'
         }
         It 'does nothing the second time' {
             $null = Sync-Test
@@ -161,6 +165,40 @@ Describe 'Sync-DFTool' {
             Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
+        It 'never uninstalls one without a noted package, says how you can, and doesn''t complete the note' {
+            $entry = New-TestEntry scoop; $entry['package'] = $null
+            Set-TestEntry @{ ours = $entry }
+            Get-PruneText | Should -Match "ours\s+keep\s+DotForge installed it from scoop, but didn't note which package\. To uninstall it: Remove-DFTool ours"
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+            (Get-TestEntry ours)['package'] | Should -BeNullOrEmpty
+        }
+        It 'never uninstalls another package than the one it noted, though today''s record names that one' {
+            $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'ours-old' }
+            Set-TestEntry @{ ours = $entry }
+            Get-PruneText | Should -Match "ours\s+keep\s+DotForge installed it from scoop \(ours-old\), but can't confirm that this is that copy"
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'uninstalls the package it noted, when today''s record names another one: <Case>' -ForEach @(
+            @{ Case = 'only the noted one is there'; Also = @() }, @{ Case = 'both are there'; Also = @('ours') }
+        ) {
+            $script:Listed = @('keep') + $Also + 'ours-old'
+            Mock Invoke-DFManagerCommand { $script:Calls.Add($Argv -join ' '); [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'ours-old' }
+            Set-TestEntry @{ ours = $entry }
+            (Prune-Test).Result | Should -Be 'Removed'
+            $script:Calls | Should -Be 'scoop uninstall ours-old'
+        }
+        It 'recognizes a package from a feed, listed as <_>' -ForEach 'ours', 'extras/ours' {
+            $file = Join-Path $script:Tools 'scoop.json'; $scoop = Get-Content $file -Raw | ConvertFrom-Json
+            $scoop.installs | Add-Member feeds ([pscustomobject]@{ list = @('scoop', 'bucket', 'list'); add = @('scoop', 'bucket', 'add', '{name}', '{url}'); id = '{feed}/{id}' })
+            $scoop | ConvertTo-Json -Depth 8 | Set-Content $file
+            $script:Listed = @('keep', $_)
+            $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'ours'; feed = 'extras' }
+            Set-TestEntry @{ ours = $entry }
+            (Prune-Test).Result | Should -Be 'Removed'
+        }
         It 'never uninstalls a copy whose source cannot list what it has' {
             Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'ours'; Source = 'scoop'; Manager = [pscustomobject]@{ name = 'scoop' }; Installed = $null } }
             Set-TestEntry @{ ours = (New-TestEntry scoop) }
@@ -211,7 +249,8 @@ Describe 'Sync-DFTool' {
         It 'keeps a package that also holds a tool you use, and removes it once when both go' {
             foreach ($name in 'client', 'server') { Set-TestRecord $name; $file = Join-Path $script:Tools "$name.json"; (Get-Content $file -Raw).Replace("`"scoop`": `"$name`"", '"scoop": "pair"') | Set-Content $file }
             $script:Installed += 'client.exe', 'server.exe'; $script:Listed += 'pair'
-            Set-TestEntry @{ client = (New-TestEntry scoop); server = (New-TestEntry scoop) }
+            $pair = { $entry = New-TestEntry scoop; $entry['package'] = [ordered]@{ id = 'pair' }; $entry }
+            Set-TestEntry @{ client = (& $pair); server = (& $pair) }
             Set-TestConfigFile "@{ Tools = @('keep', 'client') }"
             Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty

@@ -329,7 +329,7 @@ Sync-DFTool -Prune -WhatIf
 Sync-DFTool -Prune
 ```
 
-`-Prune` offers only what DotForge installed itself and nothing else on this PC needs. It leaves out a tool you installed by name, and a package manager that still has packages. It never uninstalls without your answer: in a script, or with `-Confirm:$false` or `-UseDefaults`, it only adds. Nothing is offered either while your config has a mistake in it, or names no tool at all.
+`-Prune` offers only what DotForge installed itself and nothing else on this PC needs. DotForge has to have noted which package it installed, and the package manager has to list that same package still: otherwise the tool stays, with the reason and the command that uninstalls it. It leaves out a tool you installed by name, and a package manager that still has packages. It never uninstalls without your answer: in a script, or with `-Confirm:$false` or `-UseDefaults`, it only adds. Nothing is offered either while your config has a mistake in it, or names no tool at all.
 
 `Remove-DFTool` removes only the package. If another tool on this PC depends on it, also one that this shell didn't load, DotForge refuses and names the dependents, unless you name them too (`Remove-DFTool fzf, PSFzf`): then they are removed first. Use `-Force` to remove the requested tool anyway. Use `-IncludeDependents` to remove dependents first; DotForge shows the order and asks once for the whole removal.
 

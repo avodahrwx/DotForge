@@ -10,7 +10,11 @@ BeforeAll {
         foreach ($key in $Field.Keys) { $record[$key] = $Field[$key] }
         $record | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:Tools "$Name.json")
     }
-    function Set-TestEntry([hashtable]$Entries) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } } }
+    # DotForge notes the package with the source: here it has the tool's name.
+    function Set-TestEntry([hashtable]$Entries) {
+        foreach ($name in $Entries.Keys) { if ($Entries[$name]['source']) { $Entries[$name]['package'] = [ordered]@{ id = $name } } }
+        Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } }
+    }
     function New-TestEntry([string]$By = 'config', [hashtable]$More = @{}) { [ordered]@{ state = 'ready'; requestedBy = $By } + $More }
     function Get-TestEntry([string]$Name) { (Get-DFMachineRecordState).Tools[$Name] }
     function Start-TestShell([string]$Config) {

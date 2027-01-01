@@ -203,6 +203,57 @@ Describe 'The program DotForge installed' {
         }
     }
 
+    Context 'its package' {
+        BeforeEach {
+            function Get-TestPackage([string]$Name) { $entry = (Get-DFMachineRecordState).Tools[$Name]; "$($entry['source']) $($entry['package']?['id']) $($entry['package']?['feed'])".TrimEnd() }
+            $script:Does['scoop uninstall tealdeer'] = { Remove-Item (Join-Path $script:Shims 'tldr.*') }
+        }
+        It 'is noted with the source it came from, in place of an older one' {
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'scoop' }
+            Get-TestPackage tealdeer | Should -Be 'scoop tealdeer'
+            Remove-Item (Join-Path $script:Shims 'tldr.*')
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'crates' }
+            Get-TestPackage tealdeer | Should -Be 'crates tealdeer'
+        }
+        It 'is noted with its feed' {
+            $file = Join-Path $script:Tools 'scoop.json'; $scoop = Get-Content $file -Raw | ConvertFrom-Json
+            $scoop.installs | Add-Member feeds ([pscustomobject]@{ list = @('scoop', 'bucket', 'list'); add = @('scoop', 'bucket', 'add', '{name}', '{url}'); id = '{feed}/{id}' })
+            $scoop | ConvertTo-Json -Depth 8 | Set-Content $file
+            Set-TestRecord tealdeer @{ executable = 'tldr.exe'; packages = @{ scoop = @{ id = 'tealdeer'; feed = @{ name = 'mine'; url = 'https://example.com/mine' } } } }
+            $script:Does['scoop install mine/tealdeer'] = { New-TestShim tealdeer tldr.exe }
+            (Install-Test @{ Name = 'tealdeer' }).Result | Should -Be 'Installed'
+            Get-TestPackage tealdeer | Should -Be 'scoop tealdeer mine'
+        }
+        It 'isn''t noted when the install fails, and goes with the source when the tool is removed' {
+            $script:ExitCode = 1
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'scoop' }
+            (Get-DFMachineRecordState).Tools['tealdeer']?['package'] | Should -BeNullOrEmpty
+            $script:ExitCode = 0
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'scoop' }
+            (Remove-DFTool tealdeer -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
+            (Get-DFMachineRecordState).Tools['tealdeer']?['package'] | Should -BeNullOrEmpty
+        }
+        It 'goes back to the older one when the install is backed out, and stays when the program does' {
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['tealdeer'] = [ordered]@{ state = 'not-set-up'; source = 'crates'; package = [ordered]@{ id = 'older' } } }
+            Mock Invoke-DFInstalledToolSetup { $null = Invoke-DFSetupUndo -Tool $Tool.name -Step 'x' -Reason 'y' -ToolDb $ToolDb; [pscustomobject]@{ Reason = 'y'; Uninstalled = $true } }
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'scoop' }
+            Get-TestPackage tealdeer | Should -Be 'crates older'
+            Mock Undo-DFSetupInstall { 'it is in use' }
+            $null = Install-Test @{ Name = 'tealdeer'; Via = 'scoop' }
+            Get-TestPackage tealdeer | Should -Be 'scoop tealdeer'
+        }
+        It 'is the one a cut-off install uninstalls, whatever today''s record names' {
+            $null = New-TestShim tealdeer tldr.exe
+            $installed = [ordered]@{ manager = 'scoop'; source = 'scoop'; id = 'tealdeer-old'; needs = @(); done = $true }
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['tealdeer'] = [ordered]@{ state = 'not-set-up'; undo = [ordered]@{ run = 'x'; process = ''; before = [ordered]@{}; steps = @(); installed = $installed } } }
+            $script:Does['scoop uninstall tealdeer-old'] = { Remove-Item (Join-Path $script:Shims 'tldr.*') }
+            $db = Import-DFToolDb -ToolsPath $script:Tools
+            Restore-DFInterruptedSetup -ToolDb $db 6>$null
+            Should -Invoke Invoke-DFManagerCommand -Times 1 -Exactly -ParameterFilter { ($Argv -join ' ') -eq 'scoop uninstall tealdeer-old' }
+            Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly -ParameterFilter { ($Argv -join ' ') -eq 'scoop uninstall tealdeer' }
+        }
+    }
+
     It 'is read by the status command''s code alone: not by a load, an uninstall or a setup' {
         $root = Split-Path $PSScriptRoot
         $readers = @(Get-ChildItem "$root/Private", "$root/Public", "$root/Shared", "$root/Setup", "$root/Tools" -Filter *.ps1 |

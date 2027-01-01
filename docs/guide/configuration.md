@@ -105,7 +105,8 @@ Detail      :
 
 - **`Available`** is `No` when the program is on this PC and this shell can't find it, for example because its package manager isn't loaded.
 - **`Reasons`** are why a new shell will ask for it. There can be several.
-- **`Source`** is where DotForge installed it from. It's empty when DotForge didn't install it, or doesn't know.
+- **`Source`** is where DotForge installed it from. It's empty when DotForge didn't install it, or doesn't know. Ask for one
+  tool, and `Detail` also names the package, when DotForge noted it.
 
 ### When the config has a mistake in it
 

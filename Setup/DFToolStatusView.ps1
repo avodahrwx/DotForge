@@ -151,7 +151,7 @@ function Get-DFStatusLine {
     param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup, [string]$Why, [switch]$Single)
     $tool = $Lookup.ToolDb[$Row.Name]
     $gone = $Row.Installed -eq $false
-    if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $($Row.Source)" }
+    if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $(Format-DFNotedPackage -Entry $Lookup.Entries[$Row.Name])" }
     if ($Why) { $Why }
     # A reason means that another program with this name is here: the load may have taken that one for it.
     if ($gone -and $Row.Loaded) { if ($Why) { 'this shell loaded it all the same' } else { 'this shell loaded it, and its program is gone' } }

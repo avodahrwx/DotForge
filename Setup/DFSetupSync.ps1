@@ -45,8 +45,8 @@ function Get-DFSyncRemoval {
     .SYNOPSIS
         What -Prune does with each tool you took out of your config: uninstall it, or keep it. Changes nothing.
     .DESCRIPTION
-        Uninstall only when the machine record says DotForge installed it, and
-        that same source still lists it. A package manager that still has
+        Uninstall only when the machine record says DotForge installed it, as
+        which package, and the source still lists that same package. A package manager that still has
         packages is never uninstalled. A tool that another one on this PC
         needs stays, whether or not that one loads, and so does one whose
         package also holds a tool you use. One that isn't installed any more
@@ -82,12 +82,17 @@ function Get-DFSyncRemoval {
         $row = [pscustomobject]@{ Tool = $name; Action = 'Keep'; Reason = "DotForge didn't install it" }
         $row
         if ($name -in $Using) { $row.Reason = 'this run installs with it'; continue }
-        $source = (Get-DFSetupEntry -Name $name)['source']
+        $entry = Get-DFSetupEntry -Name $name
+        $source = $entry['source']
         if (-not $source) { continue }
+        $from = "DotForge installed it from $(Format-DFNotedPackage -Entry $entry)"
         if (Test-DFRunningProgram -Tool $ToolDb[$name]) { $row.Reason = 'DotForge runs in it'; continue }
+        # An older note doesn't say which package. Today's record isn't asked: it may name another one.
+        if (-not $entry['package']) { $row.Reason = "$from, but didn't note which package. To uninstall it: Remove-DFTool $name"; continue }
         $found = Find-DFToolSource -Tool $ToolDb[$name] -ToolDb $ToolDb -Cache $cache @pathArgs
         # Installed is empty for a source that can't list what it has: then nobody can say whose copy it is.
-        if (-not $found.Manager -or $found.Source -ne $source -or -not $found.Installed) { $row.Reason = "DotForge installed it from $source, but can't confirm that this is that copy"; continue }
+        $same = $found.Manager -and $found.Source -eq $source -and $found.Installed -and $found.Id -in @(Get-DFPackageListId -Id $entry['package']['id'] -Feed $entry['package']['feed'] -Block $found.Block)
+        if (-not $same) { $row.Reason = "$from, but can't confirm that this is that copy"; continue }
         $packages = @(Get-DFManagerPackage -Manager $ToolDb[$name] -ToolDb $ToolDb @pathArgs)
         if ($packages) { $row.Reason = if ($packages -contains '?') { "can't tell which packages of its own it still has" } else { 'it still has packages of its own' }; continue }
         $shared = @(Get-DFSharedPackageTool -Tool $ToolDb[$name] -ToolDb $ToolDb -Source $source | Where-Object { Test-DFSharedPackageInUse -Tool $_ -Dropped $Dropped } | ForEach-Object { $_.name })
@@ -95,7 +100,7 @@ function Get-DFSyncRemoval {
         $inUse = Get-DFInUseReason -Tool $ToolDb[$name] -Found $found -Operation remove
         if ($inUse) { $row.Reason = $inUse; continue }
         $row.Action = 'Uninstall'
-        $row.Reason = "DotForge installed it from $source"
+        $row.Reason = $from
     })
     # Loaded or not, a program on this PC may need one of them.
     $others = @(Get-DFToolOnPC -ToolDb $ToolDb -Without $Dropped)

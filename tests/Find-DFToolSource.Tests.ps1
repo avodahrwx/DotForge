@@ -44,6 +44,14 @@ Describe 'Find-DFToolSource' {
         function script:Get-FakeWingetInstalled { param($Manager) }
         (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'scoop'
     }
+    It 'looks for the package DotForge noted before the one in today''s record, and only in its source' {
+        Mock Get-DFMachineRecordState { [pscustomobject]@{ Tools = @{ rg = @{ source = 'scoop'; package = @{ id = 'ripgrep-old' } } } } }
+        function script:Get-FakeScoopInstalled { param($Manager) foreach ($id in 'ripgrep', 'ripgrep-old') { [pscustomobject]@{ Id = $id; Installed = '1'; Available = $null } } }
+        (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Id | Should -Be 'ripgrep-old'
+        function script:Get-FakeScoopInstalled { param($Manager) }
+        function script:Get-FakeWingetInstalled { param($Manager) [pscustomobject]@{ Id = 'ripgrep-old'; Installed = '1'; Available = $null } }
+        (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager | Should -BeNullOrEmpty
+    }
     It 'matches ids without regard to case' {
         function script:Get-FakeScoopInstalled { param($Manager) [pscustomobject]@{ Id = 'RipGrep'; Installed = '1'; Available = $null } }
         (Find-DFToolSource -Tool $script:Tool -ToolDb $script:Db).Manager.name | Should -Be 'scoop'
