@@ -85,7 +85,7 @@ All notable changes to DotForge are documented here.
   rights. Windows Update keeps them up to date.
 - **`Sync-DFTool` installs and sets up what `Tools` asks for** and this PC doesn't have yet, in one plan with one question. It names the
   tools you took out of `Tools`. `Sync-DFTool -Prune` also offers to uninstall them: only the ones DotForge installed itself and that nothing
-  else needs, and never without your answer.
+  else needs, never a package manager that still has packages, and never without your answer.
 - **`+manual` and `+managed` in `Tools`:** the tools you installed by name on this PC, and every tool DotForge set up on it.
 - **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
@@ -369,6 +369,10 @@ All notable changes to DotForge are documented here.
 
 - `-WhatIf` showed less than the real command would do: inside DotForge some lists came back empty, for example which tools `Sync-DFTool` would
   uninstall.
+- **Programs from pnpm 11 are found.** It puts them in `PNPM_HOME\bin`, and refused to install anything because DotForge only had `PNPM_HOME` on
+  `PATH`. Both are now. A pnpm that winget installed is recognized too.
+- **`Remove-DFTool` and `Update-DFTool` see what bun, pnpm and pipx installed** in more cases: bun's list in a console that isn't set to UTF-8, and a list
+  that fails is now reported instead of counting as empty.
 - **`Update-DFTool -WhatIf` and `Remove-DFTool -WhatIf` find your tools** in a new shell. They said that none were installed.
 - **`Set-DFToolTheme <Tab>` lists your tools again**, not the files in the folder.
 - **Removing a winget package works on a new PC.** Where winget's terms had never been accepted,

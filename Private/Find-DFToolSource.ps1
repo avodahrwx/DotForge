@@ -41,7 +41,8 @@ function Get-DFManagerInstalled {
         Calls the function named by the block's list with -Manager. A missing
         function, one that throws, and rows without a text Id all count as
         "nothing installed", never an error. With -Cache, each manager is asked
-        once per command run.
+        once per command run. The manager sees its location variables, as when
+        it installs: bun lists the packages in BUN_INSTALL.
     .PARAMETER Manager
         The manager's tool record.
     .PARAMETER Block
@@ -49,7 +50,9 @@ function Get-DFManagerInstalled {
     .PARAMETER Operation
         list (what is installed) or outdated (what has an update).
     .PARAMETER Cache
-        A hashtable kept for one command run.
+        A hashtable kept for one command run. A list that failed also leaves '<key>|failed' in it.
+    .PARAMETER ToolDb
+        Every tool record, for the variables of the tools the manager requires.
     .OUTPUTS
         PSCustomObject[]: Id, Installed, Available.
     #>
@@ -59,7 +62,8 @@ function Get-DFManagerInstalled {
         [Parameter(Mandatory)][pscustomobject]$Manager,
         [Parameter(Mandatory)][pscustomobject]$Block,
         [ValidateSet('list', 'outdated')][string]$Operation = 'list',
-        [hashtable]$Cache = @{}
+        [hashtable]$Cache = @{},
+        [hashtable]$ToolDb = @{}
     )
     $key = "$($Manager.name)|$($Block.from)|$Operation"
     if ($Cache.ContainsKey($key)) { return $Cache[$key] }
@@ -67,11 +71,13 @@ function Get-DFManagerInstalled {
     $WhatIfPreference = $false
     $function = $Block.$Operation
     $rows = @(if ($function -and (Get-Command $function -ErrorAction Ignore)) {
+        $changes = @(Set-DFCommandEnvironment -Environment (Get-DFInstallEnvironment -Manager $Manager -ToolDb $ToolDb) -Manager $Manager.name)
         try {
             & $function -Manager $Manager | Where-Object { $_ -is [pscustomobject] -and $_.PSObject.Properties['Id']?.Value -is [string] -and $_.Id }
         } catch {
+            $Cache["$key|failed"] = $true
             Write-Verbose "DotForge: $($Manager.name) $Operation failed: $($_.Exception.Message)"
-        }
+        } finally { Restore-DFCommandEnvironment -Changes $changes }
     })
     $Cache[$key] = $rows
     $rows
@@ -128,7 +134,7 @@ function Find-DFToolSource {
             }
             Import-DFManagerOps -Manager $manager -ToolsPath $ToolsPath
             $ids = @($ref.Id) + @(if ($ref.Feed -and $block.feeds) { $block.feeds.id.Replace('{feed}', $ref.Feed.name).Replace('{id}', $ref.Id) })
-            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache | Where-Object { $_.Id -in $ids } | Select-Object -First 1
+            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb | Where-Object { $_.Id -in $ids } | Select-Object -First 1
             if ($row) {
                 return [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Installed = $row.Installed; Detail = "via $($manager.name)" }
             }

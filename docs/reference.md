@@ -1123,7 +1123,7 @@ Remove-DFTool [-Name] <string[]> [-Force] [-IncludeDependents] [-ToolsPath <stri
 
 Each tool's manager is found by asking the managers of its own sources (as Update-DFTool does). Only the package is removed.
 
-Dependents: a tool that another active tool requires (directly, or as the only active member of a required role) is refused, naming the dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the requires chains and removes the dependents too, dependents first, after one confirmation for the whole list.
+Dependents: a tool that another tool on this PC needs, loaded in this shell or not (directly, or as the only member of a required role it has), is refused, naming the dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the requires chains and removes the dependents too, dependents first, after one confirmation for the whole list.
 
 Two tools can come from one package (openssh and sshd from Microsoft's OpenSSH preview). It is removed only when you name every one of them that you use; -Force doesn't change that.
 
@@ -1346,7 +1346,7 @@ Sync-DFTool [[-ToolsPath] <string>] [-Prune] [-UseDefaults] [-PassThru] [-WhatIf
 
 Shows one plan and asks once. The plan has every tool in Tools, and what it requires, that isn't installed or isn't fully set up, as Install-DFTool would do it. A tool you took out of Tools stays installed (new shells just don't load it), and is named at the end.
 
-With -Prune, the plan also has the tools you took out. Only one that DotForge installed, and that is still that copy, is offered for uninstall. One that another tool on this PC needs is kept. A tool you installed by name (Install-DFTool &lt;name&gt;) is never offered, and neither is one in ExcludeTools that is still in Tools.
+With -Prune, the plan also has the tools you took out. Only one that DotForge installed, and that is still that copy, is offered for uninstall. One that another tool on this PC needs is kept, and so is a package manager that still has packages of its own. A tool you installed by name (Install-DFTool &lt;name&gt;) is never offered, and neither is one in ExcludeTools that is still in Tools.
 
 Nothing is ever uninstalled without your answer. With no one to ask, and with -UseDefaults or -Confirm:$false, it only adds. Nothing is offered either while your config has a mistake in it, even one misspelled name, or when Tools names no tool and no group other than +manual and +managed.
 
@@ -4320,7 +4320,7 @@ Fast, disk-efficient JavaScript package manager
 
 | | |
 | --- | --- |
-| Detected by | `pnpm.cmd` |
+| Detected by | `pnpm` |
 | Tags | `javascript`, `dev`, `package-manager` |
 | Install ids | scoop: `pnpm`<br>winget: `pnpm.pnpm`<br>npm: `pnpm` |
 | XDG method | `env` |

@@ -57,12 +57,9 @@ Describe 'Get-DFPnpmInstalled' {
         @(Get-DFPnpmInstalled -Manager $script:Mgr).Count | Should -Be 0
     }
 
-    It 'returns no rows and does not throw on garbage output' {
-        Mock Invoke-DFManagerCommand {
-            [pscustomobject]@{ ExitCode = 0; Output = 'error: something' }
-        }
-        { $rows = @(Get-DFPnpmInstalled -Manager $script:Mgr) } | Should -Not -Throw
-        $rows.Count | Should -Be 0
+    It 'says so when the answer is not a list' {
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = 'error: something' } }
+        { Get-DFPnpmInstalled -Manager $script:Mgr } | Should -Throw "pnpm couldn't list its packages: error: something"
     }
 
     It 'reads the JSON even when pnpm exits 1 (it does when packages are outdated, or the tree has problems)' {
@@ -71,9 +68,11 @@ Describe 'Get-DFPnpmInstalled' {
         }
         @(Get-DFPnpmInstalled -Manager $script:Mgr).Count | Should -BeGreaterThan 0
     }
-    It 'returns no rows when pnpm fails without JSON' {
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = 'npm ERR! code E404' } }
-        @(Get-DFPnpmInstalled -Manager $script:Mgr).Count | Should -Be 0
+    It 'says so when pnpm fails: no answer is not an empty list' {
+        foreach ($output in 'npm ERR! code E404', '') {
+            Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 1; Output = $output } }
+            { Get-DFPnpmInstalled -Manager $script:Mgr } | Should -Throw "pnpm couldn't list its packages*"
+        }
     }
 }
 

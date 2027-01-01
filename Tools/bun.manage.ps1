@@ -21,24 +21,17 @@ function Get-DFBunInstalled {
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
     $r = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('bun', 'pm', 'ls', '-g')
-    if ($r.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($r.Output)) { return @() }
+    # Without packages bun still answers ("0 installed") and exits with 0, so this is a failure, not an empty list.
+    if ($r.ExitCode -ne 0) { throw "bun couldn't list its packages (exit code $($r.ExitCode))" }
+    if ([string]::IsNullOrWhiteSpace($r.Output)) { return @() }
 
     $lines = $r.Output -split '\r?\n'
     $rows = [System.Collections.Generic.List[pscustomobject]]::new()
 
     foreach ($line in $lines) {
-        $trimmed = $line.Trim() -replace '^[^\w@]+'
-        $idx = $trimmed.LastIndexOf('@')
-        if ($idx -gt 0) {
-            $id = $trimmed.Substring(0, $idx)
-            $installed = $trimmed.Substring($idx + 1)
-            if ($installed -notmatch '\s') {
-                $rows.Add([pscustomobject]@{
-                    Id        = $id
-                    Installed = $installed
-                    Available = $null
-                })
-            }
+        # The last word only: on a console that isn't UTF-8, the tree lines before it arrive as letters.
+        if ($line -match '(?:^|\s)(?<Id>@?[^\s@]+)@(?<Version>\S+)\s*$') {
+            $rows.Add([pscustomobject]@{ Id = $Matches.Id; Installed = $Matches.Version; Available = $null })
         }
     }
 

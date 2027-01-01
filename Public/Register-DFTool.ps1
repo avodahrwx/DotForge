@@ -67,13 +67,7 @@ function Register-DFTool {
     # computed over everything requested; tools already active are skipped.
     $request = [System.Collections.Generic.List[object]]::new()
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    if ($script:DFSessionStatus) {
-        foreach ($s in $script:DFSessionStatus.Values) {
-            if ($s.State -eq 'Excluded') { continue }
-            $request.Add([pscustomobject]@{ Name = $s.Name; RequestedBy = $s.RequestedBy; Excluded = $false })
-            $null = $seen.Add($s.Name)
-        }
-    }
+    foreach ($entry in @(Get-DFStatusRequest)) { $request.Add($entry); $null = $seen.Add($entry.Name) }
     foreach ($e in @(Resolve-DFRequestedTools -Tools $Name -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Source 'Register-DFTool')) {
         if ($seen.Add($e.Name)) { $e.RequestedBy = 'Register-DFTool'; $request.Add($e) }
     }

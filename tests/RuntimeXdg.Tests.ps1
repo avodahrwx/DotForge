@@ -38,7 +38,8 @@ Describe 'bun, pnpm, python, pip and pipx under XDG' {
     It 'puts bun''s and pnpm''s global bin folders on PATH' {
         Start-DFTestSession -Config @{ Tools = @('bun', 'pnpm') } -ToolsPath $script:Tools 3>$null
         Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'bun' 'bin') }
-        Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'pnpm') }
+        Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'pnpm' 'bin') } -Because 'pnpm 11 and later'
+        Should -Invoke Add-DFToPath -ParameterFilter { "$Dir" -eq (Join-Path $Env:XDG_DATA_HOME 'pnpm') } -Because 'pnpm 10 and earlier'
     }
     It 'keeps bun, python and pip active over old homes and history, with a note that says how to move them' {
         New-Item -ItemType File -Force (Join-Path $script:FakeRoot 'HOME' '.bun' 'install' 'cache' 'x') | Out-Null

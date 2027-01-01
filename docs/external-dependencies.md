@@ -212,7 +212,7 @@ Two categories, and the difference matters:
 
 | | |
 |---|---|
-| **What** | bun 1.3 reads `BUN_INSTALL` (global packages, `bin`) and `BUN_INSTALL_CACHE_DIR`. pnpm reads `PNPM_HOME` and, from its docs, the `XDG_*` folders for config, store, cache and state. pipx 1.18 reads `PIPX_HOME` (default `%LOCALAPPDATA%\pipx\pipx`). Python 3.13+'s REPL reads `PYTHON_HISTORY`. pip reads `PIP_CONFIG_FILE` and `PIP_CACHE_DIR`. |
+| **What** | bun 1.3 reads `BUN_INSTALL` (global packages, `bin`) and `BUN_INSTALL_CACHE_DIR`. pnpm reads `PNPM_HOME` and, from its docs, the `XDG_*` folders for config, store, cache and state. Its global commands are in `PNPM_HOME\bin` since pnpm 11 and in `PNPM_HOME` before that; `pnpm add -g` stops when that folder isn't on `PATH`, so both are added. pipx 1.18 reads `PIPX_HOME` (default `%LOCALAPPDATA%\pipx\pipx`). Python 3.13+'s REPL reads `PYTHON_HISTORY`. pip reads `PIP_CONFIG_FILE` and `PIP_CACHE_DIR`. |
 | **Where** | `Tools/bun.json`, `Tools/bun.ps1`, `Tools/pnpm.json`, `Tools/pnpm.ps1`, `Tools/pipx.json`, `Tools/python.json`, `Tools/pip.json` |
 | **Why** | Keeps their files under the XDG folders. |
 | **If it changes** | A variable a tool stops reading leaves its files in the old default location; nothing breaks. |

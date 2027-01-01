@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 2e93cd72f7b6922948879c3b1c85bc8ad52b030e6aa7a0157e1fdb5fa731fe0b
+# sources-sha256: e5a9239c108a5fcc2afe1e257532f4c78a3911e8f465bb50561a5f9caaa7fb2a
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -6783,15 +6783,14 @@ function Set-DFSessionConfig {
         $hint = if ($suggestion) { " — did you mean '$suggestion'?" } else { ' (ignored)' }
         Write-Warning "DotForge: unknown config key '$key'$hint"
     }
-    if ($Config['Defaults'] -is [System.Collections.IDictionary]) {
-        $roles = [string[]](Get-DFRoleDb).Keys
-        foreach ($role in $Config['Defaults'].Keys) {
-            if ($role -in $roles) { continue }
-            $suggestion = Get-DFFieldSuggestion -Name $role -Known $roles
-            Write-Warning "DotForge: Defaults names unknown role '$role'$(if ($suggestion) { " — did you mean '$suggestion'?" })"
-        }
-    }
     $script:DFSessionConfig = Copy-DFConfigValue $Config
+    # Everything that reads Defaults expects a table. Get-DFConfigProblem still says what was wrong with it.
+    $defaults = $script:DFSessionConfig['Defaults']
+    $script:DFDefaultsMistake = $null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary]
+    if ($script:DFDefaultsMistake) {
+        $script:DFSessionConfig.Remove('Defaults')
+        Write-Warning "DotForge: $script:DFDefaultsText. It's ignored."
+    }
     $script:DFConfigProblem = $null
     $script:DFConfigMistake = $null
     Set-DFConfigOrigin -FromFile:$FromFile
@@ -6873,12 +6872,20 @@ function Read-DFConfigFile {
         catch {
             # The parser says on which line; the error above it only that something is wrong.
             $mistakes = $null
-            try { $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$mistakes) } catch { Write-Verbose "DotForge: $($_.Exception.Message)" }
+            $why = ($_.Exception.Message -split "`r?`n")[0]
+            $fix = 'Correct the file'
+            try {
+                $content = [IO.File]::ReadAllText($path)
+                $null = [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$null, [ref]$mistakes)
+            } catch {
+                $why = $_.Exception.InnerException ? $_.Exception.InnerException.Message : $_.Exception.Message
+                $fix = 'Make sure DotForge can open it'
+            }
             $first = $mistakes | Select-Object -First 1
-            $text = if ($first) { $first.Message } else { "can't read it: $(($_.Exception.Message -split "`r?`n")[0])" }
+            $text = if ($first) { $first.Message } else { "can't read it: $why" }
             # Something that's never closed is reported at the very end, often an empty line: name the last one with text.
-            $line = if ($first) { [Math]::Min($first.Extent.StartLineNumber, (Get-Content -LiteralPath $path -Raw).TrimEnd().Split("`n").Count) }
-            $problem = New-DFConfigProblem -Kind Unreadable -Text $text -Fix 'Correct the file' -Where "$shown$(if ($line) { ", line $line" })"
+            $line = if ($first) { [Math]::Min($first.Extent.StartLineNumber, $content.TrimEnd().Split("`n").Count) }
+            $problem = New-DFConfigProblem -Kind Unreadable -Text $text -Fix $fix -Where "$shown$(if ($line) { ", line $line" })"
         }
         if (-not $problem -and $config -isnot [System.Collections.IDictionary]) {
             $config = $null
@@ -6978,12 +6985,13 @@ function Get-DFConfigProblem {
             $allowed = @($groups) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys })
             foreach ($name in @(Get-DFConfig $setting)) {
                 if (-not $name) { continue }
+                if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
                 $isKnown = if ("$name".StartsWith('+')) { "$name".Substring(1) -in $allowed } else { "$name" -in $KnownTools }
                 if (-not $isKnown) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know" }
             }
         }
         $defaults = Get-DFConfig Defaults
-        if ($null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary]) { New-DFConfigProblem -Kind Setting -Text 'Defaults has to be a table of roles, like @{ pager = ''less'' }' }
+        if ($script:DFDefaultsMistake) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
         elseif ($defaults) {
             $roles = (Get-DFRoleDb).Keys
             foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
@@ -7049,6 +7057,9 @@ $script:DFConfigFromFile = $false
 # What keeps the configuration from being used (New-DFConfigProblem), or $null; and its lesser mistakes, once worked out.
 $script:DFConfigProblem = $null
 $script:DFConfigMistake = $null
+# Defaults was there, but not as a table.
+$script:DFDefaultsMistake = $false
+$script:DFDefaultsText = "Defaults has to be a table of roles, like @{ pager = 'less' }"
 
 function Update-DFSessionConfig {
     <#
@@ -8387,6 +8398,64 @@ function Get-DFTypedArgumentEdit {
     }
 }
 
+# ---- Private/Enable-DFToolNeed.ps1
+#Requires -Version 7.2
+
+function Get-DFStatusRequest {
+    <#
+    .SYNOPSIS
+        The tools this session asked for, as request entries, so that a later activation covers them too.
+    .OUTPUTS
+        pscustomobject per tool: Name, RequestedBy, Excluded.
+    #>
+    [CmdletBinding()]
+    param()
+    if (-not $script:DFSessionStatus) { return }
+    foreach ($status in @($script:DFSessionStatus.Values)) {
+        if ($status.State -ne 'Excluded') { [pscustomobject]@{ Name = $status.Name; RequestedBy = $status.RequestedBy; Excluded = $false } }
+    }
+}
+
+function Enable-DFToolNeed {
+    <#
+    .SYNOPSIS
+        Loads, in this shell only, the package manager a program is only found with, so that a command can find the program and ask that manager about it.
+    .DESCRIPTION
+        For a tool a command works on, and that new shells don't load: a
+        program from cargo isn't on PATH then, and nor is cargo. Also covers a
+        tool without packages of its own, which comes with the one it requires
+        (cargo with rustup). Loads only what the machine record has and
+        ExcludeTools doesn't name. One that turns out to be gone leaves no
+        trace in the session's status.
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER ToolsPath
+        Tools folder. Default: the module's Tools/.
+    .OUTPUTS
+        System.Boolean: whether there was something to load.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $names = @(Get-DFToolNeed -Name $Tool.name)
+    if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
+        $names += @($Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+    }
+    $entries = (Get-DFMachineRecordState).Tools
+    $excluded = @(Get-DFExcludedToolNames)
+    $names = @($names | Where-Object { ${entries}?[$_] -and $_ -notin $excluded -and -not (Test-DFToolActive $_) } | Select-Object -Unique)
+    if (-not $names) { return $false }
+    Write-Verbose "DotForge: loading $($names -join ', ') in this shell, to find $($Tool.name)."
+    # Loading changes nothing on the PC, so a caller's -WhatIf doesn't apply to it.
+    $WhatIfPreference = $false
+    $known = @(if ($script:DFSessionStatus) { $script:DFSessionStatus.Keys })
+    $request = @(Get-DFStatusRequest | Where-Object { $_.Name -notin $names }) + @($names | ForEach-Object { [pscustomobject]@{ Name = $_; RequestedBy = "needed by $($Tool.name)"; Excluded = $false } })
+    $null = Invoke-DFSessionActivation -Request $request @pathArgs 3>$null 6>$null
+    foreach ($name in @($script:DFSessionStatus.Keys)) { if ($name -notin $known -and -not (Test-DFToolActive $name)) { $script:DFSessionStatus.Remove($name) } }
+    $true
+}
+
 # ---- Private/Find-DFToolSource.ps1
 #Requires -Version 7.2
 
@@ -8431,7 +8500,8 @@ function Get-DFManagerInstalled {
         Calls the function named by the block's list with -Manager. A missing
         function, one that throws, and rows without a text Id all count as
         "nothing installed", never an error. With -Cache, each manager is asked
-        once per command run.
+        once per command run. The manager sees its location variables, as when
+        it installs: bun lists the packages in BUN_INSTALL.
     .PARAMETER Manager
         The manager's tool record.
     .PARAMETER Block
@@ -8439,7 +8509,9 @@ function Get-DFManagerInstalled {
     .PARAMETER Operation
         list (what is installed) or outdated (what has an update).
     .PARAMETER Cache
-        A hashtable kept for one command run.
+        A hashtable kept for one command run. A list that failed also leaves '<key>|failed' in it.
+    .PARAMETER ToolDb
+        Every tool record, for the variables of the tools the manager requires.
     .OUTPUTS
         PSCustomObject[]: Id, Installed, Available.
     #>
@@ -8449,7 +8521,8 @@ function Get-DFManagerInstalled {
         [Parameter(Mandatory)][pscustomobject]$Manager,
         [Parameter(Mandatory)][pscustomobject]$Block,
         [ValidateSet('list', 'outdated')][string]$Operation = 'list',
-        [hashtable]$Cache = @{}
+        [hashtable]$Cache = @{},
+        [hashtable]$ToolDb = @{}
     )
     $key = "$($Manager.name)|$($Block.from)|$Operation"
     if ($Cache.ContainsKey($key)) { return $Cache[$key] }
@@ -8457,11 +8530,13 @@ function Get-DFManagerInstalled {
     $WhatIfPreference = $false
     $function = $Block.$Operation
     $rows = @(if ($function -and (Get-Command $function -ErrorAction Ignore)) {
+        $changes = @(Set-DFCommandEnvironment -Environment (Get-DFInstallEnvironment -Manager $Manager -ToolDb $ToolDb) -Manager $Manager.name)
         try {
             & $function -Manager $Manager | Where-Object { $_ -is [pscustomobject] -and $_.PSObject.Properties['Id']?.Value -is [string] -and $_.Id }
         } catch {
+            $Cache["$key|failed"] = $true
             Write-Verbose "DotForge: $($Manager.name) $Operation failed: $($_.Exception.Message)"
-        }
+        } finally { Restore-DFCommandEnvironment -Changes $changes }
     })
     $Cache[$key] = $rows
     $rows
@@ -8518,7 +8593,7 @@ function Find-DFToolSource {
             }
             Import-DFManagerOps -Manager $manager -ToolsPath $ToolsPath
             $ids = @($ref.Id) + @(if ($ref.Feed -and $block.feeds) { $block.feeds.id.Replace('{feed}', $ref.Feed.name).Replace('{id}', $ref.Id) })
-            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache | Where-Object { $_.Id -in $ids } | Select-Object -First 1
+            $row = Get-DFManagerInstalled -Manager $manager -Block $block -Cache $Cache -ToolDb $ToolDb | Where-Object { $_.Id -in $ids } | Select-Object -First 1
             if ($row) {
                 return [pscustomobject]@{ Tool = $Tool.name; Source = $source; Manager = $manager; Block = $block; Id = $row.Id; Installed = $row.Installed; Detail = "via $($manager.name)" }
             }
@@ -8897,6 +8972,7 @@ function Get-DFGroupDb {
         group name -> @{ Description; Tools }.
     #>
     [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param([string]$Path)
     if (-not $Path -and $script:DFGroupDb) { return $script:DFGroupDb }
     $file = $Path ? $Path : (Join-Path $PSScriptRoot '..' 'data' 'groups.json')
@@ -8923,6 +8999,7 @@ function Get-DFRecordGroup {
         System.Collections.Specialized.OrderedDictionary, as Get-DFGroupDb: group name -> @{ Description; Tools }.
     #>
     [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param()
     $groups = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
     $groups['manual'] = [pscustomobject]@{ Description = $script:DFRecordGroups['manual']; Tools = [string[]]@(Get-DFManualTool) }
@@ -10045,12 +10122,62 @@ function Get-DFRoleDeclaration {
 # ---- Private/Get-DFToolDependent.ps1
 #Requires -Version 7.2
 
+function Get-DFToolOnPC {
+    <#
+    .SYNOPSIS
+        The recorded tools that are on this PC, whether or not this shell loaded them.
+    .DESCRIPTION
+        One that is only found with another tool can't be looked up from a
+        shell that didn't load that one. It counts as here, so that nothing it
+        needs is removed.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Without
+        Tools to leave out.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [AllowEmptyCollection()][string[]]$Without = @())
+    $entries = (Get-DFMachineRecordState).Tools
+    if (-not $entries) { return }
+    foreach ($name in $entries.Keys) {
+        $tool = $ToolDb[$name]
+        if (-not $tool -or $name -in $Without -or -not $entries[$name]['requestedBy']) { continue }
+        $hidden = $entries[$name]['needs'] -or -not $tool.packages -or -not @($tool.packages.PSObject.Properties).Count
+        if ($hidden -or (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { $name }
+    }
+}
+
+function Get-DFToolWithNeed {
+    <#
+    .SYNOPSIS
+        Tools, and every tool those can't work without or be found without: what they require and need, all the way down.
+    .PARAMETER Name
+        The tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
+    $all = [System.Collections.Generic.List[string]]::new([string[]]@($Name | Where-Object { $_ } | Select-Object -Unique))
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        $required = @($ToolDb[$all[$i]]?.requires | Where-Object { $_ } | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        foreach ($other in $required + @(Get-DFToolNeed -Name $all[$i])) { if ($other -and $other -notin $all -and $ToolDb.ContainsKey($other)) { $all.Add($other) } }
+    }
+    $all.ToArray()
+}
+
 function Get-DFToolDependent {
     <#
     .SYNOPSIS
         The active tools that can't work without a tool: they require it, or require a role it is the only active member of.
     .DESCRIPTION
-        Only active tools count. A tool requiring "role:<r>" depends on the
+        Only active tools count, or the ones a caller passes as such. A tool requiring "role:<r>" depends on the
         tool when the tool is the only active member of <r>; with another
         active member, the role stays filled. One that is only found with the
         tool (Get-DFToolNeed) depends on it too. With -Transitive, follows the
@@ -10456,6 +10583,7 @@ function Get-DFToolUpdate {
     foreach ($toolName in $Name) {
         $tool = $ToolDb[$toolName]
         if (-not $tool) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
+        $null = Enable-DFToolNeed -Tool $tool -ToolsPath $ToolsPath
         $found = Find-DFToolSource -Tool $tool -ToolDb $ToolDb -Cache $cache -ToolsPath $ToolsPath
         if (-not $found.Manager) { New-DFToolUpdate -Tool $toolName -Found $found -State NotFound -Update $found.Detail; continue }
         $manager = $found.Manager.name
@@ -10469,7 +10597,7 @@ function Get-DFToolUpdate {
             else { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown' }
             continue
         }
-        $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
+        $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache -ToolDb $ToolDb |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
         $inUse = if ($row) { Get-DFInUseReason -Tool $tool -Found $found -Operation update }
         if ($inUse) {
@@ -10488,6 +10616,8 @@ function Invoke-DFInstallPlan {
         Runs an install plan stage by stage and reports each tool's result.
     .DESCRIPTION
         For each stage, each manager batch:
+          - a manager whose programs are only found once it has loaded
+            (installs.foundAfterLoad) is loaded, if it isn't yet;
           - its feeds are added if missing (listed first, added once);
           - the batch runs as one command when the manager supports batch,
             else one command per tool;
@@ -10564,6 +10694,8 @@ function Invoke-DFInstallPlan {
                 else { $it }
             })
             if (-not $ready) { continue }
+            # pnpm stops while its folder isn't on PATH, and its script puts it there.
+            if ($blk.foundAfterLoad -and -not (Test-DFToolActive $m.name)) { Register-DFTool -Name $m.name @pathArgs 3>$null }
             # Feeds first, each once, and only those the manager doesn't list yet.
             if ($blk.feeds) {
                 $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb -Setup $Setup
@@ -11911,9 +12043,9 @@ function Invoke-DFSessionActivation {
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
-                # Only chosen among what this PC has, and it's gone: nobody is missing it.
-                if ($state -eq 'Missing' -and ($requirements.Helper.ContainsKey($tool.name) -or (Test-DFRecordGroup $requestedBy[$tool.name]))) { continue }
                 $earlier = $status[$tool.name]
+                # Only chosen among what this PC has, and it's gone: nobody is missing it, unless a tool that is here requires it.
+                if ($state -eq 'Missing' -and $requirements.FromRecord.ContainsKey($tool.name)) { $requirements.Gone[$tool.name] = $earlier }
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
                 # You didn't ask for it. When that leaves a program out, the program is named, with this as the reason.
                 if ($requirements.Helper.ContainsKey($tool.name)) { $status[$tool.name].Warned = $true }
@@ -11939,6 +12071,7 @@ function Invoke-DFSessionActivation {
     } finally {
         if ($prewarmJob) { $prewarmJob | Remove-Job -Force -ErrorAction Ignore }
     }
+    Complete-DFGoneToolStatus -Tools $tools -Requirements $requirements
 
     # A role nothing in the session fills may name a fallback (pager: more).
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
@@ -12092,7 +12225,7 @@ function Get-DFActivationBlocker {
         System.String[]: the reasons, empty when nothing blocks it.
     #>
     [CmdletBinding()]
-    [OutputType([string[]])]
+    [OutputType([string])]
     param(
         [Parameter(Mandatory)][PSCustomObject]$Tool,
         [Parameter(Mandatory)][PSCustomObject]$Requirements,
@@ -12104,7 +12237,10 @@ function Get-DFActivationBlocker {
     # yet reached has no status, so the cycle doesn't block itself.)
     $status = $script:DFSessionStatus
     $unmet = @(foreach ($req in @($Tool.requires)) {
-        if ((ConvertFrom-DFToolReference -Reference $req).Kind -eq 'Tool' -and $status.Contains($req) -and -not (Test-DFToolActive $req)) { $req }
+        if ((ConvertFrom-DFToolReference -Reference $req).Kind -eq 'Tool' -and $status.Contains($req) -and -not (Test-DFToolActive $req)) {
+            # A helper loads without what it requires when that is gone: the program may still be found with it.
+            if (-not ($Requirements.Helper.ContainsKey($Tool.name) -and $Requirements.Gone.ContainsKey($req))) { $req }
+        }
     })
     if ($unmet) {
         $notSetUp = @($unmet | Where-Object { $status[$_].State -eq 'NotSetUp' })
@@ -12118,6 +12254,28 @@ function Get-DFActivationBlocker {
     if ($helper) { "it was installed with $($helper -join ', '), which $(if (@($helper | Where-Object { $_ -in $Requirements.Excluded })) { 'is excluded' } else { "isn't loaded" })" }
     if ($Requirements.RoleHint.ContainsKey($Tool.name)) {
         Get-DFRoleRequirementHint -Role $Requirements.RoleHint[$Tool.name] @pathArgs
+    }
+}
+
+function Complete-DFGoneToolStatus {
+    <#
+    .SYNOPSIS
+        Forgets the tools that were only chosen among what this PC has and are gone, except one that keeps a tool you have from loading.
+    .PARAMETER Tools
+        The tool records, in the order they were handled.
+    .PARAMETER Requirements
+        Resolve-DFToolRequirements result, with Gone filled in: name -> the status it had before.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Tools = @(), [Parameter(Mandatory)][PSCustomObject]$Requirements)
+    $status = $script:DFSessionStatus
+    foreach ($name in $Requirements.Gone.Keys) {
+        $blocked = @($Tools | Where-Object { $name -in $_.requires -and $status[$_.name]?.State -eq 'Blocked' })
+        if ($blocked) { $status[$name].Warned = [bool]$Requirements.Gone[$name]?.Warned }
+        elseif ($Requirements.Gone[$name]) { $status[$name] = $Requirements.Gone[$name] }
+        else { $status.Remove($name) }
     }
 }
 
@@ -12343,7 +12501,10 @@ function Resolve-DFToolRequirements {
           Edges: tool name -> names it must come after (for Invoke-DFTopoSort -ExtraEdges).
           Blocked: tool name -> why it can't be activated.
           RoleHint: tool name -> the required roles none of whose members is requested.
-          Helper: the tools added because of the record, with what those require -> $true. One that is gone isn't missed.
+          Helper: the tools added because of the record, with what those require -> $true.
+          FromRecord: those, and the ones +manual and +managed chose, with what those require -> $true. One that is gone isn't missed.
+          Gone: empty, for the activation to fill in.
+        A tool that one you asked for requires is in neither list, whatever the order in Tools.
     #>
     [CmdletBinding()]
     param(
@@ -12357,6 +12518,8 @@ function Resolve-DFToolRequirements {
     $blocked = @{}
     $roleHint = @{}
     $helper = @{}
+    $fromRecord = @{}
+    foreach ($record in $Records) { if (Test-DFRecordGroup $RequestedBy[$record.name]) { $fromRecord[$record.name] = $true } }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $add = {
         param($Record, [string]$By)
@@ -12372,7 +12535,7 @@ function Resolve-DFToolRequirements {
         if ($ToolDb.ContainsKey($Name)) { return $true }
         $found = Import-DFToolDb -Name $Name @pathArgs
         if (-not $found.Count) { return $false }
-        $helper[$Name] = $true
+        $helper[$Name] = $fromRecord[$Name] = $true
         & $add @($found.Values)[0] "needed by $For"
         $true
     }
@@ -12390,6 +12553,8 @@ function Resolve-DFToolRequirements {
                 $members = @(Get-DFRoleMember -Role $role -Tools @($ToolDb.Values))
                 if (-not $members) { $roleHint[$record.name] = @(@($roleHint[$record.name]) + $role | Where-Object { $_ }) }
                 foreach ($member in $members) {
+                    # One that is only found once this tool has loaded can't come before it.
+                    if ($record.name -in ${entries}?[$member.name]?['needs']) { continue }
                     if ($member.name -ne $record.name) { $edges[$record.name] = @(@($edges[$record.name]) + $member.name | Where-Object { $_ }) }
                 }
                 continue
@@ -12405,7 +12570,12 @@ function Resolve-DFToolRequirements {
                     continue
                 }
                 if ($helper.ContainsKey($record.name)) { $helper[$req] = $true }
+                if ($fromRecord.ContainsKey($record.name)) { $fromRecord[$req] = $true }
                 & $add @($found.Values)[0] "requires ($($record.name))"
+            } else {
+                # Here for the record's sake only, until now: what it requires is looked at again.
+                $asked = @(foreach ($set in $helper, $fromRecord) { if ($set.ContainsKey($req) -and -not $set.ContainsKey($record.name)) { $set.Remove($req); $true } })
+                if ($asked) { $RequestedBy[$req] = "requires ($($record.name))"; $queue.Enqueue($ToolDb[$req]) }
             }
             $edges[$record.name] = @(@($edges[$record.name]) + $req | Where-Object { $_ })
         }
@@ -12417,7 +12587,7 @@ function Resolve-DFToolRequirements {
         }
         if ($record.verify) { foreach ($finish in @(Get-DFFinishTool -Tool $record)) { $null = & $addHelper $finish $record.name } }
     }
-    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint; Helper = $helper; Excluded = $Excluded }
+    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint; Helper = $helper; FromRecord = $fromRecord; Gone = @{}; Excluded = $Excluded }
 }
 
 function Get-DFFinishTool {
@@ -13821,7 +13991,8 @@ function Write-DFDefaultsRoleWarning {
     )
     foreach ($roleName in @($Defaults.Keys)) {
         if (-not $RoleDb.ContainsKey($roleName)) {
-            Write-Warning "DotForge: Defaults['$roleName'] names an unknown role — ignoring. See Get-DFRole for the list."
+            $suggestion = Get-DFFieldSuggestion -Name $roleName -Known ([string[]]$RoleDb.Keys)
+            Write-Warning "DotForge: Defaults['$roleName'] names an unknown role — $(if ($suggestion) { "did you mean '$suggestion'? Ignoring it for now." } else { 'ignoring. See Get-DFRole for the list.' })"
         } elseif ($RoleDb[$roleName].kind -eq 'category') {
             Write-Warning "DotForge: Defaults['$roleName']: '$roleName' is a category, which has no winner — every member is configured. Ignoring."
         }
@@ -15256,18 +15427,22 @@ function Get-DFManagerPackage {
         A tool record.
     .PARAMETER ToolsPath
         The Tools folder (for Tools/<manager>.manage.ps1).
+    .PARAMETER ToolDb
+        Every tool record, for the variables of the tools the manager requires.
     .OUTPUTS
-        System.String[]. '?' stands for a block that can't list what it installed.
+        System.String[]. '?' stands for a block that can't list what it installed, or whose list failed.
     #>
     [CmdletBinding()]
-    [OutputType([string[]])]
-    param([pscustomobject]$Manager, [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'))
+    [OutputType([string])]
+    param([pscustomobject]$Manager, [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'), [hashtable]$ToolDb = @{})
     if (-not $Manager -or -not $Manager.installs) { return }
     Import-DFManagerOps -Manager $Manager -ToolsPath $ToolsPath
     foreach ($block in $Manager.installs) {
         # A block with no list can't say what it holds: count that as "something".
         if (-not $block.list) { '?'; continue }
-        Get-DFManagerInstalled -Manager $Manager -Block $block | ForEach-Object { $_.Id }
+        $cache = @{}
+        Get-DFManagerInstalled -Manager $Manager -Block $block -Cache $cache -ToolDb $ToolDb | ForEach-Object { $_.Id }
+        if (@($cache.Keys) -like '*|failed') { '?' }
     }
 }
 
@@ -16859,13 +17034,7 @@ function Register-DFTool {
     # computed over everything requested; tools already active are skipped.
     $request = [System.Collections.Generic.List[object]]::new()
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    if ($script:DFSessionStatus) {
-        foreach ($s in $script:DFSessionStatus.Values) {
-            if ($s.State -eq 'Excluded') { continue }
-            $request.Add([pscustomobject]@{ Name = $s.Name; RequestedBy = $s.RequestedBy; Excluded = $false })
-            $null = $seen.Add($s.Name)
-        }
-    }
+    foreach ($entry in @(Get-DFStatusRequest)) { $request.Add($entry); $null = $seen.Add($entry.Name) }
     foreach ($e in @(Resolve-DFRequestedTools -Tools $Name -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Source 'Register-DFTool')) {
         if ($seen.Add($e.Name)) { $e.RequestedBy = 'Register-DFTool'; $request.Add($e) }
     }
@@ -16895,8 +17064,9 @@ function Remove-DFTool {
         Each tool's manager is found by asking the managers of its own sources
         (as Update-DFTool does). Only the package is removed.
 
-        Dependents: a tool that another active tool requires (directly, or as
-        the only active member of a required role) is refused, naming the
+        Dependents: a tool that another tool on this PC needs, loaded in this
+        shell or not (directly, or as the only member of a required role it
+        has), is refused, naming the
         dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the
         requires chains and removes the dependents too, dependents first,
         after one confirmation for the whole list.
@@ -16948,7 +17118,8 @@ function Remove-DFTool {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @pathArgs
-    $active = @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name })
+    # Loaded or not: a program on this PC may need the one that goes.
+    $here = @(@(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name }) + @(Get-DFToolOnPC -ToolDb $db) | Select-Object -Unique)
     $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
 
     $cache = @{}
@@ -16961,19 +17132,21 @@ function Remove-DFTool {
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
         if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
+        $null = Enable-DFToolNeed -Tool $db[$toolName] @pathArgs
         if ((Test-DFRunningProgram -Tool $db[$toolName]) -or (Get-DFSessionBlock -Tool $db[$toolName])) {
             $inUse = Get-DFInUseReason -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove
             if ($inUse) { & $refuse $toolName $inUse; continue }
         }
         # Dependents named in this call are removed with it, first.
-        $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $active -Transitive)
+        $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $here -Transitive)
         $unnamed = @($dependents | Where-Object { $_ -notin $Name })
         if ($unnamed -and -not $Force -and -not $IncludeDependents) {
             & $refuse $toolName "required by $($unnamed -join ', '): use -IncludeDependents to remove them too, or -Force"
             continue
         }
         $chain = @(if ($IncludeDependents) { $dependents } else { $dependents | Where-Object { $_ -in $Name } }) + $toolName
-        $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
+        foreach ($member in $chain) { $null = Enable-DFToolNeed -Tool $db[$member] @pathArgs }
+        $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] -ToolDb $db @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
         if ($busy -and -not $Force) {
             $first = $busy[0].Manager
             $ids = @($busy | Where-Object Manager -eq $first | ForEach-Object { $_.Id })
@@ -17321,8 +17494,10 @@ function Start-DFSession {
     # A second call only adds; a tool that is no longer requested can't be
     # cleanly undone (aliases, environment, prompt hooks), so say so.
     if ($script:DFSessionStatus) {
-        $still = @(Get-DFLoadName -Request $request @pathArgs)
-        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $still } | ForEach-Object { $_.Name })
+        $asked = @($request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
+        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $asked } | ForEach-Object { $_.Name })
+        # One that isn't asked for may still load for another tool.
+        if ($dropped) { $still = @(Get-DFLoadName -Request $request @pathArgs); $dropped = @($dropped | Where-Object { $_ -notin $still }) }
         if ($dropped) {
             Write-Warning "DotForge: $($dropped -join ', ') $(if ($dropped.Count -eq 1) { 'is' } else { 'are' }) no longer requested, but $(if ($dropped.Count -eq 1) { 'stays' } else { 'stay' }) active until you open a new shell."
         }
@@ -17369,7 +17544,8 @@ function Sync-DFTool {
 
         With -Prune, the plan also has the tools you took out. Only one that
         DotForge installed, and that is still that copy, is offered for
-        uninstall. One that another tool on this PC needs is kept. A tool you
+        uninstall. One that another tool on this PC needs is kept, and so is a
+        package manager that still has packages of its own. A tool you
         installed by name (Install-DFTool <name>) is never offered, and neither
         is one in ExcludeTools that is still in Tools.
 

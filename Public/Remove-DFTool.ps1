@@ -8,8 +8,9 @@ function Remove-DFTool {
         Each tool's manager is found by asking the managers of its own sources
         (as Update-DFTool does). Only the package is removed.
 
-        Dependents: a tool that another active tool requires (directly, or as
-        the only active member of a required role) is refused, naming the
+        Dependents: a tool that another tool on this PC needs, loaded in this
+        shell or not (directly, or as the only member of a required role it
+        has), is refused, naming the
         dependents, unless they are named too: then they are removed first. -Force removes it anyway. -IncludeDependents follows the
         requires chains and removes the dependents too, dependents first,
         after one confirmation for the whole list.
@@ -61,7 +62,8 @@ function Remove-DFTool {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @pathArgs
-    $active = @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name })
+    # Loaded or not: a program on this PC may need the one that goes.
+    $here = @(@(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object { $_.Name }) + @(Get-DFToolOnPC -ToolDb $db) | Select-Object -Unique)
     $refuse = { param($tool, $detail) [pscustomobject]@{ Tool = $tool; Result = 'Refused'; Detail = $detail } }
 
     $cache = @{}
@@ -74,19 +76,21 @@ function Remove-DFTool {
     $order = [System.Collections.Generic.List[string]]::new()
     foreach ($toolName in $Name) {
         if (-not $db[$toolName]) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
+        $null = Enable-DFToolNeed -Tool $db[$toolName] @pathArgs
         if ((Test-DFRunningProgram -Tool $db[$toolName]) -or (Get-DFSessionBlock -Tool $db[$toolName])) {
             $inUse = Get-DFInUseReason -Tool $db[$toolName] -Found (Find-DFToolSource -Tool $db[$toolName] -ToolDb $db -Cache $cache @pathArgs) -Operation remove
             if ($inUse) { & $refuse $toolName $inUse; continue }
         }
         # Dependents named in this call are removed with it, first.
-        $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $active -Transitive)
+        $dependents = @(Get-DFToolDependent -Name $toolName -ToolDb $db -Active $here -Transitive)
         $unnamed = @($dependents | Where-Object { $_ -notin $Name })
         if ($unnamed -and -not $Force -and -not $IncludeDependents) {
             & $refuse $toolName "required by $($unnamed -join ', '): use -IncludeDependents to remove them too, or -Force"
             continue
         }
         $chain = @(if ($IncludeDependents) { $dependents } else { $dependents | Where-Object { $_ -in $Name } }) + $toolName
-        $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
+        foreach ($member in $chain) { $null = Enable-DFToolNeed -Tool $db[$member] @pathArgs }
+        $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] -ToolDb $db @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
         if ($busy -and -not $Force) {
             $first = $busy[0].Manager
             $ids = @($busy | Where-Object Manager -eq $first | ForEach-Object { $_.Id })

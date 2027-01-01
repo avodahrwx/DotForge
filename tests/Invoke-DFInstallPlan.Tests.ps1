@@ -100,6 +100,19 @@ Describe 'Invoke-DFInstallPlan' {
         Should -Invoke Update-DFPathFromRegistry -Times 2 -Exactly
         Should -Invoke Register-DFTool -Times 1 -ParameterFilter { $Name -contains 'fnm' }
     }
+    It 'loads a manager whose programs are only found once it has loaded before it installs with it, and only then' {
+        # pnpm stops when its folder isn't on PATH, and its script puts the folder there.
+        $script:Db['pnpm'] = Rec '{ "name": "pnpm", "executable": "pnpm.exe", "packages": { "scoop": "pnpm" }, "installs": { "from": "npm", "install": ["pnpm","add","-g","{id}"], "foundAfterLoad": true } }'
+        foreach ($name in 'one', 'two') { $script:Db[$name] = Rec "{ `"name`": `"$name`", `"executable`": `"$name.exe`", `"packages`": { `"npm`": `"$name`" } }" }
+        Mock Register-DFTool { $script:Calls.Add("load $Name"); foreach ($n in $Name) { $script:DFSessionStatus[$n] = New-DFToolStatus -Name $n -State Active -RequestedBy 'Tools' } }
+        $plan = New-DFInstallPlan -Name pnpm, one -ToolDb $script:Db -IsAvailable $script:Avail
+        $null = Invoke-DFInstallPlan -Plan $plan -ToolDb $script:Db -IsAvailable $script:Avail
+        $script:Calls | Should -Be @('scoop install pnpm', 'load pnpm', 'pnpm add -g one')
+        $script:Installed = @('scoop', 'pnpm'); $script:Calls.Clear()
+        $plan = New-DFInstallPlan -Name two -ToolDb $script:Db -IsAvailable $script:Avail
+        $null = Invoke-DFInstallPlan -Plan $plan -ToolDb $script:Db -IsAvailable $script:Avail
+        $script:Calls | Should -Be 'pnpm add -g two'
+    }
     It 'skips what depends on a failed stage, saying why' {
         $script:Fail = @('fnm')
         $plan = New-DFInstallPlan -Name fnm, node -ToolDb $script:Db -IsAvailable $script:Avail

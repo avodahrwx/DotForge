@@ -20,8 +20,9 @@ function Get-DFPipxInstalled {
     param([Parameter(Mandatory)][pscustomobject]$Manager)
 
     $result = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('pipx', 'list', '--json')
-    if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Output)) { return }
-    try { $venvs = ($result.Output | ConvertFrom-Json).venvs } catch { return }
+    if ($result.ExitCode -ne 0) { throw "pipx couldn't list its packages (exit code $($result.ExitCode))" }
+    if ([string]::IsNullOrWhiteSpace($result.Output)) { return }
+    try { $venvs = ($result.Output | ConvertFrom-Json).venvs } catch { throw "pipx couldn't list its packages: $(($result.Output.Trim() -split '\r?\n')[0])" }
     if (-not $venvs) { return }
     $rows = foreach ($property in $venvs.PSObject.Properties) {
         $version = $property.Value.metadata.main_package.package_version

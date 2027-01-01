@@ -56,7 +56,7 @@ each one is self-contained; the same keys go in your file.
 | `'+managed'` | Every tool DotForge set up on this PC, for whatever reason |
 
 - **Taking a tool out of `Tools`** stops it loading in new shells. The program, its settings and its setup stay. To uninstall it too, run `Sync-DFTool -Prune` or `Remove-DFTool`.
-- **A tool that another one needs** loads with it. That includes the package manager, when a program is only found once that has loaded: with `hexyl` from cargo in `Tools`, `cargo` and `rustup` load too, and stop when you take hexyl out.
+- **A tool that another one needs** loads with it. That includes the package manager, when a program is only found once that has loaded: with `hexyl` from cargo in `Tools`, `cargo` and `rustup` load too, and stop when you take hexyl out. `Update-DFTool hexyl` and `Remove-DFTool hexyl` still find it then: they load cargo in that shell first.
 - **`+manual` and `+managed`** differ on each PC, and work in `Tools` only. They never cause an install.
 - **Without a `Tools` line**, the tools you installed by name load, as with `+manual`. With `Tools = @()`, none does.
 - **`ExcludeTools`** always wins, also over a tool that another one needs.

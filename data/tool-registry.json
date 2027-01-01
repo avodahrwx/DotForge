@@ -7101,10 +7101,10 @@
       }
     },
     "pnpm": {
-      "sha256": "70b6c49e76d14c6ff287b7ff947db85c4f7162f1adb9fe93933d09770551d82b",
+      "sha256": "720fcf3b7f71b56fbb8f7fef270bf24e8c3b45021fdf755b978b7817469d55ba",
       "record": {
         "name": "pnpm",
-        "executable": "pnpm.cmd",
+        "executable": "pnpm",
         "type": "exe",
         "description": "Fast, disk-efficient JavaScript package manager",
         "tags": [

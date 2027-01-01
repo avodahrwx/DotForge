@@ -102,8 +102,10 @@ function Start-DFSession {
     # A second call only adds; a tool that is no longer requested can't be
     # cleanly undone (aliases, environment, prompt hooks), so say so.
     if ($script:DFSessionStatus) {
-        $still = @(Get-DFLoadName -Request $request @pathArgs)
-        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $still } | ForEach-Object { $_.Name })
+        $asked = @($request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
+        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $asked } | ForEach-Object { $_.Name })
+        # One that isn't asked for may still load for another tool.
+        if ($dropped) { $still = @(Get-DFLoadName -Request $request @pathArgs); $dropped = @($dropped | Where-Object { $_ -notin $still }) }
         if ($dropped) {
             Write-Warning "DotForge: $($dropped -join ', ') $(if ($dropped.Count -eq 1) { 'is' } else { 'are' }) no longer requested, but $(if ($dropped.Count -eq 1) { 'stays' } else { 'stay' }) active until you open a new shell."
         }

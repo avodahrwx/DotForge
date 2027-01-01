@@ -54,6 +54,12 @@ Describe 'Get-DFBunInstalled' {
         }
     }
 
+    It 'reads the names on a console that isn''t UTF-8, where the tree lines arrive as letters' {
+        $tree = [Text.Encoding]::GetEncoding(437).GetString([Text.Encoding]::UTF8.GetBytes("C:\me\install\global node_modules (2 installed)`n$([char]0x251C)$([char]0x2500)$([char]0x2500) @scope/tool@1.2.3`n$([char]0x2514)$([char]0x2500)$([char]0x2500) google-font-cli@3.2.2`n"))
+        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0; Output = $tree } }
+        @(Get-DFBunInstalled -Manager $script:Mgr | ForEach-Object { "$($_.Id) $($_.Installed)" }) | Should -Be '@scope/tool 1.2.3', 'google-font-cli 3.2.2'
+    }
+
     It 'returns no rows on empty output' {
         Mock Invoke-DFManagerCommand {
             [pscustomobject]@{ ExitCode = 0; Output = '' }
@@ -69,10 +75,10 @@ Describe 'Get-DFBunInstalled' {
         $rows.Count | Should -Be 0
     }
 
-    It 'returns no rows on non-zero exit code' {
+    It 'says so when bun fails: no answer is not an empty list' {
         Mock Invoke-DFManagerCommand {
             [pscustomobject]@{ ExitCode = 1; Output = (Get-Content "$script:Fx/list.txt" -Raw) }
         }
-        @(Get-DFBunInstalled -Manager $script:Mgr).Count | Should -Be 0
+        { Get-DFBunInstalled -Manager $script:Mgr } | Should -Throw "bun couldn't list its packages*"
     }
 }

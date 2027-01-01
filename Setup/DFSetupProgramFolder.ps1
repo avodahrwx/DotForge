@@ -179,6 +179,25 @@ function Test-DFToolInstalled {
     -not $Tool.xdg?.folderCheck -or (Get-DFProgramFolder -Tool $Tool).Status -ne 'Unusable'
 }
 
+function Test-DFToolPresent {
+    <#
+    .SYNOPSIS
+        Whether a tool is on this PC, loaded or not: one that is only found with its package manager is looked up with that manager loaded.
+    .PARAMETER Tool
+        A normalized tool record.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
+    if (Test-DFToolInstalled -Tool $Tool) { return $true }
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    (Enable-DFToolNeed -Tool $Tool @pathArgs) -and (Test-DFToolInstalled -Tool $Tool)
+}
+
 function Get-DFOwnFolder {
     <#
     .SYNOPSIS

@@ -272,7 +272,7 @@ Sync-DFTool -WhatIf
 Sync-DFTool
 ```
 
-It shows one plan and asks once. A tool you took out of `Tools` no longer loads in new shells, but stays installed. `Sync-DFTool` names it, and with `-Prune` also offers to uninstall it:
+It shows one plan and asks once. A tool you took out of `Tools` no longer loads in new shells, but stays installed. `Sync-DFTool` names it. With `-Prune` it also says whether it can be uninstalled, and asks first:
 
 <!-- system -->
 
@@ -281,9 +281,9 @@ Sync-DFTool -Prune -WhatIf
 Sync-DFTool -Prune
 ```
 
-`-Prune` offers only what DotForge installed itself and nothing else on this PC needs. It leaves out a tool you installed by name. It never uninstalls without your answer: in a script, or with `-Confirm:$false` or `-UseDefaults`, it only adds. Nothing is offered either while your config has a mistake in it, or names no tool at all.
+`-Prune` offers only what DotForge installed itself and nothing else on this PC needs. It leaves out a tool you installed by name, and a package manager that still has packages. It never uninstalls without your answer: in a script, or with `-Confirm:$false` or `-UseDefaults`, it only adds. Nothing is offered either while your config has a mistake in it, or names no tool at all.
 
-`Remove-DFTool` removes only the package. If another active tool depends on it, DotForge refuses and names the dependents, unless you name them too (`Remove-DFTool fzf, PSFzf`): then they are removed first. Use `-Force` to remove the requested tool anyway. Use `-IncludeDependents` to remove dependents first; DotForge shows the order and asks once for the whole removal.
+`Remove-DFTool` removes only the package. If another tool on this PC depends on it, also one that this shell didn't load, DotForge refuses and names the dependents, unless you name them too (`Remove-DFTool fzf, PSFzf`): then they are removed first. Use `-Force` to remove the requested tool anyway. Use `-IncludeDependents` to remove dependents first; DotForge shows the order and asks once for the whole removal.
 
 A manager that still has packages installed also needs `-Force`. DotForge lists those packages and never removes them as dependents. A version manager (fnm, mise) always needs `-Force`, because it can't list what it installed. After a removal, DotForge reports seeded files, recorded setup changes, and the tool's entry in your `Tools` setting. It keeps the setup record, so reinstalling does not run setup twice. Aliases and functions stay in the current shell until you open a new one.
 

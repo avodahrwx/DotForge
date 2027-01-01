@@ -2,7 +2,7 @@
   "name": "pnpm",
   "description": "Fast, disk-efficient JavaScript package manager",
   "tags": ["javascript", "dev", "package-manager"],
-  "executable": "pnpm.cmd",
+  "executable": "pnpm",
   "roles": { "js-package-manager": { "priority": 20 } },
   "requires": ["role:js-runtime"],
   "packages": { "scoop": "pnpm", "winget": "pnpm.pnpm", "npm": "pnpm" },

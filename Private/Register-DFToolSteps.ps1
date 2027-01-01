@@ -21,7 +21,8 @@ function Write-DFDefaultsRoleWarning {
     )
     foreach ($roleName in @($Defaults.Keys)) {
         if (-not $RoleDb.ContainsKey($roleName)) {
-            Write-Warning "DotForge: Defaults['$roleName'] names an unknown role — ignoring. See Get-DFRole for the list."
+            $suggestion = Get-DFFieldSuggestion -Name $roleName -Known ([string[]]$RoleDb.Keys)
+            Write-Warning "DotForge: Defaults['$roleName'] names an unknown role — $(if ($suggestion) { "did you mean '$suggestion'? Ignoring it for now." } else { 'ignoring. See Get-DFRole for the list.' })"
         } elseif ($RoleDb[$roleName].kind -eq 'category') {
             Write-Warning "DotForge: Defaults['$roleName']: '$roleName' is a category, which has no winner — every member is configured. Ignoring."
         }

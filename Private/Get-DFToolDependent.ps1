@@ -1,11 +1,61 @@
 #Requires -Version 7.2
 
+function Get-DFToolOnPC {
+    <#
+    .SYNOPSIS
+        The recorded tools that are on this PC, whether or not this shell loaded them.
+    .DESCRIPTION
+        One that is only found with another tool can't be looked up from a
+        shell that didn't load that one. It counts as here, so that nothing it
+        needs is removed.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Without
+        Tools to leave out.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [AllowEmptyCollection()][string[]]$Without = @())
+    $entries = (Get-DFMachineRecordState).Tools
+    if (-not $entries) { return }
+    foreach ($name in $entries.Keys) {
+        $tool = $ToolDb[$name]
+        if (-not $tool -or $name -in $Without -or -not $entries[$name]['requestedBy']) { continue }
+        $hidden = $entries[$name]['needs'] -or -not $tool.packages -or -not @($tool.packages.PSObject.Properties).Count
+        if ($hidden -or (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type)) { $name }
+    }
+}
+
+function Get-DFToolWithNeed {
+    <#
+    .SYNOPSIS
+        Tools, and every tool those can't work without or be found without: what they require and need, all the way down.
+    .PARAMETER Name
+        The tools.
+    .PARAMETER ToolDb
+        Every tool record.
+    .OUTPUTS
+        System.String[].
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowEmptyCollection()][string[]]$Name = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
+    $all = [System.Collections.Generic.List[string]]::new([string[]]@($Name | Where-Object { $_ } | Select-Object -Unique))
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        $required = @($ToolDb[$all[$i]]?.requires | Where-Object { $_ } | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        foreach ($other in $required + @(Get-DFToolNeed -Name $all[$i])) { if ($other -and $other -notin $all -and $ToolDb.ContainsKey($other)) { $all.Add($other) } }
+    }
+    $all.ToArray()
+}
+
 function Get-DFToolDependent {
     <#
     .SYNOPSIS
         The active tools that can't work without a tool: they require it, or require a role it is the only active member of.
     .DESCRIPTION
-        Only active tools count. A tool requiring "role:<r>" depends on the
+        Only active tools count, or the ones a caller passes as such. A tool requiring "role:<r>" depends on the
         tool when the tool is the only active member of <r>; with another
         active member, the role stays filled. One that is only found with the
         tool (Get-DFToolNeed) depends on it too. With -Transitive, follows the

@@ -107,15 +107,14 @@ function Set-DFSessionConfig {
         $hint = if ($suggestion) { " — did you mean '$suggestion'?" } else { ' (ignored)' }
         Write-Warning "DotForge: unknown config key '$key'$hint"
     }
-    if ($Config['Defaults'] -is [System.Collections.IDictionary]) {
-        $roles = [string[]](Get-DFRoleDb).Keys
-        foreach ($role in $Config['Defaults'].Keys) {
-            if ($role -in $roles) { continue }
-            $suggestion = Get-DFFieldSuggestion -Name $role -Known $roles
-            Write-Warning "DotForge: Defaults names unknown role '$role'$(if ($suggestion) { " — did you mean '$suggestion'?" })"
-        }
-    }
     $script:DFSessionConfig = Copy-DFConfigValue $Config
+    # Everything that reads Defaults expects a table. Get-DFConfigProblem still says what was wrong with it.
+    $defaults = $script:DFSessionConfig['Defaults']
+    $script:DFDefaultsMistake = $null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary]
+    if ($script:DFDefaultsMistake) {
+        $script:DFSessionConfig.Remove('Defaults')
+        Write-Warning "DotForge: $script:DFDefaultsText. It's ignored."
+    }
     $script:DFConfigProblem = $null
     $script:DFConfigMistake = $null
     Set-DFConfigOrigin -FromFile:$FromFile
@@ -197,12 +196,20 @@ function Read-DFConfigFile {
         catch {
             # The parser says on which line; the error above it only that something is wrong.
             $mistakes = $null
-            try { $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$mistakes) } catch { Write-Verbose "DotForge: $($_.Exception.Message)" }
+            $why = ($_.Exception.Message -split "`r?`n")[0]
+            $fix = 'Correct the file'
+            try {
+                $content = [IO.File]::ReadAllText($path)
+                $null = [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$null, [ref]$mistakes)
+            } catch {
+                $why = $_.Exception.InnerException ? $_.Exception.InnerException.Message : $_.Exception.Message
+                $fix = 'Make sure DotForge can open it'
+            }
             $first = $mistakes | Select-Object -First 1
-            $text = if ($first) { $first.Message } else { "can't read it: $(($_.Exception.Message -split "`r?`n")[0])" }
+            $text = if ($first) { $first.Message } else { "can't read it: $why" }
             # Something that's never closed is reported at the very end, often an empty line: name the last one with text.
-            $line = if ($first) { [Math]::Min($first.Extent.StartLineNumber, (Get-Content -LiteralPath $path -Raw).TrimEnd().Split("`n").Count) }
-            $problem = New-DFConfigProblem -Kind Unreadable -Text $text -Fix 'Correct the file' -Where "$shown$(if ($line) { ", line $line" })"
+            $line = if ($first) { [Math]::Min($first.Extent.StartLineNumber, $content.TrimEnd().Split("`n").Count) }
+            $problem = New-DFConfigProblem -Kind Unreadable -Text $text -Fix $fix -Where "$shown$(if ($line) { ", line $line" })"
         }
         if (-not $problem -and $config -isnot [System.Collections.IDictionary]) {
             $config = $null
@@ -302,12 +309,13 @@ function Get-DFConfigProblem {
             $allowed = @($groups) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys })
             foreach ($name in @(Get-DFConfig $setting)) {
                 if (-not $name) { continue }
+                if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
                 $isKnown = if ("$name".StartsWith('+')) { "$name".Substring(1) -in $allowed } else { "$name" -in $KnownTools }
                 if (-not $isKnown) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know" }
             }
         }
         $defaults = Get-DFConfig Defaults
-        if ($null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary]) { New-DFConfigProblem -Kind Setting -Text 'Defaults has to be a table of roles, like @{ pager = ''less'' }' }
+        if ($script:DFDefaultsMistake) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
         elseif ($defaults) {
             $roles = (Get-DFRoleDb).Keys
             foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
@@ -373,6 +381,9 @@ $script:DFConfigFromFile = $false
 # What keeps the configuration from being used (New-DFConfigProblem), or $null; and its lesser mistakes, once worked out.
 $script:DFConfigProblem = $null
 $script:DFConfigMistake = $null
+# Defaults was there, but not as a table.
+$script:DFDefaultsMistake = $false
+$script:DFDefaultsText = "Defaults has to be a table of roles, like @{ pager = 'less' }"
 
 function Update-DFSessionConfig {
     <#

@@ -1,6 +1,7 @@
 # Your config decides what loads
 
-**Status:** agreed, 2026-12-31, through the reviews you sent. They refined L4, L8, L9 and L11. Built the same day. [Plan](../plans/2026-12-31-tools-decide-loading.md).
+**Status:** agreed, 2026-12-31, through the reviews you sent. They refined L4, L8, L9 and L11. Built the same day. An independent review and trials
+in a virtual machine then added L12 and the rules under [What the review changed](#what-the-review-changed). [Plan](../plans/2026-12-31-tools-decide-loading.md).
 **Reopens:** D26 in the [tool setup design](2026-12-24-tool-setup-design.md), which you chose on 2026-12-26. D25 stays. D27 stays, for a new reason.
 **Piece 1 of 4** of the tool lifecycle. Later, each with its own short spec: status, setting up tools you already have, and release.
 
@@ -41,6 +42,7 @@ if taking a line out of `Tools` ever uninstalled something by itself.
 | L9 | Whether `-Prune` can run without a question | selected | No |
 | L10 | A record entry for a tool with nothing to set up (D27) | selected | Stays |
 | L11 | Installing while the config has a mistake in it | selected | `Install-DFTool` stops, as `Sync-DFTool` does |
+| L12 | How a command finds a program that this shell didn't load | proposed | It loads the program's package manager first, in that shell |
 
 ### L1. What decides which tools load
 
@@ -193,7 +195,9 @@ This is only for a config without the mistakes in L4. A misspelled `Tools` never
 
 **Why:** taking a tool out already stops it loading, so sync no longer has to do anything about it. Its "stop loading" step goes away.
 
-- A plain sync names only what `-Prune` could offer: a tool that DotForge installed and that nothing in a new shell still loads.
+- A plain sync names only what `-Prune` could offer: a tool that DotForge installed, and that nothing on this PC still needs. It doesn't ask the package managers, which takes
+  seconds, so it promises no more than "`Sync-DFTool -Prune` says whether it can be uninstalled, and asks first".
+- `-Prune` keeps a package manager that still has packages of its own, or that can't say which ones it has, and one that the same run installs something with.
 - A plain sync never changes the record of a tool you took out, so a later `-Prune` still knows about it. Today "stop loading" erases that.
 - `-Prune` keeps every check there is now: only what DotForge installed, from the same source, not needed by anything else, not shared, not installed by name, and never when
   `Tools` is empty or names something unknown. With `+managed` in `Tools` it finds nothing, because you still ask for everything.
@@ -242,6 +246,20 @@ as installed by name. With L5 that mark would stay.
 | Only `+manual`, `+managed`, or no `Tools` line | Goes on | Installs nothing new | Uninstalls nothing |
 | Without mistakes | Goes on | Adds | Adds, and asks before it uninstalls |
 
+### L12. How a command finds a program that this shell didn't load
+
+Found by the review. Hexyl came from cargo, and you take it out of `Tools`. New shells no longer load cargo, so hexyl isn't on `PATH` there. Every command that checks whether a tool is installed
+looks on `PATH`, and so said that hexyl isn't installed: sync didn't name it, `Remove-DFTool` didn't find it, and putting it back in `Tools` installed it a second time.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **The command first loads the package manager that the record says the program needs, in that shell only** _(proposed)_ | Uses what the record already has. Finds the program exactly as a new shell would | That shell then has the manager, with its variables and folder, until you close it |
+| Record each program's folder, and look there | Nothing is loaded | A second place to keep right: fnm's folder changes with each shell, and an update can move a program |
+| Ask the package manager for its list | The manager knows best | Seconds for each manager, each time. fnm and mise have no list |
+
+**Why:** it's the same rule as in L3, so there's only one answer to "is it here?". The reasoning is mine. Only commands that you run do this (`Install-DFTool`, `Sync-DFTool`,
+`Update-DFTool <name>`, `Remove-DFTool`), never a new shell, and never for a manager in `ExcludeTools`.
+
 ## What changes for you
 
 **On this PC, nothing.** All 58 tools in the record are in `Tools`, and none is a helper or installed by name (checked 2026-12-31).
@@ -286,6 +304,34 @@ as installed by name. With L5 that mark would stay.
 | `-Prune -WhatIf` | Shows what it would offer |
 | `-Prune` after `Tools` went from `+core` and `+manual` to only `+manual` | Offers nothing |
 | Startup time with your config, before and after | No difference that can be measured |
+| hexyl from cargo, taken out, in a shell that didn't load cargo: sync, `-Prune`, update, remove, put back | Each finds it. Putting it back installs nothing |
+| A program installed by name needs cargo, and rustup is taken out | `-Prune` keeps rustup, and names cargo |
+| bun or pnpm taken out with packages in it, or with a list that fails | `-Prune` keeps it, and says why |
+| pnpm and a program from pnpm, installed in one run | Both are installed and found |
+
+## What the review changed
+
+A reviewer who hadn't seen the work read it after task 5 and ran cases of their own. No case uninstalled anything without an answer. These rules were missing or wrong, and are built now:
+
+- **"Needed" counts every tool on this PC, loaded or not,** and everything those tools need in turn. Before, `-Prune` offered rustup while hexyl, installed by name, still needed cargo.
+- **A package manager with packages stays** when you take it out of `Tools`, also in a shell that didn't load it. A manager whose list fails counts as "can't tell", not as empty.
+- **A tool whose required tool is gone doesn't load,** whichever list it comes from (`Tools`, `+manual`, `+managed`). Its status names what is missing.
+- **The order of the names in `Tools` never matters.** A tool that one in `Tools` requires counts as asked for, so a sync installs it when it's missing.
+- **With only `+manual` or `+managed`, a sync installs nothing,** as the table in L11 says. It used to install what a tool in the record requires.
+- **A config file that another program has locked** gives one message, which says so.
+- **`Defaults` that isn't a table** is ignored with a warning, and stops uninstalling like any other mistake.
+
+The trials in the virtual machine found four more, all about package managers:
+
+- **pnpm 11 puts programs in `PNPM_HOME\bin`,** and refuses to install while that isn't on `PATH`. DotForge only added `PNPM_HOME`.
+- **A manager installed by the same run is loaded before it installs something,** not after.
+- **winget's pnpm** is `pnpm.exe`, and DotForge looked for `pnpm.cmd`.
+- **bun's list couldn't be read** in a console that isn't set to UTF-8, which is Windows' default, so bun's packages looked like they weren't there.
+
+Left as they are:
+
+- When DotForge says to run `Install-DFTool <tool>` for a tool that only `+managed` loads, running it marks the tool as installed by name. That follows from L5.
+- A config file with two `@{ }` tables in it uses the first one and says nothing (T-113).
 
 ## Later pieces
 

@@ -12,7 +12,8 @@ function Sync-DFTool {
 
         With -Prune, the plan also has the tools you took out. Only one that
         DotForge installed, and that is still that copy, is offered for
-        uninstall. One that another tool on this PC needs is kept. A tool you
+        uninstall. One that another tool on this PC needs is kept, and so is a
+        package manager that still has packages of its own. A tool you
         installed by name (Install-DFTool <name>) is never offered, and neither
         is one in ExcludeTools that is still in Tools.
 

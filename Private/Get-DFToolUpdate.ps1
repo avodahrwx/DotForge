@@ -66,6 +66,7 @@ function Get-DFToolUpdate {
     foreach ($toolName in $Name) {
         $tool = $ToolDb[$toolName]
         if (-not $tool) { Write-Warning "DotForge: unknown tool '$toolName'."; continue }
+        $null = Enable-DFToolNeed -Tool $tool -ToolsPath $ToolsPath
         $found = Find-DFToolSource -Tool $tool -ToolDb $ToolDb -Cache $cache -ToolsPath $ToolsPath
         if (-not $found.Manager) { New-DFToolUpdate -Tool $toolName -Found $found -State NotFound -Update $found.Detail; continue }
         $manager = $found.Manager.name
@@ -79,7 +80,7 @@ function Get-DFToolUpdate {
             else { New-DFToolUpdate -Tool $toolName -Found $found -State Unknown -Update 'unknown' }
             continue
         }
-        $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache |
+        $row = Get-DFManagerInstalled -Manager $found.Manager -Block $found.Block -Operation outdated -Cache $cache -ToolDb $ToolDb |
             Where-Object { $_.Id -eq $found.Id } | Select-Object -First 1
         $inUse = if ($row) { Get-DFInUseReason -Tool $tool -Found $found -Operation update }
         if ($inUse) {

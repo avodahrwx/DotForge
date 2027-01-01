@@ -40,7 +40,9 @@ function Get-DFInstallRequest {
     $groups = Get-DFGroupDb
     $known = @($ToolDb.Keys)
     # What +manual and +managed pick is already here: your config doesn't ask for it, so it's never installed or marked as such.
-    $selected = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb $groups -RecordGroup (Get-DFRecordGroup) -KnownTools $known)
+    # Without a config file, a tool you name is one you installed by name, whatever an open shell still has of an earlier file.
+    $tools = @(if ($Mode -ne 'Name' -or ${script:DFConfigProblem}?.Kind -ne 'NoFile') { Get-DFConfig Tools })
+    $selected = @(Resolve-DFRequestedTools -Tools $tools -GroupDb $groups -RecordGroup (Get-DFRecordGroup) -KnownTools $known)
     $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
     $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Selected @($selected | ForEach-Object { $_.Name }) -ToolDb $ToolDb })
     $names = switch ($Mode) {
@@ -107,7 +109,7 @@ function Get-DFPendingCandidate {
     .PARAMETER Without
         Recorded tools to leave out.
     .PARAMETER IncludeMissing
-        Also the tools in Tools, and what the others require, that aren't installed.
+        Also the tools in Tools, and what those require, that aren't installed.
     .OUTPUTS
         System.String[].
     #>
@@ -136,10 +138,12 @@ function Get-DFPendingCandidate {
     }
     # Adds what they require, as a load does.
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $requirements = Resolve-DFToolRequirements -Records $records -ToolDb $wanted -RequestedBy @{} -Excluded $excluded @pathArgs
+    $by = @{}
+    foreach ($record in $records) { if ($record.name -notin $Config) { $by[$record.name] = '+managed' } }
+    $requirements = Resolve-DFToolRequirements -Records $records -ToolDb $wanted -RequestedBy $by -Excluded $excluded @pathArgs
     foreach ($record in $records) {
-        # A helper that is gone isn't brought back either: what needed it may be found without it.
-        if ($requirements.Helper.ContainsKey($record.name) -and -not (& $IsAvailable $record)) { continue }
+        # Gone, and no tool in Tools requires it: it isn't brought back.
+        if ($requirements.FromRecord.ContainsKey($record.name) -and -not (& $IsAvailable $record)) { continue }
         $entry = if ($entries.ContainsKey($record.name)) { $entries[$record.name] } else { @{} }
         if ($entry['state'] -eq 'skipped') {
             $intent = $Setting[$record.name] ?? $Setting['*'] ?? 'Ask'

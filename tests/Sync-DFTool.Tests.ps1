@@ -93,6 +93,20 @@ Describe 'Sync-DFTool' {
             $script:Calls | Should -BeNullOrEmpty
             "$((Get-TestEntry ours)['requestedBy']) $((Get-TestEntry theirs)['requestedBy'])" | Should -Be 'manual dependency'
         }
+        It 'never installs what a tool outside Tools requires: <_>' -ForEach '@{ Tools = @() }', "@{ Tools = @('+manual') }", "@{ Tools = @('keep', '+managed') }" {
+            $script:Installed = @('scoop.exe', 'keep.exe', 'needs.exe')
+            Set-TestEntry @{ needs = (New-TestEntry scoop manual); ours = (New-TestEntry scoop dependency) }
+            Set-TestConfigFile $_
+            $null = Sync-Test @{ Confirm = $false }
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'installs what a tool in Tools requires' {
+            $script:Installed = @('scoop.exe', 'keep.exe', 'needs.exe')
+            Set-TestEntry @{ needs = (New-TestEntry scoop); ours = (New-TestEntry scoop dependency) }
+            Set-TestConfigFile "@{ Tools = @('needs') }"
+            $null = Sync-Test @{ Confirm = $false }
+            $script:Calls | Should -Be 'scoop install ours'
+        }
         It 'adds the other tools when one name is unknown, and says which' {
             Set-TestConfigFile "@{ Tools = @('keep', 'ours', 'theris') }"
             $script:Installed = @('scoop.exe', 'keep.exe')
@@ -106,7 +120,7 @@ Describe 'Sync-DFTool' {
             Set-TestEntry @{ ours = (New-TestEntry scoop); theirs = (New-TestEntry '') }
             foreach ($time in 1, 2) {
                 $text = Sync-DFTool -ToolsPath $script:Tools 6>&1 | Out-String -Width 300
-                $text | Should -Match 'No longer in Tools, still installed: ours\. Sync-DFTool -Prune offers to uninstall it\.'
+                $text | Should -Match 'No longer in Tools, still installed: ours\. Sync-DFTool -Prune says whether it can be uninstalled, and asks first\.'
             }
             $script:Asked | Should -BeNullOrEmpty
             (Get-TestEntry ours)['requestedBy'] | Should -Be 'config'
@@ -178,6 +192,7 @@ Describe 'Sync-DFTool' {
         It 'keeps a package manager that a program on this PC is only found with: <Case>' -ForEach @(
             @{ Case = 'one that loads'; By = 'config'; Tools = "'keep', 'theirs'" }
             @{ Case = 'one that doesn''t'; By = 'manual'; Tools = "'keep'" }
+            @{ Case = 'one that is here for another tool'; By = 'dependency'; Tools = "'keep'" }
             @{ Case = 'one you took out too, and that stays'; By = 'config'; Tools = "'keep'" }
         ) {
             $entry = New-TestEntry '' $By; $entry['needs'] = @('ours')
@@ -246,6 +261,7 @@ Describe 'Sync-DFTool' {
             "$script:Warned" | Should -Match 'no tool is offered for uninstall: Tools in your config names no tool'
         }
         It '+managed, which still asks for everything' { Set-TestConfigFile "@{ Tools = @('keep', '+managed') }"; Prune-Test | Should -BeNullOrEmpty; $script:Asked | Should -BeNullOrEmpty }
+        It '+manual in ExcludeTools, and says what is wrong with it' { Set-TestConfigFile "@{ Tools = @('keep'); ExcludeTools = @('+manual') }"; Prune-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match '\+manual only works in Tools' }
         It 'a mistake a load works around: <_>' -ForEach "@{ Tools = @('keep', '+corre') }", "@{ Tools = @('keep', 'ourz') }", "@{ Tools = @('keep'); Themee = 'nord' }", "@{ Tools = @('keep'); Defaults = @{ pagger = 'less' } }" {
             Set-TestConfigFile $_
             Prune-Test | Should -BeNullOrEmpty

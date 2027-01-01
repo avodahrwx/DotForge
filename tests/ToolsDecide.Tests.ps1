@@ -90,6 +90,26 @@ Describe 'What a new shell loads' {
             $script:Said | Should -BeNullOrEmpty
             Get-DFToolStatus -Missing | Should -BeNullOrEmpty
         }
+        It 'names one that a tool on this PC requires, and that tool doesn''t load without it: Tools = <Tools>' -ForEach @(
+            @{ Tools = 'wants'; Wants = 'config' }, @{ Tools = 'wants', '+manual'; Wants = 'config' }, @{ Tools = '+managed'; Wants = 'config' }, @{ Tools = '+manual'; Wants = 'manual' }
+        ) {
+            Set-TestRecord wants @{ requires = @('glow') }
+            $script:Installed = @('scoop.exe', 'wants.exe')
+            Set-TestEntry @{ wants = (New-TestEntry $Wants); glow = (New-TestEntry manual) }
+            Start-TestShell @{ Tools = @($Tools) }
+            $script:Loaded | Should -Not -Contain 'wants'
+            $script:DFSessionStatus['wants'].State | Should -Be 'Blocked'
+            $script:Said | Should -Match "isn't installed: glow"
+        }
+        It 'says nothing when the tool that requires it is gone too' {
+            Set-TestRecord wants @{ requires = @('glow') }
+            $script:Installed = @('scoop.exe', 'bat.exe')
+            Set-TestEntry @{ wants = (New-TestEntry manual); bat = (New-TestEntry) }
+            Start-TestShell @{ Tools = @('bat', '+manual') }
+            $script:Loaded | Should -Be 'bat'
+            $script:Said | Should -BeNullOrEmpty
+            @($script:DFSessionStatus.Keys) | Should -Be 'bat'
+        }
         It 'explains a record group in ExcludeTools or Install-DFTool, and goes on without it' {
             Set-TestEntry @{ glow = (New-TestEntry manual) }
             Start-TestShell @{ Tools = @('bat', 'glow'); ExcludeTools = @('+manual') }
@@ -142,6 +162,26 @@ Describe 'What a new shell loads' {
             Start-TestShell $Config
             $script:Loaded | Should -BeNullOrEmpty
             $script:Said | Should -Match 'Where    the settings passed to Start-DFSession -Config'
+        }
+        It 'starts with a config file another program keeps locked, and says it can''t read it' {
+            Set-TestConfigFile "@{ Tools = @('bat') }"
+            $locked = [IO.File]::Open((Get-DFConfigFilePath), 'Open', 'ReadWrite', 'None')
+            $Error.Clear()
+            try { $ErrorActionPreference = 'Stop'; Start-TestShell } finally { $locked.Dispose() }
+            $script:Said | Should -Match "can't read it"
+            $script:Said | Should -Not -Match 'no settings|line \d'
+            $script:Loaded | Should -BeNullOrEmpty
+        }
+        It 'ignores Defaults when it isn''t a table, says so once, and it still counts as a mistake' {
+            Start-TestShell @{ Tools = @('bat'); Defaults = 'less' }
+            $script:Loaded | Should -Be 'bat'
+            @([regex]::Matches($script:Said, 'Defaults')).Count | Should -Be 1
+            (Get-DFConfigProblem).Text | Should -Match '^Defaults has to be a table'
+        }
+        It 'names an unknown role once' {
+            Start-TestShell @{ Tools = @('bat'); Defaults = @{ pagr = 'less' } }
+            @([regex]::Matches($script:Said, 'pagr')).Count | Should -Be 1
+            $script:Said | Should -Match "did you mean 'pager'"
         }
         It 'says what to pass when -Config is empty' {
             (Start-DFSession -Config $null -ToolsPath $script:Tools 3>&1 | Out-String) | Should -Match 'there are no settings in it'
@@ -202,6 +242,18 @@ Describe 'What a new shell loads' {
             Start-TestShell @{ Tool = @('glow') }
             Install-Test @{ Name = 'glow' } | Should -BeNullOrEmpty
             "$script:Problem" | Should -Match 'nothing was changed'
+        }
+        It 'says to run Start-DFSession again, which is what helps then' {
+            Start-TestShell @{ Tool = @('bat') }
+            Install-Test @{ Name = 'bat' }
+            "$script:Problem" | Should -Match 'then run Start-DFSession again with them'
+        }
+        It 'marks a tool as installed by name when the config file was deleted in the meantime' {
+            Set-TestConfigFile "@{ Tools = @('glow') }"
+            Start-TestShell
+            Remove-Item (Get-DFConfigFilePath)
+            Install-Test @{ Name = 'glow' }
+            (Get-TestEntry glow)['requestedBy'] | Should -Be 'manual'
         }
         It 'goes on with an unknown name in the config, and warns' {
             Set-TestConfigFile "@{ Tools = @('bat', 'zoxyde') }"
@@ -300,6 +352,15 @@ Describe 'What a new shell loads' {
             $null = Sync-DFTool -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null
             $script:Calls | Should -BeNullOrEmpty
         }
+        It 'never goes in a circle: a runtime from npm, in a package manager that requires a runtime' {
+            Set-TestRecord pnpm @{ requires = @('role:js-runtime'); installs = @{ from = 'npm'; install = @('pnpm', 'add', '-g', '{id}'); foundAfterLoad = $true } }
+            Set-TestRecord bun @{ packages = @{ npm = 'bun' }; roles = @{ 'js-runtime' = @{} } }
+            $script:Installed += 'pnpm.exe', 'bun.exe'
+            Set-TestEntry @{ pnpm = (New-TestEntry); bun = (New-TestEntry config @{ source = 'npm'; needs = @('pnpm') }) }
+            Start-TestShell @{ Tools = @('bun', 'pnpm') }
+            $script:Loaded | Should -Be 'pnpm', 'bun'
+            $script:Said | Should -BeNullOrEmpty
+        }
         It 'forgets what a removed tool needed' {
             Set-TestEntry @{ hexyl = (New-TestEntry config @{ needs = @('cargo'); artifacts = @(@{ type = 'seed'; path = 'x' }) }) }
             Clear-DFToolRequest -Name hexyl
@@ -326,6 +387,25 @@ Describe 'What a new shell loads' {
             Set-TestEntry @{ fnm = (New-TestEntry); node = (New-TestEntry dependency $Node) }
             Start-TestShell (@{ Tools = @('fnm') } + $With)
             $script:Loaded | Should -Be 'fnm'
+        }
+        It 'is missed when a tool you asked for requires it, in any order: Tools = <_>' -ForEach "'fnm', 'npm'", "'npm', 'fnm'" {
+            Set-TestRecord npm @{ packages = @{}; requires = @('node') }
+            $script:Installed = @('scoop.exe', 'fnm.exe')
+            Set-TestEntry @{ fnm = (New-TestEntry); npm = (New-TestEntry); node = (New-TestEntry dependency @{ source = 'fnm'; needs = @('fnm') }) }
+            Set-TestConfigFile "@{ Tools = @($_) }"
+            Start-TestShell
+            $script:Said | Should -Match "aren't installed: .*node"
+            Get-TestReason node | Should -Be 'Missing requires (npm)'
+            Sync-DFTool -WhatIf -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 300 | Should -Match 'fnm: node'
+        }
+        It 'counts as asked for, with what it requires, when a tool in Tools requires it by way of another' {
+            Set-TestRecord wants @{ requires = @('npm') }
+            Set-TestRecord npm @{ packages = @{}; requires = @('node') }
+            Set-TestRecord node @{ packages = @{ fnm = '--lts' }; requires = @('glow') }
+            $script:Installed = @('scoop.exe', 'fnm.exe', 'wants.exe', 'npm.exe', 'node.exe')
+            Set-TestEntry @{ fnm = (New-TestEntry); wants = (New-TestEntry); npm = (New-TestEntry dependency); node = (New-TestEntry dependency @{ source = 'fnm'; needs = @('fnm') }); glow = (New-TestEntry dependency) }
+            Set-TestConfigFile "@{ Tools = @('fnm', 'wants') }"
+            Sync-DFTool -WhatIf -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 300 | Should -Match 'scoop: glow'
         }
         It 'isn''t installed or missed when it is gone' {
             Set-TestEntry $script:FromFnm

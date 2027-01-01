@@ -8,18 +8,22 @@ function Get-DFManagerPackage {
         A tool record.
     .PARAMETER ToolsPath
         The Tools folder (for Tools/<manager>.manage.ps1).
+    .PARAMETER ToolDb
+        Every tool record, for the variables of the tools the manager requires.
     .OUTPUTS
-        System.String[]. '?' stands for a block that can't list what it installed.
+        System.String[]. '?' stands for a block that can't list what it installed, or whose list failed.
     #>
     [CmdletBinding()]
-    [OutputType([string[]])]
-    param([pscustomobject]$Manager, [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'))
+    [OutputType([string])]
+    param([pscustomobject]$Manager, [string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'), [hashtable]$ToolDb = @{})
     if (-not $Manager -or -not $Manager.installs) { return }
     Import-DFManagerOps -Manager $Manager -ToolsPath $ToolsPath
     foreach ($block in $Manager.installs) {
         # A block with no list can't say what it holds: count that as "something".
         if (-not $block.list) { '?'; continue }
-        Get-DFManagerInstalled -Manager $Manager -Block $block | ForEach-Object { $_.Id }
+        $cache = @{}
+        Get-DFManagerInstalled -Manager $Manager -Block $block -Cache $cache -ToolDb $ToolDb | ForEach-Object { $_.Id }
+        if (@($cache.Keys) -like '*|failed') { '?' }
     }
 }
 

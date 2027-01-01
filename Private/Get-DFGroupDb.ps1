@@ -17,6 +17,7 @@ function Get-DFGroupDb {
         group name -> @{ Description; Tools }.
     #>
     [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param([string]$Path)
     if (-not $Path -and $script:DFGroupDb) { return $script:DFGroupDb }
     $file = $Path ? $Path : (Join-Path $PSScriptRoot '..' 'data' 'groups.json')
@@ -43,6 +44,7 @@ function Get-DFRecordGroup {
         System.Collections.Specialized.OrderedDictionary, as Get-DFGroupDb: group name -> @{ Description; Tools }.
     #>
     [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param()
     $groups = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
     $groups['manual'] = [pscustomobject]@{ Description = $script:DFRecordGroups['manual']; Tools = [string[]]@(Get-DFManualTool) }

@@ -6,6 +6,8 @@ function Invoke-DFInstallPlan {
         Runs an install plan stage by stage and reports each tool's result.
     .DESCRIPTION
         For each stage, each manager batch:
+          - a manager whose programs are only found once it has loaded
+            (installs.foundAfterLoad) is loaded, if it isn't yet;
           - its feeds are added if missing (listed first, added once);
           - the batch runs as one command when the manager supports batch,
             else one command per tool;
@@ -82,6 +84,8 @@ function Invoke-DFInstallPlan {
                 else { $it }
             })
             if (-not $ready) { continue }
+            # pnpm stops while its folder isn't on PATH, and its script puts it there.
+            if ($blk.foundAfterLoad -and -not (Test-DFToolActive $m.name)) { Register-DFTool -Name $m.name @pathArgs 3>$null }
             # Feeds first, each once, and only those the manager doesn't list yet.
             if ($blk.feeds) {
                 $feedEnvironment = Get-DFInstallEnvironment -Manager $m -ToolDb $ToolDb -Setup $Setup

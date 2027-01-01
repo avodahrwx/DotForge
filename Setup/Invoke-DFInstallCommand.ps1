@@ -46,7 +46,7 @@ function Invoke-DFInstallCommand {
     # The file as it is now. With a mistake in it, a tool your config names would be recorded as one you only installed by name.
     $problem = Update-DFSessionConfig
     if ($problem -and ($problem.Kind -ne 'NoFile' -or $Mode -eq 'Sync')) {
-        Write-Error (Format-DFConfigProblem -Problem $problem -Result 'nothing was changed' -Then 'run the command again' -Sentence)
+        Write-Error (Format-DFConfigProblem -Problem $problem -Result 'nothing was changed' -Then $(if ($script:DFConfigFromFile -or -not $script:DFSessionConfigured) { 'run the command again' } else { 'run Start-DFSession again with them' }) -Sentence)
         return
     }
     Start-DFSetupRun
@@ -72,7 +72,7 @@ function Invoke-DFInstallCommand {
         param($r)
         if (-not $r) { return $false }
         if (-not $dfInstallChecked.ContainsKey($r.name)) {
-            $dfInstallChecked[$r.name] = [bool](Test-DFToolInstalled -Tool $r)
+            $dfInstallChecked[$r.name] = [bool](Test-DFToolPresent -Tool $r @pathArgs)
         }
         $dfInstallChecked[$r.name]
     }
@@ -99,7 +99,7 @@ function Invoke-DFInstallCommand {
         # Nothing is uninstalled unless someone can say yes to it.
         if ($obstacle) { Write-Warning "DotForge: no tool is offered for uninstall: $obstacle." }
         elseif (-not $UseDefaults -and -not $SkipConfirm -and ($interactive -or $WhatIfPreference)) {
-            Get-DFSyncRemoval -Dropped $request.Dropped -Wanted @(@($request.Names) + @($request.Config) + @(Get-DFManualTool) | Select-Object -Unique) -ToolDb $db -IsAvailable $isAvailable @pathArgs
+            Get-DFSyncRemoval -Dropped $request.Dropped -Wanted @(@($request.Names) + @($request.Config) + @(Get-DFManualTool) | Select-Object -Unique) -Using @($run.Install.Stages | ForEach-Object { $_.Batches } | ForEach-Object { $_.Manager.name }) -ToolDb $db -IsAvailable $isAvailable @pathArgs
         } else { Write-Warning "DotForge: uninstalling needs your answer, so these stay: $($request.Dropped -join ', '). Run Sync-DFTool -Prune in a terminal, without -Confirm:`$false or -UseDefaults." }
     })
     Write-DFSyncRemoval -Removal $removal
@@ -139,7 +139,7 @@ function Invoke-DFInstallCommand {
     $null = Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current
 
     # Installing changes what's available: the runner gets uncached checks.
-    $fresh = { param($r) $r -and (Test-DFToolInstalled -Tool $r) }
+    $fresh = { param($r) $r -and (Test-DFToolPresent -Tool $r @pathArgs) }
     $results = @(Invoke-DFInstallRun -Run $run -ToolDb $db -IsAvailable $fresh @pathArgs)
     Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
     Set-DFSetupCheckResult -Result $results -ToolDb $db

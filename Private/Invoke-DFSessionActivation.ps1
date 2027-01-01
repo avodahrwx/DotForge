@@ -94,9 +94,9 @@ function Invoke-DFSessionActivation {
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
-                # Only chosen among what this PC has, and it's gone: nobody is missing it.
-                if ($state -eq 'Missing' -and ($requirements.Helper.ContainsKey($tool.name) -or (Test-DFRecordGroup $requestedBy[$tool.name]))) { continue }
                 $earlier = $status[$tool.name]
+                # Only chosen among what this PC has, and it's gone: nobody is missing it, unless a tool that is here requires it.
+                if ($state -eq 'Missing' -and $requirements.FromRecord.ContainsKey($tool.name)) { $requirements.Gone[$tool.name] = $earlier }
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
                 # You didn't ask for it. When that leaves a program out, the program is named, with this as the reason.
                 if ($requirements.Helper.ContainsKey($tool.name)) { $status[$tool.name].Warned = $true }
@@ -122,6 +122,7 @@ function Invoke-DFSessionActivation {
     } finally {
         if ($prewarmJob) { $prewarmJob | Remove-Job -Force -ErrorAction Ignore }
     }
+    Complete-DFGoneToolStatus -Tools $tools -Requirements $requirements
 
     # A role nothing in the session fills may name a fallback (pager: more).
     Set-DFRoleFallback -RoleDb $roleDb -RoleWinners $winners -SessionTools @($script:DFSessionToolDb.Values) | Out-Null
@@ -275,7 +276,7 @@ function Get-DFActivationBlocker {
         System.String[]: the reasons, empty when nothing blocks it.
     #>
     [CmdletBinding()]
-    [OutputType([string[]])]
+    [OutputType([string])]
     param(
         [Parameter(Mandatory)][PSCustomObject]$Tool,
         [Parameter(Mandatory)][PSCustomObject]$Requirements,
@@ -287,7 +288,10 @@ function Get-DFActivationBlocker {
     # yet reached has no status, so the cycle doesn't block itself.)
     $status = $script:DFSessionStatus
     $unmet = @(foreach ($req in @($Tool.requires)) {
-        if ((ConvertFrom-DFToolReference -Reference $req).Kind -eq 'Tool' -and $status.Contains($req) -and -not (Test-DFToolActive $req)) { $req }
+        if ((ConvertFrom-DFToolReference -Reference $req).Kind -eq 'Tool' -and $status.Contains($req) -and -not (Test-DFToolActive $req)) {
+            # A helper loads without what it requires when that is gone: the program may still be found with it.
+            if (-not ($Requirements.Helper.ContainsKey($Tool.name) -and $Requirements.Gone.ContainsKey($req))) { $req }
+        }
     })
     if ($unmet) {
         $notSetUp = @($unmet | Where-Object { $status[$_].State -eq 'NotSetUp' })
@@ -301,6 +305,28 @@ function Get-DFActivationBlocker {
     if ($helper) { "it was installed with $($helper -join ', '), which $(if (@($helper | Where-Object { $_ -in $Requirements.Excluded })) { 'is excluded' } else { "isn't loaded" })" }
     if ($Requirements.RoleHint.ContainsKey($Tool.name)) {
         Get-DFRoleRequirementHint -Role $Requirements.RoleHint[$Tool.name] @pathArgs
+    }
+}
+
+function Complete-DFGoneToolStatus {
+    <#
+    .SYNOPSIS
+        Forgets the tools that were only chosen among what this PC has and are gone, except one that keeps a tool you have from loading.
+    .PARAMETER Tools
+        The tool records, in the order they were handled.
+    .PARAMETER Requirements
+        Resolve-DFToolRequirements result, with Gone filled in: name -> the status it had before.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Tools = @(), [Parameter(Mandatory)][PSCustomObject]$Requirements)
+    $status = $script:DFSessionStatus
+    foreach ($name in $Requirements.Gone.Keys) {
+        $blocked = @($Tools | Where-Object { $name -in $_.requires -and $status[$_.name]?.State -eq 'Blocked' })
+        if ($blocked) { $status[$name].Warned = [bool]$Requirements.Gone[$name]?.Warned }
+        elseif ($Requirements.Gone[$name]) { $status[$name] = $Requirements.Gone[$name] }
+        else { $status.Remove($name) }
     }
 }
 
@@ -526,7 +552,10 @@ function Resolve-DFToolRequirements {
           Edges: tool name -> names it must come after (for Invoke-DFTopoSort -ExtraEdges).
           Blocked: tool name -> why it can't be activated.
           RoleHint: tool name -> the required roles none of whose members is requested.
-          Helper: the tools added because of the record, with what those require -> $true. One that is gone isn't missed.
+          Helper: the tools added because of the record, with what those require -> $true.
+          FromRecord: those, and the ones +manual and +managed chose, with what those require -> $true. One that is gone isn't missed.
+          Gone: empty, for the activation to fill in.
+        A tool that one you asked for requires is in neither list, whatever the order in Tools.
     #>
     [CmdletBinding()]
     param(
@@ -540,6 +569,8 @@ function Resolve-DFToolRequirements {
     $blocked = @{}
     $roleHint = @{}
     $helper = @{}
+    $fromRecord = @{}
+    foreach ($record in $Records) { if (Test-DFRecordGroup $RequestedBy[$record.name]) { $fromRecord[$record.name] = $true } }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $add = {
         param($Record, [string]$By)
@@ -555,7 +586,7 @@ function Resolve-DFToolRequirements {
         if ($ToolDb.ContainsKey($Name)) { return $true }
         $found = Import-DFToolDb -Name $Name @pathArgs
         if (-not $found.Count) { return $false }
-        $helper[$Name] = $true
+        $helper[$Name] = $fromRecord[$Name] = $true
         & $add @($found.Values)[0] "needed by $For"
         $true
     }
@@ -573,6 +604,8 @@ function Resolve-DFToolRequirements {
                 $members = @(Get-DFRoleMember -Role $role -Tools @($ToolDb.Values))
                 if (-not $members) { $roleHint[$record.name] = @(@($roleHint[$record.name]) + $role | Where-Object { $_ }) }
                 foreach ($member in $members) {
+                    # One that is only found once this tool has loaded can't come before it.
+                    if ($record.name -in ${entries}?[$member.name]?['needs']) { continue }
                     if ($member.name -ne $record.name) { $edges[$record.name] = @(@($edges[$record.name]) + $member.name | Where-Object { $_ }) }
                 }
                 continue
@@ -588,7 +621,12 @@ function Resolve-DFToolRequirements {
                     continue
                 }
                 if ($helper.ContainsKey($record.name)) { $helper[$req] = $true }
+                if ($fromRecord.ContainsKey($record.name)) { $fromRecord[$req] = $true }
                 & $add @($found.Values)[0] "requires ($($record.name))"
+            } else {
+                # Here for the record's sake only, until now: what it requires is looked at again.
+                $asked = @(foreach ($set in $helper, $fromRecord) { if ($set.ContainsKey($req) -and -not $set.ContainsKey($record.name)) { $set.Remove($req); $true } })
+                if ($asked) { $RequestedBy[$req] = "requires ($($record.name))"; $queue.Enqueue($ToolDb[$req]) }
             }
             $edges[$record.name] = @(@($edges[$record.name]) + $req | Where-Object { $_ })
         }
@@ -600,7 +638,7 @@ function Resolve-DFToolRequirements {
         }
         if ($record.verify) { foreach ($finish in @(Get-DFFinishTool -Tool $record)) { $null = & $addHelper $finish $record.name } }
     }
-    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint; Helper = $helper; Excluded = $Excluded }
+    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint; Helper = $helper; FromRecord = $fromRecord; Gone = @{}; Excluded = $Excluded }
 }
 
 function Get-DFFinishTool {

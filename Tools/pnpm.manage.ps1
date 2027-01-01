@@ -22,14 +22,17 @@ function Get-DFPnpmInstalled {
 
     $r = Invoke-DFManagerCommand -Operation list -Manager $Manager -Argv @('pnpm', 'ls', '-g', '--json')
     # Exit codes are ignored: npm and pnpm exit 1 when something is outdated (and npm ls when the tree
-    # has problems) while still printing valid JSON. Output that is not JSON gives no rows.
-    if ([string]::IsNullOrWhiteSpace($r.Output)) { return @() }
+    # has problems) while still printing valid JSON. Output that is not JSON is a failure.
+    if ([string]::IsNullOrWhiteSpace($r.Output)) {
+        if ($r.ExitCode -ne 0) { throw "pnpm couldn't list its packages (exit code $($r.ExitCode))" }
+        return @()
+    }
 
     $json = $null
     try {
         $json = $r.Output | ConvertFrom-Json
     } catch {
-        return @()
+        throw "pnpm couldn't list its packages: $(($r.Output.Trim() -split '\r?\n')[0])"
     }
 
     if (-not $json) { return @() }
