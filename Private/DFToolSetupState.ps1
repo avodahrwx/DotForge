@@ -43,7 +43,7 @@ function Get-DFSetupFile {
 function Get-DFManualTool {
     <#
     .SYNOPSIS
-        The tools you installed by name: what +manual stands for in Tools.
+        The tools you installed by name: what +manual stands for in Tools. Not one you released since.
     .OUTPUTS
         System.String[].
     #>
@@ -52,7 +52,7 @@ function Get-DFManualTool {
     param()
     $tools = (Get-DFMachineRecordState).Tools
     if (-not $tools) { return }
-    @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -eq 'manual') { $name } }) | Sort-Object
+    @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -eq 'manual' -and -not (Test-DFReleasedEntry -Entry $tools[$name])) { $name } }) | Sort-Object
 }
 
 function Get-DFSetUpTool {
@@ -129,9 +129,8 @@ function Format-DFAdoptionWait {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
-    # JSON may have made a date of the text.
-    $at = $Entry['uninstalledAt'] -as [datetime]
-    "the installation it used was uninstalled$(if ($at) { " on $($at.ToLocalTime().ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture))" }). DotForge kept its settings, and leaves it out until you adopt the one that's here: $(Get-DFNextCommand -For NotSetUp -Name $Name)"
+    $day = Format-DFNotedDate -Value $Entry['uninstalledAt']
+    "the installation it used was uninstalled$(if ($day) { " on $day" }). DotForge kept its settings, and leaves it out until you adopt the one that's here: $(Get-DFNextCommand -For NotSetUp -Name $Name)"
 }
 
 function Get-DFToolNeed {
@@ -264,26 +263,34 @@ function Test-DFSetupMayDownload {
 function Get-DFHeldTool {
     <#
     .SYNOPSIS
-        The tools a load leaves alone: not set up, skipped, waiting for you to adopt another installation, or being set up right now.
+        The tools a load leaves alone: released, not set up, skipped, waiting for you to adopt another installation, or being set up right now.
     .PARAMETER Records
         The records to load: one that the machine record doesn't call set up is
         held too, unless it has nothing to set up. With an unreadable record,
         that is every tool that needs setup.
     .PARAMETER ToolsPath
         The folder of a record that has none of its own.
+    .PARAMETER Named
+        The tools you named for this shell only (Register-DFTool): one you released loads all the same, when it has nothing to set up.
     .OUTPUTS
-        System.Collections.Hashtable: name -> { State (NotSetUp, Skipped, NeedsAdoption, or empty for one being set up); Detail; Failed (why its setup failed) }.
+        System.Collections.Hashtable: name -> { State (Released, NotSetUp, Skipped, NeedsAdoption, or empty for one being set up); Detail; Failed (why its setup failed) }.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
+    param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath, [AllowEmptyCollection()][string[]]$Named = @())
     $held = @{}
     # Whether a download is really needed is looked up when it's set up, not in every new shell.
     $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:(Test-DFSetupMayDownload -Tool $Record) }
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
-        if ($entry['state'] -eq 'not-set-up') {
+        # First, and whatever the state is: a setup of it that failed or was cut off leaves it released.
+        if (Test-DFReleasedEntry -Entry $entry) {
+            $record = $Records | Where-Object name -eq $name | Select-Object -First 1
+            $open = $record -and (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)
+            if ($name -in $Named -and -not $open) { continue }
+            $held[$name] = [pscustomobject]@{ State = 'Released'; Detail = "$(Format-DFReleased -Entry $entry). To adopt it again: $(& $setUp $name $record)"; Failed = '' }
+        } elseif ($entry['state'] -eq 'not-set-up') {
             $record = $Records | Where-Object name -eq $name | Select-Object -First 1
             $problem = $entry['problem']
             $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
@@ -296,7 +303,7 @@ function Get-DFHeldTool {
     }
     foreach ($record in $Records) {
         $entry = if ($tools) { $tools[$record.name] }
-        if ($held.ContainsKey($record.name) -or ($entry -and $entry['state'] -in 'ready', 'needs-action')) { continue }
+        if ($held.ContainsKey($record.name) -or ($entry -and ($entry['state'] -in 'ready', 'needs-action' -or (Test-DFReleasedEntry -Entry $entry)))) { continue }
         if (-not (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)) { continue }
         $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. $(& $setUp $record.name $record) sets it up" }
         $held[$record.name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = $detail; Failed = '' }

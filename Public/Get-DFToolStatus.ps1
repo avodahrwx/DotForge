@@ -28,6 +28,7 @@ function Get-DFToolStatus {
             Skipped      you told DotForge to leave it alone
             NeedsAdoption  the installation it used was uninstalled, and another
                          one is here: Initialize-DFTool <name> adopts that one
+            Released     you released it, so it doesn't load by itself
 
         Five facts stand beside it. Each is $true, $false, or $null when it
         can't be known; the screen shows Yes, No and ?, and Detail says why:
@@ -56,7 +57,12 @@ function Get-DFToolStatus {
     .PARAMETER Managed
         Only tools that DotForge set up here.
     .PARAMETER Unmanaged
-        Only tools that DotForge didn't set up here.
+        Only tools that DotForge doesn't manage here, for whatever reason.
+    .PARAMETER Adoptable
+        Only tools that are on this PC and that you could adopt: DotForge
+        doesn't manage them, and you neither released nor skipped them.
+    .PARAMETER Released
+        Only tools that you released, and what you can do about each.
     .PARAMETER Enabled
         Only tools that a new shell will ask for.
     .PARAMETER Loaded
@@ -76,9 +82,9 @@ function Get-DFToolStatus {
 
         Lists every tool this shell was asked for and what happened to it.
     .EXAMPLE
-        Get-DFToolStatus -Installed -Unmanaged
+        Get-DFToolStatus -Adoptable
 
-        Lists the tools you already have that DotForge could set up. A good start on a PC that isn't new.
+        Lists the tools you already have that DotForge could manage. A good start on a PC that isn't new; Initialize-DFTool adopts them.
     .EXAMPLE
         Get-DFToolStatus bat
 
@@ -92,9 +98,9 @@ function Get-DFToolStatus {
 
         Lists the tools your config asks for that are installed and not set up; Initialize-DFTool -Requested sets them up.
     .EXAMPLE
-        Get-DFToolStatus -Installed -Unmanaged
+        Get-DFToolStatus -Released
 
-        Lists the tools you have that DotForge doesn't manage; Initialize-DFTool adopts them.
+        Lists the tools you released, and how to adopt one again.
     .OUTPUTS
         DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
     .LINK
@@ -107,6 +113,8 @@ function Get-DFToolStatus {
         [switch]$Installed,
         [switch]$Managed,
         [switch]$Unmanaged,
+        [switch]$Adoptable,
+        [switch]$Released,
         [switch]$Enabled,
         [switch]$Loaded,
         [switch]$All,
@@ -115,7 +123,7 @@ function Get-DFToolStatus {
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
-    $byFact = $Installed -or $Managed -or $Unmanaged -or $Enabled -or $Loaded
+    $byFact = $Installed -or $Managed -or $Unmanaged -or $Adoptable -or $Released -or $Enabled -or $Loaded
     $wide = $byFact -or $All
     # These four are about what a load did, so they only ever name this shell's tools.
     $states = @(if ($Missing) { 'Missing' } if ($Failed) { 'Failed' } if ($NotSetUp) { 'NotSetUp' })
@@ -138,12 +146,14 @@ function Get-DFToolStatus {
             $row = New-DFStatusRow -Name $item -Lookup $lookup
             if (@($states | Where-Object { $_ -ne $row.State })) { continue }
             if (($Managed -and -not $row.Managed) -or ($Unmanaged -and $row.Managed -ne $false) -or ($Enabled -and -not $row.Enabled) -or ($Loaded -and -not $row.Loaded)) { continue }
+            if ($Released -and -not (Test-DFReleasedEntry -Entry $lookup.Entries?[$item])) { continue }
             # A way of installing (script, windows) isn't a tool you'd look for.
             if ($byFact -and -not $Name -and -not $row.Enabled -and -not $row.Loaded -and $row.State -eq 'Inactive' -and $lookup.ToolDb[$item].installerOnly) { continue }
             $row
         })
         $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
         if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
+        if ($Adoptable) { $rows = @($rows | Where-Object { Test-DFStatusAdoptable -Row $_ -Lookup $lookup }) }
         Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
         Add-DFSetupNoteDetail -Status $rows
         Update-DFToolCheckStatus -Status $rows
@@ -152,7 +162,7 @@ function Get-DFToolStatus {
         $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
         foreach ($row in $rows) {
             if ($NeedsAction -and -not $row.NeedsAction) { continue }
-            foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single')) { Add-DFToolStatusDetail -Status $row -Text $line }
+            foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single') -Released:$Released) { Add-DFToolStatusDetail -Status $row -Text $line }
             Set-DFStatusLook -Row $row -Look $look
             $row
         }

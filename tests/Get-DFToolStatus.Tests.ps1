@@ -241,6 +241,73 @@ Describe 'Get-DFToolStatus' {
         }
     }
 
+    Context 'released tools, and the ones you could adopt' {
+        BeforeEach {
+            function Set-TestReleased([string[]]$Name) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($item in $Name) { $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $item; Set-DFEntryReleased -Entry $entry; $entry['released']['at'] = '2027-01-01T12:00:00Z' } } }
+            Set-TestReleased bat, lsd, yq
+        }
+        It 'enabled, managed and loaded stay three answers, also in the shell where you released it' {
+            Get-Row bat | Should -Be 'Active Yes Yes No Yes Yes'
+            Start-TestShell
+            Get-Row bat | Should -Be 'Released Yes Yes No Yes No'
+            Get-Row lsd | Should -Be 'Inactive Yes Yes No No No'
+        }
+        It 'says when, what in your config asks for it, and the two things you can do: <Case>' -ForEach @(
+            @{ Case = 'by name'; Config = "Tools = @('bat')"; Says = 'in Tools'; Stop = '; to stop asking for it: take it out of Tools' }
+            @{ Case = 'by a group'; Config = "Tools = @('+core')"; Says = 'through +core'; Stop = "; to stop asking for it: add 'bat' to ExcludeTools" }
+            @{ Case = 'by both'; Config = "Tools = @('bat', '+core')"; Says = 'through +core'; Stop = "; to stop asking for it: add 'bat' to ExcludeTools" }
+        ) {
+            Mock Get-DFGroupDb { $db = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::OrdinalIgnoreCase); $db['core'] = [pscustomobject]@{ Description = ''; Tools = [string[]]@('bat', 'yq') }; $db }
+            Set-TestConfigFile "@{ $Config }"
+            foreach ($again in $false, $true) {
+                if ($again) { Start-TestShell }
+                (Get-DFToolStatus bat).Detail | Should -Be "you released it on 2027-01-01; your config still asks for it $Says, and it doesn't load by itself; to adopt it again: Initialize-DFTool bat$Stop"
+            }
+            (Get-DFToolStatus bat, glow)[0].Detail | Should -Be "you released it on 2027-01-01; your config still asks for it $Says, and it doesn't load by itself"
+        }
+        It 'not asked for: when, and how to adopt it again; and how to install it again when it''s gone' {
+            (Get-DFToolStatus lsd).Detail | Should -Be 'you released it on 2027-01-01; to adopt it again: Initialize-DFTool lsd'
+            (Get-DFToolStatus yq).Detail | Should -Be 'you released it on 2027-01-01; to adopt it again: Initialize-DFTool yq'
+            [IO.File]::Delete("$script:Root\bin\lsd.exe"); $script:DFToolAvailability = @{}
+            (Get-DFToolStatus lsd).Detail | Should -Be 'you released it on 2027-01-01; to install it again: Install-DFTool lsd'
+        }
+        It 'a tool that needs one' {
+            Set-TestRecord glow @{ requires = @('yq') }; Set-TestConfigFile "@{ Tools = @('glow') }"
+            (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will ask for it, and it needs yq, which you released'
+            (Get-DFToolStatus yq).Detail | Should -Be "you released it on 2027-01-01; your config still asks for it (needed by glow), and it doesn't load by itself; to adopt it again: Initialize-DFTool yq"
+        }
+        It '-Released lists them, with what you can do' {
+            Get-Names @{ Released = $true } | Should -Be 'bat lsd yq'
+            (Get-DFToolStatus -Released)[1].Detail | Should -Match 'Initialize-DFTool lsd'
+            Get-Names @{ Released = $true; Enabled = $true } | Should -Be 'bat'
+        }
+        It '-Unmanaged is every tool that isn''t managed, and nothing else' {
+            $all = @(Get-DFToolStatus -All 3>$null | Where-Object { $_.Name -ne 'script' })
+            Get-Names @{ Unmanaged = $true } | Should -Be (@($all | Where-Object { -not $_.Managed }).Name -join ' ')
+            Get-Names @{ Unmanaged = $true } | Should -Match '^bat .*lsd.* yq'
+        }
+        It '-Adoptable: <Case>' -ForEach @(
+            @{ Case = 'never set up'; Name = 'btop'; Is = $true }
+            @{ Case = 'nothing to set up'; Name = 'yq'; Entry = @{}; Is = $true }
+            @{ Case = 'its setup failed'; Name = 'btop'; Entry = @{ state = 'not-set-up' }; Is = $true }
+            @{ Case = 'waiting for you to adopt the one that stayed'; Name = 'btop'; Entry = @{ state = 'needs-adoption' }; Is = $true }
+            @{ Case = 'managed'; Name = 'glow'; Is = $false }
+            @{ Case = 'needs action, so managed'; Name = 'glow'; Entry = @{ state = 'needs-action' }; Is = $false }
+            @{ Case = 'released'; Name = 'bat'; Is = $false }
+            @{ Case = 'skipped'; Name = 'btop'; Entry = @{ state = 'skipped' }; Is = $false }
+            @{ Case = 'not installed'; Name = 'zoxide'; Is = $false }
+            @{ Case = 'can''t tell'; Name = 'sd'; Is = $false }
+            @{ Case = 'a way of installing'; Name = 'script'; Is = $false }
+        ) {
+            if ($_['Entry']) { Set-TestEntry @{ $Name = [ordered]@{} + $_['Entry'] } } elseif ($Name -eq 'yq') { Update-DFMachineRecord { param([hashtable]$Tools) $Tools.Remove('yq') } }
+            ($Name -in @(Get-DFToolStatus -Adoptable 3>$null).Name) | Should -Be $Is
+        }
+        It 'a record that can''t be read: neither list has a tool' {
+            Set-Content (Get-DFMachineRecordPath) '{ "schema": 1, "tools": {{'
+            Get-Names @{ Released = $true } | Should -Be ''; Get-Names @{ Adoptable = $true } | Should -Be ''
+        }
+    }
+
     Context 'by name' {
         It 'in your order, as DotForge spells them, each once; and one warning for one it doesn''t know' {
             (Get-DFToolStatus YQ, batt, Bat, yq, bat, batt -WarningVariable warned 3>$null).Name | Should -Be 'yq', 'bat'

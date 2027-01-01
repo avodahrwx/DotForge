@@ -65,7 +65,7 @@ function Invoke-DFSessionActivation {
         -Excluded @(Get-DFExcludedToolNames) @pathArgs
     # A tool that isn't set up, or that you told Install-DFTool to skip, stays unloaded.
     if ($null -eq (Get-DFMachineRecordState).Tools) { Write-DFMachineRecordWarning }
-    $held = Get-DFHeldTool -Records $records -ToolsPath $toolsDir
+    $held = Get-DFHeldTool -Records $records -ToolsPath $toolsDir -Named $Reactivate
     $records = Select-DFLoadableRecord -Records $records -Held $held -RequestedBy $requestedBy
     Add-DFRecordedProgramFolder -Records $records
     $tools = @(Get-DFActivationOrder -Records $records -ToolDb $toolDb -RequirementEdges $requirements.Edges)
@@ -300,13 +300,15 @@ function Get-DFActivationBlocker {
         if ($notSetUp) { return "requires $($notSetUp -join ', '), which isn't set up" }
         $waits = @($unmet | Where-Object { $status[$_].State -eq 'NeedsAdoption' })
         if ($waits) { return "requires $($waits -join ', '), which waits until you adopt another installation of it" }
+        $released = @($unmet | Where-Object { $status[$_].State -eq 'Released' })
+        if ($released) { return "requires $($released -join ', '), which you released. To adopt $(if ($released.Count -eq 1) { 'it' } else { 'them' }) again: $(Get-DFNextCommand -For NotSetUp -Name $released)" }
         return "requires $($unmet -join ', '), which is not available"
     }
     if (Test-DFToolFound -Tool $Tool) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     "'$($Tool.executable)' is not installed"
     $helper = @(Get-DFToolNeed -Name $Tool.name | Where-Object { -not (Test-DFToolActive $_) })
-    if ($helper) { "it was installed with $($helper -join ', '), which $(if (@($helper | Where-Object { $_ -in $Requirements.Excluded })) { 'is excluded' } else { "isn't loaded" })" }
+    if ($helper) { "it was installed with $($helper -join ', '), which $(if (@($helper | Where-Object { $_ -in $Requirements.Excluded })) { 'is excluded' } elseif (@($helper | Where-Object { $_ -in @(Get-DFReleasedTool) })) { 'you released' } else { "isn't loaded" })" }
     if ($Requirements.RoleHint.ContainsKey($Tool.name)) {
         Get-DFRoleRequirementHint -Role $Requirements.RoleHint[$Tool.name] @pathArgs
     }
@@ -370,7 +372,7 @@ function New-DFToolStatus {
         requires isn't active), Failed, Excluded, NotSetUp (installed, but
         not set up, or its setup failed and was undone), Skipped (left alone, as
         chosen), NeedsAdoption (the installation it used was uninstalled, and
-        another one is here) or Inactive (this shell wasn't asked to load it).
+        another one is here), Released (you released it) or Inactive (this shell wasn't asked to load it).
     .PARAMETER RequestedBy
         'Tools', '+group', or what else requested it.
     .PARAMETER Detail
@@ -381,7 +383,7 @@ function New-DFToolStatus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped', 'NeedsAdoption', 'Inactive')][string]$State,
+        [Parameter(Mandatory)][ValidateSet('Active', 'Missing', 'Blocked', 'Failed', 'Excluded', 'NotSetUp', 'Skipped', 'NeedsAdoption', 'Released', 'Inactive')][string]$State,
         [string]$RequestedBy,
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
@@ -555,6 +557,7 @@ function Write-DFSessionNotice {
             else { "$($waits.Count) tools aren't loaded, because the installations they used were uninstalled. To adopt the ones that are here" }
         Write-Warning "DotForge: $what`: $(Get-DFNextCommand -For NotSetUp -Name $waits.Name)"
     }
+    Write-DFReleaseNotice -Status $all
     Write-DFGitRoleNotice
     Write-DFCommandNotice
     $unfinished = @($all | Where-Object NeedsAction)

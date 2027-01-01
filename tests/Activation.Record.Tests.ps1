@@ -241,6 +241,71 @@ Describe 'A load and the machine record' {
         }
     }
 
+    Context 'a tool you released' {
+        BeforeEach {
+            Set-DFTestToolReady loada; Set-DFTestToolReady loadb
+            Update-DFMachineRecord -SetupVersion (Get-DFSetupVersion) {
+                param([hashtable]$Tools)
+                foreach ($name in 'loada', 'plain') { Set-DFEntryReleased -Entry (Get-DFMachineRecordEntry -Tools $Tools -Name $name) }
+            }
+            foreach ($v in 'LOAD_A', 'LOAD_B') { $null = [Environment]::SetEnvironmentVariable($v, $null, 'Process') }
+            foreach ($a in 'loadax', 'loadbx') { Remove-DFTestGlobal -Alias $a }
+            Reset-DFTestSession
+        }
+        It 'isn''t loaded, with or without something to set up, and one line names all of them, once' {
+            $said = @(Start-DFSession -Config @{ Tools = @('plain', 'loada') } 3>&1)
+            "$said" | Should -Be "DotForge: you released loada and plain, and your config still asks for them. They aren't loaded: Get-DFToolStatus -Released says what you can do."
+            foreach ($name in 'loada', 'plain') { (Get-DFToolStatus $name).State | Should -Be 'Released' }
+            $Env:LOAD_A | Should -BeNullOrEmpty
+            Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
+            "$(Register-DFTool -Name loada 3>&1)" | Should -Not -Match 'still asks'
+        }
+        It 'is named alone, and not at all when your config doesn''t ask for it' {
+            "$(Start-DFSession -Config @{ Tools = @('plain') } 3>&1)" | Should -Match "you released plain, and your config still asks for it\. It isn't loaded: "
+            Reset-DFTestSession
+            "$(Start-DFSession -Config @{ Tools = @('plain'); ExcludeTools = @('plain') } 3>&1)" | Should -Not -Match 'released'
+        }
+        It 'is in neither +managed nor +manual: <_>' -ForEach '+managed', '+manual' {
+            # An install by name that failed leaves its mark.
+            Set-LoadEntry plain @{ requestedBy = 'manual' }
+            "$(Start-DFSession -Config @{ Tools = @($_, 'loadb') } 3>&1)" | Should -Not -Match 'plain'
+            (Get-DFToolStatus plain).State | Should -Be 'Inactive'
+        }
+        It 'stays released while its state is another one: <_>' -ForEach 'not-set-up', 'skipped' {
+            Set-LoadEntry loada @{ state = $_; problem = @{ step = ''; reason = 'it was interrupted' } }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match 'you released loada'
+            $Env:LOAD_A | Should -BeNullOrEmpty
+        }
+        It 'isn''t released any more once an older DotForge has set it up' {
+            Set-LoadEntry loada @{ state = 'ready' }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Not -Match 'released'
+            (Get-DFToolStatus loada).State | Should -Be 'Active'
+        }
+        It 'isn''t called missing when it''s gone, so nothing offers to install it' {
+            Mock Test-DFToolAvailable { $false } -ParameterFilter { $true }
+            "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Not -Match 'installed'
+            @(Get-DFToolStatus -Missing).Count | Should -Be 0
+        }
+        It 'holds back a tool that requires it, and the line names both' {
+            $said = "$(Start-DFSession -Config @{ Tools = @('loadb') } 3>&1)"
+            $said | Should -Match 'loadb \(requires loada, which you released\. To adopt it again: Initialize-DFTool loada\)'
+            $said | Should -Not -Match 'your config still asks'
+        }
+        It 'doesn''t fill a role, also when Defaults names it' {
+            (Start-DFSession -Config @{ Tools = @('loada', 'loadb'); Defaults = @{ pager = 'loada' } } 3>$null)
+            @($script:DFSessionRoleWinners.Values | Where-Object { $_.Winner -eq 'loada' }).Count | Should -Be 0
+        }
+        It 'Register-DFTool loads it for this shell when it needs no setup, and changes no note' {
+            $before = Get-Content (Get-DFMachineRecordPath) -Raw
+            "$(Register-DFTool -Name plain 3>&1)" | Should -Not -Match 'plain'
+            (Get-DFToolStatus plain).State | Should -Be 'Active'
+            $said = @(Register-DFTool -Name loada 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'loada' })
+            $said | Should -HaveCount 1
+            $said[0] | Should -BeLike "DotForge: loada wasn't loaded: you released it on $([DateTime]::Now.ToString('yyyy-MM-dd')). To adopt it again: Initialize-DFTool loada."
+            Get-Content (Get-DFMachineRecordPath) -Raw | Should -Be $before
+        }
+    }
+
     Context 'a record that can''t be read' {
         BeforeEach {
             $null = New-Item -ItemType Directory -Force (Split-Path (Get-DFMachineRecordPath))

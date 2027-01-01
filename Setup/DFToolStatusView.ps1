@@ -89,6 +89,8 @@ function New-DFStatusRow {
         foreach ($more in 'FallbackTool', 'FallbackRole') { if ($known.PSObject.Properties[$more]) { $row | Add-Member -NotePropertyName $more -NotePropertyValue $known.$more } }
     }
     $row.Loaded = Test-DFToolActive $Name
+    # What to do about it depends on the config and the program as they are now.
+    if ($row.State -eq 'Released') { $row.DetailItems.Clear() }
     if ($null -ne $Lookup.Entries) { $row.Managed = $Lookup.SetUp.Contains($Name); $row.Source = "$($Lookup.Entries[$Name]?['source'])" }
     if (-not $Lookup.Next.Problem) {
         $reasons = $null
@@ -145,14 +147,21 @@ function Get-DFStatusLine {
         What Get-DFToolInventory had to say, if anything.
     .PARAMETER Single
         It's the only tool that was asked for: also say who installed it.
+    .PARAMETER Released
+        The list is of the tools you released: also say what you can do about each.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup, [string]$Why, [switch]$Single)
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup, [string]$Why, [switch]$Single, [switch]$Released)
     $tool = $Lookup.ToolDb[$Row.Name]
     $gone = $Row.Installed -eq $false
+    if (Test-DFReleasedEntry -Entry $Lookup.Entries?[$Row.Name]) {
+        if ($Why) { $Why }
+        Get-DFReleasedLine -Row $Row -Lookup $Lookup -Full:($Single -or $Released)
+        return
+    }
     if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $(Format-DFNotedPackage -Entry $Lookup.Entries[$Row.Name])" }
     if ($Why) { $Why }
     # A reason means that another program with this name is here: the load may have taken that one for it.
@@ -164,17 +173,69 @@ function Get-DFStatusLine {
     elseif ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available -eq $false -and $tool.programFolders) { "$(Get-DFNextCommand -For NotSetUp -Name $Row.Name) makes new shells find it there" }
 
     if ($Row.Loaded -and $Row.Enabled -eq $false) { "a new shell won't load it" }
-    elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded') { "a new shell won't ask for it" }
+    elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded', 'Released') { "a new shell won't ask for it" }
 
     # It says all there is to say about a new shell.
     $stayed = if (-not $gone -and $Row.Managed -and ($entry = $Lookup.Entries[$Row.Name]) -and $entry['state'] -eq 'needs-adoption') { Format-DFAdoptionWait -Name $Row.Name -Entry $entry }
     if ($stayed) { if (-not $Row.DetailItems.Contains($stayed)) { $stayed } }
-    elseif ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup -Single:$Single }
+    elseif ($Row.State -in 'Inactive', 'Excluded', 'Released' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup -Single:$Single }
     if ($null -eq $Row.Enabled) { "can't tell whether a new shell loads it, because of the mistake in the config" }
     if ($null -eq $Row.Managed) { "can't tell whether it's set up, because the record can't be read" }
     # Of a tool you could adopt or add to Tools, that goes without saying.
     $yours = $Row.Managed -eq $false -and $Row.State -eq 'Inactive'
     if ($Single -and $Row.Installed -and $null -ne $Row.Managed -and -not $Row.Source -and -not $yours) { 'DotForge has no record of installing it' }
+}
+
+function Get-DFReleasedLine {
+    <#
+    .SYNOPSIS
+        What Detail says about a tool you released: when, whether your config still asks for it, and the two things you can do.
+    .PARAMETER Row
+        The tool's status, with its facts.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .PARAMETER Full
+        Also say what you can do.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup, [switch]$Full)
+    Format-DFReleased -Entry $Lookup.Entries[$Row.Name]
+    $groups = @($Row.Reasons | Where-Object { $_ -like '+*' })
+    $byName = 'Tools' -in $Row.Reasons
+    if ($Row.Enabled) {
+        $through = if ($groups) { "through $(Join-DFNameList -Name $groups)" } elseif ($byName) { 'in Tools' } else { "($($Row.Reasons -join ', '))" }
+        "your config still asks for it $through, and it doesn't load by itself"
+    } elseif ($null -eq $Row.Enabled) { "can't tell whether your config still asks for it, because of the mistake in the config" }
+    if (-not $Full) { return }
+    $tool = $Lookup.ToolDb[$Row.Name]
+    if ($Row.Installed -eq $false) { "to install it again: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
+    elseif ($Lookup.Unsure.Contains($Row.Name)) { "to adopt it again: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
+    elseif ($tool) { "to adopt it again: $(Get-DFNextCommand -For NotSetUp -Name $Row.Name -Download:([bool](Get-DFSetupDownload -Tool $tool)))" }
+    # Of one that only another tool needs, leaving it out would keep that one from loading.
+    if ($groups) { "to stop asking for it: add '$($Row.Name)' to ExcludeTools" } elseif ($byName) { 'to stop asking for it: take it out of Tools' }
+}
+
+function Test-DFStatusAdoptable {
+    <#
+    .SYNOPSIS
+        Whether a tool is one you could adopt: installed, not managed, and you neither released nor skipped it. Also one that waits for you to adopt the installation that stayed.
+    .PARAMETER Row
+        The tool's status, with its facts.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    if (-not $Row.Installed -or $null -eq $Row.Managed) { return $false }
+    $entry = $Lookup.Entries[$Row.Name]
+    if (-not $entry) { return $true }
+    $entry['state'] -eq 'needs-adoption' -or (-not $Row.Managed -and $entry['state'] -ne 'skipped' -and -not (Test-DFReleasedEntry -Entry $entry))
 }
 
 function Get-DFStatusNextLine {

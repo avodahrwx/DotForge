@@ -562,7 +562,7 @@ Shows which tools +core requests.
 Shows your tools: what this shell did with each, what is installed, and what a new shell will load.
 
 ```text
-Get-DFToolStatus [[-Name] <string[]>] [-Installed] [-Managed] [-Unmanaged] [-Enabled] [-Loaded] [-All] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
+Get-DFToolStatus [[-Name] <string[]>] [-Installed] [-Managed] [-Unmanaged] [-Adoptable] [-Released] [-Enabled] [-Loaded] [-All] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
 ```
 
 Without a filter, lists the tools this shell was asked to load, and what came of it. With one of the filters from -Installed to -All, it looks at every tool DotForge knows. Several filters together narrow the list. With names, it shows those tools, asked for or not.
@@ -582,6 +582,7 @@ State is what this shell did with the tool:
     Skipped      you told DotForge to leave it alone
     NeedsAdoption  the installation it used was uninstalled, and another
                  one is here: Initialize-DFTool <name> adopts that one
+    Released     you released it, so it doesn't load by itself
 ```
 
 ```text
@@ -614,7 +615,9 @@ The other properties:
 | `-Name` | string[] |  |  |  | Only these tools. One name shows everything about that tool. |
 | `-Installed` | switch |  |  |  | Only tools that are on this PC. |
 | `-Managed` | switch |  |  |  | Only tools that DotForge set up here. |
-| `-Unmanaged` | switch |  |  |  | Only tools that DotForge didn't set up here. |
+| `-Unmanaged` | switch |  |  |  | Only tools that DotForge doesn't manage here, for whatever reason. |
+| `-Adoptable` | switch |  |  |  | Only tools that are on this PC and that you could adopt: DotForge doesn't manage them, and you neither released nor skipped them. |
+| `-Released` | switch |  |  |  | Only tools that you released, and what you can do about each. |
 | `-Enabled` | switch |  |  |  | Only tools that a new shell will ask for. |
 | `-Loaded` | switch |  |  |  | Only tools that this shell loaded. |
 | `-All` | switch |  |  |  | Every tool DotForge knows. |
@@ -636,10 +639,10 @@ Lists every tool this shell was asked for and what happened to it.
 **Example 2**
 
 ```powershell
-Get-DFToolStatus -Installed -Unmanaged
+Get-DFToolStatus -Adoptable
 ```
 
-Lists the tools you already have that DotForge could set up. A good start on a PC that isn't new.
+Lists the tools you already have that DotForge could manage. A good start on a PC that isn't new; Initialize-DFTool adopts them.
 
 **Example 3**
 
@@ -668,10 +671,10 @@ Lists the tools your config asks for that are installed and not set up; Initiali
 **Example 6**
 
 ```powershell
-Get-DFToolStatus -Installed -Unmanaged
+Get-DFToolStatus -Released
 ```
 
-Lists the tools you have that DotForge doesn't manage; Initialize-DFTool adopts them.
+Lists the tools you released, and how to adopt one again.
 
 **See also:** [getting-started](guide/getting-started.md)
 

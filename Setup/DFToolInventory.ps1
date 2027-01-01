@@ -436,21 +436,3 @@ function Get-DFMaybeBringer {
     } while ($maybe.Count -gt $before)
     $maybe
 }
-
-function Join-DFNameList {
-    <#
-    .SYNOPSIS
-        Names as they are read: "a", "a and b", "a, b and c".
-    .PARAMETER Name
-        The names.
-    .PARAMETER Word
-        The word before the last one.
-    .OUTPUTS
-        System.String.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][string[]]$Name, [string]$Word = 'and')
-    if ($Name.Count -eq 1) { return $Name[0] }
-    "$($Name[0..($Name.Count - 2)] -join ', ') $Word $($Name[-1])"
-}
