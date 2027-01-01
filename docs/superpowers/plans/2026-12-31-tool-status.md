@@ -169,7 +169,7 @@ Detail      : a new shell won't load it; DotForge has no record of installing it
 - [x] Tick the last box of piece 1's plan, which was done on 2026-12-31
 - [x] **In the virtual machine:** a PC with tools and no config; hexyl from cargo, then a shell without cargo; tealdeer, replaced by tlrc; uutils with Git's Unix folder on `PATH`, and with scoop's Git; a config with a missing bracket
 - [x] **On this PC, without installing it:** the plain list has the same tools, states and reasons as in task 1. The load takes the same time. `-Installed -Unmanaged` gives the 35 in the spec, or the difference is explained
-- [ ] Full suite green, merge into `main`, push, and check CI
+- [x] Full suite green, merge into `main`, push, and check CI
 - [ ] Ask before installing the development build here
 
 ## What was checked
