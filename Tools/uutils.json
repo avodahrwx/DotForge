@@ -8,6 +8,7 @@
     "rust"
   ],
   "executable": "dircolors.exe",
+  "notBeside": ["msys-2.0.dll", "cygwin1.dll", "agrep.exe"],
   "packages": {
     "winget": "uutils.coreutils",
     "scoop": "uutils-coreutils",

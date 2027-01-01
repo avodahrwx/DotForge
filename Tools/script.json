@@ -3,6 +3,7 @@
   "description": "Installs tools with their vendor's own installer script (irm <url> | iex), from the URL a tool record names",
   "tags": ["package-manager"],
   "executable": "pwsh.exe",
+  "installerOnly": true,
   "prewarm": false,
   "packages": {},
   "installs": {

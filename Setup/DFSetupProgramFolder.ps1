@@ -136,8 +136,7 @@ function Get-DFNamedProgram {
     $copies += @(foreach ($template in $Tool.programFolders) { $folder = Expand-DFNativePath $template; if ($folder) { Join-Path $folder $Tool.executable } })
     foreach ($copy in $copies) {
         if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { continue }
-        $folder = Split-Path $copy
-        if (-not @($Tool.notBeside | Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) -PathType Leaf }).Count) { return ConvertTo-DFPath $copy }
+        if (-not (Test-DFOtherToolProgram -Tool $Tool -Program $copy)) { return ConvertTo-DFPath $copy }
     }
     ''
 }

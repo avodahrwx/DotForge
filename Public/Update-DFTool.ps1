@@ -88,6 +88,7 @@ function Update-DFTool {
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $updating = @($groups.Group.Tool | ForEach-Object { $db[$_] })
     $check = Start-DFUpdateCheck -Tool $updating
+    $programs = Get-DFProgramBefore -Tool $updating
     try { foreach ($group in $groups) {
         $found = $group.Group[0].Found
         $tools = @($group.Group.Tool)
@@ -97,6 +98,9 @@ function Update-DFTool {
             $results.Add((ConvertTo-DFManagerResult -Tool $tools[$n] -Outcome $outcomes[$n] -Manager $found.Manager.name -Success 'Updated'))
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
-    } } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
+    }
+    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool })
+    Save-DFProgramNote -Tool @($results | Where-Object { $_.Result -eq 'Updated' -and $_.Tool -in $notable } | ForEach-Object { $db[$_.Tool] }) -Before $programs
+    } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
     $results.ToArray()
 }

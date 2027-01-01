@@ -237,7 +237,25 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
-        folderCheck  = Get-DFToolRecordProperty $RawXdg 'folderCheck' $null
+        folderCheck  = ConvertTo-DFFolderCheck (Get-DFToolRecordProperty $RawXdg 'folderCheck' $null)
+    }
+}
+
+function ConvertTo-DFFolderCheck {
+    <#
+    .SYNOPSIS
+        Normalizes a record's xdg.folderCheck: { variable, args, match, notBeside }.
+    .PARAMETER RawCheck
+        See the synopsis.
+    #>
+    param($RawCheck)
+
+    if (-not $RawCheck) { return $null }
+    [pscustomobject]@{
+        variable  = Get-DFToolRecordProperty $RawCheck 'variable' $null
+        args      = [string[]]@(Get-DFToolRecordProperty $RawCheck 'args' @())
+        match     = Get-DFToolRecordProperty $RawCheck 'match' $null
+        notBeside = [string[]]@(Get-DFToolRecordProperty $RawCheck 'notBeside' @())
     }
 }
 
@@ -505,6 +523,8 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
             foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
+            # What it puts on PATH only starts the program, and can't be followed to it: the record doesn't note where the program is.
+            launchers  = [bool](Get-DFToolRecordProperty $block 'launchers' $false)
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
@@ -674,7 +694,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
-            programFolders @() (path templates), notBeside @() (file names),
+            programFolders @() (path templates), notBeside @() (file names), installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
@@ -700,8 +720,8 @@ function ConvertTo-DFToolRecord {
         and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
-        $null), function, args, batch, elevate, reactivate and
-        foundAfterLoad ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        $null), function, args, batch, elevate, reactivate,
+        foundAfterLoad and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used
@@ -744,6 +764,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))

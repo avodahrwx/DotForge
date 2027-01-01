@@ -24,6 +24,7 @@ function Invoke-DFInstallPlan {
           - managers with installs.reactivate that installed something are
             re-activated (Register-DFTool -Name), so new runtimes reach PATH;
           - each tool is re-checked with no cached answer;
+          - the record notes each installed program's file (Save-DFProgramNote);
           - each installed tool in -Setup is set up, so the next stage's
             commands find it in its place.
         A tool in -Setup that can't be set up is uninstalled again (Failed).
@@ -74,6 +75,9 @@ function Invoke-DFInstallPlan {
         $toSetUp = @(@($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided) | Where-Object { $_ -and $Setup.ContainsKey($_.Tool) } | ForEach-Object { $_.Tool })
         $before = @{}
         foreach ($name in $toSetUp) { $before[$name] = Get-DFInstallerVariable -Tool $ToolDb[$name] }
+        # Not through a manager whose launchers can't be followed: the program behind them can't be told.
+        $notable = @($stage.Batches | Where-Object { -not $_.Block.launchers } | ForEach-Object { $_.Items } | Where-Object { $Setup.ContainsKey($_.Tool) } | ForEach-Object { $ToolDb[$_.Tool] })
+        $programs = if ($notable) { Get-DFProgramBefore -Tool $notable }
         foreach ($batch in $stage.Batches) {
             $m = $batch.Manager
             $blk = $batch.Block
@@ -139,6 +143,7 @@ function Invoke-DFInstallPlan {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }
+        if ($programs) { Save-DFProgramNote -Tool @($notable | Where-Object { $result[$_.name].Result -eq 'Installed' }) -Before $programs }
         foreach ($name in $toSetUp) {
             if ($result[$name].Result -ne 'Installed') { Clear-DFSetupUndo -Name $name; continue }
             $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] -ToolDb $ToolDb @pathArgs

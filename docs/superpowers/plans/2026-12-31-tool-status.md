@@ -52,14 +52,14 @@ The spec doesn't mention them, and they could easily go wrong. Each has its test
 
 No code changes. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
 
-- [ ] Does today's `Get-DFToolStatus` already keep to V7's "never" list? Look at all it calls: how a missing tool would be installed, the checks, the setup notes, and the desktop notes. Anything that runs a program or writes a file is corrected in task 5
-- [ ] The places where DotForge installs or updates a program: is there one point before and one after where the copies can be looked at, and where the record is written anyway?
-- [ ] What each manager leaves behind: a launcher that can be followed (scoop, winget), one that can't (Chocolatey, bun, mise), or a folder only this shell has (fnm). How DotForge can tell each
-- [ ] uutils from winget, scoop and Chocolatey: where its programs end up, and that `msys-2.0.dll` is beside none of them. The same file in Git for Windows from winget and scoop, and in MSYS2. If Cygwin has another one, add it
-- [ ] Which tool records share a program's name today, and which share one with a program Windows or Git brings (`find`, `sort`, `curl`, `ssh-keygen`)? For the second kind, decide from what is found whether any other record needs `notBeside`
-- [ ] "Nothing to set up: add it to Tools": does a new shell really load each such tool here without `Install-DFTool`? Try two of them in an isolated folder
-- [ ] How PowerShell chooses between several looks for one kind of object, and how long reading the description of a look takes the first time
-- [ ] Save today's list on this PC (names, states, reasons) and the time a load and a status take, for task 6
+- [x] Does today's `Get-DFToolStatus` already keep to V7's "never" list? Look at all it calls: how a missing tool would be installed, the checks, the setup notes, and the desktop notes. Anything that runs a program or writes a file is corrected in task 5
+- [x] The places where DotForge installs or updates a program: is there one point before and one after where the copies can be looked at, and where the record is written anyway?
+- [x] What each manager leaves behind: a launcher that can be followed (scoop, winget), one that can't (Chocolatey, bun, mise), or a folder only this shell has (fnm). How DotForge can tell each
+- [x] uutils from winget, scoop and Chocolatey: where its programs end up, and that `msys-2.0.dll` is beside none of them. The same file in Git for Windows from winget and scoop, and in MSYS2. If Cygwin has another one, add it
+- [x] Which tool records share a program's name today, and which share one with a program Windows or Git brings (`find`, `sort`, `curl`, `ssh-keygen`)? For the second kind, decide from what is found whether any other record needs `notBeside`
+- [x] "Nothing to set up: add it to Tools": does a new shell really load each such tool here without `Install-DFTool`? Try two of them in an isolated folder
+- [x] How PowerShell chooses between several looks for one kind of object, and how long reading the description of a look takes the first time
+- [x] Save today's list on this PC (names, states, reasons) and the time a load and a status take, for task 6
 
 ## Task 2: what the record notes
 
@@ -68,17 +68,17 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** new `Setup/DFProgramNote.ps1`; `Setup/DFSetupRecord.ps1`, `Private/Invoke-DFInstallPlan.ps1`, `Public/Update-DFTool.ps1`, `Private/DFToolSetupState.ps1`.
 **Tests:** `DFMachineRecord`, `Install-DFTool.Setup`, `Update-DFTool`, `Remove-DFTool`.
 
-- [ ] **A new field in a tool's entry,** `program`: the full path of its file, and the file's date and size. Written when DotForge installs the program, together with `source` and `needs`
-- [ ] **Which file it is:** every copy of the program's name is looked at before and after. The one that is new or changed is the installation's. None or several: nothing is noted. `Get-DFProgramFile`, which takes the first on `PATH`, isn't used for this
-- [ ] **The real file:** a launcher is followed, and so are folder links on the way. A launcher that can't be followed isn't noted. `Resolve-DFExecutableTarget` returns the launcher itself then, so that has to be noticed
-- [ ] An install from another source replaces it. An update by DotForge does too when the file changed, and leaves it alone when nothing did. Removing the tool removes it
-- [ ] An update never writes `source`. Test with a tool that was there before DotForge, updated: no `source`, and `Sync-DFTool -Prune` doesn't offer it
-- [ ] Never written for a program that was there already, by no command. An install that is backed out leaves the old value
-- [ ] It's apart from `seen`, which every new shell reads. No new shell reads `program`, and a test says so
-- [ ] Test with another copy of the same name first on `PATH`: for an install, and for an update
-- [ ] Nothing that uninstalls or replaces reads the field, and a test says so
-- [ ] Test: installed from cargo, then from scoop; updated; two tools with one program name in one run; an install that fails; a tool that was there already; a module (no file to note)
-- [ ] Commit
+- [x] **A new field in a tool's entry,** `program`: the full path of its file, and the file's date and size. Written when DotForge installs the program, together with `source` and `needs`
+- [x] **Which file it is:** every copy of the program's name is looked at before and after. The one that is new or changed is the installation's. None or several: nothing is noted. `Get-DFProgramFile`, which takes the first on `PATH`, isn't used for this
+- [x] **The real file:** a launcher is followed, and so are folder links on the way. A launcher that can't be followed isn't noted. `Resolve-DFExecutableTarget` returns the launcher itself then, so that has to be noticed
+- [x] An install from another source replaces it. An update by DotForge does too when the file changed, and leaves it alone when nothing did. Removing the tool removes it
+- [x] An update never writes `source`. Test with a tool that was there before DotForge, updated: no `source`, and `Sync-DFTool -Prune` doesn't offer it
+- [x] Never written for a program that was there already, by no command. An install that is backed out leaves the old value
+- [x] It's apart from `seen`, which every new shell reads. No new shell reads `program`, and a test says so
+- [x] Test with another copy of the same name first on `PATH`: for an install, and for an update
+- [x] Nothing that uninstalls or replaces reads the field, and a test says so
+- [x] Test: installed from cargo, then from scoop; updated; two tools with one program name in one run; an install that fails; a tool that was there already; a module (no file to note)
+- [x] Commit
 
 **Later tasks use:** the entry's `program`, with `path` and `stamp`. The stamp is made by `Get-DFFileStamp`, as for `seen`.
 
@@ -89,17 +89,17 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** new `Setup/DFToolInventory.ps1`; `Tools/uutils.json`, `Tools/script.json`, `Tools/windows.json`, `Shared/Import-DFToolDb.ps1`, `Shared/Test-DFToolSchema.ps1`.
 **Tests:** new `DFToolInventory`; `DFSetupProgramFolder`, `ToolRegistry`.
 
-- [ ] **One function answers for a list of tools,** `Get-DFToolInventory`. For each: its name, `Installed`, `Available`, `Path`, and `Why` when something is unknown or worth saying. It reads each folder on `PATH` once, and finds every copy of each program
-- [ ] It doesn't use or change what `Test-DFToolAvailable` remembers. Test: found once, then deleted; the answer is no, and DotForge's memory is as it was
-- [ ] **V7's table,** one test for each row. A module is looked for in the module folders
-- [ ] A manager counts as searched only when it's loaded in this shell. It's asked about only when it's on this PC, or when that is unknown too
-- [ ] **`Available`** is yes when the first copy on `PATH` is this tool's. A copy further down that another tool's hides is installed and not available, and `Why` names the one that is found instead. Aliases and functions aren't looked at, and a test says so
-- [ ] **V10:** a program's name that several tools have. Only the noted file, with the same date and size, proves whose it is. Every row of V10's table is a test, and so is a launcher that was pointed at another program since
-- [ ] **`notBeside` for uutils,** with what task 1 found. Test it with a scoop folder that has launchers for Git's `sh.exe` and for uutils, one where a launcher can't be followed, Git's Unix folder, and each package's layout
-- [ ] **A mark in a tool record** for a way of installing that isn't a program you'd ask for. Set it for `script` and `windows`. Such a record never counts as sharing a program's name, so `powershell` stays certain
-- [ ] Test 1, 2 and 3 from "Watch for these"
-- [ ] Measure it with all tool records on this PC: at most 0.2 s
-- [ ] Rebuild the registry and commit
+- [x] **One function answers for a list of tools,** `Get-DFToolInventory`. For each: its name, `Installed`, `Available`, `Path`, and `Why` when something is unknown or worth saying. It reads each folder on `PATH` once, and finds every copy of each program
+- [x] It doesn't use or change what `Test-DFToolAvailable` remembers. Test: found once, then deleted; the answer is no, and DotForge's memory is as it was
+- [x] **V7's table,** one test for each row. A module is looked for in the module folders
+- [x] A manager counts as searched only when it's loaded in this shell. It's asked about only when it's on this PC, or when that is unknown too
+- [x] **`Available`** is yes when the first copy on `PATH` is this tool's. A copy further down that another tool's hides is installed and not available, and `Why` names the one that is found instead. Aliases and functions aren't looked at, and a test says so
+- [x] **V10:** a program's name that several tools have. Only the noted file, with the same date and size, proves whose it is. Every row of V10's table is a test, and so is a launcher that was pointed at another program since
+- [x] **`notBeside` for uutils,** with what task 1 found. Test it with a scoop folder that has launchers for Git's `sh.exe` and for uutils, one where a launcher can't be followed, Git's Unix folder, and each package's layout
+- [x] **A mark in a tool record** for a way of installing that isn't a program you'd ask for. Set it for `script` and `windows`. Such a record never counts as sharing a program's name, so `powershell` stays certain
+- [x] Test 1, 2 and 3 from "Watch for these"
+- [x] Measure it with all tool records on this PC: at most 0.2 s
+- [x] Rebuild the registry and commit
 
 **Later tasks use:** `Get-DFToolInventory -Tool <records>`, which returns one object for each.
 
@@ -185,3 +185,20 @@ On 2026-12-31, on this PC and in the code, before this plan was written:
 - **Scoop's Git puts a launcher for `sh.exe`** in the folder where uutils' launchers go. `msys-2.0.dll` is in Git's own folder only.
 - **`Get-DFToolStatus` hands out its own objects,** and prints 358 lines for 59 tools.
 - **Reading the description of a look** took 0.08 s the first time.
+
+Task 1, on 2026-12-31, before building:
+
+- **Today's status keeps to the "never" list,** with one exception that stays: it runs `git config --get` to read a git setting that DotForge wrote. It writes no file and starts no package
+  manager. Two things are corrected in task 5: it uses and fills DotForge's memory of the programs found, and it gives the hint for installing a missing tool only once in a shell.
+- **Before and after:** an install has one point for each, at the start of a stage and after the programs are looked for again. An update has them around the groups of `Update-DFTool`.
+- **Launchers:** scoop's and winget's can be followed. fnm's folder for this shell leads to the real one through links. Those of Chocolatey, bun, npm, pnpm, mise, uv, pip, pipx and Python's
+  manager can't be followed, so their records say that (`launchers`).
+- **uutils:** `msys-2.0.dll` is only in Git's `usr\bin`, and in none of the folders where scoop, winget or Chocolatey put launchers. Cygwin has `cygwin1.dll`. scoop's UnxUtils also has a
+  `dircolors.exe`, in a folder with `agrep.exe`.
+- **Shared names:** Git's Unix folder also has `diff`, `file`, `xargs`, `less`, `nano`, `sed`, `ssh-keygen` and `gpg`. All but `gpg` are the same program as the tool's, so only uutils and
+  GnuPG need a rule.
+- **"Nothing to set up":** in an isolated folder with `Tools = yq, sd, btop`, a new shell loaded `yq`. `sd` and `btop` needed `Install-DFTool`. `Test-DFToolNeedsSetup` tells them apart.
+- **Looks:** PowerShell takes the one for the first type name that fits, so an extra name at the front chooses it. Reading a small description took 0.04 s the first time.
+- **Today's list** is saved: 59 tools, 57 active and 2 excluded. A load takes 2.1 to 2.9 s here, and a status 0.14 to 0.32 s.
+
+Task 3, on this PC: 95 tools here, 14 not, 2 unknown (tealdeer and tlrc). `script` and `windows` are among the 95. The inventory of all 111 tools takes 0.2 s, and 0.3 s the first time.

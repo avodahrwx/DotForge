@@ -45,8 +45,8 @@
     ]
   },
   "installs": [
-    { "from": "pypi", "install": ["uv", "tool", "install", "{id}"], "update": ["uv", "tool", "upgrade", "{id}"], "remove": ["uv", "tool", "uninstall", "{id}"], "list": "Get-DFUvInstalled" },
-    { "from": "uv", "install": ["uv", "python", "install", "--default", "{id}"] }
+    { "from": "pypi", "install": ["uv", "tool", "install", "{id}"], "update": ["uv", "tool", "upgrade", "{id}"], "remove": ["uv", "tool", "uninstall", "{id}"], "list": "Get-DFUvInstalled", "launchers": true },
+    { "from": "uv", "install": ["uv", "python", "install", "--default", "{id}"], "launchers": true }
   ],
   "aliases": {},
   "picker": "custom"

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: e5a9239c108a5fcc2afe1e257532f4c78a3911e8f465bb50561a5f9caaa7fb2a
+# sources-sha256: 625b4a27bb934b660b197e7f3c626b7b8caf8bc65ab0e29d856d48874d29c8e9
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -2853,7 +2853,25 @@ function ConvertTo-DFXdgBlock {
         instructions = Get-DFToolRecordProperty $RawXdg 'instructions' $null
         compliance   = Get-DFToolRecordProperty $RawXdg 'compliance' $null
         native       = ConvertTo-DFNativeMap (Get-DFToolRecordProperty $RawXdg 'native' $null)
-        folderCheck  = Get-DFToolRecordProperty $RawXdg 'folderCheck' $null
+        folderCheck  = ConvertTo-DFFolderCheck (Get-DFToolRecordProperty $RawXdg 'folderCheck' $null)
+    }
+}
+
+function ConvertTo-DFFolderCheck {
+    <#
+    .SYNOPSIS
+        Normalizes a record's xdg.folderCheck: { variable, args, match, notBeside }.
+    .PARAMETER RawCheck
+        See the synopsis.
+    #>
+    param($RawCheck)
+
+    if (-not $RawCheck) { return $null }
+    [pscustomobject]@{
+        variable  = Get-DFToolRecordProperty $RawCheck 'variable' $null
+        args      = [string[]]@(Get-DFToolRecordProperty $RawCheck 'args' @())
+        match     = Get-DFToolRecordProperty $RawCheck 'match' $null
+        notBeside = [string[]]@(Get-DFToolRecordProperty $RawCheck 'notBeside' @())
     }
 }
 
@@ -3121,6 +3139,8 @@ function ConvertTo-DFInstallsBlock {
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
             # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
             foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
+            # What it puts on PATH only starts the program, and can't be followed to it: the record doesn't note where the program is.
+            launchers  = [bool](Get-DFToolRecordProperty $block 'launchers' $false)
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
@@ -3290,7 +3310,7 @@ function ConvertTo-DFToolRecord {
             packages / xdg / env / aliases / picker / themeMap / theme / wrapper /
             settings / setup $null, roles an empty object, executableExclude @(),
             desktop @() (variable names), desktopPath @() (each { path; commands }),
-            programFolders @() (path templates), notBeside @() (file names),
+            programFolders @() (path templates), notBeside @() (file names), installerOnly $false,
             commandSwitch $null ({ status; on; off }, each string[]),
             typed $null (name -> { replaces; args }),
             verify @() (each { path; message; finish }, finish { tool; source } or $null),
@@ -3316,8 +3336,8 @@ function ConvertTo-DFToolRecord {
         and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
-        $null), function, args, batch, elevate, reactivate and
-        foundAfterLoad ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        $null), function, args, batch, elevate, reactivate,
+        foundAfterLoad and launchers ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used
@@ -3360,6 +3380,7 @@ function ConvertTo-DFToolRecord {
         desktopPath       = [object[]]@(ConvertTo-DFDesktopPathBlock (Get-DFToolRecordProperty $Tool 'desktopPath' $null))
         programFolders    = [string[]]@(Get-DFToolRecordProperty $Tool 'programFolders' @())
         notBeside         = [string[]]@(Get-DFToolRecordProperty $Tool 'notBeside' @())
+        installerOnly     = [bool](Get-DFToolRecordProperty $Tool 'installerOnly' $false)
         typed             = ConvertTo-DFTypedMap (Get-DFToolRecordProperty $Tool 'typed' $null)
         commandSwitch     = ConvertTo-DFCommandSwitch (Get-DFToolRecordProperty $Tool 'commandSwitch' $null)
         verify            = [object[]]@(ConvertTo-DFVerifyBlock (Get-DFToolRecordProperty $Tool 'verify' $null))
@@ -3969,7 +3990,8 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
-    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and -not (Test-DFFileNameList $v)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['installerOnly']?.Value; if ($null -ne $v -and $v -isnot [bool]) { 'installerOnly must be true or false' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['commandSwitch']?.Value
     if ($null -ne $v -and @('status', 'on', 'off' | Where-Object { $part = $v.PSObject.Properties[$_]?.Value; -not $part -or $part -isnot [array] -or @($part | Where-Object { $_ -isnot [string] }).Count }).Count) { 'commandSwitch needs status, on and off, each a list of arguments' }
@@ -4346,6 +4368,16 @@ function Get-DFFolderCheckSchemaError ([PSCustomObject]$Tool) {
     $match = Get-DFSchemaProperty $check 'match'
     $groups = try { [regex]::new("$match").GetGroupNames() } catch { @() }
     if ('folder' -cnotin $groups) { 'xdg.folderCheck.match must be a regular expression with a group named folder' }
+    $beside = $check.PSObject.Properties['notBeside']?.Value
+    if ($null -ne $beside -and -not (Test-DFFileNameList $beside)) { 'xdg.folderCheck.notBeside must be a list of file names' }
+}
+
+function Test-DFFileNameList ($Value) {
+    <#
+    .SYNOPSIS
+        Whether a value is a list of plain file names, without folders.
+    #>
+    $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count
 }
 
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
@@ -4361,7 +4393,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'installerOnly', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -4369,7 +4401,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }
@@ -8011,7 +8043,7 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'needs', 'locations') { $entry.Remove($field) }
+            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'needs', 'program', 'locations') { $entry.Remove($field) }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }
@@ -8438,10 +8470,7 @@ function Enable-DFToolNeed {
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $names = @(Get-DFToolNeed -Name $Tool.name)
-    if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
-        $names += @($Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
-    }
+    $names = @(Get-DFToolBringer -Tool $Tool)
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
     $names = @($names | Where-Object { ${entries}?[$_] -and $_ -notin $excluded -and -not (Test-DFToolActive $_) } | Select-Object -Unique)
@@ -8454,6 +8483,27 @@ function Enable-DFToolNeed {
     $null = Invoke-DFSessionActivation -Request $request @pathArgs 3>$null 6>$null
     foreach ($name in @($script:DFSessionStatus.Keys)) { if ($name -notin $known -and -not (Test-DFToolActive $name)) { $script:DFSessionStatus.Remove($name) } }
     $true
+}
+
+function Get-DFToolBringer {
+    <#
+    .SYNOPSIS
+        The tools a program is known to come with, so that it's only on PATH once they have loaded.
+    .DESCRIPTION
+        The package manager in the machine record (Get-DFToolNeed), and, for a
+        tool without packages of its own, the one it requires (cargo with rustup).
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    Get-DFToolNeed -Name $Tool.name
+    if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
+        $Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name }
+    }
 }
 
 # ---- Private/Find-DFToolSource.ps1
@@ -8727,23 +8777,38 @@ function Resolve-DFExecutableTarget {
     param([Parameter(Mandatory)][string]$Path)
 
     try {
-        $shim = [IO.Path]::ChangeExtension($Path, '.shim')
-        if (Test-Path -LiteralPath $shim -PathType Leaf) {
-            foreach ($line in Get-Content -LiteralPath $shim) {
-                if ($line -match '^\s*path\s*=\s*"?(.+?)"?\s*$') {
-                    $target = ConvertTo-DFPath $Matches[1]
-                    if (Test-Path -LiteralPath $target -PathType Leaf) { return $target }
-                    break
-                }
-            }
-            return $Path
-        }
-        $link = [IO.File]::ResolveLinkTarget($Path, $true)
-        if ($link -and $link.Exists) { return $link.FullName }
+        $target = (Get-DFLauncherTarget -Path $Path)?.Target
+        if ($target -and [IO.File]::Exists($target)) { return $target }
     } catch {
         Write-Verbose "Resolve-DFExecutableTarget: falling back to '$Path': $_"
     }
     $Path
+}
+
+function Get-DFLauncherTarget {
+    <#
+    .SYNOPSIS
+        What a launcher (scoop shim or filesystem link) says it starts, there or not.
+    .PARAMETER Path
+        Absolute path of a program.
+    .OUTPUTS
+        pscustomobject: Target (empty when it can't be told) and Arguments (it
+        adds arguments of its own). Nothing for a program that is no launcher.
+        Throws when it can't be read.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $shim = [IO.Path]::ChangeExtension($Path, '.shim')
+    if ([IO.File]::Exists($shim)) {
+        $target = ''; $arguments = $false
+        foreach ($line in [IO.File]::ReadAllLines($shim)) {
+            if ($line -match '^\s*args\s*=\s*\S') { $arguments = $true }
+            elseif (-not $target -and $line -match '^\s*path\s*=\s*"?(.+?)"?\s*$') { $target = ConvertTo-DFPath $Matches[1] }
+        }
+        return [pscustomobject]@{ Target = $target; Arguments = $arguments }
+    }
+    if (-not ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint)) { return }
+    [pscustomobject]@{ Target = "$([IO.File]::ResolveLinkTarget($Path, $true)?.FullName)"; Arguments = $false }
 }
 
 # ---- Private/Get-DFConfiguredTheme.ps1
@@ -10634,6 +10699,7 @@ function Invoke-DFInstallPlan {
           - managers with installs.reactivate that installed something are
             re-activated (Register-DFTool -Name), so new runtimes reach PATH;
           - each tool is re-checked with no cached answer;
+          - the record notes each installed program's file (Save-DFProgramNote);
           - each installed tool in -Setup is set up, so the next stage's
             commands find it in its place.
         A tool in -Setup that can't be set up is uninstalled again (Failed).
@@ -10684,6 +10750,9 @@ function Invoke-DFInstallPlan {
         $toSetUp = @(@($stage.Batches | ForEach-Object { $_.Items }) + @($stage.Provided) | Where-Object { $_ -and $Setup.ContainsKey($_.Tool) } | ForEach-Object { $_.Tool })
         $before = @{}
         foreach ($name in $toSetUp) { $before[$name] = Get-DFInstallerVariable -Tool $ToolDb[$name] }
+        # Not through a manager whose launchers can't be followed: the program behind them can't be told.
+        $notable = @($stage.Batches | Where-Object { -not $_.Block.launchers } | ForEach-Object { $_.Items } | Where-Object { $Setup.ContainsKey($_.Tool) } | ForEach-Object { $ToolDb[$_.Tool] })
+        $programs = if ($notable) { Get-DFProgramBefore -Tool $notable }
         foreach ($batch in $stage.Batches) {
             $m = $batch.Manager
             $blk = $batch.Block
@@ -10749,6 +10818,7 @@ function Invoke-DFInstallPlan {
                 & $set $it.Tool 'NotFound' "installed, but '$($t.executable)' isn't found yet: open a new shell"
             }
         }
+        if ($programs) { Save-DFProgramNote -Tool @($notable | Where-Object { $result[$_.name].Result -eq 'Installed' }) -Before $programs }
         foreach ($name in $toSetUp) {
             if ($result[$name].Result -ne 'Installed') { Clear-DFSetupUndo -Name $name; continue }
             $why = Invoke-DFInstalledToolSetup -Tool $ToolDb[$name] -Setup $Setup[$name] -Before $before[$name] -ToolDb $ToolDb @pathArgs
@@ -17854,6 +17924,7 @@ function Update-DFTool {
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $updating = @($groups.Group.Tool | ForEach-Object { $db[$_] })
     $check = Start-DFUpdateCheck -Tool $updating
+    $programs = Get-DFProgramBefore -Tool $updating
     try { foreach ($group in $groups) {
         $found = $group.Group[0].Found
         $tools = @($group.Group.Tool)
@@ -17863,6 +17934,9 @@ function Update-DFTool {
             $results.Add((ConvertTo-DFManagerResult -Tool $tools[$n] -Outcome $outcomes[$n] -Manager $found.Manager.name -Success 'Updated'))
         }
         if ($found.Block.reactivate -and @($outcomes | Where-Object ExitCode -eq 0).Count) { Register-DFTool -Name $found.Manager.name @pathArgs 3>$null }
-    } } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
+    }
+    $notable = @($groups | Where-Object { -not $_.Group[0].Found.Block.launchers } | ForEach-Object { $_.Group.Tool })
+    Save-DFProgramNote -Tool @($results | Where-Object { $_.Result -eq 'Updated' -and $_.Tool -in $notable } | ForEach-Object { $db[$_.Tool] }) -Before $programs
+    } finally { if ($check) { Complete-DFUpdateCheck -Check $check -Failed @($results | Where-Object Result -eq 'Failed' | ForEach-Object { $_.Tool }) @pathArgs } }
     $results.ToArray()
 }

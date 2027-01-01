@@ -175,12 +175,20 @@ Describe 'xdg.folderCheck in a record' {
             @((Test-DFToolSchema $raw).Errors) -join '; '
         }
     }
+    It 'accepts notBeside, and a record without one has an empty list' {
+        $check = @{ variable = 'T_HOME'; args = @('--version'); match = '(?<folder>.+)' }
+        Get-TestError ($check + @{ notBeside = @('other.dll') }) | Should -BeNullOrEmpty
+        $record = ConvertTo-DFToolRecord (@{ name = 't'; executable = 't.exe'; xdg = @{ folderCheck = $check } } | ConvertTo-Json -Depth 6 | ConvertFrom-Json)
+        , $record.xdg.folderCheck.notBeside | Should -BeOfType [string[]]
+        $record.xdg.folderCheck.notBeside.Count | Should -Be 0
+    }
     It 'accepts a complete one' { Get-TestError @{ variable = 'T_HOME'; args = @('--version'); match = '^Home: (?<folder>.+)$' } | Should -BeNullOrEmpty }
     It 'rejects <why>' -ForEach @(
         @{ why = 'another variable'; check = @{ variable = 'NOPE'; args = @('-v'); match = '(?<folder>.+)' }; says = 'variable must name' }
         @{ why = 'arguments that are not a list'; check = @{ variable = 'T_HOME'; args = '-v'; match = '(?<folder>.+)' }; says = 'args must be a list' }
         @{ why = 'a match without the folder group'; check = @{ variable = 'T_HOME'; args = @('-v'); match = '(.+)' }; says = 'group named folder' }
         @{ why = 'a broken match'; check = @{ variable = 'T_HOME'; args = @('-v'); match = '(?<folder>' }; says = 'group named folder' }
+        @{ why = 'a notBeside that has a folder in it'; check = @{ variable = 'T_HOME'; args = @('-v'); match = '(?<folder>.+)'; notBeside = @('bin/other.dll') }; says = 'notBeside must be a list of file names' }
     ) { Get-TestError $check | Should -Match $says }
 }
 

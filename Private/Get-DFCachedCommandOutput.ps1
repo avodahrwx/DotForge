@@ -96,21 +96,36 @@ function Resolve-DFExecutableTarget {
     param([Parameter(Mandatory)][string]$Path)
 
     try {
-        $shim = [IO.Path]::ChangeExtension($Path, '.shim')
-        if (Test-Path -LiteralPath $shim -PathType Leaf) {
-            foreach ($line in Get-Content -LiteralPath $shim) {
-                if ($line -match '^\s*path\s*=\s*"?(.+?)"?\s*$') {
-                    $target = ConvertTo-DFPath $Matches[1]
-                    if (Test-Path -LiteralPath $target -PathType Leaf) { return $target }
-                    break
-                }
-            }
-            return $Path
-        }
-        $link = [IO.File]::ResolveLinkTarget($Path, $true)
-        if ($link -and $link.Exists) { return $link.FullName }
+        $target = (Get-DFLauncherTarget -Path $Path)?.Target
+        if ($target -and [IO.File]::Exists($target)) { return $target }
     } catch {
         Write-Verbose "Resolve-DFExecutableTarget: falling back to '$Path': $_"
     }
     $Path
+}
+
+function Get-DFLauncherTarget {
+    <#
+    .SYNOPSIS
+        What a launcher (scoop shim or filesystem link) says it starts, there or not.
+    .PARAMETER Path
+        Absolute path of a program.
+    .OUTPUTS
+        pscustomobject: Target (empty when it can't be told) and Arguments (it
+        adds arguments of its own). Nothing for a program that is no launcher.
+        Throws when it can't be read.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $shim = [IO.Path]::ChangeExtension($Path, '.shim')
+    if ([IO.File]::Exists($shim)) {
+        $target = ''; $arguments = $false
+        foreach ($line in [IO.File]::ReadAllLines($shim)) {
+            if ($line -match '^\s*args\s*=\s*\S') { $arguments = $true }
+            elseif (-not $target -and $line -match '^\s*path\s*=\s*"?(.+?)"?\s*$') { $target = ConvertTo-DFPath $Matches[1] }
+        }
+        return [pscustomobject]@{ Target = $target; Arguments = $arguments }
+    }
+    if (-not ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint)) { return }
+    [pscustomobject]@{ Target = "$([IO.File]::ResolveLinkTarget($Path, $true)?.FullName)"; Arguments = $false }
 }

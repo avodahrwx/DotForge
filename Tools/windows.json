@@ -3,6 +3,7 @@
   "description": "Installs Windows' own optional features (DISM)",
   "tags": ["package-manager", "windows"],
   "executable": "dism.exe",
+  "installerOnly": true,
   "prewarm": false,
   "packages": {},
   "installs": {

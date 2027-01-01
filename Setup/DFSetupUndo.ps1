@@ -115,11 +115,11 @@ function Confirm-DFSetupInstall {
 function Set-DFEntryInstalled {
     <#
     .SYNOPSIS
-        Notes in an entry where DotForge installed the program from, and which tools it's only found with. Replaces what an earlier install noted.
+        Notes in an entry where DotForge installed the program from, which tools it's only found with, and its file once that is known. Replaces what an earlier install noted.
     .PARAMETER Entry
         The entry, inside Update-DFMachineRecord.
     .PARAMETER Installed
-        The undo list's installed: { manager, source, id, needs }.
+        The undo list's installed: { manager, source, id, needs, program (Save-DFProgramNote) }.
     .OUTPUTS
         None.
     #>
@@ -129,6 +129,7 @@ function Set-DFEntryInstalled {
     $Entry['source'] = $Installed['source']
     $needs = @($Installed['needs'] | Where-Object { $_ })
     if ($needs) { $Entry['needs'] = $needs } else { $Entry.Remove('needs') }
+    if ($Installed['program']) { $Entry['program'] = $Installed['program'] } else { $Entry.Remove('program') }
 }
 
 function Get-DFSetupProcess {

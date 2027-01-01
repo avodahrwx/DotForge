@@ -294,7 +294,8 @@ function Get-DFAliasAndMapSchemaError ([PSCustomObject]$Tool) {
     $v = $Tool.PSObject.Properties['desktop']?.Value; if ($null -ne $v) { Get-DFDesktopSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['desktopPath']?.Value; if ($null -ne $v) { Get-DFDesktopPathSchemaError $Tool $v }
     $v = $Tool.PSObject.Properties['programFolders']?.Value; if ($null -ne $v) { Get-DFProgramFoldersSchemaError $v }
-    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['notBeside']?.Value; if ($null -ne $v -and -not (Test-DFFileNameList $v)) { 'notBeside must be a list of file names' }
+    $v = $Tool.PSObject.Properties['installerOnly']?.Value; if ($null -ne $v -and $v -isnot [bool]) { 'installerOnly must be true or false' }
     $v = $Tool.PSObject.Properties['typed']?.Value; if ($null -ne $v) { Get-DFTypedSchemaError $v 'typed' }
     $v = $Tool.PSObject.Properties['commandSwitch']?.Value
     if ($null -ne $v -and @('status', 'on', 'off' | Where-Object { $part = $v.PSObject.Properties[$_]?.Value; -not $part -or $part -isnot [array] -or @($part | Where-Object { $_ -isnot [string] }).Count }).Count) { 'commandSwitch needs status, on and off, each a list of arguments' }
@@ -671,6 +672,16 @@ function Get-DFFolderCheckSchemaError ([PSCustomObject]$Tool) {
     $match = Get-DFSchemaProperty $check 'match'
     $groups = try { [regex]::new("$match").GetGroupNames() } catch { @() }
     if ('folder' -cnotin $groups) { 'xdg.folderCheck.match must be a regular expression with a group named folder' }
+    $beside = $check.PSObject.Properties['notBeside']?.Value
+    if ($null -ne $beside -and -not (Test-DFFileNameList $beside)) { 'xdg.folderCheck.notBeside must be a list of file names' }
+}
+
+function Test-DFFileNameList ($Value) {
+    <#
+    .SYNOPSIS
+        Whether a value is a list of plain file names, without folders.
+    #>
+    $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count
 }
 
 function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
@@ -686,7 +697,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
     $known = @{
         ''     = 'name', 'executable', 'type', 'description', 'tags', 'packages', 'xdg', 'env', 'aliases',
                  'picker', 'after', 'roles', 'themeMap', 'settings', 'executableExclude',
-                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'verify', 'typed', 'commandSwitch'
+                 'prewarm', 'role', 'requires', 'setup', 'installs', 'install', 'banner', 'theme', 'wrapper', 'nerdFont', 'desktop', 'desktopPath', 'programFolders', 'notBeside', 'installerOnly', 'verify', 'typed', 'commandSwitch'
         picker = 'function', 'alias', 'list', 'list_accepts_path', 'preview', 'preview_plain', 'preview_window', 'ansi',
                  'header', 'action', 'parse'
         xdg    = 'method', 'vars', 'dirs', 'instructions', 'compliance', 'native', 'folderCheck'
@@ -694,7 +705,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }

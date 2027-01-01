@@ -39,7 +39,8 @@
     "folderCheck": {
       "variable": "GNUPGHOME",
       "args": ["--version"],
-      "match": "^Home: (?<folder>.+)$"
+      "match": "^Home: (?<folder>.+)$",
+      "notBeside": ["msys-2.0.dll", "cygwin1.dll"]
     }
   },
   "desktop": ["GNUPGHOME"],

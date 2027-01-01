@@ -283,8 +283,11 @@ Looking for a program by its name can find another tool's. On this PC:
 - **After an update by something other than DotForge,** the date and size no longer match, so the answer goes back to `?` until DotForge installs or updates it again.
 
 **uutils** gets the rule that tmux has, `notBeside`: a copy beside `msys-2.0.dll` is Git's (or MSYS2's), not uutils'. I first had `sh.exe` there. But scoop puts a
-launcher for Git's `sh.exe` in the same folder as the ones for uutils, so that would only work as long as DotForge can follow each launcher to its program. The plan checks the new rule
-against every package of uutils. It also corrects `Install-DFTool uutils`, which in such a shell says there is nothing to install.
+launcher for Git's `sh.exe` in the same folder as the ones for uutils, so that would only work as long as DotForge can follow each launcher to its program. The same goes for a copy beside
+`cygwin1.dll` (Cygwin) or `agrep.exe` (scoop's UnxUtils): _my additions while building_. It also corrects `Install-DFTool uutils`, which in such a shell says there is nothing to install.
+
+**GnuPG** has the same problem, and setup solves it by asking the program which folder it uses. A status never starts a program, so its record also names the files that give Git's copy away
+(`xdg.folderCheck.notBeside`, _my addition while building_).
 
 `script` and `windows` are DotForge's names for two ways of installing, not programs you'd ask for. Their records will say so, and only `-All` or their name shows them _(my choice, agreed)_.
 
@@ -329,6 +332,14 @@ Four conditions, from your review:
   installed. When that isn't exactly one, it notes nothing.
 - **Only a place that lasts.** A launcher is followed to its program, and a folder that only this shell has (fnm makes those) to the real one. When that can't be done, it notes nothing.
 - **An update isn't an installation.** Updating a tool you had already can note where its program is. It never fills `Source`.
+
+Three small things I decided while building it:
+
+- **Managers whose launchers can't be followed say so in their own record** (`installs.launchers`: Chocolatey, npm, pnpm, bun, mise, pip, pipx, uv and Python's manager). Nothing is noted for
+  what they install.
+- **Only a tool that is in the record gets a note.** An update doesn't add a tool to the record just to write down its place.
+- **The update lists you pick from** (such as `fwgu`) hand package names to the manager, and don't say which tools those are. So they don't refresh a note. For a name that two tools have, the
+  answer is `?` after that, until DotForge installs or updates the tool again.
 
 **Why:** the record is the place for what DotForge did, and this is part of it. In piece 1 (L12), noting each program's folder was turned down as the way to find programs, because it can get
 out of date. That still holds: commands that act don't use it. Programs you already have don't get a note, so nothing changes for the 58 tools in your record.

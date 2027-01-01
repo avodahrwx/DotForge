@@ -122,3 +122,22 @@ Describe 'shipped managers' {
         $script:Db['scoop'].installs.feeds.id | Should -Be '{feed}/{id}'
     }
 }
+
+Describe 'installs.launchers and installerOnly' {
+    BeforeAll { function ConvertTo-TestRaw([hashtable]$Field) { @{ name = 't'; executable = 't.exe' } + $Field | ConvertTo-Json -Depth 6 | ConvertFrom-Json } }
+    It 'are false unless a record says so' {
+        $record = ConvertTo-DFToolRecord (ConvertTo-TestRaw @{ installs = @{ from = 'x'; install = @('t') } })
+        $record.installerOnly | Should -BeFalse
+        $record.installs[0].launchers | Should -BeFalse
+        $marked = ConvertTo-DFToolRecord (ConvertTo-TestRaw @{ installerOnly = $true; installs = @{ from = 'x'; install = @('t'); launchers = $true } })
+        $marked.installerOnly | Should -BeTrue
+        $marked.installs[0].launchers | Should -BeTrue
+    }
+    It 'are accepted by the schema, and installerOnly only as true or false' {
+        (Test-DFToolSchema (ConvertTo-TestRaw @{ installerOnly = $true; installs = @{ from = 'x'; install = @('t'); launchers = $true } })).Errors | Should -BeNullOrEmpty
+        (Test-DFToolSchema (ConvertTo-TestRaw @{ installerOnly = 'yes' })).Errors | Should -Match 'installerOnly must be true or false'
+    }
+    It 'only ways of installing are marked installerOnly' {
+        (Import-DFToolDb).Values | Where-Object installerOnly | ForEach-Object { $_.name } | Sort-Object | Should -Be 'script', 'windows'
+    }
+}

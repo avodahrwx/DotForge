@@ -37,10 +37,7 @@ function Enable-DFToolNeed {
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $names = @(Get-DFToolNeed -Name $Tool.name)
-    if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
-        $names += @($Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
-    }
+    $names = @(Get-DFToolBringer -Tool $Tool)
     $entries = (Get-DFMachineRecordState).Tools
     $excluded = @(Get-DFExcludedToolNames)
     $names = @($names | Where-Object { ${entries}?[$_] -and $_ -notin $excluded -and -not (Test-DFToolActive $_) } | Select-Object -Unique)
@@ -53,4 +50,25 @@ function Enable-DFToolNeed {
     $null = Invoke-DFSessionActivation -Request $request @pathArgs 3>$null 6>$null
     foreach ($name in @($script:DFSessionStatus.Keys)) { if ($name -notin $known -and -not (Test-DFToolActive $name)) { $script:DFSessionStatus.Remove($name) } }
     $true
+}
+
+function Get-DFToolBringer {
+    <#
+    .SYNOPSIS
+        The tools a program is known to come with, so that it's only on PATH once they have loaded.
+    .DESCRIPTION
+        The package manager in the machine record (Get-DFToolNeed), and, for a
+        tool without packages of its own, the one it requires (cargo with rustup).
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    Get-DFToolNeed -Name $Tool.name
+    if (-not $Tool.packages -or -not @($Tool.packages.PSObject.Properties).Count) {
+        $Tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name }
+    }
 }

@@ -65,6 +65,7 @@ To keep the tool for yourself, put the file in your own tools folder instead: se
 | `programFolders` | | Folders an installer puts the program in without adding them to `PATH`: `["${PROGRAMFILES}/7-Zip"]`. Each starts with `${PROGRAMFILES}`, `${HOME}`, `${APPDATA}`, `${LOCALAPPDATA}` or `${SCOOP}`. `Install-DFTool` looks there when the program isn't on `PATH` and records the folder; a load puts the recorded one last on `PATH`, without looking. |
 | `commandSwitch` | | For a tool that takes command names by itself, through code in the profile: `{ "status": ["status"], "on": ["enable"], "off": ["disable"] }`, the arguments that list its commands and turn them on and off. `Install-DFTool` uses it for `Commands` in the config. |
 | `notBeside` | | For a program whose name another tool uses too: `["psmux.exe"]` in tmux's record says that a `tmux.exe` beside a `psmux.exe` is psmux's. `Install-DFTool` passes that copy over, also looks in `programFolders`, and records the right one's folder; a load puts it first on `PATH`. |
+| `installerOnly` | | `true` for a record that stands for a way of installing, not for a program you'd ask for (`script` runs pwsh, `windows` runs dism). Its program's name then never counts as shared with another tool's. |
 | `desktopPath` | | Folders desktop apps need on the Windows user `PATH`: `[{ "path": "${XDG_DATA_HOME}/fnm/aliases/default", "commands": ["node", "npm", "npx"] }]`. `path` starts with `${XDG_CONFIG_HOME}`, `${XDG_DATA_HOME}`, `${XDG_STATE_HOME}` or `${XDG_CACHE_HOME}`, or is a full path: a relative folder is a schema error. `commands` (optional) are the command names the folder provides; DotForge looks for another copy of them on the `PATH` before it adds the folder. Written by `Install-DFTool`, never at load. See [Desktop apps](configuration.md#desktop-apps). |
 | `aliases` | | `{ "<alias>": { "command": "...", "args": [ ... ], "ifFree": true } }`; `args` is optional. `ifFree` skips the alias, with a status note, when a program of that name is on PATH (claude-code's `cc` never hides a C compiler). A role's aliases (`ls`, `ll`, …) go in the role block instead. |
 | `picker` | | A declarative fzf picker, or a list of them; see below. |
@@ -131,6 +132,7 @@ The same program can come from several sources, and some builds ignore the varia
 - `variable` is the `xdg.vars` variable to test. The program gets it with a folder that doesn't exist, so your own folders are never named.
 - `args` must only print something: pick a command that never creates or changes a file.
 - `match` is a regular expression whose group `folder` holds the folder the program reports.
+- `notBeside` (optional) lists files that only lie beside a copy that can't use a Windows folder, such as `msys-2.0.dll`. `Get-DFToolStatus` goes by it, because it never starts a program.
 
 If the program reports the folder it was given, the tool is set up as usual. If it reports another Windows folder, DotForge leaves the files there and sets nothing. A copy that reports no Windows folder doesn't count as installed. With no answer at all, setup stops and says why. Only `Install-DFTool` asks; a load never does.
 
@@ -190,6 +192,7 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 | `elevate` | It needs administrator rights (choco). Unless the shell is elevated, DotForge runs it through the `elevator` role's tool (gsudo) when one is installed or being installed in the same run, else through Windows' `sudo` when it is on in inline mode, else in a separate administrator window (which reports only an exit code). With no one to answer an admin prompt, it uses the tool's next source. |
 | `reactivate` | Re-run this manager's companion after it installs something, so a new runtime reaches `PATH` in the same shell (fnm, mise). |
 | `foundAfterLoad` | What it installs is found only after this manager has loaded, because it puts the folder on `PATH` itself (cargo, fnm, npm). DotForge then records that each program it installs needs this manager, and loads the two together. Leave it out when the programs land in a folder that is always on `PATH` (scoop, winget, uv). |
+| `launchers` | What this manager puts on `PATH` only starts the program, and DotForge can't follow it there (Chocolatey, npm, uv). DotForge then doesn't record where the program is. Leave it out for launchers it can follow: scoop's, and links such as winget's. |
 | `feeds` | How to list and add third-party feeds (buckets, marketplaces) and how a feed-qualified id is written. |
 
 A manager that installs from more than one source gives `installs` as a list of blocks, one per `from`. uv installs PyPI tools (`uv tool install`) and Python itself (`uv python install --default`).
