@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 625b4a27bb934b660b197e7f3c626b7b8caf8bc65ab0e29d856d48874d29c8e9
+# sources-sha256: 267419cebdc2a292fcc10ff23effef4dc867e1a112cb148fdc429d9fd4ad5acd
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -7008,28 +7008,46 @@ function Get-DFConfigProblem {
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $KnownTools = @(Get-DFToolNames @pathArgs)
     }
-    $groups = @((Get-DFGroupDb).Keys)
-    $script:DFConfigMistake = @(
-        foreach ($key in $script:DFSessionConfig.Keys) {
-            if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting" }
-        }
-        foreach ($setting in 'Tools', 'ExcludeTools') {
-            $allowed = @($groups) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys })
-            foreach ($name in @(Get-DFConfig $setting)) {
-                if (-not $name) { continue }
-                if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
-                $isKnown = if ("$name".StartsWith('+')) { "$name".Substring(1) -in $allowed } else { "$name" -in $KnownTools }
-                if (-not $isKnown) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know" }
-            }
-        }
-        $defaults = Get-DFConfig Defaults
-        if ($script:DFDefaultsMistake) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
-        elseif ($defaults) {
-            $roles = (Get-DFRoleDb).Keys
-            foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
-        }
-    )
+    $script:DFConfigMistake = @(Get-DFConfigMistake -Config $script:DFSessionConfig -KnownTools $KnownTools -NoDefaults:$script:DFDefaultsMistake)
     $script:DFConfigMistake
+}
+
+function Get-DFConfigMistake {
+    <#
+    .SYNOPSIS
+        The mistakes a load works around: an unknown tool, group, setting or role.
+    .PARAMETER Config
+        The settings.
+    .PARAMETER KnownTools
+        Every tool name DotForge has a record for.
+    .PARAMETER NoDefaults
+        Defaults wasn't a table, and was left out of Config because of that.
+    .OUTPUTS
+        New-DFConfigProblem's results.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [switch]$NoDefaults)
+    $guess = { param([string]$Name, [string[]]$Known, [string]$Mark) $like = Get-DFFieldSuggestion -Name $Name -Known $Known; if ($like) { ". Did you mean '$Mark$like'?" } }
+    foreach ($key in $Config.Keys) {
+        if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" }
+    }
+    foreach ($setting in 'Tools', 'ExcludeTools') {
+        $groups = [string[]]@(@((Get-DFGroupDb).Keys) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys }))
+        foreach ($name in $Config[$setting]) {
+            if (-not $name) { continue }
+            if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
+            $mark = if ("$name".StartsWith('+')) { '+' } else { '' }
+            $known = if ($mark) { $groups } else { $KnownTools }
+            $bare = "$name".Substring($mark.Length)
+            if ($bare -notin $known) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know$(& $guess $bare $known $mark)" }
+        }
+    }
+    $defaults = $Config['Defaults']
+    if ($NoDefaults -or ($null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary])) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
+    elseif ($defaults) {
+        $roles = (Get-DFRoleDb).Keys
+        foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
+    }
 }
 
 function Format-DFConfigProblem {
@@ -12208,14 +12226,16 @@ function Get-DFExcludedToolNames {
     .DESCRIPTION
         Every excluded name, not just the requested ones: a required tool can be
         excluded without having been requested.
+    .PARAMETER Config
+        The settings. Default: this session's.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param()
+    param([System.Collections.IDictionary]$Config = $script:DFSessionConfig)
     $groups = Get-DFGroupDb
-    foreach ($excludeEntry in @(Get-DFConfig ExcludeTools)) {
+    foreach ($excludeEntry in @($Config['ExcludeTools'])) {
         if ($excludeEntry) { Expand-DFGroupEntry -Entry $excludeEntry -GroupDb $groups }
     }
 }
@@ -14548,12 +14568,14 @@ function Get-DFSessionRequest {
         (+manual). Tools = @() asks for none.
     .PARAMETER KnownTools
         Every tool name DotForge has a record for.
+    .PARAMETER Config
+        The settings. Default: this session's.
     .OUTPUTS
         Resolve-DFRequestedTools' entries.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools)
-    Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools -Default '+manual') -ExcludeTools @(Get-DFConfig ExcludeTools) `
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [System.Collections.IDictionary]$Config = $script:DFSessionConfig)
+    Resolve-DFRequestedTools -Tools @($Config['Tools'] ?? '+manual') -ExcludeTools @($Config['ExcludeTools']) `
         -GroupDb (Get-DFGroupDb) -RecordGroup (Get-DFRecordGroup) -KnownTools $KnownTools
 }
 
@@ -14565,19 +14587,21 @@ function Get-DFLoadName {
         Request entries: Name, RequestedBy, Excluded.
     .PARAMETER ToolsPath
         Tools folder. Default: the module's Tools/.
+    .PARAMETER Config
+        The settings, for ExcludeTools. Default: this session's.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyCollection()][object[]]$Request = @(), [string]$ToolsPath)
+    param([AllowEmptyCollection()][object[]]$Request = @(), [string]$ToolsPath, [System.Collections.IDictionary]$Config = $script:DFSessionConfig)
     $names = @($Request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
     if (-not $names) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $toolDb = Import-DFToolDb -Name $names @pathArgs
     $records = [System.Collections.Generic.List[object]]::new()
     foreach ($record in @($toolDb.Values)) { $records.Add($record) }
-    $null = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy @{} -Excluded @(Get-DFExcludedToolNames) @pathArgs
+    $null = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy @{} -Excluded @(Get-DFExcludedToolNames -Config $Config) @pathArgs
     $records.ToArray().name
 }
 

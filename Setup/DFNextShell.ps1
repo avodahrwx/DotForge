@@ -1,0 +1,137 @@
+#Requires -Version 7.2
+
+# What a new shell would load, and why. It's worked out from the config as it is now, with the functions a new shell uses, and this shell stays as it is.
+# See docs/superpowers/specs/2026-12-31-tool-status-design.md (V6, V11).
+
+function Get-DFNextShell {
+    <#
+    .SYNOPSIS
+        The tools a new shell asks for, and every reason for each.
+    .DESCRIPTION
+        Reads the config file into a copy of its own, unless this shell's
+        settings were passed to Start-DFSession -Config: then those count.
+    .PARAMETER ToolsPath
+        Tools folder. Default: the module's Tools/.
+    .OUTPUTS
+        pscustomobject: Problem (New-DFConfigProblem's result when nobody can know which tools you want; $null otherwise); Mistakes (the ones a new
+        shell works around); Tools (name -> its reasons, without regard to case). Without a config file, Tools is empty and Problem is $null: nothing is asked for.
+    #>
+    [CmdletBinding()]
+    param([string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $next = [pscustomobject]@{ Problem = $null; Mistakes = @(); Tools = [System.Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::OrdinalIgnoreCase) }
+    $settings = Read-DFNextConfig
+    $next.Problem = $settings.Problem
+    if (-not $settings.Config) { return $next }
+
+    $known = @(Get-DFToolNames @pathArgs)
+    $next.Mistakes = @(Get-DFConfigMistake -Config $settings.Config -KnownTools $known -NoDefaults:$settings.NoDefaults)
+    # Its warnings are about the mistakes that are in the list already. (With 3>$null, they'd still be in a caller's -WarningVariable.)
+    $request = @(Get-DFSessionRequest -KnownTools $known -Config $settings.Config 3>&1 | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })
+    $names = @(Get-DFLoadName -Request $request -Config $settings.Config @pathArgs)
+    if (-not $names) { return $next }
+    $asked = Get-DFAskedReason -Config $settings.Config -Name @($request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
+    $needed = Get-DFNeededReason -Name $names -Asked @($asked.Keys) @pathArgs
+    foreach ($name in $names) { $next.Tools[$name] = [string[]]@(@($asked[$name]) + @($needed[$name]) | Where-Object { $_ }) }
+    $next
+}
+
+function Read-DFNextConfig {
+    <#
+    .SYNOPSIS
+        The settings a new shell starts with.
+    .OUTPUTS
+        pscustomobject: Config ($null when there are none); Problem (New-DFConfigProblem's result; $null without a config file); NoDefaults (see Get-DFConfigMistake).
+    #>
+    [CmdletBinding()]
+    param()
+    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) {
+        return [pscustomobject]@{ Config = $(if (-not $script:DFConfigProblem) { $script:DFSessionConfig }); Problem = $script:DFConfigProblem; NoDefaults = $script:DFDefaultsMistake }
+    }
+    $read = Read-DFConfigFile
+    $problem = if ($read.Problem) { $read.Problem } else { Get-DFToolsProblem -Config $read.Config -Where (Format-DFHomePath (Get-DFConfigFilePath)) }
+    [pscustomobject]@{ Config = $(if (-not $problem) { $read.Config }); Problem = $(if (${problem}?.Kind -ne 'NoFile') { $problem }); NoDefaults = $false }
+}
+
+function Get-DFAskedReason {
+    <#
+    .SYNOPSIS
+        What in Tools asks for each tool: 'Tools' for its own name, then the groups, in the order of the list.
+    .PARAMETER Config
+        The settings.
+    .PARAMETER Name
+        The tools the settings ask for.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> reasons.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [AllowEmptyCollection()][string[]]$Name = @())
+    $reasons = @{}
+    foreach ($item in $Name) { $reasons[$item] = @() }
+    $groups = Get-DFGroupDb; $fromRecord = Get-DFRecordGroup
+    $entries = [string[]]@($Config['Tools'] ?? '+manual' | Where-Object { $_ })
+    foreach ($entry in @($entries | Where-Object { -not $_.StartsWith('+') }) + @($entries | Where-Object { $_.StartsWith('+') })) {
+        $members = if (Test-DFRecordGroup $entry) { $fromRecord[$entry.Substring(1)].Tools } else { Expand-DFGroupEntry -Entry $entry -GroupDb $groups }
+        $why = if ($entry.StartsWith('+')) { $entry } else { 'Tools' }
+        foreach ($item in $members) { if ($reasons.ContainsKey($item) -and $why -notin $reasons[$item]) { $reasons[$item] += $why } }
+    }
+    $reasons
+}
+
+function Get-DFNeededReason {
+    <#
+    .SYNOPSIS
+        For each tool, the ones that need it: they require it, are only found with it, or it finishes their setup.
+    .DESCRIPTION
+        Only one that would load without the tool counts. fnm brings its own
+        node along, and that node is only found with fnm: neither is a reason
+        for the other when only fnm is in Tools.
+    .PARAMETER Name
+        Every tool a new shell loads.
+    .PARAMETER Asked
+        The ones your settings ask for themselves.
+    .PARAMETER ToolsPath
+        Tools folder. Default: the module's Tools/.
+    .OUTPUTS
+        System.Collections.Hashtable: name -> reasons.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string[]]$Name, [AllowEmptyCollection()][string[]]$Asked = @(), [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $toolDb = Import-DFToolDb -Name $Name @pathArgs
+    $brings = @{}   # tool -> the tools it makes a shell load
+    foreach ($tool in $toolDb.Values) {
+        $required = @($tool.requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ } | Where-Object Kind -eq 'Tool' | ForEach-Object { $_.Name })
+        $others = @($required + @(Get-DFToolNeed -Name $tool.name) + @(if ($tool.verify) { Get-DFFinishTool -Tool $tool }) | Where-Object { $_ -in $Name } | Select-Object -Unique)
+        if ($others) { $brings[$tool.name] = $others }
+    }
+    $reasons = @{}
+    foreach ($needed in @($brings.Values | ForEach-Object { $_ } | Select-Object -Unique)) {
+        $without = Get-DFReachedTool -From @($Asked | Where-Object { $_ -ne $needed }) -Link $brings -Without $needed
+        $reasons[$needed] = @($brings.Keys | Where-Object { $needed -in $brings[$_] -and $_ -in $without } | Sort-Object | ForEach-Object { "needed by $_" })
+    }
+    $reasons
+}
+
+function Get-DFReachedTool {
+    <#
+    .SYNOPSIS
+        Tools, and all that those bring along, without going through one of them.
+    .PARAMETER From
+        The tools to start from.
+    .PARAMETER Link
+        Name -> the tools it brings along.
+    .PARAMETER Without
+        The tool to leave out.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyCollection()][string[]]$From = @(), [Parameter(Mandatory)][hashtable]$Link, [Parameter(Mandatory)][string]$Without)
+    $reached = [System.Collections.Generic.List[string]]::new($From)
+    for ($i = 0; $i -lt $reached.Count; $i++) { foreach ($next in $Link[$reached[$i]]) { if ($next -ne $Without -and $next -notin $reached) { $reached.Add($next) } } }
+    $reached
+}

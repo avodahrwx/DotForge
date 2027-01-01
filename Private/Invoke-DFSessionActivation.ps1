@@ -189,14 +189,16 @@ function Get-DFExcludedToolNames {
     .DESCRIPTION
         Every excluded name, not just the requested ones: a required tool can be
         excluded without having been requested.
+    .PARAMETER Config
+        The settings. Default: this session's.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param()
+    param([System.Collections.IDictionary]$Config = $script:DFSessionConfig)
     $groups = Get-DFGroupDb
-    foreach ($excludeEntry in @(Get-DFConfig ExcludeTools)) {
+    foreach ($excludeEntry in @($Config['ExcludeTools'])) {
         if ($excludeEntry) { Expand-DFGroupEntry -Entry $excludeEntry -GroupDb $groups }
     }
 }

@@ -110,15 +110,15 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** new `Setup/DFNextShell.ps1`; `Private/Resolve-DFRequestedTools.ps1`, `Private/Invoke-DFSessionActivation.ps1`, `Private/DFSessionConfig.ps1`.
 **Tests:** new `DFNextShell`; `Resolve-DFRequestedTools`, `DFSessionConfig`, `ToolsDecide`.
 
-- [ ] **One function answers it,** `Get-DFNextShell`: the tools a new shell asks for, all reasons for each, and the mistake when that can't be known
-- [ ] It reads the config file into a copy of its own, and judges it with the code a new shell uses (`Read-DFConfigFile`, `Get-DFToolsProblem`). With settings from `-Config`, it uses those
-- [ ] The functions that turn settings into tools (`Get-DFSessionRequest`, `Get-DFLoadName`, `Get-DFExcludedToolNames`) can be given settings. Without, they use this shell's, as now. There's no second version of any rule
-- [ ] **Reasons:** `Tools` first, then the groups in the order of your list, then "needed by" each tool that loads and requires it, needs it, or is finished by it. A new shell does no extra work for this
-- [ ] `ExcludeTools` wins: an excluded tool isn't in the answer, and has no reasons
-- [ ] Every row of V6's table is a test. A warning about an unknown name comes once for each time you ask
-- [ ] Test that the settings, the tools, the roles and the mistake this shell knows of are the same before and after, with a config that has other tools, another theme and other defaults in it
-- [ ] Test that it gives the same tools as `Start-DFSession` really loads in a new PowerShell process, for the configs in `ToolsDecide`
-- [ ] Commit
+- [x] **One function answers it,** `Get-DFNextShell`: the tools a new shell asks for, all reasons for each, and the mistake when that can't be known
+- [x] It reads the config file into a copy of its own, and judges it with the code a new shell uses (`Read-DFConfigFile`, `Get-DFToolsProblem`). With settings from `-Config`, it uses those
+- [x] The functions that turn settings into tools (`Get-DFSessionRequest`, `Get-DFLoadName`, `Get-DFExcludedToolNames`) can be given settings. Without, they use this shell's, as now. There's no second version of any rule
+- [x] **Reasons:** `Tools` first, then the groups in the order of your list, then "needed by" each tool that loads and requires it, needs it, or is finished by it. A new shell does no extra work for this
+- [x] `ExcludeTools` wins: an excluded tool isn't in the answer, and has no reasons
+- [x] Every row of V6's table is a test. A warning about an unknown name comes once for each time you ask
+- [x] Test that the settings, the tools, the roles and the mistake this shell knows of are the same before and after, with a config that has other tools, another theme and other defaults in it
+- [x] Test that it gives the same tools as `Start-DFSession` really loads in a new PowerShell process, for the configs in `ToolsDecide`
+- [x] Commit
 
 **Later tasks use:** `Get-DFNextShell`, which returns `Problem`, and `Tools`: each name with its reasons.
 
@@ -202,3 +202,5 @@ Task 1, on 2026-12-31, before building:
 - **Today's list** is saved: 59 tools, 57 active and 2 excluded. A load takes 2.1 to 2.9 s here, and a status 0.14 to 0.32 s.
 
 Task 3, on this PC: 95 tools here, 14 not, 2 unknown (tealdeer and tlrc). `script` and `windows` are among the 95. The inventory of all 111 tools takes 0.2 s, and 0.3 s the first time.
+
+Task 4, on this PC: the same 57 tools that this shell loaded, in 0.07 to 0.1 s. The plan's estimate was 0.03 s, for reading and judging the config alone.

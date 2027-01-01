@@ -36,7 +36,7 @@ function Get-DFPruneObstacle {
     [OutputType([string])]
     param([AllowEmptyCollection()][string[]]$Config = @())
     $problem = @(Get-DFConfigProblem)
-    if ($problem) { return "$($problem[0].Text). Correct that in your config first" }
+    if ($problem) { return "$($problem[0].Text -replace '(?<![.?!])$', '.') Correct that in your config first" }
     if (-not $Config) { 'Tools in your config names no tool, and no group other than +manual and +managed' }
 }
 

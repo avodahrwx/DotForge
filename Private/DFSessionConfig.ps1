@@ -300,28 +300,46 @@ function Get-DFConfigProblem {
         $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
         $KnownTools = @(Get-DFToolNames @pathArgs)
     }
-    $groups = @((Get-DFGroupDb).Keys)
-    $script:DFConfigMistake = @(
-        foreach ($key in $script:DFSessionConfig.Keys) {
-            if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting" }
-        }
-        foreach ($setting in 'Tools', 'ExcludeTools') {
-            $allowed = @($groups) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys })
-            foreach ($name in @(Get-DFConfig $setting)) {
-                if (-not $name) { continue }
-                if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
-                $isKnown = if ("$name".StartsWith('+')) { "$name".Substring(1) -in $allowed } else { "$name" -in $KnownTools }
-                if (-not $isKnown) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know" }
-            }
-        }
-        $defaults = Get-DFConfig Defaults
-        if ($script:DFDefaultsMistake) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
-        elseif ($defaults) {
-            $roles = (Get-DFRoleDb).Keys
-            foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
-        }
-    )
+    $script:DFConfigMistake = @(Get-DFConfigMistake -Config $script:DFSessionConfig -KnownTools $KnownTools -NoDefaults:$script:DFDefaultsMistake)
     $script:DFConfigMistake
+}
+
+function Get-DFConfigMistake {
+    <#
+    .SYNOPSIS
+        The mistakes a load works around: an unknown tool, group, setting or role.
+    .PARAMETER Config
+        The settings.
+    .PARAMETER KnownTools
+        Every tool name DotForge has a record for.
+    .PARAMETER NoDefaults
+        Defaults wasn't a table, and was left out of Config because of that.
+    .OUTPUTS
+        New-DFConfigProblem's results.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Config, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [switch]$NoDefaults)
+    $guess = { param([string]$Name, [string[]]$Known, [string]$Mark) $like = Get-DFFieldSuggestion -Name $Name -Known $Known; if ($like) { ". Did you mean '$Mark$like'?" } }
+    foreach ($key in $Config.Keys) {
+        if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting$(& $guess $key ([string[]]$script:DFConfigKeys.Keys))" }
+    }
+    foreach ($setting in 'Tools', 'ExcludeTools') {
+        $groups = [string[]]@(@((Get-DFGroupDb).Keys) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys }))
+        foreach ($name in $Config[$setting]) {
+            if (-not $name) { continue }
+            if ($setting -eq 'ExcludeTools' -and (Test-DFRecordGroup $name)) { New-DFConfigProblem -Kind Name -Text "$name only works in Tools, not in ExcludeTools"; continue }
+            $mark = if ("$name".StartsWith('+')) { '+' } else { '' }
+            $known = if ($mark) { $groups } else { $KnownTools }
+            $bare = "$name".Substring($mark.Length)
+            if ($bare -notin $known) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know$(& $guess $bare $known $mark)" }
+        }
+    }
+    $defaults = $Config['Defaults']
+    if ($NoDefaults -or ($null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary])) { New-DFConfigProblem -Kind Setting -Text $script:DFDefaultsText }
+    elseif ($defaults) {
+        $roles = (Get-DFRoleDb).Keys
+        foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
+    }
 }
 
 function Format-DFConfigProblem {

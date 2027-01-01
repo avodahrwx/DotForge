@@ -305,6 +305,8 @@ Your lifecycle document also had `Reasons` (everything that asks for a tool) and
 
 - **`RequestedBy`** is why this shell loaded it, as today.
 - **`Reasons`** is every reason a new shell has, from your config as it is now: `Tools`, each group, and "needed by" each tool that loads and needs it. Empty when it isn't enabled.
+  Two tools that only bring each other along don't count as a reason for each other. fnm loads its own node, and that node is only found with fnm. With only fnm in `Tools`, fnm's one
+  reason is `Tools`: take it out, and neither loads. _(my addition while building)_
 
 ```text
 RequestedBy : Tools
@@ -338,7 +340,7 @@ Three small things I decided while building it:
 - **Managers whose launchers can't be followed say so in their own record** (`installs.launchers`: Chocolatey, npm, pnpm, bun, mise, pip, pipx, uv and Python's manager). Nothing is noted for
   what they install.
 - **Only a tool that is in the record gets a note.** An update doesn't add a tool to the record just to write down its place.
-- **The update lists you pick from** (such as `fwgu`) hand package names to the manager, and don't say which tools those are. So they don't refresh a note. For a name that two tools have, the
+- **The update lists you pick from** (`Invoke-WingetUpdate`, `Invoke-ScoopUpdate`) hand package names to the manager, and don't say which tools those are. So they don't refresh a note. For a name that two tools have, the
   answer is `?` after that, until DotForge installs or updates the tool again.
 
 **Why:** the record is the place for what DotForge did, and this is part of it. In piece 1 (L12), noting each program's folder was turned down as the way to find programs, because it can get

@@ -109,12 +109,14 @@ function Get-DFSessionRequest {
         (+manual). Tools = @() asks for none.
     .PARAMETER KnownTools
         Every tool name DotForge has a record for.
+    .PARAMETER Config
+        The settings. Default: this session's.
     .OUTPUTS
         Resolve-DFRequestedTools' entries.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools)
-    Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools -Default '+manual') -ExcludeTools @(Get-DFConfig ExcludeTools) `
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools, [System.Collections.IDictionary]$Config = $script:DFSessionConfig)
+    Resolve-DFRequestedTools -Tools @($Config['Tools'] ?? '+manual') -ExcludeTools @($Config['ExcludeTools']) `
         -GroupDb (Get-DFGroupDb) -RecordGroup (Get-DFRecordGroup) -KnownTools $KnownTools
 }
 
@@ -126,19 +128,21 @@ function Get-DFLoadName {
         Request entries: Name, RequestedBy, Excluded.
     .PARAMETER ToolsPath
         Tools folder. Default: the module's Tools/.
+    .PARAMETER Config
+        The settings, for ExcludeTools. Default: this session's.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyCollection()][object[]]$Request = @(), [string]$ToolsPath)
+    param([AllowEmptyCollection()][object[]]$Request = @(), [string]$ToolsPath, [System.Collections.IDictionary]$Config = $script:DFSessionConfig)
     $names = @($Request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
     if (-not $names) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $toolDb = Import-DFToolDb -Name $names @pathArgs
     $records = [System.Collections.Generic.List[object]]::new()
     foreach ($record in @($toolDb.Values)) { $records.Add($record) }
-    $null = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy @{} -Excluded @(Get-DFExcludedToolNames) @pathArgs
+    $null = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy @{} -Excluded @(Get-DFExcludedToolNames -Config $Config) @pathArgs
     $records.ToArray().name
 }
 
