@@ -220,9 +220,35 @@ Describe 'Git settings for the tool that signs commits' -Skip:(-not $IsWindows) 
             Get-Content $script:HomeFile, $script:XdgFile -Raw | Should -Be $script:Files
             (Get-TestEntry sshy)['gitRoles'] | Should -BeNullOrEmpty
         }
-        It 'puts them back when Sync-DFTool stops loading a tool you deleted from your config' {
-            $null = Invoke-DFSyncRemoval -Removal ([pscustomobject]@{ Tool = 'sshy'; Action = 'Stop'; Reason = '' }) -ToolsPath $script:Tools 6>$null
+        It 'puts them back with a plain Sync-DFTool, once your config names neither the tool nor the role' {
+            Set-DFTestConfig @{ Tools = @('pgpy') }
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['sshy']['requestedBy'] = 'config' }
+            $said = Sync-DFTool -WhatIf -ToolsPath $script:Tools 3>$null 6>&1 | Out-String
+            $said | Should -Match 'sshy\s+puts back the git settings you had before it'
+            Get-TestSigning | Should -Be $script:Ssh
+            $null = Sync-DFTool -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null
             Get-Content $script:HomeFile, $script:XdgFile -Raw | Should -Be $script:Files
+            (Get-TestEntry sshy)['gitRoles'] | Should -BeNullOrEmpty
+            (Get-TestEntry sshy)['requestedBy'] | Should -Be 'config' -Because 'a later -Prune still offers it'
+        }
+        It 'keeps a setting you changed since, and puts the others back' {
+            Set-TestGit $script:XdgFile @{ 'user.signingkey' = 'MINE' }
+            Set-DFTestConfig @{ Tools = @('pgpy') }
+            Update-DFMachineRecord { param([hashtable]$Tools) $Tools['sshy']['requestedBy'] = 'config' }
+            $null = Sync-DFTool -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null
+            Get-TestGit 'user.signingkey' | Should -Be 'MINE'
+            Get-TestGit 'gpg.format' | Should -Be ''
+        }
+        It 'leaves them while your config has a mistake in it: <Case>' -ForEach @(
+            @{ Case = 'a misspelled role'; Config = @{ Tools = @('sshy'); Defaults = @{ 'commit-singing' = 'sshy' } } }
+            @{ Case = 'a misspelled setting'; Config = @{ Tools = @('sshy'); Defualts = @{ 'commit-signing' = 'sshy' } } }
+            @{ Case = 'a misspelled tool'; Config = @{ Tools = @('ssshy', 'pgpy') } }
+        ) {
+            $said = Get-TestLoad $Config
+            $said | Should -Not -Match 'no longer names a tool'
+            $null = Sync-DFTool -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null
+            $null = Install-DFTool sshy -ToolsPath $script:Tools 3>$null 6>$null
+            Get-TestSigning | Should -Be $script:Ssh
         }
     }
 

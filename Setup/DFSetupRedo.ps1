@@ -34,7 +34,7 @@ function Get-DFSetupRedoEntry {
     foreach ($field in $Entry.Keys) { $redo[$field] = $Entry[$field] }
     $missing = @{}
     foreach ($piece in $(if ($repairing) { $Repair } else { Get-DFMissingPiece -Tool $Tool -Entry $Entry })) { $missing["$($piece.Type)|$($piece.Key)"] = $piece }
-    $changed = @($(if ($repairing) { $Repair } else { Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece @($missing.Values) }) | Where-Object Problem -eq 'changed' | ForEach-Object Key)
+    $changed = @($(if ($repairing) { $Repair } else { Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece @($missing.Values) }) | Where-Object Problem -eq 'changed' | ForEach-Object { $_.Key })
     $restore = [ordered]@{}
     $dataGone = $false
     $unlink = [System.Collections.Generic.List[object]]::new()

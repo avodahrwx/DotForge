@@ -16,19 +16,18 @@ function Resolve-DFRequestedTools {
              requested warns.
         Unknown tools and groups warn ("did you mean") and are left out; they
         never stop the session.
+        +manual and +managed come from this PC's record. They are read last, so
+        a tool that Tools also names, or has in another group, counts as asked
+        for by that.
     .PARAMETER Tools
         The Tools config list.
     .PARAMETER ExcludeTools
         The ExcludeTools config list.
-    .PARAMETER Manual
-        Tools installed by name that aren't in Tools (Get-DFManualTool), added
-        last. One without a record any more is left out silently.
-    .PARAMETER Recorded
-        Tools that are set up (Get-DFSetUpTool). One that Tools doesn't name,
-        because you deleted it or because another tool needs it, loads with
-        RequestedBy 'record'.
     .PARAMETER GroupDb
         Get-DFGroupDb output.
+    .PARAMETER RecordGroup
+        Get-DFRecordGroup output, when the names come from the Tools setting:
+        anywhere else those groups warn and are left out.
     .PARAMETER KnownTools
         Every tool name DotForge has a record for (canonical case).
     .PARAMETER Source
@@ -40,9 +39,8 @@ function Resolve-DFRequestedTools {
     param(
         [AllowEmptyCollection()][string[]]$Tools = @(),
         [AllowEmptyCollection()][string[]]$ExcludeTools = @(),
-        [AllowEmptyCollection()][string[]]$Manual = @(),
-        [AllowEmptyCollection()][string[]]$Recorded = @(),
         [Parameter(Mandatory)][System.Collections.IDictionary]$GroupDb,
+        [System.Collections.IDictionary]$RecordGroup,
         [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools,
         [string]$Source = 'Tools'
     )
@@ -55,22 +53,27 @@ function Resolve-DFRequestedTools {
     $expand = {
         param([string]$Entry, [string]$Where)
         $isGroup = $Entry.StartsWith('+')
+        if (Test-DFRecordGroup $Entry) {
+            if ($null -eq $RecordGroup -or $Where -eq 'ExcludeTools') { Write-Warning "DotForge: $Where names '$Entry', which only works in Tools, so it was left out."; return }
+            foreach ($name in $RecordGroup[$Entry.Substring(1)].Tools) { if ($canonical.ContainsKey($name)) { $canonical[$name] } }
+            return
+        }
         if ($isGroup -and -not $GroupDb.Contains($Entry.Substring(1))) {
-            $s = Get-DFFieldSuggestion -Name $Entry.Substring(1) -Known $groupNames
-            Write-Warning "DotForge: $Where names unknown group '$Entry'$(if ($s) { " — did you mean '+$s'?" }). Run Get-DFToolGroup to list groups."
+            $s = Get-DFFieldSuggestion -Name $Entry.Substring(1) -Known ($groupNames + [string[]]@(if ($RecordGroup) { $RecordGroup.Keys }))
+            Write-Warning "DotForge: $Where names unknown group '$Entry'$(if ($s) { " — did you mean '+$s'?" } else { '.' }) Run Get-DFToolGroup to list groups."
             return
         }
         foreach ($name in @(Expand-DFGroupEntry -Entry $Entry -GroupDb $GroupDb)) {
             if ($canonical.ContainsKey($name)) { $canonical[$name] }
             elseif (-not $isGroup) {
                 $s = Get-DFFieldSuggestion -Name $Entry -Known $KnownTools
-                Write-Warning "DotForge: $Where names unknown tool '$Entry'$(if ($s) { " — did you mean '$s'?" })."
+                Write-Warning "DotForge: $Where names unknown tool '$Entry'$(if ($s) { " — did you mean '$s'?" } else { '.' })"
             }
         }
     }
 
     $entries = [ordered]@{}   # canonical name -> entry
-    foreach ($item in $Tools) {
+    foreach ($item in @($Tools | Where-Object { -not (Test-DFRecordGroup $_) }) + @($Tools | Where-Object { Test-DFRecordGroup $_ })) {
         if (-not $item) { continue }
         $by = $item.StartsWith('+') ? $item : 'Tools'
         foreach ($name in @(& $expand $item $Source)) {
@@ -82,29 +85,61 @@ function Resolve-DFRequestedTools {
         }
     }
 
-    foreach ($name in $Manual) {
-        if ($name -and $canonical.ContainsKey($name) -and -not $entries.Contains($canonical[$name])) {
-            $entries[$canonical[$name]] = [pscustomobject]@{ Name = $canonical[$name]; RequestedBy = 'Install-DFTool'; Excluded = $false }
-        }
-    }
-    foreach ($name in $Recorded) {
-        if ($name -and $canonical.ContainsKey($name) -and -not $entries.Contains($canonical[$name])) {
-            $entries[$canonical[$name]] = [pscustomobject]@{ Name = $canonical[$name]; RequestedBy = 'record'; Excluded = $false }
-        }
-    }
-
     foreach ($item in $ExcludeTools) {
         if (-not $item) { continue }
         foreach ($name in @(& $expand $item 'ExcludeTools')) {
             if ($entries.Contains($name)) {
                 $entries[$name].Excluded = $true
-            } elseif (-not $item.StartsWith('+')) {
+            } elseif (-not $item.StartsWith('+') -and -not ($RecordGroup -and $name -in $RecordGroup['managed'].Tools)) {
+                # One that is set up here may be another tool's helper, and then this keeps it out.
                 Write-Warning "DotForge: ExcludeTools names '$name', which is not requested in Tools."
             }
         }
     }
 
     $entries.Values
+}
+
+function Get-DFSessionRequest {
+    <#
+    .SYNOPSIS
+        The tools your settings ask for: what a new shell loads, helpers aside.
+    .DESCRIPTION
+        Settings without a Tools line ask for the tools you installed by name
+        (+manual). Tools = @() asks for none.
+    .PARAMETER KnownTools
+        Every tool name DotForge has a record for.
+    .OUTPUTS
+        Resolve-DFRequestedTools' entries.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$KnownTools)
+    Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools -Default '+manual') -ExcludeTools @(Get-DFConfig ExcludeTools) `
+        -GroupDb (Get-DFGroupDb) -RecordGroup (Get-DFRecordGroup) -KnownTools $KnownTools
+}
+
+function Get-DFLoadName {
+    <#
+    .SYNOPSIS
+        Every tool a request loads, with the ones those need.
+    .PARAMETER Request
+        Request entries: Name, RequestedBy, Excluded.
+    .PARAMETER ToolsPath
+        Tools folder. Default: the module's Tools/.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyCollection()][object[]]$Request = @(), [string]$ToolsPath)
+    $names = @($Request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
+    if (-not $names) { return }
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $toolDb = Import-DFToolDb -Name $names @pathArgs
+    $records = [System.Collections.Generic.List[object]]::new()
+    foreach ($record in @($toolDb.Values)) { $records.Add($record) }
+    $null = Resolve-DFToolRequirements -Records $records -ToolDb $toolDb -RequestedBy @{} -Excluded @(Get-DFExcludedToolNames) @pathArgs
+    $records.ToArray().name
 }
 
 function Expand-DFGroupEntry {

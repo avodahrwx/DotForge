@@ -153,32 +153,27 @@ Describe 'A load and the machine record' {
     }
 
     Context 'the config and the record' {
-        It 'keeps loading a tool you deleted from Tools' {
+        It 'leaves a tool that Tools doesn''t name alone, whoever asked for it before: <_>' -ForEach 'config', 'manual', 'dependency' {
             Set-DFTestToolReady loada
-            Set-LoadEntry loada @{ requestedBy = 'config' }
-            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
-            (Get-DFToolStatus loada).State | Should -Be 'Active'
-            (Get-DFToolStatus loada).RequestedBy | Should -Be 'record'
-            (Get-DFToolStatus loada).Detail | Should -Match 'deleted from Tools'
-        }
-        It 'loads a tool that was installed because another one needs it' {
-            Set-DFTestToolReady loada
-            Set-LoadEntry loada @{ requestedBy = 'dependency' }
-            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
-            (Get-DFToolStatus loada).State | Should -Be 'Active'
-            (Get-DFToolStatus loada).Detail | Should -Match 'another tool needs it'
+            Set-LoadEntry loada @{ requestedBy = $_ }; $Env:LOAD_A = $null; Remove-DFTestGlobal -Alias loadax; Reset-DFTestSession
+            $said = Start-DFSession -Config @{ Tools = @('plain') } 3>&1 | Out-String
+            Get-DFToolStatus loada | Should -BeNullOrEmpty
+            $Env:LOAD_A | Should -BeNullOrEmpty
+            Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
+            $said | Should -Not -Match 'loada'
         }
         It 'doesn''t load it with ExcludeTools' {
             Set-DFTestToolReady loada
             Set-LoadEntry loada @{ requestedBy = 'config' }; $Env:LOAD_A = $null
-            Start-DFSession -Config @{ Tools = @('plain'); ExcludeTools = @('loada') } 3>$null
+            Start-DFSession -Config @{ Tools = @('plain', '+managed'); ExcludeTools = @('loada') } 3>$null
             $Env:LOAD_A | Should -BeNullOrEmpty
+            (Get-DFToolStatus loada).State | Should -Be 'Excluded'
         }
         It 'doesn''t call it missing once it is uninstalled' {
             Set-DFTestToolReady loada
             Set-LoadEntry loada @{ requestedBy = 'config' }
             Mock Test-DFToolAvailable { $false } -ParameterFilter { $true }
-            Start-DFSession -Config @{ Tools = @('plain') } 3>$null
+            Start-DFSession -Config @{ Tools = @('plain', '+managed') } 3>$null
             @(Get-DFToolStatus -Missing).Name | Should -Not -Contain 'loada'
         }
     }

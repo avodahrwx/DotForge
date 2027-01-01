@@ -685,7 +685,7 @@
       }
     },
     "bun": {
-      "sha256": "f42c1109572a2c44ac7a762cf1f31458d850206fa8b9471983eb1466fa9bdc1f",
+      "sha256": "8e28b75b0ab507cdfb33205120afea45e2ebc844867ebd1ad0790a7214cf31f0",
       "record": {
         "name": "bun",
         "executable": "bun.exe",
@@ -821,6 +821,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -941,7 +942,7 @@
       }
     },
     "cargo": {
-      "sha256": "b4d964b68c0b20ec7ab60ba30534f0cf9732350ebf2506bed18a76cc69e9caad",
+      "sha256": "fec23f2c5fddff4c1ac59f5ff8b7122c899a3a5ccbecd31175159b473f3226c9",
       "record": {
         "name": "cargo",
         "executable": "cargo.exe",
@@ -1021,6 +1022,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -1259,6 +1261,7 @@
             "batch": true,
             "elevate": true,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -2933,7 +2936,7 @@
       }
     },
     "fnm": {
-      "sha256": "517d6aa8f67f42933da6f6d3c8ac8f3e3450e4f0fd1307d960265caa04c4ed0b",
+      "sha256": "7829ef457055aa07f5056c8c7c100b796f6279fcd3d61d1e218bbe2a228133c1",
       "record": {
         "name": "fnm",
         "executable": "fnm.exe",
@@ -3054,6 +3057,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": true,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -5666,7 +5670,7 @@
       }
     },
     "mise": {
-      "sha256": "9d467ae56b5afd098f59e724a4d6e6dda1c1adb5fdd9f096e73b8070e62290c6",
+      "sha256": "26fa14d0076d3d938ea5770ca707ac5a4fd3eb2cbe621dda6e695e9911178ed9",
       "record": {
         "name": "mise",
         "executable": "mise.exe",
@@ -5791,6 +5795,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": true,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -6117,7 +6122,7 @@
       }
     },
     "npm": {
-      "sha256": "3257eb6a75891273b32643677566ba0c2481e886429216c5de5b3bab5be97235",
+      "sha256": "d10054fa05ab87f3dfb9d97562331a6f1ace69c47d641fdc192a322887ef6a5f",
       "record": {
         "name": "npm",
         "executable": "npm.cmd",
@@ -6253,6 +6258,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -6958,6 +6964,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -7078,6 +7085,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -7093,7 +7101,7 @@
       }
     },
     "pnpm": {
-      "sha256": "f1c6e9ff28bf99b3f3aa050f7ccd143bb9c29befe39cf7267c7a85855a5d9657",
+      "sha256": "70b6c49e76d14c6ff287b7ff947db85c4f7162f1adb9fe93933d09770551d82b",
       "record": {
         "name": "pnpm",
         "executable": "pnpm.cmd",
@@ -7201,6 +7209,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": true,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -8071,6 +8080,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -8231,6 +8241,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -8724,6 +8735,7 @@
             "batch": true,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -8819,6 +8831,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -10355,6 +10368,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -10378,6 +10392,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": null,
@@ -10714,6 +10729,7 @@
             "batch": false,
             "elevate": true,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": 3010,
             "exitCodes": {
               "87": "this version of Windows doesn't have that feature",
@@ -10834,6 +10850,7 @@
             "batch": false,
             "elevate": false,
             "reactivate": false,
+            "foundAfterLoad": false,
             "restartCode": null,
             "exitCodes": null,
             "retry": {

@@ -50,7 +50,7 @@ function global:Select-UvVenv {
     if (-not $root) { Write-Warning "DotForge: no folder '$Path'."; return }
     $preview = if ($IsWindows) { 'type {}' } else { 'cat {}' }
     Invoke-DFPicker -List {
-        Get-ChildItem -LiteralPath $root -Recurse -Depth 4 -Filter 'pyvenv.cfg' -File -Force -ErrorAction Ignore | ForEach-Object FullName
+        Get-ChildItem -LiteralPath $root -Recurse -Depth 4 -Filter 'pyvenv.cfg' -File -Force -ErrorAction Ignore | ForEach-Object { $_.FullName }
     } -Preview $preview -Header 'Select Python venv  [Enter to activate it]' -Action {
         param($cfg)
         $activateDir = Join-Path (Split-Path $cfg) $(if ($IsWindows) { 'Scripts' } else { 'bin' })

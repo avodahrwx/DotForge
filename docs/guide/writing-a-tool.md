@@ -189,6 +189,7 @@ A tool whose record has `installs` is a package manager: `Install-DFTool` uses i
 | `retry` | A second way to update or remove a package when the first can't find it: `{ "exitCode": ..., "update": [argv], "remove": [argv] }`. DotForge runs it only after a failure with that exit code. winget needs it for some packages, which it can't find by their own id. |
 | `elevate` | It needs administrator rights (choco). Unless the shell is elevated, DotForge runs it through the `elevator` role's tool (gsudo) when one is installed or being installed in the same run, else through Windows' `sudo` when it is on in inline mode, else in a separate administrator window (which reports only an exit code). With no one to answer an admin prompt, it uses the tool's next source. |
 | `reactivate` | Re-run this manager's companion after it installs something, so a new runtime reaches `PATH` in the same shell (fnm, mise). |
+| `foundAfterLoad` | What it installs is found only after this manager has loaded, because it puts the folder on `PATH` itself (cargo, fnm, npm). DotForge then records that each program it installs needs this manager, and loads the two together. Leave it out when the programs land in a folder that is always on `PATH` (scoop, winget, uv). |
 | `feeds` | How to list and add third-party feeds (buckets, marketplaces) and how a feed-qualified id is written. |
 
 A manager that installs from more than one source gives `installs` as a list of blocks, one per `from`. uv installs PyPI tools (`uv tool install`) and Python itself (`uv python install --default`).

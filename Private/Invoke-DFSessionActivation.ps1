@@ -94,10 +94,12 @@ function Invoke-DFSessionActivation {
             if ($blocker) {
                 # Installed, but a tool it needs isn't active: Blocked. Not installed: Missing (Install-DFTool -Missing).
                 $state = if (Test-DFToolAvailable -Executable $tool.executable -Type $tool.type) { 'Blocked' } else { 'Missing' }
-                # Deleted from the config and uninstalled: nobody is missing it.
-                if ($state -eq 'Missing' -and $requestedBy[$tool.name] -eq 'record') { continue }
+                # Only chosen among what this PC has, and it's gone: nobody is missing it.
+                if ($state -eq 'Missing' -and ($requirements.Helper.ContainsKey($tool.name) -or (Test-DFRecordGroup $requestedBy[$tool.name]))) { continue }
                 $earlier = $status[$tool.name]
                 $status[$tool.name] = New-DFToolStatus -Name $tool.name -State $state -RequestedBy $requestedBy[$tool.name] -Detail $blocker
+                # You didn't ask for it. When that leaves a program out, the program is named, with this as the reason.
+                if ($requirements.Helper.ContainsKey($tool.name)) { $status[$tool.name].Warned = $true }
                 # Named by an earlier load of this session: not again, unless you ask for it by name.
                 if ($state -eq 'Missing' -and $earlier -and $earlier.State -eq 'Missing' -and $tool.name -notin $Reactivate) { $status[$tool.name].Warned = $earlier.Warned }
                 continue
@@ -295,6 +297,8 @@ function Get-DFActivationBlocker {
     if (Test-DFToolAvailable -Executable $Tool.executable -Type $Tool.type) { return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     "'$($Tool.executable)' is not installed"
+    $helper = @(Get-DFToolNeed -Name $Tool.name | Where-Object { -not (Test-DFToolActive $_) })
+    if ($helper) { "it was installed with $($helper -join ', '), which $(if (@($helper | Where-Object { $_ -in $Requirements.Excluded })) { 'is excluded' } else { "isn't loaded" })" }
     if ($Requirements.RoleHint.ContainsKey($Tool.name)) {
         Get-DFRoleRequirementHint -Role $Requirements.RoleHint[$Tool.name] @pathArgs
     }
@@ -445,7 +449,7 @@ function Write-DFSessionNotice {
     $all = @($script:DFSessionStatus.Values)
     $missing = @($all | Where-Object { $_.State -eq 'Missing' -and -not $_.Warned })
     $failed = @($all | Where-Object State -eq 'Failed')
-    $blocked = @($all | Where-Object State -eq 'Blocked')
+    $blocked = @($all | Where-Object { $_.State -eq 'Blocked' -and -not $_.Warned })
     if ($blocked) {
         $what = if ($blocked.Count -eq 1) { "1 tool can't load until a tool it needs does" } else { "$($blocked.Count) tools can't load until tools they need do" }
         Write-Warning "DotForge: $what`: $(($blocked | ForEach-Object { "$($_.Name) ($($_.Detail))" }) -join ', ')."
@@ -501,6 +505,12 @@ function Resolve-DFToolRequirements {
             (the runtime can come from outside DotForge, e.g. a standalone
             node on PATH); the role is recorded in RoleHint so that, if the
             tool turns out to be missing, its detail can name the role.
+        And what this PC's record adds (Get-DFToolNeed, Get-DFFinishTool):
+          - a tool the program is only found with (RequestedBy 'needed by
+            <tool>') is requested too and ordered first. It never blocks: the
+            program may be found without it.
+          - a tool that finishes this one's setup and came from it loads along
+            with it, in no particular order, so the two can't wait for each other.
     .PARAMETER Records
         The requested records. Required tools are appended.
     .PARAMETER ToolDb
@@ -512,10 +522,11 @@ function Resolve-DFToolRequirements {
     .PARAMETER ToolsPath
         Tools folder. Default: the module's Tools/.
     .OUTPUTS
-        pscustomobject with three hashtables:
+        pscustomobject with these hashtables, and Excluded as given:
           Edges: tool name -> names it must come after (for Invoke-DFTopoSort -ExtraEdges).
           Blocked: tool name -> why it can't be activated.
           RoleHint: tool name -> the required roles none of whose members is requested.
+          Helper: the tools added because of the record, with what those require -> $true. One that is gone isn't missed.
     #>
     [CmdletBinding()]
     param(
@@ -528,6 +539,7 @@ function Resolve-DFToolRequirements {
     $edges = @{}
     $blocked = @{}
     $roleHint = @{}
+    $helper = @{}
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $add = {
         param($Record, [string]$By)
@@ -536,8 +548,20 @@ function Resolve-DFToolRequirements {
         $Records.Add($Record)
         $queue.Enqueue($Record)
     }
+    # Adds a tool from the record, unless it's excluded or DotForge has no record of it. Returns whether it's among the requested ones now.
+    $addHelper = {
+        param([string]$Name, [string]$For)
+        if ($Name -in $Excluded) { return $false }
+        if ($ToolDb.ContainsKey($Name)) { return $true }
+        $found = Import-DFToolDb -Name $Name @pathArgs
+        if (-not $found.Count) { return $false }
+        $helper[$Name] = $true
+        & $add @($found.Values)[0] "needed by $For"
+        $true
+    }
     $queue = [System.Collections.Generic.Queue[object]]::new()
     foreach ($record in $Records.ToArray()) { $queue.Enqueue($record) }
+    $entries = (Get-DFMachineRecordState).Tools
 
     while ($queue.Count) {
         $record = $queue.Dequeue()
@@ -563,12 +587,44 @@ function Resolve-DFToolRequirements {
                     $blocked[$record.name] = "requires $req, which has no tool record"
                     continue
                 }
+                if ($helper.ContainsKey($record.name)) { $helper[$req] = $true }
                 & $add @($found.Values)[0] "requires ($($record.name))"
             }
             $edges[$record.name] = @(@($edges[$record.name]) + $req | Where-Object { $_ })
         }
+        # Few tools have either, and this runs for every one at each start.
+        if (${entries}?[$record.name]?['needs']) {
+            foreach ($need in @(Get-DFToolNeed -Name $record.name)) {
+                if (& $addHelper $need $record.name) { $edges[$record.name] = @(@($edges[$record.name]) + $need | Where-Object { $_ }) }
+            }
+        }
+        if ($record.verify) { foreach ($finish in @(Get-DFFinishTool -Tool $record)) { $null = & $addHelper $finish $record.name } }
     }
-    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint }
+    [pscustomobject]@{ Edges = $edges; Blocked = $blocked; RoleHint = $roleHint; Helper = $helper; Excluded = $Excluded }
+}
+
+function Get-DFFinishTool {
+    <#
+    .SYNOPSIS
+        The tools that finish another one's setup (verify's finish), set up on this PC and installed from it: fnm's own node.
+    .DESCRIPTION
+        One that came from somewhere else has nothing to do with this tool.
+    .PARAMETER Tool
+        The tool record.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    foreach ($check in @($Tool.verify)) {
+        $finish = ${check}?.finish
+        if (-not $finish) { continue }
+        $entry = $tools[$finish.tool]
+        if ($entry -and $entry['source'] -eq $finish.source -and $entry['state'] -in 'ready', 'needs-action') { [string]$finish.tool }
+    }
 }
 
 function Get-DFRoleRequirementHint {
@@ -594,7 +650,7 @@ function Get-DFRoleRequirementHint {
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $all = Import-DFToolDb @pathArgs
     @(foreach ($r in $Role) {
-        $names = @(Get-DFRoleMember -Role $r -Tools @($all.Values) | ForEach-Object name)
+        $names = @(Get-DFRoleMember -Role $r -Tools @($all.Values) | ForEach-Object { $_.name })
         if ($names.Count -gt 1) { "needs a $r`: add $($names[0..($names.Count - 2)] -join ', ') or $($names[-1]) to Tools" }
         elseif ($names) { "needs a $r`: add $($names[0]) to Tools" }
         else { "needs a $r" }

@@ -103,14 +103,14 @@ numbers stay the same.
 | [D37](#d37-a-repair-command) | A repair command | Settled (2026-12-30) | None, `-Redo` does it |
 | [D38](#d38-a-desktop-setting-an-update-changes) | A desktop setting an update changes | Settled (2026-12-30) | Put DotForge's value back |
 | [D31](#d31-repeating-a-finished-step) | Repeating a finished step | Settled (2026-12-30) | `Install-DFTool <tool> -Redo` |
-| [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | Settled (2026-12-30) | Only what DotForge installed |
+| [D32](#d32-what-sync-dftool-may-uninstall) | What `Sync-DFTool` may uninstall | Settled (2026-12-30), refined by [L8 and L9](2026-12-31-tools-decide-loading-design.md#l8-what-sync-dftool-does-with-tools-you-took-out) | Only what DotForge installed, and only with `-Prune` |
 | [D16](#d16-when-a-setup-step-fails) | When a setup step fails | Settled (2026-12-29) | Back out completely, and explain |
 | [D30](#d30-what-a-load-may-check) | What a load may check | Settled (2026-12-29) | Nothing, except what is listed |
 | [D8](#d8-updates-made-outside-dotforge) | Updates made outside DotForge | Settled (2026-12-29), reopened by D41 | Not at load |
-| [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | Settled (2026-12-29) | A command writes it, never a load |
+| [D27](#d27-a-tool-with-nothing-to-set-up-gets-an-entry) | A tool with nothing to set up gets an entry | Settled (2026-12-29), for a new reason ([L10](2026-12-31-tools-decide-loading-design.md#l10-a-record-entry-for-a-tool-with-nothing-to-set-up)) | A command writes it, never a load |
 | [D35](#d35-tools-that-are-already-set-up) | Tools that are already set up | Settled (2026-12-29) | You run `-Pending` once |
 | [D25](#d25-what-you-asked-for-and-what-you-have) | What you asked for and what you have | Settled (2026-12-26) | Config and record, with a reason per tool |
-| [D26](#d26-deleting-a-tool-from-the-config) | Deleting a tool from the config | Settled (2026-12-26) | It keeps loading until you ask |
+| [D26](#d26-deleting-a-tool-from-the-config) | Deleting a tool from the config | Reversed (2026-12-31) by [L1](2026-12-31-tools-decide-loading-design.md#l1-what-decides-which-tools-load) | It stops loading in new shells |
 | [D2](#d2-what--usedefaults-does-with-existing-data) | What `-UseDefaults` does with existing data | Settled (2026-12-26) | `Follow`, unless both places hold data |
 | [D3](#d3-the-three-old-commands) | The three old commands | Settled (2026-12-26) | Remove in slice 3 |
 | [D4](#d4-relocate-and-10) | Relocate and 1.0 | Settled (2026-12-26) | After 1.0 |
@@ -125,7 +125,7 @@ numbers stay the same.
 | [D23](#d23-tools-with-nothing-to-set-up) | Tools with nothing to set up | Settled (2026-12-26) | Always ready |
 | [D24](#d24-a-dotforge-update-that-adds-a-setup-step) | A DotForge update that adds a setup step | Settled (2026-12-26) | The tool stays ready |
 | [D29](#d29-when-a-verify-check-fails) | When a `verify` check fails | Settled (2026-12-28) | Finish it in the same run, else load and flag it |
-| [D28](#d28-the-command-that-matches-the-config) | The command that matches the config | Proposed | `Sync-DFTool` |
+| [D28](#d28-the-command-that-matches-the-config) | The command that matches the config | Proposed, changed by [L8](2026-12-31-tools-decide-loading-design.md#l8-what-sync-dftool-does-with-tools-you-took-out) | `Sync-DFTool`, which only adds without `-Prune` |
 | [D14](#d14-how-the-record-is-stored) | How the record is stored | Proposed | One file |
 | [D15](#d15-how-a-record-from-another-machine-is-recognized) | How a record from another machine is recognized | Proposed | Hash of the machine ID |
 | [D17](#d17-when-the-record-cant-be-read) | When the record can't be read | Proposed | Change nothing, warn |
@@ -205,6 +205,9 @@ script again. It never overwrites a file or variable of yours: to get a default 
 
 Some tools were on your PC before DotForge, or came from your dotfiles' package list.
 
+**Changed on 2026-12-31:** uninstalling is offered only with `-Prune`, and the "stop loading" step is gone, because taking a tool out of `Tools` already does that
+([L8 and L9](2026-12-31-tools-decide-loading-design.md#l8-what-sync-dftool-does-with-tools-you-took-out)).
+
 | Option | Pros | Cons |
 |---|---|---|
 | **A. It offers to uninstall only what DotForge installed. For any other tool it offers to stop loading it** (selected) | Never removes something you installed yourself | Tools installed before the record held a source stay installed until you run `Remove-DFTool` |
@@ -257,6 +260,8 @@ Two writes outside the caches stay as well: inshellisense's specs after it was u
 
 Without an entry, a tool you delete from the config would stop loading, which breaks D26.
 
+**Since 2026-12-31** D26 no longer holds. The entry stays for another reason: `+managed` and `Sync-DFTool -Prune` know the tool by it ([L10](2026-12-31-tools-decide-loading-design.md#l10-a-record-entry-for-a-tool-with-nothing-to-set-up)).
+
 | Option | Pros | Cons |
 |---|---|---|
 | A. The first load that finds it writes its entry | It happens by itself | A load has to check, and writes the record |
@@ -296,13 +301,15 @@ DotForge manages, and is checked against what is really there; differences are r
 
 #### D26. Deleting a tool from the config
 
+**Reversed on 2026-12-31 by [L1](2026-12-31-tools-decide-loading-design.md#l1-what-decides-which-tools-load).** `Tools` decides what loads, so B is how it works now. The table is the choice as it was made.
+
 | Option | Pros | Cons |
 |---|---|---|
 | **A. It keeps loading until you ask for something else** (selected) | Editing the config never changes a shell by surprise | The config alone no longer tells you what loads |
 | B. It stops loading in the next shell, as today | Quick to try a shell without a tool | Installed but not loaded, for no recorded reason |
 
-**Why A:** your choice, and it follows from D25: the record decides. To keep a tool installed but not
-loaded, use `ExcludeTools`.
+**Why A, then:** your choice, and it followed from D25: the record decided. To keep a tool installed but not
+loaded, you used `ExcludeTools`.
 
 D2, D3 and D4 were settled on 2026-12-26, as recommended.
 
@@ -498,6 +505,8 @@ that you deleted from it. `manual` tools are never offered. It shows one plan an
 
 **Why A:** removing should never hide behind "install". `Install-DFTool -Missing` stays, and only adds.
 With no one to ask, nothing is removed.
+
+**Changed on 2026-12-31:** a plain `Sync-DFTool` only adds. Offering to uninstall is `Sync-DFTool -Prune` ([L8](2026-12-31-tools-decide-loading-design.md#l8-what-sync-dftool-does-with-tools-you-took-out)).
 
 #### D14. How the record is stored
 
@@ -696,7 +705,8 @@ that manager's own files, never in the core.
   were missing then (`missing`). `checked` is there only after a check that couldn't settle something, so it's reported once. Only
   tools with such pieces have it. While an update's damage isn't put back, it keeps the older values.
 - **`requestedBy`** is `config`, `manual` or `dependency` (D25). It's `config` when the tool was in `Tools` as it
-  was installed or set up. A `manual` tool you later add to `Tools` becomes `config`.
+  was installed or set up. A `manual` tool stays `manual` until you remove it ([L5](2026-12-31-tools-decide-loading-design.md#l5-a-tool-installed-by-name-that-tools-names-later)).
+- **`needs`** lists the tools that must load for the program to be found: the package manager that installed it, if its record says `foundAfterLoad` ([L3](2026-12-31-tools-decide-loading-design.md#l3-helpers-tools-that-another-tool-needs)).
 - **`choice`** is `Fresh`, `Follow` or `Skip`; T-104 would add `Relocated`. `chosenBy` is `config`, `asked` or `default`.
 - **`artifacts`** are typed: `seed` (path, and whether DotForge created it), `deployed` (path, hash), `link`, `desktopVariable`,
   `desktopPath`, `gitInclude`, `setupAction`. Each type has one function that applies it,
@@ -811,7 +821,8 @@ Intent lives in the config, so it travels with your dotfiles:
 | `Install-DFTool -Pending` | every installed tool in `Tools` or the record that isn't ready (`needs-action` included), and new steps for ready ones (D24) |
 | `Install-DFTool <name> -Existing Follow` | answers the choice for this call, and records it |
 | `Install-DFTool <name> -Redo` | makes what is gone again, and runs the setup script again (D31) |
-| `Sync-DFTool` | makes this PC match the config (D28). Refuses when the config file can't be read, and removes nothing when `Tools` is empty or names something unknown |
+| `Sync-DFTool` | installs and sets up what the config asks for. Refuses when the config can't be read or doesn't say which tools you want |
+| `Sync-DFTool -Prune` | also offers to uninstall what you took out of the config (D32). Offers nothing while the config has any mistake in it or names no tool |
 | `Remove-DFTool` | undoes the artifacts, then removes the entry. If the tool is still in `Tools`, says that `Sync-DFTool` would bring it back |
 | `Get-DFToolStatus` | also shows where the config and the record differ |
 
@@ -822,8 +833,8 @@ desktop variables and Path entries. `-WhatIf` prints the same plan.
 
 ### What a load does
 
-1. Read the config and `tools.json`. The tools to load are those in the record, whether or not `Tools` still
-   names them, minus `ExcludeTools`. Other settings, such as themes, still come from the config.
+1. Read the config and `tools.json`. The tools to load are those in `Tools`, with what they need, minus `ExcludeTools`
+   ([L1](2026-12-31-tools-decide-loading-design.md#l1-what-decides-which-tools-load)). The record says which of them are set up. With a mistake in the config that leaves `Tools` unknown, load nothing and say so.
 2. For a `ready` or `needs-action` tool: set its variables from `locations`, then its aliases, functions, theme and
    completions, and run its companion.
 3. For a tool in `Tools` with nothing to set up: the same, with no entry needed first (D23, D27). This is read

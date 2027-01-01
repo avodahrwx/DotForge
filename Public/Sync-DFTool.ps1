@@ -3,28 +3,32 @@
 function Sync-DFTool {
     <#
     .SYNOPSIS
-        Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it.
+        Installs and sets up what your config asks for and this PC doesn't have yet. With -Prune, also offers to uninstall the tools you took out of it.
     .DESCRIPTION
-        Shows one plan and asks once. The plan has:
+        Shows one plan and asks once. The plan has every tool in Tools, and what
+        it requires, that isn't installed or isn't fully set up, as
+        Install-DFTool would do it. A tool you took out of Tools stays
+        installed (new shells just don't load it), and is named at the end.
 
-          - Every tool in Tools, and what it requires, that isn't installed or
-            isn't fully set up, as Install-DFTool would do it.
-          - Every tool that was in Tools and that you deleted from it. DotForge
-            offers to uninstall one only if DotForge installed it. Any other
-            stays installed, and new shells stop loading it. A tool that one
-            you keep needs is kept.
+        With -Prune, the plan also has the tools you took out. Only one that
+        DotForge installed, and that is still that copy, is offered for
+        uninstall. One that another tool on this PC needs is kept. A tool you
+        installed by name (Install-DFTool <name>) is never offered, and neither
+        is one in ExcludeTools that is still in Tools.
 
-        A tool you installed by name (Install-DFTool <name>) is never offered
-        for removal, and neither is one in ExcludeTools that is still in Tools.
-
-        With no one to ask, and with -UseDefaults, it only adds. When your
-        config file can't be read, it does nothing. When Tools is empty or
-        names something DotForge doesn't know, it removes nothing.
+        Nothing is ever uninstalled without your answer. With no one to ask,
+        and with -UseDefaults or -Confirm:$false, it only adds. Nothing is
+        offered either while your config has a mistake in it, even one
+        misspelled name, or when Tools names no tool and no group other than
+        +manual and +managed.
 
         If your session's settings came from the config file, the file is read
-        again first, so an edit counts without opening a new shell.
+        again first, so an edit counts without opening a new shell. Without a
+        config file, or with one that can't be read, it does nothing.
+    .PARAMETER Prune
+        Also offer to uninstall the tools you took out of Tools.
     .PARAMETER UseDefaults
-        Don't ask: take the default for every open choice, and remove nothing.
+        Don't ask: take the default for every open choice, and uninstall nothing.
     .PARAMETER PassThru
         Also return one result object per tool (otherwise only the summary
         is printed).
@@ -33,22 +37,24 @@ function Sync-DFTool {
     .EXAMPLE
         Sync-DFTool -WhatIf
 
-        Shows what differs between your config and this PC. Changes nothing.
+        Shows what your config asks for that this PC doesn't have. Changes nothing.
     .EXAMPLE
         Sync-DFTool
 
-        After you edited Tools: shows the plan, asks once, then installs, sets up and removes.
+        After you added to Tools: shows the plan, asks once, then installs and sets up.
+    .EXAMPLE
+        Sync-DFTool -Prune
+
+        After you took tools out of Tools: also offers to uninstall the ones DotForge installed.
     .OUTPUTS
-        None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed, NotLoaded and Refused.
+        None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed and Refused.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
-    param([switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
+    param([switch]$Prune, [switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
-    try { Update-DFSessionConfig }
-    catch { Write-Error "DotForge: $($_.Exception.Message.TrimEnd('.')). Nothing was changed."; return }
-    Invoke-DFInstallCommand -Mode Sync -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
+    Invoke-DFInstallCommand -Mode Sync -Prune:$Prune -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
 }

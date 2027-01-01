@@ -48,7 +48,7 @@ Then add these lines to your profile (`notepad $PROFILE`), and open a new termin
 
 ```powershell
 Import-Module DotForge
-Start-DFSession -Config @{ Tools = @('+core', '+prompt', '+git') }
+Start-DFSession -Config @{ Tools = @('+core', '+prompt', '+git', '+manual') }
 ```
 
 <!-- output: varies -->

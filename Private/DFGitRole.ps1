@@ -42,13 +42,15 @@ function Write-DFGitRoleNotice {
     $holders = @(Get-DFGitRoleHolder)
     if (-not $defaults.Count -and -not $holders) { return }
     $roleDb = Get-DFRoleDb
-    foreach ($role in @(@($defaults.Keys) + @($holders | ForEach-Object Role) | Where-Object { $_ -and $roleDb[$_]?.onlyNamed } | Select-Object -Unique)) {
+    foreach ($role in @(@($defaults.Keys) + @($holders | ForEach-Object { $_.Role }) | Where-Object { $_ -and $roleDb[$_]?.onlyNamed } | Select-Object -Unique)) {
         $holder = $holders | Where-Object Role -eq $role | Select-Object -First 1
         $chosen = "$($defaults[$role])"
         $tool = if ($chosen) { $chosen } else { "$($holder.Tool)" }
         if ($tool -in @(Get-DFConfig SkipSetup)) { continue }
         $loaded = $script:DFSessionStatus[$tool]?.State -eq 'Active'
         if (-not $chosen) {
+            # A misspelled role or setting looks the same as none. Its own message says so.
+            if (Get-DFConfigProblem) { continue }
             Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { "Install-DFTool $tool" } else { 'Sync-DFTool' }) to put your earlier git settings back."
         } elseif ($loaded -and $holder.Tool -ne $chosen) {
             Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run Install-DFTool $chosen."

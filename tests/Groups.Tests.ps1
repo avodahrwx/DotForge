@@ -54,7 +54,9 @@ Describe 'Get-DFToolGroup' {
 
     It 'lists every group with its description and tools' {
         $all = @(Get-DFToolGroup)
-        $all.Count | Should -Be $script:Shipped.Count
+        $all.Count | Should -Be ($script:Shipped.Count + 2)
+        $all.Name | Should -Contain 'manual'
+        ($all | Where-Object Name -eq 'managed').Description | Should -Match 'this PC'
         $all[0].PSObject.TypeNames[0] | Should -Be 'DotForge.ToolGroup'
         ($all | Where-Object Name -eq 'core').Tools | Should -Contain 'bat'
     }

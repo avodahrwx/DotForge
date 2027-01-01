@@ -154,10 +154,10 @@ Describe 'Install-DFTool' {
         "$w" | Should -Match "InstallVia.*glow.*winget.*not installed"
         $script:Calls | Should -Be @('scoop install glow')
     }
-    It 'says that a tool installed by name but not in Tools loads in every shell' {
+    It 'says that a tool installed by name but not in Tools loads in this shell only' {
         Start-DFSession -Config @{ Tools = @() } -ToolsPath $script:Tools 3>$null
-        $null = Install-DFTool -Name glow -UseDefaults -ToolsPath $script:Tools -WarningVariable w 3>$null 6>$null
-        "$w" | Should -Match 'glow.*add it to Tools'
+        Install-DFTool -Name glow -UseDefaults -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 400 |
+            Should -Match "glow is loaded in this shell only. For every new shell, add 'glow' or '\+manual' to Tools in the settings you pass to Start-DFSession\."
     }
     It 'does not reinstall what a previous partial run already installed' {
         $script:Installed += 'glow.exe'

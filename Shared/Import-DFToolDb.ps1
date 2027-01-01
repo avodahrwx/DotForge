@@ -199,7 +199,7 @@ function Get-DFToolNames {
     param([string]$ToolsPath = (Join-Path $PSScriptRoot '../Tools'))
     $folders = @($ToolsPath)
     if (-not $PSBoundParameters.ContainsKey('ToolsPath')) { $folders += Get-DFUserToolsPath }
-    @(Get-ChildItem $folders -Filter '*.json' -File -ErrorAction Ignore | ForEach-Object BaseName | Sort-Object -Unique)
+    @(Get-ChildItem $folders -Filter '*.json' -File -ErrorAction Ignore | ForEach-Object { $_.BaseName } | Sort-Object -Unique)
 }
 
 function Get-DFToolRecordProperty {
@@ -503,6 +503,8 @@ function ConvertTo-DFInstallsBlock {
             batch      = [bool](Get-DFToolRecordProperty $block 'batch' $false)
             elevate    = [bool](Get-DFToolRecordProperty $block 'elevate' $false)
             reactivate = [bool](Get-DFToolRecordProperty $block 'reactivate' $false)
+            # What it installs is only found once it has loaded, so the record notes that (Get-DFToolNeed).
+            foundAfterLoad = [bool](Get-DFToolRecordProperty $block 'foundAfterLoad' $false)
             # The exit code that means: done, but Windows has to restart.
             restartCode = Get-DFToolRecordProperty $block 'restartCode' $null
             exitCodes  = Get-DFToolRecordProperty $block 'exitCodes' $null   # exit code -> what it means
@@ -698,8 +700,8 @@ function ConvertTo-DFToolRecord {
         and changes (what its setup script changes: string[], or $null);
         installs, when present, is a list of blocks (a single object in the
         JSON becomes a one-block list), each with from, install (string[] or
-        $null), function, args, batch, elevate and reactivate ($false by
-        default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
+        $null), function, args, batch, elevate, reactivate and
+        foundAfterLoad ($false by default) and feeds ($null, or { list; add; id = '{feed}/{id}' }); install, when
         present, has prefer (string[]); each alias is
         { command; args[] } with a missing args meaning none; an object picker
         has every field, with preview '', preview_plain '' (the preview used

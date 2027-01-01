@@ -22,7 +22,7 @@ The smallest useful profile, the same as `01-minimal.ps1`:
 
 ```powershell
 Import-Module DotForge
-Start-DFSession -Config @{ Tools = @('+core') }
+Start-DFSession -Config @{ Tools = @('+core', '+manual') }
 ```
 
 The examples pass `-Config` so each one runs on its own. In your own profile, keep the settings in

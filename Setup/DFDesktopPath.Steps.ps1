@@ -23,7 +23,7 @@ function Get-DFDesktopPathPlan {
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyCollection()][object[]]$VarPlan = @())
     $desktopValue = Get-DFDesktopPathPlannedValue -VarPlan $VarPlan
     # Only a variable an update changed is Set over a value (Get-DFDesktopEnvPlan -Restore).
-    $restored = @($VarPlan | Where-Object { $_.Action -eq 'Set' -and $_.Current } | ForEach-Object Name)
+    $restored = @($VarPlan | Where-Object { $_.Action -eq 'Set' -and $_.Current } | ForEach-Object { $_.Name })
     $userPath = Get-DFUserPathValue
     foreach ($entry in @(Get-DFDesktopPathExpected -Tool $Tool)) {
         $result = @{ Kind = 'Path'; Tool = $Tool.name; Name = 'Path'; Value = $entry.Path }

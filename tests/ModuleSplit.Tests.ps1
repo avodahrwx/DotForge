@@ -88,6 +88,18 @@ Describe 'Shared/' {
     }
 }
 
+Describe 'The module''s own code' {
+    It 'never reads a property with ForEach-Object <name>: under -WhatIf that returns nothing' {
+        $found = foreach ($file in git -C $script:Repo ls-files -- Shared Private Public Setup Modules Tools | Where-Object { $_ -match '\.psm?1$' }) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:Repo $file), [ref]$null, [ref]$null)
+            $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -in 'ForEach-Object', '%' -and
+                    $node.CommandElements.Count -gt 1 -and $node.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) |
+                ForEach-Object { "${file}:$($_.Extent.StartLineNumber) $($_.Extent.Text)" }
+        }
+        $found | Should -BeNullOrEmpty -Because 'ForEach-Object { $_.Name } works under -WhatIf'
+    }
+}
+
 Describe 'Argument completers' {
     It 'call only exported functions, because PowerShell runs them outside the module' {
         $manifests = @("$PSScriptRoot/../DotForge.psd1") + @(Get-ChildItem "$PSScriptRoot/../Modules" -Filter '*.psd1' -Recurse | ForEach-Object FullName)

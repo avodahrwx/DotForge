@@ -6,7 +6,7 @@
 
 Import-Module DotForge
 
-Start-DFSession -Config @{ Tools = @('+core') }  # sets XDG dirs and configures the requested group
+Start-DFSession -Config @{ Tools = @('+core', '+manual') }  # sets XDG dirs and configures the group, and the tools you install by name
 
 # Optional system summary at startup (fastfetch, drive health, public IP), printed
 # a line at a time: add ShowBanner = $true to the config. See

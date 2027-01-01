@@ -200,11 +200,11 @@ function Repair-DFUpdatedTool {
         $run = Invoke-DFToolSetupPlan -Tool $Tool -Plan (Get-DFToolSetupPlan -Tool $Tool -Repair $fixable -ToolsPath $ToolsPath) -ToolsPath $ToolsPath
         if ($run.Report) { return }   # Write-DFSetupFailure says everything
         if ($run.Reason) { Write-Host "$($Tool.name): the update broke its setup, and it couldn't be put back: $($run.Reason). Then run: Install-DFTool $($Tool.name) -Redo" -ForegroundColor Yellow; return }
-        $still = @(Get-DFMissingPiece -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) | ForEach-Object Key)
+        $still = @(Get-DFMissingPiece -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) | ForEach-Object { $_.Key })
         $fixable | Where-Object Key -notin $still
     })
     if ($fixed) { Write-Host (Format-DFUpdateRepair -Tool $Tool -Piece $fixed -Target $targets -Start $Start) }
-    $left = @($Damage | Where-Object Key -notin @($fixed | ForEach-Object Key))
+    $left = @($Damage | Where-Object Key -notin @($fixed | ForEach-Object { $_.Key }))
     if ($left) { foreach ($note in Get-DFToolPieceNote -Tool $Tool -Entry $entry -Piece $left) { Write-Host "$($Tool.name): $note" -ForegroundColor Yellow } }
 }
 

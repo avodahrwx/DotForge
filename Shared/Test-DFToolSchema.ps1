@@ -548,7 +548,7 @@ function Get-DFInstallsSchemaError ([PSCustomObject]$Tool) {
             foreach ($entry in $avoid.PSObject.Properties) {
                 if ($entry.Value -isnot [string] -or -not $entry.Value) { "install.avoid.$($entry.Name) must be a reason (text)" }
             }
-            $avoided = @($avoid.PSObject.Properties | ForEach-Object Name)
+            $avoided = @($avoid.PSObject.Properties | ForEach-Object { $_.Name })
             $bad = @($avoided | Where-Object { $_ -notin $have })
             if ($bad) { "install.avoid names sources the tool has no package for: $($bad -join ', ')" }
             $both = @($avoided | Where-Object { $_ -in $prefer })
@@ -694,7 +694,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'feeds', 'restartCode', 'exitCodes', 'retry'
+        installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions'
     }

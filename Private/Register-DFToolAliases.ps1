@@ -58,7 +58,7 @@ function Register-DFToolAliases {
     if ($script:DFToolAliasMaker -isnot [hashtable]) { $script:DFToolAliasMaker = @{} }
 
     if ($script:DFToolAliasLine -isnot [hashtable]) { $script:DFToolAliasLine = @{} }
-    $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object Name)
+    $ifFree = @($Aliases.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['ifFree']?.Value } | ForEach-Object { $_.Name })
     $taken = @()
     if ($ifFree) {
         $found = Get-DFFingerprintCache -Name "aliases-taken-$($Tool.name)" -Fingerprint "$($ifFree -join ',')|$Env:Path" -Generate {

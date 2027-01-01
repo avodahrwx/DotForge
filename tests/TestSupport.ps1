@@ -37,6 +37,9 @@ function Set-DFTestConfig {
     $copy = @{}
     if ($Config) { foreach ($k in $Config.Keys) { $copy[$k] = $Config[$k] } }
     $script:DFSessionConfig = $copy
+    # As if it was passed to Start-DFSession -Config: Install-DFTool then doesn't read the config file.
+    $script:DFSessionConfigured = $null -ne $Config; $script:DFConfigFromFile = $false
+    $script:DFConfigProblem = $null; $script:DFConfigMistake = $null
 }
 
 function Reset-DFTestSession {
@@ -55,6 +58,7 @@ function Reset-DFTestSession {
     #>
     $script:DFSessionStatus = $null
     $script:DFSessionToolDb = @{}
+    $script:DFConfigProblem = $null; $script:DFConfigMistake = $null
     $script:DFSessionRoleWinners = $null
     $script:DFToolRecordCache = @{}
     $script:DFToolDb = $null

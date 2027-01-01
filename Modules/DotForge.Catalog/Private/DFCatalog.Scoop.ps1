@@ -122,7 +122,7 @@ function Build-DFCatalogScoopIndexData {
                 $description = $null
                 if ($root.TryGetProperty('description', [ref]$el)) {
                     $description = if ($el.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
-                        @($el.EnumerateArray() | ForEach-Object ToString) -join ' '
+                        @($el.EnumerateArray() | ForEach-Object { $_.ToString() }) -join ' '
                     } else { $el.ToString() }
                 }
 

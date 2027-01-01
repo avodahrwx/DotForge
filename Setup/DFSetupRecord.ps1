@@ -93,7 +93,7 @@ function Set-DFEntrySeen {
     if (-not $program) { return }
     $missing = @(Get-DFMissingPiece -Tool $Tool -Entry $Entry)
     if (@(Get-DFUpdateDamage -Tool $Tool -Entry $Entry -Piece $missing)) { return }
-    $Entry['seen'] = [ordered]@{ program = $program; file = Get-DFProgramFile -Tool $Tool; missing = @($missing | ForEach-Object Key) }
+    $Entry['seen'] = [ordered]@{ program = $program; file = Get-DFProgramFile -Tool $Tool; missing = @($missing | ForEach-Object { $_.Key }) }
 }
 
 function Save-DFReadyTool {
@@ -129,7 +129,7 @@ function Save-DFReadyTool {
         $variables = @((Get-DFSetupLocation -Tool $ToolDb[$item.Tool] -Entry $entry).Keys)
         $missing = @($variables | Where-Object { -not $entry['locations'] -or -not $entry['locations'][$_] })
         $unseen = -not $entry['seen'] -and (Test-DFEntryPiece -Entry $entry) -and (Get-DFProgramStamp -Tool $ToolDb[$item.Tool])
-        if ($unseen -or -not $entry['state'] -or -not $entry['requestedBy'] -or $missing -or ($Mark[$item.Tool] -eq 'config' -and $entry['requestedBy'] -ne 'config')) { $item.Tool }
+        if ($unseen -or -not $entry['state'] -or -not $entry['requestedBy'] -or $missing -or ($Mark[$item.Tool] -eq 'config' -and $entry['requestedBy'] -eq 'dependency')) { $item.Tool }
     })
     $version = if ($Everything) { Get-DFSetupVersion }
     if (-not $open -and (-not $version -or $version -eq (Get-DFMachineRecordState).SetupVersion)) { return }
@@ -140,7 +140,7 @@ function Save-DFReadyTool {
             foreach ($name in $open) {
                 $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $name
                 Set-DFEntryReady -Entry $entry -Tool $ToolDb[$name]
-                if (-not $entry['requestedBy'] -or $Mark[$name] -eq 'config') { $entry['requestedBy'] = $Mark[$name] ?? 'dependency' }
+                $entry['requestedBy'] = Get-DFRequestMark -Now $entry['requestedBy'] -New ($Mark[$name] ?? 'dependency')
             }
         }
         $open | Sort-Object

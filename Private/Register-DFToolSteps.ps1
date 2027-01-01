@@ -111,7 +111,7 @@ function Select-DFRoleWinner {
             # A role is only ever filled by a tool the user asked for.
             Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not requested in Tools — $instead. Add '$chosen' to Tools to use it."
         } elseif (-not $chosenTool.roles.PSObject.Properties[$Role]) {
-            $members = @(Get-DFRoleMember -Role $Role -Tools @($ToolDb.Values) | ForEach-Object name)
+            $members = @(Get-DFRoleMember -Role $Role -Tools @($ToolDb.Values) | ForEach-Object { $_.name })
             Write-Warning "DotForge: Defaults['$Role'] names '$chosen', which is not a $Role tool (requested ones: $($members -join ', ')) — $instead."
         } else {
             # Report the tool's own spelling, not the user's (names compare case-insensitively).

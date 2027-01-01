@@ -58,7 +58,7 @@ ripgrep and wget stop working properly when their variable names a file that doe
 
 ## What a new shell does
 
-A new shell loads the tools that are set up and nothing else. It sets variables, aliases, functions, completions and key bindings, all for that shell only. It doesn't look for your data, make links, copy config files or run setup scripts: `Install-DFTool` does that, after showing you a plan.
+A new shell loads the tools in your `Tools` list that are set up, with the tools those need, and nothing else. It sets variables, aliases, functions, completions and key bindings, all for that shell only. It doesn't look for your data, make links, copy config files or run setup scripts: `Install-DFTool` does that, after showing you a plan.
 
 A few things still happen on every load, each for a reason:
 

@@ -37,7 +37,7 @@ Everything here is also available in the shell: `Get-Help <name> -Full`.
 | [Set-DFToolTheme](#set-dftooltheme) |  | Switches an active tool's theme for the rest of this session. |
 | [Show-DFCommand](#show-dfcommand) | `whence` | Says what runs when you type a command name, with the flags of zsh's whence. |
 | [Start-DFSession](#start-dfsession) |  | Configures the tools you request for this PowerShell session. Call it once, from your profile. |
-| [Sync-DFTool](#sync-dftool) |  | Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it. |
+| [Sync-DFTool](#sync-dftool) |  | Installs and sets up what your config asks for and this PC doesn't have yet. With -Prune, also offers to uninstall the tools you took out of it. |
 | [Update-DFModule](#update-dfmodule) |  | Shows which of your PowerShell modules have updates, updates them, removes old versions, and updates PowerShell's help files. |
 | [Update-DFTool](#update-dftool) |  | Shows which of your tools have updates, and updates them through the manager each came from. |
 
@@ -532,7 +532,7 @@ Lists DotForge's predefined tool groups and their members.
 Get-DFToolGroup [[-Name] <string[]>] [<CommonParameters>]
 ```
 
-A group is a predefined list of tools you can request as one entry in Start-DFSession -Config: Tools = @('+core', '+git') requests every member. Groups can also be excluded (ExcludeTools = @('+admin-tools')). Use this to see what a group contains before requesting it.
+A group is a predefined list of tools you can request as one entry in Start-DFSession -Config: Tools = @('+core', '+git') requests every member. Groups can also be excluded (ExcludeTools = @('+admin-tools')). Two more groups come from what DotForge recorded on this PC, so their members differ on each one: +manual (the tools you installed by name) and +managed (every tool DotForge set up). They only work in Tools, and never install anything. Use this to see what a group contains before requesting it.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -1268,8 +1268,9 @@ Start-DFSession is DotForge's profile entry point:
      else the config file, $XDG_CONFIG_HOME/dotforge/config.psd1
      (~/.config/dotforge/config.psd1). -Config replaces the file
      entirely; the two are never merged. The file is a PowerShell data
-     file (literal values and comments, no code). A missing or
-     unreadable file warns, naming it, and configures nothing.
+     file (literal values and comments, no code). With no file, one
+     that can't be read, or no usable Tools, it loads nothing and says
+     what to correct.
   2. Exports the XDG folders (XDG_CONFIG_HOME and the rest).
   3. Resolves Tools and ExcludeTools: +groups expand, exclusions win.
   4. Reads only the requested tools' records, checks which are
@@ -1286,7 +1287,7 @@ Start-DFSession is DotForge's profile entry point:
 
 With ShowBanner, it clears the screen (unless BannerClear is $false) and prints one line at once; slow banner work (fastfetch, drive health, the public IP) runs in the background while tools load, and the banner prints a line at a time when the load ends.
 
-Tools that aren't requested are never looked at, except those set up earlier: one you deleted from Tools loads until you run Sync-DFTool, and one another tool needs loads too. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
+Tools that aren't requested are never looked at, except those another tool needs. Put +manual in Tools to also load every tool you installed by name (settings without a Tools line do that), or +managed for every tool DotForge set up on this PC. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
 
 ```text
 Config keys (see docs/guide/configuration.md for all of them):
@@ -1337,36 +1338,28 @@ Keeps the configuration in a variable of your own. DotForge doesn't read the var
 
 ### Sync-DFTool
 
-Makes this PC match your config: installs and sets up what is missing, and offers to remove the tools you deleted from it.
+Installs and sets up what your config asks for and this PC doesn't have yet. With -Prune, also offers to uninstall the tools you took out of it.
 
 ```text
-Sync-DFTool [[-ToolsPath] <string>] [-UseDefaults] [-PassThru] [-WhatIf] [-Confirm] [<CommonParameters>]
+Sync-DFTool [[-ToolsPath] <string>] [-Prune] [-UseDefaults] [-PassThru] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Shows one plan and asks once. The plan has:
+Shows one plan and asks once. The plan has every tool in Tools, and what it requires, that isn't installed or isn't fully set up, as Install-DFTool would do it. A tool you took out of Tools stays installed (new shells just don't load it), and is named at the end.
 
-```text
-  - Every tool in Tools, and what it requires, that isn't installed or
-    isn't fully set up, as Install-DFTool would do it.
-  - Every tool that was in Tools and that you deleted from it. DotForge
-    offers to uninstall one only if DotForge installed it. Any other
-    stays installed, and new shells stop loading it. A tool that one
-    you keep needs is kept.
-```
+With -Prune, the plan also has the tools you took out. Only one that DotForge installed, and that is still that copy, is offered for uninstall. One that another tool on this PC needs is kept. A tool you installed by name (Install-DFTool &lt;name&gt;) is never offered, and neither is one in ExcludeTools that is still in Tools.
 
-A tool you installed by name (Install-DFTool &lt;name&gt;) is never offered for removal, and neither is one in ExcludeTools that is still in Tools.
+Nothing is ever uninstalled without your answer. With no one to ask, and with -UseDefaults or -Confirm:$false, it only adds. Nothing is offered either while your config has a mistake in it, even one misspelled name, or when Tools names no tool and no group other than +manual and +managed.
 
-With no one to ask, and with -UseDefaults, it only adds. When your config file can't be read, it does nothing. When Tools is empty or names something DotForge doesn't know, it removes nothing.
-
-If your session's settings came from the config file, the file is read again first, so an edit counts without opening a new shell.
+If your session's settings came from the config file, the file is read again first, so an edit counts without opening a new shell. Without a config file, or with one that can't be read, it does nothing.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
-| `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice, and remove nothing. |
+| `-Prune` | switch |  |  |  | Also offer to uninstall the tools you took out of Tools. |
+| `-UseDefaults` | switch |  |  |  | Don't ask: take the default for every open choice, and uninstall nothing. |
 | `-PassThru` | switch |  |  |  | Also return one result object per tool (otherwise only the summary is printed). |
 | `-ToolsPath` | string |  |  |  | Tools folder. Default: the module's Tools/. |
 
-**Outputs:** None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed, NotLoaded and Refused.
+**Outputs:** None. With -PassThru, a PSCustomObject per tool: Tool, Result, Detail. Besides Install-DFTool's results: Removed and Refused.
 
 **Example 1**
 
@@ -1374,7 +1367,7 @@ If your session's settings came from the config file, the file is read again fir
 Sync-DFTool -WhatIf
 ```
 
-Shows what differs between your config and this PC. Changes nothing.
+Shows what your config asks for that this PC doesn't have. Changes nothing.
 
 **Example 2**
 
@@ -1382,7 +1375,15 @@ Shows what differs between your config and this PC. Changes nothing.
 Sync-DFTool
 ```
 
-After you edited Tools: shows the plan, asks once, then installs, sets up and removes.
+After you added to Tools: shows the plan, asks once, then installs and sets up.
+
+**Example 3**
+
+```powershell
+Sync-DFTool -Prune
+```
+
+After you took tools out of Tools: also offers to uninstall the ones DotForge installed.
 
 **See also:** [getting-started](guide/getting-started.md)
 

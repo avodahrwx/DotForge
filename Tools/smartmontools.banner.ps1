@@ -115,7 +115,7 @@ $_smartLine = {
     Complete = {
         param($Results, $Context)
         $items = @($Results['drives'])
-        $devices = @($items | Where-Object { $_ -isnot [string] -and $_.Kind -eq 'devices' } | ForEach-Object Devices)
+        $devices = @($items | Where-Object { $_ -isnot [string] -and $_.Kind -eq 'devices' } | ForEach-Object { $_.Devices })
         $answered = @{}
         $lines = [System.Collections.Generic.List[object]]::new()
         foreach ($item in $items) {

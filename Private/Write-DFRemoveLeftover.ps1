@@ -76,7 +76,7 @@ function Write-DFRemoveLeftover {
         $lines.Add("change its setup made: $(@($action.PSObject.Properties['type']?.Value) + $fields -join ' ')")
     }
     if ($Tool.name -in @(Get-DFConfig Tools)) { $lines.Add("remove '$($Tool.name)' from Tools in your profile") }
-    elseif ($script:DFSessionStatus -and $script:DFSessionStatus.Contains($Tool.name)) { $lines.Add("add '$($Tool.name)' to ExcludeTools in your profile (a group requests it)") }
+    elseif ($script:DFSessionStatus -and "$($script:DFSessionStatus[$Tool.name]?.RequestedBy)" -like '+*' -and -not (Test-DFRecordGroup $script:DFSessionStatus[$Tool.name].RequestedBy)) { $lines.Add("add '$($Tool.name)' to ExcludeTools in your profile (a group requests it)") }
     Write-Host "DotForge removed $($Tool.name). Left behind:"
     foreach ($line in $lines) { Write-Host "  $line" }
     Write-Host '  its aliases and functions stay until you open a new shell'

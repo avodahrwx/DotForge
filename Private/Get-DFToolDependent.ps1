@@ -7,7 +7,8 @@ function Get-DFToolDependent {
     .DESCRIPTION
         Only active tools count. A tool requiring "role:<r>" depends on the
         tool when the tool is the only active member of <r>; with another
-        active member, the role stays filled. With -Transitive, follows the
+        active member, the role stays filled. One that is only found with the
+        tool (Get-DFToolNeed) depends on it too. With -Transitive, follows the
         requires chains and returns every dependent, deepest first, so
         removing them in that order never leaves a tool without what it needs.
     .PARAMETER Name
@@ -44,7 +45,7 @@ function Get-DFToolDependent {
             $needs = @($ToolDb[$other].requires | ForEach-Object { ConvertFrom-DFToolReference -Reference $_ })
             $needsTarget = @($needs | Where-Object { $_.Kind -eq 'Tool' -and $_.Name -eq $target }).Count
             $needsSoleRole = @($needs | Where-Object { $_.Kind -eq 'Role' -and $_.Name -in $soleRoles }).Count
-            if ($needsTarget -or $needsSoleRole) { $other }
+            if ($needsTarget -or $needsSoleRole -or $target -in @(Get-DFToolNeed -Name $other)) { $other }
         }
     }
     if (-not $Transitive) { return [string[]]@(& $direct $Name) }

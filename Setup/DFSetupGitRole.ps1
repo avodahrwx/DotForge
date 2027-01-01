@@ -35,6 +35,8 @@ function Get-DFSetupGitRole {
         $chosen = if ($Release) { '' } else { "$((Get-DFConfig Defaults -Default @{})[$role])" }
         $mine = $Entry['gitRoles']?[$role]
         if ($chosen -ne $Tool.name -and ($chosen -or -not $mine)) { continue }
+        # A misspelled role or setting must not look like giving the role up.
+        if (-not $chosen -and -not $Release -and @(Get-DFConfigProblem)) { continue }
         $key = "$(Get-DFConfig SigningKey)"
         $same = $chosen -and $mine -and "$($mine['key'])" -eq $key
         if ($Repair -and -not $same) { continue }
@@ -301,13 +303,13 @@ function Invoke-DFSetupGitRole {
     $now = Get-DFSetupGitRole -Tool $Tool -Entry (Get-DFSetupEntry -Name $Tool.name) -Repair:$Repair
     if ($now.Problem) { $Run.Step = "set up $($Tool.name) in your git settings"; throw $now.Problem }
     if (-not $now.Changes -and -not $now.Roles.Count) { return }
-    $others = @($now.Roles.Keys | ForEach-Object { Get-DFGitRoleHolder -Role $_ } | Where-Object Tool -ne $Tool.name | ForEach-Object Tool | Select-Object -Unique)
+    $others = @($now.Roles.Keys | ForEach-Object { Get-DFGitRoleHolder -Role $_ } | Where-Object Tool -ne $Tool.name | ForEach-Object { $_.Tool } | Select-Object -Unique)
     $undo = @(
         foreach ($name in $others) {
             $entry = Get-DFSetupEntry -Name $name
             [ordered]@{ kind = 'gitRole'; path = $name; artifacts = @($entry['artifacts']); gitRoles = $entry['gitRoles'] }
         }
-        if ($now.Steps) { $now.Changes | ForEach-Object File | Select-Object -Unique | ForEach-Object { New-DFSetupUndoStep -Kind path -Path $_ -Tool $Tool.name } }
+        if ($now.Steps) { $now.Changes | ForEach-Object { $_.File } | Select-Object -Unique | ForEach-Object { New-DFSetupUndoStep -Kind path -Path $_ -Tool $Tool.name } }
     )
     $step = if ($now.Steps) { $now.Steps[0] } else { New-DFSetupStep -Action GitRole -Path "$($now.Roles.Keys)" }
     Start-DFSetupStep -Step $step -Run $Run -KeepReady:$KeepReady -Undo $undo
@@ -363,7 +365,7 @@ function Set-DFGitRoleRecord {
         foreach ($tool in @($Name) + $Other) {
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $tool
             $kept = @($entry['artifacts'] | Where-Object { $_ -and $_['type'] -eq 'gitConfig' -and ($tool -ne $Name ? $_['role'] -notin $Plan.Roles.Keys : ($_['name'] -notin $Plan.Changes.Name -or -not $_['role'])) })
-            $new = @(if ($tool -eq $Name) { $Plan.Changes | ForEach-Object Artifact | Where-Object { $_ } })
+            $new = @(if ($tool -eq $Name) { $Plan.Changes | ForEach-Object { $_.Artifact } | Where-Object { $_ } })
             Set-DFMachineRecordArtifact -Entry $entry -Group Git -Artifact ($kept + $new)
             foreach ($role in $Plan.Roles.Keys) {
                 if ($tool -eq $Name -and $null -ne $Plan.Roles[$role]) {
@@ -379,7 +381,7 @@ function Set-DFGitRoleRecord {
 function Undo-DFGitRole {
     <#
     .SYNOPSIS
-        Puts your git settings back for a tool that is removed or no longer loaded.
+        Puts your git settings back for a tool that is removed, or that your config no longer chooses.
     .PARAMETER Tool
         The tool record.
     .OUTPUTS

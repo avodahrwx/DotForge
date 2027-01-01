@@ -22,6 +22,8 @@ function Invoke-DFInstallCommand {
         See Install-DFTool.
     .PARAMETER SkipConfirm
         Don't ask the final question (-Confirm:$false).
+    .PARAMETER Prune
+        See Sync-DFTool.
     .PARAMETER ToolsPath
         See Install-DFTool.
     .OUTPUTS
@@ -38,8 +40,15 @@ function Invoke-DFInstallCommand {
         [switch]$UseDefaults,
         [switch]$PassThru,
         [switch]$SkipConfirm,
+        [switch]$Prune,
         [string]$ToolsPath
     )
+    # The file as it is now. With a mistake in it, a tool your config names would be recorded as one you only installed by name.
+    $problem = Update-DFSessionConfig
+    if ($problem -and ($problem.Kind -ne 'NoFile' -or $Mode -eq 'Sync')) {
+        Write-Error (Format-DFConfigProblem -Problem $problem -Result 'nothing was changed' -Then 'run the command again' -Sentence)
+        return
+    }
     Start-DFSetupRun
     $everything = $Mode -in 'Pending', 'Sync'   # every tool is looked at, so one with nothing to do isn't worth a line
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
@@ -51,6 +60,7 @@ function Invoke-DFInstallCommand {
     $current = $everything -or -not (Get-DFMachineRecordState).Tools.Count
     $db = Import-DFToolDb @pathArgs
     Restore-DFInterruptedSetup -ToolDb $db @pathArgs
+    $null = Get-DFConfigProblem -KnownTools @($db.Keys)   # worked out once, with this call's tools
     $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
 
     # Fresh checks (a previous partial run may have installed some of these),
@@ -84,22 +94,34 @@ function Invoke-DFInstallCommand {
         -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
         -Redo:$Redo -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
     Write-DFInstallRun -Run $run
-    $removal = @(if ($request.Dropped) {
-        # Nothing is removed unless someone can say yes to it.
-        if ($interactive -or ($WhatIfPreference -and -not $UseDefaults)) {
-            $manual = @(Get-DFManualTool)
-            Get-DFSyncRemoval -Dropped $request.Dropped -Wanted @(@($request.Names) + @($request.Config) + $manual | Select-Object -Unique) -ToolDb $db -IsAvailable $isAvailable @pathArgs
-        } else { Write-Warning "DotForge: deleted from your config, and left as they are: $($request.Dropped -join ', '). Run Sync-DFTool in a terminal to remove them." }
+    $removal = @(if ($Prune -and $request.Dropped) {
+        $obstacle = Get-DFPruneObstacle -Config $request.Config
+        # Nothing is uninstalled unless someone can say yes to it.
+        if ($obstacle) { Write-Warning "DotForge: no tool is offered for uninstall: $obstacle." }
+        elseif (-not $UseDefaults -and -not $SkipConfirm -and ($interactive -or $WhatIfPreference)) {
+            Get-DFSyncRemoval -Dropped $request.Dropped -Wanted @(@($request.Names) + @($request.Config) + @(Get-DFManualTool) | Select-Object -Unique) -ToolDb $db -IsAvailable $isAvailable @pathArgs
+        } else { Write-Warning "DotForge: uninstalling needs your answer, so these stay: $($request.Dropped -join ', '). Run Sync-DFTool -Prune in a terminal, without -Confirm:`$false or -UseDefaults." }
     })
     Write-DFSyncRemoval -Removal $removal
+    $gitRelease = @(if ($Mode -eq 'Sync') {
+        Get-DFSyncGitRelease -Planned @(@($request.Names) + @($removal | Where-Object Action -eq 'Uninstall' | ForEach-Object { $_.Tool })) -ToolDb $db
+    })
+    foreach ($tool in $gitRelease) { Write-Host "  $tool  puts back the git settings you had before it" }
 
     $untouched = @(Get-DFInstallHeldResult -Run $run) + @(Get-DFInstallGapResult -Plan $run.Install)
-    $question = Get-DFInstallRunQuestion -Run $run -Removal $removal
+    $question = Get-DFInstallRunQuestion -Run $run -Removal $removal -GitRelease $gitRelease
+    # Last, on every way out of this command.
+    $sayDropped = {
+        if (-not $Prune -and $request.Dropped -and -not (Get-DFPruneObstacle -Config $request.Config)) {
+            Write-DFSyncDropped -Dropped $request.Dropped -Loaded @(Get-DFLoadName -Request @(Get-DFSessionRequest -KnownTools @($db.Keys) 3>$null) @pathArgs) -ToolDb $db -IsAvailable $isAvailable
+        }
+    }
     $missing = @(if ($Mode -eq 'Pending') { Get-DFPendingMissing -Config $request.Config -ToolDb $db -IsAvailable $isAvailable })
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
         $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current)
-        Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC matches your config' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } else { 'are now in' }) DotForge's record" })."
+        Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC has what your config asks for' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } elseif ($recorded.Count -eq 1) { 'is now in' } else { 'are now in' }) DotForge's record" })."
         Write-DFPendingMissing -Name $missing
+        & $sayDropped
         return
     }
     # -WhatIf: the plan only. Interactive: confirm once. -UseDefaults, or no one
@@ -109,6 +131,7 @@ function Invoke-DFInstallCommand {
             (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default $default) -ne 'y')) {
         Write-DFInstallSummary -Result @($untouched | Where-Object Result -in 'Undecided', 'Skipped', 'NotSetUp')
         Write-DFPendingMissing -Name $missing
+        & $sayDropped
         if ($PassThru) { $untouched }
         return
     }
@@ -121,9 +144,12 @@ function Invoke-DFInstallCommand {
     Complete-DFInstallRun -Result @($results | Where-Object { -not $everything -or $_.Result -ne 'Ready' }) -Mark $request.Mark @pathArgs
     Set-DFSetupCheckResult -Result $results -ToolDb $db
     if ($everything) { $results = @($results | Where-Object Result -ne 'Ready') }
-    $all = $results + $untouched + @(Invoke-DFSyncRemoval -Removal $removal @pathArgs)
+    foreach ($tool in $gitRelease) { Undo-DFGitRole -Tool $db[$tool] }
+    $uninstall = @($removal | Where-Object Action -eq 'Uninstall' | ForEach-Object { $_.Tool })
+    $all = $results + $untouched + @(if ($uninstall) { Remove-DFTool -Name $uninstall -Confirm:$false @pathArgs })
     Write-DFInstallSummary -Result $all
     Write-DFSetupFailure
     Write-DFPendingMissing -Name $missing
+    & $sayDropped
     if ($PassThru) { $all }
 }

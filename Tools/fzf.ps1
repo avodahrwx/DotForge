@@ -81,7 +81,7 @@ Set-Item -Path 'function:global:Invoke-DFApplyFzfTheme' -Value ({
     # ' --ansi' to the last line, and a longer --color of the user's must stay whole.
     if ($_colorLine.Line) { $existing = [regex]::Replace($existing, '(?m)^' + [regex]::Escape($_colorLine.Line) + '(?=[ \t]|\r?$)', '') }
     # The same option inherited from a parent shell (or kept across Import-Module -Force) isn't repeated.
-    $existing = @($existing -split '\r?\n' | ForEach-Object Trim | Where-Object { $_ -and $_ -cne $colorArg }) -join "`n"
+    $existing = @($existing -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -cne $colorArg }) -join "`n"
     $value = if ($existing) { "$existing`n$colorArg" } else { $colorArg }
     $explicit = if (-not $Implicit) { "fzf theme '$Name' was applied" }
     & $_setEnv -Name 'FZF_DEFAULT_OPTS' -Value $value -Tool 'fzf' -ExplicitReason $explicit

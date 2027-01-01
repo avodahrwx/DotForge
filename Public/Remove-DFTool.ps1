@@ -89,7 +89,7 @@ function Remove-DFTool {
         $busy = @(foreach ($member in $chain) { Get-DFManagerPackage -Manager $db[$member] @pathArgs | ForEach-Object { [pscustomobject]@{ Manager = $member; Id = $_ } } })
         if ($busy -and -not $Force) {
             $first = $busy[0].Manager
-            $ids = @($busy | Where-Object Manager -eq $first | ForEach-Object Id)
+            $ids = @($busy | Where-Object Manager -eq $first | ForEach-Object { $_.Id })
             $detail = if ('?' -in $ids) { "can't tell what $first has installed (use -Force to remove it anyway)" }
                 else { "$first still has packages installed: $($ids -join ', ') (use -Force to remove it anyway)" }
             & $refuse $toolName $detail

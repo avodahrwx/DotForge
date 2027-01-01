@@ -1,16 +1,13 @@
 #Requires -Version 7.2
 
-# Sync-DFTool's other half: what to do with the tools that were deleted from the config.
+# Sync-DFTool's other half: the tools you took out of your config. Only -Prune offers to uninstall them.
 
 function Get-DFSyncDropped {
     <#
     .SYNOPSIS
-        The tools recorded as wanted by your config that it no longer names.
-    .DESCRIPTION
-        None, with a warning, when Tools is empty or names something DotForge
-        doesn't know: a mistake there must not look like a deleted tool.
-    .PARAMETER Config
-        The tools in Tools, +groups expanded.
+        The tools recorded as wanted by your config that it no longer asks for.
+    .PARAMETER Selected
+        The tools Tools asks for, +groups expanded, +manual and +managed included.
     .PARAMETER ToolDb
         Every tool record.
     .OUTPUTS
@@ -18,30 +15,42 @@ function Get-DFSyncDropped {
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
-    param([AllowEmptyCollection()][string[]]$Config = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
+    param([AllowEmptyCollection()][string[]]$Selected = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
     $entries = (Get-DFMachineRecordState).Tools
-    $dropped = @(foreach ($name in $entries.Keys) { if ($entries[$name]['requestedBy'] -eq 'config' -and $name -notin $Config -and $ToolDb.ContainsKey($name)) { $name } })
-    if (-not $dropped) { return }
-    $groups = Get-DFGroupDb
-    $listed = @(Get-DFConfig Tools | Where-Object { $_ })
-    $unknown = @($listed | Where-Object { if ("$_".StartsWith('+')) { -not $groups.Contains("$_".Substring(1)) } else { -not $ToolDb.ContainsKey("$_") } })
-    if ($unknown -or -not $listed) {
-        $why = if ($unknown) { "names $($unknown -join ', '), which DotForge doesn't know" } else { 'is empty' }
-        Write-Warning "DotForge: Tools in your config $why, so no tool is offered for removal."
-        return
-    }
-    $dropped | Sort-Object
+    @(foreach ($name in $entries.Keys) { if ($entries[$name]['requestedBy'] -eq 'config' -and $name -notin $Selected -and $ToolDb.ContainsKey($name)) { $name } }) | Sort-Object
+}
+
+function Get-DFPruneObstacle {
+    <#
+    .SYNOPSIS
+        Why no tool may be offered for uninstall with the settings as they are, or nothing.
+    .DESCRIPTION
+        A mistake must not look like a tool you took out. And +manual and
+        +managed only say what to load, not what this PC should have.
+    .PARAMETER Config
+        The tools that Tools names, itself or through a shipped group.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyCollection()][string[]]$Config = @())
+    $problem = @(Get-DFConfigProblem)
+    if ($problem) { return "$($problem[0].Text). Correct that in your config first" }
+    if (-not $Config) { 'Tools in your config names no tool, and no group other than +manual and +managed' }
 }
 
 function Get-DFSyncRemoval {
     <#
     .SYNOPSIS
-        What to do with each tool deleted from the config: uninstall it, stop loading it, or keep it. Changes nothing.
+        What -Prune does with each tool you took out of your config: uninstall it, or keep it. Changes nothing.
     .DESCRIPTION
         Uninstall only when the machine record says DotForge installed it, and
         that same source still lists it. A package manager that still has
-        packages is never uninstalled. A tool that one you keep needs stays,
-        and so does one whose package also holds a tool you use.
+        packages is never uninstalled. A tool that another one on this PC
+        needs stays, whether or not that one loads, and so does one whose
+        package also holds a tool you use. One that isn't installed any more
+        is left out.
     .PARAMETER Dropped
         Get-DFSyncDropped's result.
     .PARAMETER Wanted
@@ -53,7 +62,7 @@ function Get-DFSyncRemoval {
     .PARAMETER ToolsPath
         Tools folder, when not the module's.
     .OUTPUTS
-        pscustomobject per tool: Tool; Action (Uninstall, Stop or Keep); Reason.
+        pscustomobject per tool: Tool; Action (Uninstall or Keep); Reason.
     #>
     [CmdletBinding()]
     param(
@@ -66,36 +75,36 @@ function Get-DFSyncRemoval {
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $cache = @{}
     $rows = @(foreach ($name in $Dropped) {
-        $row = [pscustomobject]@{ Tool = $name; Action = 'Stop'; Reason = "it stays installed: DotForge didn't install it" }
+        if (-not (& $IsAvailable $ToolDb[$name])) { continue }
+        $row = [pscustomobject]@{ Tool = $name; Action = 'Keep'; Reason = "DotForge didn't install it" }
         $row
         $source = (Get-DFSetupEntry -Name $name)['source']
-        if (-not (& $IsAvailable $ToolDb[$name])) { $row.Reason = "it isn't installed any more"; continue }
         if (-not $source) { continue }
-        if (Test-DFRunningProgram -Tool $ToolDb[$name]) { $row.Reason = 'it stays installed: DotForge runs in it'; continue }
+        if (Test-DFRunningProgram -Tool $ToolDb[$name]) { $row.Reason = 'DotForge runs in it'; continue }
         $found = Find-DFToolSource -Tool $ToolDb[$name] -ToolDb $ToolDb -Cache $cache @pathArgs
         # Installed is empty for a source that can't list what it has: then nobody can say whose copy it is.
-        if (-not $found.Manager -or $found.Source -ne $source -or -not $found.Installed) { $row.Reason = "it stays installed: DotForge installed it from $source, but can't confirm that this is that copy"; continue }
-        if (@(Get-DFManagerPackage -Manager $ToolDb[$name] @pathArgs).Count) { $row.Reason = 'it stays installed: it still has packages of its own'; continue }
+        if (-not $found.Manager -or $found.Source -ne $source -or -not $found.Installed) { $row.Reason = "DotForge installed it from $source, but can't confirm that this is that copy"; continue }
+        if (@(Get-DFManagerPackage -Manager $ToolDb[$name] @pathArgs).Count) { $row.Reason = 'it still has packages of its own'; continue }
         $shared = @(Get-DFSharedPackageTool -Tool $ToolDb[$name] -ToolDb $ToolDb -Source $source | Where-Object { Test-DFSharedPackageInUse -Tool $_ -Dropped $Dropped } | ForEach-Object { $_.name })
-        if ($shared) { $row.Reason = "it stays installed: $($shared -join ', ') comes from the same package"; continue }
+        if ($shared) { $row.Reason = "$($shared -join ', ') comes from the same package"; continue }
         $inUse = Get-DFInUseReason -Tool $ToolDb[$name] -Found $found -Operation remove
-        if ($inUse) { $row.Reason = "it stays installed: $inUse"; continue }
+        if ($inUse) { $row.Reason = $inUse; continue }
         $row.Action = 'Uninstall'
         $row.Reason = "DotForge installed it from $source"
     })
+    # Loaded or not, a program on this PC may need one of them.
+    $entries = (Get-DFMachineRecordState).Tools
+    $others = @($entries.Keys | Where-Object { $entries[$_]['requestedBy'] -and $_ -notin $Dropped -and $ToolDb.ContainsKey($_) -and (& $IsAvailable $ToolDb[$_]) })
     # Each answer can change another: a tool stays for one that stays.
     do {
         $changed = $false
-        foreach ($row in $rows | Where-Object Action -ne 'Keep') {
-            $going = @($rows | Where-Object { $_.Action -eq 'Uninstall' -and $_.Tool -ne $row.Tool } | ForEach-Object Tool)
-            $staying = @(@($Wanted) + @($rows.Tool) | Where-Object { $_ -notin $going } | Select-Object -Unique)
+        foreach ($row in $rows | Where-Object Action -eq 'Uninstall') {
+            $going = @($rows | Where-Object { $_.Action -eq 'Uninstall' -and $_.Tool -ne $row.Tool } | ForEach-Object { $_.Tool })
+            $staying = @(@($Wanted) + $others + @($rows.Tool) | Where-Object { $_ -notin $going } | Select-Object -Unique)
             $needs = @(Get-DFToolDependent -Name $row.Tool -ToolDb $ToolDb -Active $staying)
             if (-not $needs) { continue }
-            $kept = @($needs | Where-Object { $_ -in $Wanted -or $_ -in @($rows | Where-Object Action -eq 'Keep' | ForEach-Object Tool) })
-            $action = if ($kept) { 'Keep' } else { 'Stop' }
-            if ($action -eq $row.Action) { continue }
-            $row.Action = $action
-            $row.Reason = if ($kept) { "$($kept -join ', ') needs it" } else { "it stays installed: $($needs -join ', ') needs it" }
+            $row.Action = 'Keep'
+            $row.Reason = "$($needs -join ', ') $(if ($needs.Count -eq 1) { 'needs' } else { 'need' }) it"
             $changed = $true
         }
     } while ($changed)
@@ -105,7 +114,7 @@ function Get-DFSyncRemoval {
 function Write-DFSyncRemoval {
     <#
     .SYNOPSIS
-        Prints what happens to the tools deleted from the config.
+        Prints what -Prune does with the tools you took out of your config.
     .PARAMETER Removal
         Get-DFSyncRemoval's rows.
     .OUTPUTS
@@ -115,38 +124,66 @@ function Write-DFSyncRemoval {
     [CmdletBinding()]
     param([AllowEmptyCollection()][object[]]$Removal = @())
     if (-not $Removal) { return }
-    Write-Host '  Deleted from your config:'
+    Write-Host '  No longer in Tools:'
     $width = ($Removal.Tool | Measure-Object -Property Length -Maximum).Maximum
     foreach ($row in $Removal) {
-        $label = @{ Uninstall = 'uninstall'; Stop = 'stop loading'; Keep = 'keep' }[$row.Action]
+        $label = @{ Uninstall = 'uninstall'; Keep = 'keep' }[$row.Action]
         $color = if ($row.Action -eq 'Uninstall') { @{ ForegroundColor = 'Yellow' } } else { @{} }
-        $git = if ($row.Action -ne 'Keep' -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
-        Write-Host ("  {0}  {1,-12} {2}{3}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason, $git) @color
+        $git = if ($row.Action -eq 'Uninstall' -and (Get-DFSetupEntry -Name $row.Tool)['gitRoles']) { '; puts back the git settings you had before it' }
+        Write-Host ("  {0}  {1,-9} {2}{3}" -f $row.Tool.PadRight([int]$width), $label, $row.Reason, $git) @color
     }
 }
 
-function Invoke-DFSyncRemoval {
+function Write-DFSyncDropped {
     <#
     .SYNOPSIS
-        Carries out Get-DFSyncRemoval's rows. Runs after you agreed.
-    .PARAMETER Removal
-        The rows.
-    .PARAMETER ToolsPath
-        Tools folder, when not the module's.
+        Names the tools you took out of your config that DotForge installed and that are still here, and the command that offers to uninstall them.
+    .DESCRIPTION
+        Says nothing about one that another tool still loads, nor about one
+        that -Prune wouldn't offer.
+    .PARAMETER Dropped
+        Get-DFSyncDropped's result.
+    .PARAMETER Loaded
+        The tools a new shell loads.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        See Get-DFInstallRequest.
     .OUTPUTS
-        pscustomobject per tool: Tool, Result (Removed, NotLoaded, Refused, NotInstalled, Failed), Detail.
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Advice for the person who ran the command, not output for a script.')]
+    [CmdletBinding()]
+    param(
+        [AllowEmptyCollection()][string[]]$Dropped = @(),
+        [AllowEmptyCollection()][string[]]$Loaded = @(),
+        [Parameter(Mandatory)][hashtable]$ToolDb,
+        [Parameter(Mandatory)][scriptblock]$IsAvailable
+    )
+    $here = @($Dropped | Where-Object { $_ -notin $Loaded -and (Get-DFSetupEntry -Name $_)['source'] -and (& $IsAvailable $ToolDb[$_]) })
+    if ($here) { Write-Host "  No longer in Tools, still installed: $($here -join ', '). Sync-DFTool -Prune offers to uninstall $(if ($here.Count -eq 1) { 'it' } else { 'them' })." }
+}
+
+function Get-DFSyncGitRelease {
+    <#
+    .SYNOPSIS
+        The tools whose git settings your config no longer asks for, and that this run doesn't set up: it puts back the settings you had before them.
+    .DESCRIPTION
+        None while the config has a mistake in it: a misspelled role must not
+        look like a choice. Setting a tool up does this for the ones in the run.
+    .PARAMETER Planned
+        The tools this run covers.
+    .PARAMETER ToolDb
+        Every tool record.
+    .OUTPUTS
+        System.String[].
     #>
     [CmdletBinding()]
-    param([AllowEmptyCollection()][object[]]$Removal = @(), [string]$ToolsPath)
-    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $stopped = @($Removal | Where-Object Action -eq 'Stop' | ForEach-Object Tool)
-    $records = if ($stopped) { Import-DFToolDb -Name $stopped @pathArgs } else { @{} }
-    foreach ($row in $Removal | Where-Object Action -eq 'Stop') {
-        if ($records[$row.Tool]) { Undo-DFGitRole -Tool $records[$row.Tool] }
-        Clear-DFToolRequest -Name $row.Tool
-        if ((Get-DFSetupEntry -Name $row.Tool)['requestedBy']) { [pscustomobject]@{ Tool = $row.Tool; Result = 'Failed'; Detail = "couldn't change DotForge's record" }; continue }
-        [pscustomobject]@{ Tool = $row.Tool; Result = 'NotLoaded'; Detail = 'new shells no longer load it' }
-    }
-    $uninstall = @($Removal | Where-Object Action -eq 'Uninstall' | ForEach-Object Tool)
-    if ($uninstall) { Remove-DFTool -Name $uninstall -Confirm:$false @pathArgs }
+    [OutputType([string[]])]
+    param([AllowEmptyCollection()][string[]]$Planned = @(), [Parameter(Mandatory)][hashtable]$ToolDb)
+    $holders = @(Get-DFGitRoleHolder | Where-Object { $_.Tool -notin $Planned -and $ToolDb.ContainsKey($_.Tool) })
+    if (-not $holders -or @(Get-DFConfigProblem)) { return }
+    $defaults = Get-DFConfig Defaults -Default @{}
+    $skip = @(Get-DFConfig SkipSetup)
+    @($holders | Where-Object { -not $defaults[$_.Role] -and $_.Tool -notin $skip } | ForEach-Object { $_.Tool }) | Select-Object -Unique
 }

@@ -17,6 +17,13 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Step:** one change in a plan, such as making a link or copying a file.
 - **Run:** one use of a command that carries out a plan.
 
+### Why a tool loads
+
+- **Your `Tools` list** decides what a new shell loads. The record only says what can load.
+- **Installed by name:** you asked for it with `Install-DFTool <name>`. The record remembers that until you remove the tool. `+manual` stands for all of them.
+- **Helper:** a tool that loads because another one needs it, such as the package manager that puts a program's folder on `PATH`. You didn't ask for it, and it stops loading
+  when nothing that loads needs it.
+
 ### What can happen to a tool
 
 - **Install:** put the program on the PC, through its source.
@@ -27,7 +34,8 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Fail:** a step didn't work, and DotForge couldn't correct it. A failure always leads to backing out.
 - **Back out:** undo every step of a failed run for that tool, so it ends up exactly as it was before the run.
 - **Redo:** put back what is gone, or what an update changed, and run the setup script again, because you asked (`Install-DFTool <tool> -Redo`).
-- **Sync:** make the PC match your config: add what is missing and offer to remove what you deleted from it.
+- **Sync:** install and set up what your config asks for and this PC doesn't have (`Sync-DFTool`). It removes nothing.
+- **Prune:** offer to uninstall the tools you took out of your config (`Sync-DFTool -Prune`). For PowerShell modules the word has [another meaning](#updating-powershell-modules).
 - **Repair:** DotForge puts back its own pieces by itself after an update broke them (`Update-DFTool`, the update pickers, or a new shell after another app's update). It never touches yours, and
   it isn't a command.
 - **Remove:** uninstall a tool and take it out of the record.
@@ -75,7 +83,7 @@ A tool is always in exactly one of these.
   administrator rights.
 - **DotForge-managed module:** a PowerShell module that one of DotForge's tool records installs from the
   PowerShell Gallery. DotForge looks after its version, through `Update-DFTool`.
-- **Prune:** remove older installed versions of a module and keep the newest. It never removes the module
+- **Prune (a module):** remove older installed versions of a module and keep the newest. It never removes the module
   itself.
 - **Scope:** who a module is installed for, either you or everyone on the PC.
 - **Your module:** any other module you installed from a gallery. DotForge changes it only when you ask.

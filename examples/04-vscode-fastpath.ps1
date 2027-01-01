@@ -5,7 +5,7 @@
 # the tools. The fast path skips them and returns early, so it starts faster.
 
 $DFConfig = @{
-    Tools               = @('+core', '+prompt')
+    Tools               = @('+core', '+prompt', '+manual')
     InstallOrder        = @('scoop', 'winget')
     Defaults            = @{ listing = 'eza' }  # eza fills the listing role (ls/ll/la/tree)
 }

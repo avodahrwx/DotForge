@@ -37,7 +37,7 @@ Set-Item -Path 'function:global:Read-MarkdownFile' -Value ({
     $style = & $_themeOf 'glow'
     if (-not $style) { $style = 'auto' }
     $list = if (Get-Command fd -ErrorAction Ignore) { { fd --type f --extension md . $Path }.GetNewClosure() }
-        else { { Get-ChildItem -LiteralPath $Path -Recurse -File -Filter '*.md' -ErrorAction Ignore | ForEach-Object FullName }.GetNewClosure() }
+        else { { Get-ChildItem -LiteralPath $Path -Recurse -File -Filter '*.md' -ErrorAction Ignore | ForEach-Object { $_.FullName } }.GetNewClosure() }
     Invoke-DFPicker -List $list -Preview "glow.exe -s ""$style"" {}" `
         -Header 'Select Markdown file  [Enter to read it in glow]' -Action { param($file) glow -p $file }
 }.GetNewClosure())

@@ -83,10 +83,10 @@ All notable changes to DotForge are documented here.
   `-Via` isn't used because the tool is there already.
 - **Windows' optional features are a new source, `windows`.** They install through DISM, which needs administrator
   rights. Windows Update keeps them up to date.
-- **`Sync-DFTool` makes your PC match your config.** It installs and sets up what `Tools` asks for, and offers
-  to remove what you deleted from it, in one plan with one question. It only uninstalls tools that DotForge
-  installed; any other stays installed, and new shells stop loading it. With no one to ask it only adds, and
-  a config file it can't read stops it before it changes anything.
+- **`Sync-DFTool` installs and sets up what `Tools` asks for** and this PC doesn't have yet, in one plan with one question. It names the
+  tools you took out of `Tools`. `Sync-DFTool -Prune` also offers to uninstall them: only the ones DotForge installed itself and that nothing
+  else needs, and never without your answer.
+- **`+manual` and `+managed` in `Tools`:** the tools you installed by name on this PC, and every tool DotForge set up on it.
 - **`rmrf` deletes files and folders for good, without asking.** `rmrf` (`Remove-DFItemRecurseForce`) takes several
   paths and wildcards, includes hidden and read-only items, and skips paths that don't exist. A junction
   or symbolic link is removed without touching what it points to. It refuses a drive root, your home
@@ -133,7 +133,11 @@ All notable changes to DotForge are documented here.
   links, folders or config files, runs no setup scripts, and doesn't look for data you already have. It is also
   about 10% faster. **After updating, run `Install-DFTool -Pending` once**: until then, tools that need setup
   aren't loaded, and each new shell says so in one line. A tool that isn't loaded works as it did before DotForge.
-  - A tool you delete from `Tools` keeps loading until you run `Sync-DFTool`, or add it to `ExcludeTools`.
+  - **`Tools` decides what loads.** A tool you take out of it stays installed, and new shells don't load it. One you install by name loads in
+    new shells when `Tools` has its name or `+manual`; `Install-DFTool` says so. What a tool needs loads with it, also the package manager
+    that puts its folder on `PATH`. See [Which tools load](docs/guide/configuration.md#which-tools-load).
+  - **A config with a mistake in it** gets one message with the file, the line and what to correct. When the mistake leaves your tools unknown
+    (a missing bracket, a misspelled `Tools`), no tool loads, and `Install-DFTool` and `Sync-DFTool` stop until it's corrected.
   - Each tool keeps the folders it was set up with, even if you change an `XDG_*` variable later. A
     variable you set yourself still wins, and `Get-DFToolStatus` shows the difference.
   - `Register-DFTool` doesn't set a tool up either. It names the `Install-DFTool` command.
@@ -363,6 +367,8 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- `-WhatIf` showed less than the real command would do: inside DotForge some lists came back empty, for example which tools `Sync-DFTool` would
+  uninstall.
 - **`Update-DFTool -WhatIf` and `Remove-DFTool -WhatIf` find your tools** in a new shell. They said that none were installed.
 - **`Set-DFToolTheme <Tab>` lists your tools again**, not the files in the folder.
 - **Removing a winget package works on a new PC.** Where winget's terms had never been accepted,

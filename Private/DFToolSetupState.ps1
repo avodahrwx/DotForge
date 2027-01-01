@@ -39,7 +39,7 @@ function Get-DFSetupFile {
 function Get-DFManualTool {
     <#
     .SYNOPSIS
-        The tools you installed by name that aren't in Tools: every shell loads them.
+        The tools you installed by name: what +manual stands for in Tools.
     .OUTPUTS
         System.String[].
     #>
@@ -54,7 +54,7 @@ function Get-DFManualTool {
 function Get-DFSetUpTool {
     <#
     .SYNOPSIS
-        The tools that are set up because your config named them, whether or not it still does, or because another tool needs them.
+        The tools DotForge set up on this PC, whoever asked for them: what +managed stands for in Tools.
     .OUTPUTS
         System.String[].
     #>
@@ -63,7 +63,27 @@ function Get-DFSetUpTool {
     param()
     $tools = (Get-DFMachineRecordState).Tools
     if (-not $tools) { return }
-    @(foreach ($name in $tools.Keys) { if ($tools[$name]['requestedBy'] -in 'config', 'dependency' -and $tools[$name]['state'] -in 'ready', 'needs-action') { $name } }) | Sort-Object
+    @(foreach ($name in $tools.Keys) { if ($tools[$name]['state'] -in 'ready', 'needs-action') { $name } }) | Sort-Object
+}
+
+function Get-DFToolNeed {
+    <#
+    .SYNOPSIS
+        The tools that have to load for a program to be found: the package manager that installed it, when that one puts it on PATH only as it loads.
+    .DESCRIPTION
+        Written when DotForge installs the program, and replaced when it
+        installs it from somewhere else.
+    .PARAMETER Name
+        The tool.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Name)
+    $entry = (Get-DFMachineRecordState).Tools?[$Name]
+    if (-not $entry) { return }
+    foreach ($need in $entry['needs']) { if ($need -and $need -ne $Name) { [string]$need } }
 }
 
 function Get-DFRecordedLink {
@@ -86,23 +106,21 @@ function Set-DFToolRequestedBy {
     .SYNOPSIS
         Records why tools are here: config, manual or dependency.
     .DESCRIPTION
-        config always wins. A tool you installed by name stays manual when
-        something else needs it too. Writes nothing when nothing changes.
+        See Get-DFRequestMark for which one wins. Writes nothing when nothing changes.
     .PARAMETER Mark
         Tool name -> config, manual or dependency.
     .OUTPUTS
-        System.String[]: the tools that became manual.
+        None.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Install-DFTool stops before this with -WhatIf.')]
     [CmdletBinding()]
-    [OutputType([string[]])]
     param([Parameter(Mandatory)][hashtable]$Mark)
     $current = (Get-DFMachineRecordState).Tools
     $newMark = @{}
     foreach ($name in $Mark.Keys) {
         $now = if ($current -and $current.ContainsKey($name)) { $current[$name]['requestedBy'] }
-        if ($now -eq $Mark[$name] -or ($now -and $Mark[$name] -eq 'dependency')) { continue }
-        $newMark[$name] = $Mark[$name]
+        $wins = Get-DFRequestMark -Now $now -New $Mark[$name]
+        if ($wins -ne $now) { $newMark[$name] = $wins }
     }
     if (-not $newMark.Count) { return }
     # (Not named $change: Update-DFMachineRecord's own $Change would hide it from this scriptblock.)
@@ -110,7 +128,26 @@ function Set-DFToolRequestedBy {
         param([hashtable]$Tools)
         foreach ($name in $newMark.Keys) { (Get-DFMachineRecordEntry -Tools $Tools -Name $name)['requestedBy'] = $newMark[$name] }
     }
-    @($newMark.Keys | Where-Object { $newMark[$_] -eq 'manual' } | Sort-Object)
+}
+
+function Get-DFRequestMark {
+    <#
+    .SYNOPSIS
+        Which of two reasons for having a tool the record keeps: manual before config before dependency.
+    .DESCRIPTION
+        You installed it by name: that stays, whatever Tools says later, so a
+        tool you asked for is never offered for uninstall.
+    .PARAMETER Now
+        The recorded reason; empty for none.
+    .PARAMETER New
+        The reason it is wanted now.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyString()][AllowNull()][string]$Now, [Parameter(Mandatory)][string]$New)
+    foreach ($mark in 'manual', 'config', 'dependency') { if ($mark -in $Now, $New) { return $mark } }
 }
 
 function Clear-DFToolRequest {
@@ -131,7 +168,7 @@ function Clear-DFToolRequest {
         Update-DFMachineRecord {
             param([hashtable]$Tools)
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
-            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'locations') { $entry.Remove($field) }
+            foreach ($field in 'requestedBy', 'state', 'problem', 'source', 'needs', 'locations') { $entry.Remove($field) }
             if ($entry['choice'] -eq 'Skip') { foreach ($field in 'choice', 'chosenBy', 'chosenAt') { $entry.Remove($field) } }
         }
     } catch { Write-Warning "DotForge: couldn't clear $Name from the machine record ($($_.Exception.Message))." }

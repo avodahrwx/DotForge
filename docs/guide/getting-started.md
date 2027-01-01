@@ -122,8 +122,10 @@ Add the same two lines to your profile so every new shell is configured. Open yo
 
 ```powershell
 Import-Module DotForge
-Start-DFSession -Config @{ Tools = @('+core', '+prompt') }
+Start-DFSession -Config @{ Tools = @('+core', '+prompt', '+manual') }
 ```
+
+`+manual` stands for the tools you install by name later, with `Install-DFTool <name>`.
 
 To customize what DotForge does (tools, themes, and which tool wins `ls`), keep your settings in
 `~/.config/dotforge/config.psd1` instead. The [configuration guide](configuration.md) lists every
@@ -133,7 +135,7 @@ setting:
 
 ```powershell
 @{
-    Tools        = @('+core', '+prompt')
+    Tools        = @('+core', '+prompt', '+manual')
     Theme        = 'catppuccin-mocha'
     Defaults     = @{ listing = 'eza' }
     ExcludeTools = @('lsd')
@@ -179,7 +181,7 @@ Install-DFTool -Missing
 2. It never installs something you didn't ask for. When a tool needs a manager you don't have (say, a JavaScript package manager), it asks which one, showing a default; Enter keeps it. Third-party feeds (a scoop bucket) and admin prompts (choco) appear in the plan before you confirm.
 3. `-UseDefaults` answers every question with the default and doesn't ask for confirmation. From a script with no one to ask, and no `-UseDefaults`, only the tools that need no decision are installed; the rest are reported with the reason.
 4. Each tool is also set up: its folders, links and default config files are created, and its one-time setup runs. The plan lists these changes too. If a tool already has data of its own, you choose what happens to it first; see [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config).
-5. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name. If it isn't in `Tools`, every shell on this PC still loads it until you remove it with `Remove-DFTool`; add it to `Tools` to have it on your other PCs too.
+5. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name. New shells load it when `Tools` has its name or `+manual`; otherwise it's loaded in this shell only, and a message says what to add. See [Which tools load](configuration.md#which-tools-load).
 
 `Install-DFTool` also works on tools you already have: it sets them up. A tool that isn't set up isn't loaded. To see what's left to set up on this PC, and then do it, run:
 
@@ -261,7 +263,7 @@ To remove a package, run the following command:
 Remove-DFTool -Name glow
 ```
 
-To change several tools at once, edit `Tools` in your config, then make this PC match it:
+After you add tools to `Tools` in your config, install and set up what this PC doesn't have yet:
 
 <!-- system -->
 
@@ -270,7 +272,16 @@ Sync-DFTool -WhatIf
 Sync-DFTool
 ```
 
-`Sync-DFTool` installs and sets up what `Tools` asks for, and offers to remove the tools you deleted from it. It shows one plan and asks once. Only a tool DotForge installed is uninstalled; any other stays installed, and new shells stop loading it. A tool you installed by name is left alone. With no one to ask it only adds.
+It shows one plan and asks once. A tool you took out of `Tools` no longer loads in new shells, but stays installed. `Sync-DFTool` names it, and with `-Prune` also offers to uninstall it:
+
+<!-- system -->
+
+```powershell
+Sync-DFTool -Prune -WhatIf
+Sync-DFTool -Prune
+```
+
+`-Prune` offers only what DotForge installed itself and nothing else on this PC needs. It leaves out a tool you installed by name. It never uninstalls without your answer: in a script, or with `-Confirm:$false` or `-UseDefaults`, it only adds. Nothing is offered either while your config has a mistake in it, or names no tool at all.
 
 `Remove-DFTool` removes only the package. If another active tool depends on it, DotForge refuses and names the dependents, unless you name them too (`Remove-DFTool fzf, PSFzf`): then they are removed first. Use `-Force` to remove the requested tool anyway. Use `-IncludeDependents` to remove dependents first; DotForge shows the order and asks once for the whole removal.
 

@@ -88,7 +88,7 @@ function Update-DFToolCheckStatus {
         if (-not $tool -or -not $tool.verify.Count) { continue }
         if ($Recorded -and -not ($entries -and $entries.ContainsKey($status.Name) -and $entries[$status.Name]['state'] -eq 'needs-action')) { continue }
         if ($status.NeedsAction) { $null = $status.DetailItems.Remove("needs action: $($status.NeedsAction)") }
-        $status.NeedsAction = if ($status.State -eq 'Active') { @(Get-DFFailedToolCheck -Tool $tool | ForEach-Object Advice) -join '. ' } else { '' }
+        $status.NeedsAction = if ($status.State -eq 'Active') { @(Get-DFFailedToolCheck -Tool $tool | ForEach-Object { $_.Advice }) -join '. ' } else { '' }
         if ($status.NeedsAction) { Add-DFToolStatusDetail -Status $status -Text "needs action: $($status.NeedsAction)" }
     }
 }

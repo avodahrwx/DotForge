@@ -40,8 +40,10 @@ Only development builds had these:
 
 ## Other things that work differently
 
-- **Deleting a tool from `Tools` doesn't stop it from loading** once it is set up. Run `Sync-DFTool`: it shows what your config no longer names and asks before it removes anything. To only stop loading a tool, add it to `ExcludeTools`.
+- **A tool you install by name loads in new shells only when `Tools` asks for it.** Add its name, or `+manual` for every tool you install that way. In development builds after 0.7 it always loaded, and so did a tool you took out of `Tools`. To get that back, add `+managed`.
+- **`Sync-DFTool` only adds.** It names the tools you took out of `Tools`; `Sync-DFTool -Prune` offers to uninstall them.
+- **A mistake in the config file** can leave a new shell without tools. The message names the line. See [When the config has a mistake in it](configuration.md#when-the-config-has-a-mistake-in-it).
 - **`Register-DFTool` doesn't set a tool up.** For a tool that isn't set up, it names the `Install-DFTool` command.
-- **In a script** that prepares a new PC, use `Sync-DFTool -UseDefaults` instead of `Install-DFTool -Missing -UseDefaults`. It installs what is missing, sets everything up, and never removes anything without a person to say yes.
+- **In a script** that prepares a new PC, use `Sync-DFTool -UseDefaults` instead of `Install-DFTool -Missing -UseDefaults`. It installs what is missing and sets everything up.
 
 See [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config) for what `Follow` and `KeepXdg` do.

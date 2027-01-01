@@ -60,7 +60,7 @@ function Get-DFRole {
 
     foreach ($role in $roleDb.Values | Sort-Object name) {
         if ($Name -and $role.name -notin $Name) { continue }
-        $members = @(Get-DFRoleMember -Role $role.name -Tools @($db.Values) | ForEach-Object name)
+        $members = @(Get-DFRoleMember -Role $role.name -Tools @($db.Values) | ForEach-Object { $_.name })
         $w = $winners[$role.name]
         # What DotForge would set for this role: the winner's block env and, for a role
         # with behaviors.env, the variables built from its flags; with no winner, the fallback.
@@ -85,7 +85,7 @@ function Get-DFRole {
             }
         })
         $candidates = if ($w) { $w.Candidates } else {
-            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolAvailable -Executable $_.executable -Type $_.type) } | ForEach-Object name | Sort-Object)
+            [string[]]@($set | Where-Object { $_.name -in $members -and (Test-DFToolAvailable -Executable $_.executable -Type $_.type) } | ForEach-Object { $_.name } | Sort-Object)
         }
         [pscustomobject]@{
             PSTypeName  = 'DotForge.Role'

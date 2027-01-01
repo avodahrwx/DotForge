@@ -61,7 +61,7 @@ function Start-DFSetupUndo {
     .PARAMETER Tool
         The tool record.
     .PARAMETER Installed
-        For a program this run is about to install: { manager, source, id }.
+        For a program this run is about to install: { manager, source, id, needs (the tools it's only found with) }.
     .OUTPUTS
         None. Throws when the machine record can't be changed.
     #>
@@ -107,9 +107,28 @@ function Confirm-DFSetupInstall {
             $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $Name
             $installed = $entry['undo']?['installed']
             # A recorded source means DotForge installed it: only such a program is ever offered for removal.
-            if ($installed) { $installed['done'] = $true; $entry['source'] = $installed['source'] }
+            if ($installed) { $installed['done'] = $true; Set-DFEntryInstalled -Entry $entry -Installed $installed }
         }
     } catch { Write-Warning "DotForge: couldn't record that $Name was installed ($($_.Exception.Message))." }
+}
+
+function Set-DFEntryInstalled {
+    <#
+    .SYNOPSIS
+        Notes in an entry where DotForge installed the program from, and which tools it's only found with. Replaces what an earlier install noted.
+    .PARAMETER Entry
+        The entry, inside Update-DFMachineRecord.
+    .PARAMETER Installed
+        The undo list's installed: { manager, source, id, needs }.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits the table it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry, [Parameter(Mandatory)][System.Collections.IDictionary]$Installed)
+    $Entry['source'] = $Installed['source']
+    $needs = @($Installed['needs'] | Where-Object { $_ })
+    if ($needs) { $Entry['needs'] = $needs } else { $Entry.Remove('needs') }
 }
 
 function Get-DFSetupProcess {
@@ -623,7 +642,7 @@ function Invoke-DFSetupUndo {
             $restored = [ordered]@{}
             foreach ($field in $undo['before'].Keys) { $restored[$field] = $undo['before'][$field] }
             # It couldn't be uninstalled, so DotForge still is who installed it.
-            if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { $restored['source'] = $undo['installed']['source'] }
+            if ($undo['installed'] -and $undo['installed']['done'] -and -not $report.Uninstalled) { Set-DFEntryInstalled -Entry $restored -Installed $undo['installed'] }
             if (-not $report.Ready) {
                 $restored['state'] = 'not-set-up'
                 $restored['problem'] = [ordered]@{ step = $Step; reason = $Reason }

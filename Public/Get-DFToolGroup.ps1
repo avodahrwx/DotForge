@@ -8,6 +8,10 @@ function Get-DFToolGroup {
         A group is a predefined list of tools you can request as one entry in
         Start-DFSession -Config: Tools = @('+core', '+git') requests every member.
         Groups can also be excluded (ExcludeTools = @('+admin-tools')).
+        Two more groups come from what DotForge recorded on this PC, so their
+        members differ on each one: +manual (the tools you installed by name)
+        and +managed (every tool DotForge set up). They only work in Tools, and
+        never install anything.
         Use this to see what a group contains before requesting it.
     .PARAMETER Name
         Group names to show, with or without the leading +. Default: all groups.
@@ -25,7 +29,8 @@ function Get-DFToolGroup {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Position = 0)][string[]]$Name)
-    $db = Get-DFGroupDb
+    $db = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($source in (Get-DFGroupDb), (Get-DFRecordGroup)) { foreach ($key in $source.Keys) { $db[$key] = $source[$key] } }
     $names = if ($Name) { $Name | ForEach-Object { $_.TrimStart('+') } } else { $db.Keys }
     foreach ($n in $names) {
         if (-not $db.Contains($n)) {

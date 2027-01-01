@@ -186,20 +186,20 @@ Describe 'Start-DFSession config file' {
     It 'configures nothing without a file or -Config, and says where the file goes' {
         Start-DFSession -ToolsPath $script:Tools -WarningVariable w 3>$null
         $global:DFTestActivated | Should -BeNullOrEmpty
-        "$w" | Should -BeLike "*$script:File*"
+        "$w" | Should -BeLike "*$(Format-DFHomePath $script:File)*"
     }
     It 'warns about a file it can''t read, naming it, and still starts' {
         Set-Content $script:File "@{ Tools = @('alpha')"
         Start-DFSession -ToolsPath $script:Tools -WarningVariable w 3>$null
         $global:DFTestActivated | Should -BeNullOrEmpty
-        "$w" | Should -BeLike "*$script:File*"
+        "$w" | Should -BeLike "*$(Format-DFHomePath $script:File)*"
         $Env:XDG_STATE_HOME | Should -BeLike "$TestDrive*"
     }
     It 'refuses code in the file: it is data only' {
         Set-Content $script:File "@{ Tools = @((Get-Date).ToString()) }"
         Start-DFSession -ToolsPath $script:Tools -WarningVariable w 3>$null
         $global:DFTestActivated | Should -BeNullOrEmpty
-        "$w" | Should -BeLike "*$script:File*"
+        "$w" | Should -BeLike "*$(Format-DFHomePath $script:File)*"
     }
 }
 

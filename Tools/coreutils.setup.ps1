@@ -9,7 +9,7 @@ $_entry = Get-DFSetupEntry -Name 'coreutils'
 $_turnedOff = @()
 if ($_entry['undo']?['installed']) {
     $_toolDb = Import-DFToolDb
-    $_yours = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb (Get-DFGroupDb) -KnownTools @($_toolDb.Keys) 3>$null | Where-Object { -not $_.Excluded } | ForEach-Object Name) + @((Get-DFMachineRecordState).Tools.Keys)
+    $_yours = @(Get-DFLoadName -Request @(Get-DFSessionRequest -KnownTools @($_toolDb.Keys) 3>$null))
     $_records = @($_yours | Select-Object -Unique | Where-Object { $_ -and $_ -ne 'coreutils' -and $_toolDb.ContainsKey($_) } | ForEach-Object { $_toolDb[$_] })
     $_turnedOff = @((Get-DFCommandConflict -Tools $_records).DisableWith | Where-Object { $_ } | Sort-Object -Unique)
 }

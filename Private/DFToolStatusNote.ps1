@@ -41,10 +41,6 @@ function Get-DFToolStatusNote {
     if ($Status.State -notin 'Active', 'Missing') { return }
     if ($Status.State -eq 'Active') {
         $entry = (Get-DFMachineRecordState).Tools?[$Tool.name]
-        if ($Status.RequestedBy -eq 'record') {
-            if ($entry -and $entry['requestedBy'] -eq 'dependency') { 'installed because another tool needs it' }
-            else { 'deleted from Tools in your config, and still loaded; Sync-DFTool offers to remove it' }
-        }
         $missing = @(if ($entry) { Get-DFMissingPiece -Tool $Tool -Entry $entry })
         foreach ($link in @(if ($entry) { (Get-DFEntryOwnership -Entry $entry)?.links })) {
             if (-not $link) { continue }

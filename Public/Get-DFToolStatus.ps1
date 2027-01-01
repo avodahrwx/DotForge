@@ -58,6 +58,10 @@ function Get-DFToolStatus {
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
+    if (-not $script:DFSessionStatus -and $script:DFConfigProblem) {
+        Write-Warning (Format-DFConfigProblem -Problem $script:DFConfigProblem -Result 'nothing was loaded' -Then 'open a new shell')
+        return
+    }
     if (-not $script:DFSessionStatus) {
         Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests.'
         return

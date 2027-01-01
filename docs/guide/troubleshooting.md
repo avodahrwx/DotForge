@@ -46,6 +46,13 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 
 | Message or symptom | Cause | Fix |
 | --- | --- | --- |
+| `nothing was loaded, because the config has a mistake in it` | the config file can't be read, or `Tools` is misspelled or isn't a list of names | Correct the file at the line in the message, then open a new shell. Shells that are open keep their tools. |
+| `nothing was loaded, because there is no config file yet` | `Start-DFSession` has no `-Config`, and the file isn't there | Make the file the message names. See [Configuration](configuration.md). |
+| `nothing was changed, because the config has a mistake in it` | the same mistake, found by `Install-DFTool` or `Sync-DFTool` | Correct the file and run the command again. You don't need a new shell. |
+| `<tool> is loaded in this shell only` | you installed it by name, and `Tools` has neither its name nor `+manual` | Add one of them to `Tools`. |
+| A tool no longer loads in new shells | it isn't in `Tools` any more, or the tool that needed it isn't | Add it to `Tools`. To load every tool DotForge set up, add `+managed`. |
+| `it was installed with <manager>, which isn't loaded` | a program from that package manager is found only after the manager loads | Take the manager out of `ExcludeTools`, or install it again with `Install-DFTool`. |
+| `no tool is offered for uninstall: …` | `Sync-DFTool -Prune` never offers anything while your config has a mistake in it or names no tool | Correct what the message names first. |
 | `Unknown tool '<name>'` | not a DotForge tool name | `Get-DFTool \| Select-Object name` lists valid names. |
 | `needs a manager for <source> (<managers>), and none is installed or requested` | the tool's only packages are in a source whose manager you don't have (e.g. the npm registry) | Run `Install-DFTool` interactively to pick one, pass `-UseDefaults`, or add a manager (`npm`, `pnpm`, …) to `Tools`. |
 | `no source left (only <sources> have it, and …)` | `IncludeSources` doesn't list, or `ExcludeSources` forbids, every source the tool has | Allow one for this tool with `InstallVia = @{ <tool> = '<source>' }`, or add the source to `IncludeSources`. |

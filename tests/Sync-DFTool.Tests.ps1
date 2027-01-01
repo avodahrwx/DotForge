@@ -8,6 +8,8 @@ BeforeAll {
     function Set-TestEntry([hashtable]$Entries) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($name in $Entries.Keys) { $Tools[$name] = $Entries[$name] } } }
     function Get-TestEntry([string]$Name) { (Get-DFMachineRecordState).Tools[$Name] }
     function Sync-Test([hashtable]$With = @{}) { Sync-DFTool @With -PassThru -ToolsPath $script:Tools -ErrorAction SilentlyContinue -WarningVariable script:Warned -ErrorVariable script:Problem 3>$null 2>$null 6>$null }
+    function Prune-Test([hashtable]$With = @{}) { Sync-Test (@{ Prune = $true } + $With) }
+    function Get-PruneText { Sync-DFTool -Prune -WhatIf -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 300 }
     # A tool DotForge installed because the config named it.
     function New-TestEntry([string]$Source, [string]$By = 'config') { $entry = [ordered]@{ state = 'ready'; requestedBy = $By }; if ($Source) { $entry['source'] = $Source }; $entry }
 }
@@ -58,7 +60,7 @@ Describe 'Sync-DFTool' {
         }
         It 'does nothing the second time' {
             $null = Sync-Test
-            Sync-DFTool -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'this PC matches your config'
+            Sync-DFTool -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'this PC has what your config asks for'
             $script:Asked | Should -BeNullOrEmpty
             (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
         }
@@ -73,31 +75,68 @@ Describe 'Sync-DFTool' {
             Sync-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
-        It 'marks a tool you installed by name as config once Tools names it' {
-            Set-TestEntry @{ theirs = (New-TestEntry '' manual) }
-            Set-TestConfigFile "@{ Tools = @('keep', 'theirs') }"
+        It 'never offers a tool you installed by name, not even after it was in Tools for a while: <Entry>' -ForEach @(@{ Entry = "'theirs'" }, @{ Entry = "'+pair'" }) {
+            Mock Get-DFGroupDb { [ordered]@{ pair = [pscustomobject]@{ Description = ''; Tools = [string[]]@('theirs') } } }
+            Set-TestEntry @{ theirs = (New-TestEntry scoop manual) }
+            Set-TestConfigFile "@{ Tools = @('keep', $Entry) }"
             $null = Sync-Test
-            (Get-TestEntry theirs)['requestedBy'] | Should -Be 'config'
+            (Get-TestEntry theirs)['requestedBy'] | Should -Be 'manual'
+            Set-TestConfigFile "@{ Tools = @('keep') }"
+            Sync-Test @{ Prune = $true } | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'never installs or marks what only +manual or +managed picks' {
+            Set-TestEntry @{ ours = (New-TestEntry scoop manual); theirs = (New-TestEntry scoop dependency) }
+            Set-TestConfigFile "@{ Tools = @('keep', '+manual', '+managed') }"
+            $script:Installed = @('scoop.exe', 'keep.exe')
+            Sync-Test | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+            "$((Get-TestEntry ours)['requestedBy']) $((Get-TestEntry theirs)['requestedBy'])" | Should -Be 'manual dependency'
+        }
+        It 'adds the other tools when one name is unknown, and says which' {
+            Set-TestConfigFile "@{ Tools = @('keep', 'ours', 'theris') }"
+            $script:Installed = @('scoop.exe', 'keep.exe')
+            (Sync-Test).Tool | Should -Be 'ours'
+            "$script:Warned" | Should -Match "unknown tool 'theris'"
         }
     }
 
-    Context 'what was deleted from the config' {
-        It 'uninstalls what DotForge installed, after one question whose default is no' {
+    Context 'what you took out of the config' {
+        It 'only names it, as often as you run it, and -Prune still offers it then' {
+            Set-TestEntry @{ ours = (New-TestEntry scoop); theirs = (New-TestEntry '') }
+            foreach ($time in 1, 2) {
+                $text = Sync-DFTool -ToolsPath $script:Tools 6>&1 | Out-String -Width 300
+                $text | Should -Match 'No longer in Tools, still installed: ours\. Sync-DFTool -Prune offers to uninstall it\.'
+            }
+            $script:Asked | Should -BeNullOrEmpty
+            (Get-TestEntry ours)['requestedBy'] | Should -Be 'config'
+            (Prune-Test).Result | Should -Be 'Removed'
+        }
+        It 'doesn''t name one that another tool still loads' {
+            $script:Installed += 'needs.exe'
             Set-TestEntry @{ ours = (New-TestEntry scoop) }
-            $row = Sync-Test
+            Set-TestConfigFile "@{ Tools = @('keep', 'needs') }"
+            Sync-DFTool -ToolsPath $script:Tools 3>$null 6>&1 | Out-String | Should -Not -Match 'No longer in Tools'
+        }
+        It '-Prune uninstalls what DotForge installed, after one question whose default is no' {
+            Set-TestEntry @{ ours = (New-TestEntry scoop) }
+            $row = Prune-Test
             "$($row.Tool) $($row.Result)" | Should -Be 'ours Removed'
             $script:Calls | Should -Be 'scoop uninstall ours'
             $script:Asked | Should -Be 'Uninstall 1 tool as planned above? [n]'
             Get-TestEntry ours | Should -BeNullOrEmpty
         }
-        It 'only stops loading a tool DotForge did not install' {
+        It '-Prune leaves a tool DotForge did not install, and its entry' {
             Set-TestEntry @{ theirs = (New-TestEntry '') }
-            (Sync-Test).Result | Should -Be 'NotLoaded'
-            $script:Calls | Should -BeNullOrEmpty
-            Get-TestEntry theirs | Should -BeNullOrEmpty
-            $script:Asked.Clear()
-            Sync-Test | Should -BeNullOrEmpty
-            $script:Asked | Should -BeNullOrEmpty -Because 'it is not offered twice'
+            Get-PruneText | Should -Match "theirs\s+keep\s+DotForge didn't install it"
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Asked | Should -BeNullOrEmpty
+            (Get-TestEntry theirs)['requestedBy'] | Should -Be 'config'
+        }
+        It '-Prune leaves out one that isn''t installed any more' {
+            $script:Installed = @('scoop.exe', 'keep.exe')
+            Set-TestEntry @{ ours = (New-TestEntry scoop) }
+            Get-PruneText | Should -Not -Match 'ours'
         }
         It 'never uninstalls a copy it cannot confirm: <Case>' -ForEach @(
             @{ Case = 'the source no longer lists it'; Listed = @('keep'); Source = 'scoop' }
@@ -105,42 +144,53 @@ Describe 'Sync-DFTool' {
         ) {
             $script:Listed = $Listed
             Set-TestEntry @{ ours = (New-TestEntry $Source) }
-            (Sync-Test).Result | Should -Be 'NotLoaded'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'never uninstalls a copy whose source cannot list what it has' {
             Mock Find-DFToolSource { [pscustomobject]@{ Tool = 'ours'; Source = 'scoop'; Manager = [pscustomobject]@{ name = 'scoop' }; Installed = $null } }
             Set-TestEntry @{ ours = (New-TestEntry scoop) }
-            (Sync-Test).Result | Should -Be 'NotLoaded'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'never offers a tool you installed by name, one needed by another, or one ExcludeTools names' {
             Set-TestEntry @{ ours = (New-TestEntry scoop manual); theirs = (New-TestEntry scoop dependency) }
             Set-TestConfigFile "@{ Tools = @('keep'); ExcludeTools = @('keep') }"
-            Sync-Test | Should -BeNullOrEmpty
+            Prune-Test | Should -BeNullOrEmpty
             $script:Asked | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'never uninstalls the program it runs in' {
             Mock Get-DFSessionProgram { 'C:\shell\ours.exe' }
             Set-TestEntry @{ ours = (New-TestEntry scoop) }
-            Set-TestConfigFile "@{ Tools = @('keep') }"
-            Sync-DFTool -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'ours\s+stop loading\s+it stays installed: DotForge runs in it'
-            $null = Sync-Test
+            Get-PruneText | Should -Match 'ours\s+keep\s+DotForge runs in it'
+            $null = Prune-Test
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'keeps a tool that one you keep needs' {
             $script:Installed += 'needs.exe'
             Set-TestEntry @{ ours = (New-TestEntry scoop); needs = (New-TestEntry scoop) }
             Set-TestConfigFile "@{ Tools = @('keep', 'needs') }"
-            Sync-DFTool -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'ours\s+keep\s+needs needs it'
-            Sync-Test | Should -BeNullOrEmpty
+            Get-PruneText | Should -Match 'ours\s+keep\s+needs needs it'
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Calls | Should -BeNullOrEmpty
+        }
+        It 'keeps a package manager that a program on this PC is only found with: <Case>' -ForEach @(
+            @{ Case = 'one that loads'; By = 'config'; Tools = "'keep', 'theirs'" }
+            @{ Case = 'one that doesn''t'; By = 'manual'; Tools = "'keep'" }
+            @{ Case = 'one you took out too, and that stays'; By = 'config'; Tools = "'keep'" }
+        ) {
+            $entry = New-TestEntry '' $By; $entry['needs'] = @('ours')
+            Set-TestEntry @{ ours = (New-TestEntry scoop); theirs = $entry }
+            Set-TestConfigFile "@{ Tools = @($Tools) }"
+            Get-PruneText | Should -Match 'ours\s+keep\s+theirs needs it'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'keeps a tool installed when one that stays installed needs it' {
             $script:Installed += 'needs.exe'
             Set-TestEntry @{ ours = (New-TestEntry scoop); needs = (New-TestEntry '') }
-            @((Sync-Test).Result | Select-Object -Unique) | Should -Be 'NotLoaded'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
         It 'keeps a package that also holds a tool you use, and removes it once when both go' {
@@ -148,51 +198,65 @@ Describe 'Sync-DFTool' {
             $script:Installed += 'client.exe', 'server.exe'; $script:Listed += 'pair'
             Set-TestEntry @{ client = (New-TestEntry scoop); server = (New-TestEntry scoop) }
             Set-TestConfigFile "@{ Tools = @('keep', 'client') }"
-            (Sync-Test).Result | Should -Be 'NotLoaded'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
-            Set-TestEntry @{ server = (New-TestEntry scoop) }
             Set-TestConfigFile "@{ Tools = @('keep') }"
-            (Sync-Test).Result | Should -Be @('Removed', 'Removed')
+            (Prune-Test).Result | Should -Be @('Removed', 'Removed')
             $script:Calls | Should -Be 'scoop uninstall pair'
         }
         It 'uninstalls both when both go' {
             $script:Installed += 'needs.exe'; $script:Listed += 'needs'
             Set-TestEntry @{ ours = (New-TestEntry scoop); needs = (New-TestEntry scoop) }
-            @((Sync-Test).Result) | Should -Be 'Removed', 'Removed'
+            @((Prune-Test).Result) | Should -Be 'Removed', 'Removed'
         }
         It 'never uninstalls a package manager that still has packages' {
             Set-TestEntry @{ scoop = (New-TestEntry scoop) }
             $script:Listed += 'scoop'
-            (Sync-Test).Result | Should -Be 'NotLoaded'
+            Prune-Test | Should -BeNullOrEmpty
             $script:Calls | Should -BeNullOrEmpty
         }
     }
 
-    Context 'when it must not remove' {
+    Context 'when -Prune must not uninstall' {
         BeforeEach { Set-TestEntry @{ ours = (New-TestEntry scoop); theirs = (New-TestEntry '') } }
         AfterEach {
             $script:Calls | Should -BeNullOrEmpty
             (Get-TestEntry ours)['requestedBy'] | Should -Be 'config'
             (Get-TestEntry theirs)['requestedBy'] | Should -Be 'config'
         }
-        It 'you say no' { $script:Reply = 'n'; Sync-Test | Should -BeNullOrEmpty; $script:Asked.Count | Should -Be 1 }
-        It '-WhatIf' {
-            $text = Sync-DFTool -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String
+        It 'you say no' { $script:Reply = 'n'; Prune-Test | Should -BeNullOrEmpty; $script:Asked.Count | Should -Be 1 }
+        It '-WhatIf shows what it would offer' {
+            $text = Get-PruneText
             $text | Should -Match 'ours\s+uninstall\s+DotForge installed it from scoop'
-            $text | Should -Match 'theirs\s+stop loading'
+            $text | Should -Match 'theirs\s+keep'
             $script:Asked | Should -BeNullOrEmpty
         }
-        It 'no one to ask' { Mock Test-DFInteractiveHost { $false }; Sync-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match 'left as they are: ours, theirs' }
-        It 'no one to ask, even with -Confirm:$false' { Mock Test-DFInteractiveHost { $false }; Sync-Test @{ Confirm = $false } | Should -BeNullOrEmpty }
-        It '-UseDefaults' { Sync-Test @{ UseDefaults = $true } | Should -BeNullOrEmpty }
-        It 'a config file with a mistake in it' { Set-TestConfigFile "@{ Tools = @('keep' "; Sync-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match "can't read .*Nothing was changed" }
-        It 'no config file' { Remove-Item (Get-DFConfigFilePath); Sync-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match 'no config file' }
-        It 'an empty Tools list' { Set-TestConfigFile '@{ Tools = @() }'; Sync-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match 'is empty' }
-        It 'a misspelled group or tool' { Set-TestConfigFile "@{ Tools = @('keep', '+corre') }"; Sync-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match "names \+corre, which DotForge doesn't know" }
+        It 'no one to ask' { Mock Test-DFInteractiveHost { $false }; Prune-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match 'uninstalling needs your answer, so these stay: ours, theirs' }
+        It 'without a question, and it says so: <Case>' -ForEach @(@{ Case = '-Confirm:$false'; With = @{ Confirm = $false } }, @{ Case = '-UseDefaults'; With = @{ UseDefaults = $true } }) {
+            Prune-Test $With | Should -BeNullOrEmpty
+            $script:Asked | Should -BeNullOrEmpty
+            "$script:Warned" | Should -Match 'uninstalling needs your answer'
+        }
+        It 'a config file with a mistake in it' { Set-TestConfigFile "@{ Tools = @('keep' "; Prune-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match '(?s)nothing was changed.*line 1' }
+        It 'no config file' { Remove-Item (Get-DFConfigFilePath); Prune-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match 'no config file' }
+        It 'settings that don''t say what this PC should have: <_>' -ForEach '@{ Tools = @() }', "@{ Tools = @('+manual') }", "@{ Theme = 'nord' }" {
+            Set-TestConfigFile $_
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Asked | Should -BeNullOrEmpty
+            "$script:Warned" | Should -Match 'no tool is offered for uninstall: Tools in your config names no tool'
+        }
+        It '+managed, which still asks for everything' { Set-TestConfigFile "@{ Tools = @('keep', '+managed') }"; Prune-Test | Should -BeNullOrEmpty; $script:Asked | Should -BeNullOrEmpty }
+        It 'a mistake a load works around: <_>' -ForEach "@{ Tools = @('keep', '+corre') }", "@{ Tools = @('keep', 'ourz') }", "@{ Tools = @('keep'); Themee = 'nord' }", "@{ Tools = @('keep'); Defaults = @{ pagger = 'less' } }" {
+            Set-TestConfigFile $_
+            Prune-Test | Should -BeNullOrEmpty
+            $script:Asked | Should -BeNullOrEmpty
+            "$script:Warned" | Should -Match 'no tool is offered for uninstall: .+ Correct that in your config first'
+            Sync-DFTool -ToolsPath $script:Tools 3>$null 6>&1 | Out-String | Should -Not -Match 'No longer in Tools'
+        }
         It 'a record that cannot be read' {
             $path = Get-DFMachineRecordPath; $good = Get-Content $path -Raw
             Set-Content $path '{ broken'
-            Sync-Test | Should -BeNullOrEmpty
+            Prune-Test | Should -BeNullOrEmpty
             Get-Content $path -Raw | Should -Match '^\{ broken'
             Set-Content $path $good -NoNewline
         }

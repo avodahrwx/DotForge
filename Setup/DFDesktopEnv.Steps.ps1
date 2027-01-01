@@ -85,7 +85,7 @@ function Write-DFDesktopEnvPlan {
     # Recorded first: a write never happens unrecorded, so removal can always find it.
     Save-DFDesktopEnvState -State $State -ErrorAction Stop
     $failures = @(Invoke-DFDesktopEnvPlanWrite -Writes $writes)
-    $failedItems = @($failures | ForEach-Object Items)
+    $failedItems = @($failures | ForEach-Object { $_.Items })
     if ($failedItems.Count -lt $writes.Count) { Send-DFEnvironmentChange }
     if (-not $failures) { return }
     foreach ($item in $failedItems) {

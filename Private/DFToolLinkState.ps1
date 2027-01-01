@@ -35,7 +35,7 @@ function Get-DFToolLinkedVar {
     $links = if ($script:DFToolLinks -is [hashtable]) { $script:DFToolLinks[$Name] }
     $locations = (Get-DFMachineRecordState).Tools?[$Name]?['locations']
     [string[]]@(
-        $links | ForEach-Object key | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
+        $links | ForEach-Object { $_.key } | Where-Object { $_ -and $_ -cnotmatch '^\$\{' }
         if ($locations) { $locations.Keys | Where-Object { $locations[$_]['how'] -eq 'program' } }
     )
 }

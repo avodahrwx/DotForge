@@ -391,14 +391,15 @@ Describe 'Install-DFTool sets tools up' {
     Context 'a tool that is not in Tools' {
         It 'gets no promise that shells load it when its setup failed' {
             Set-Content (Join-Path $script:Tools 'plain.setup.ps1') "throw 'no'"
-            (Install-Test @{ Name = 'plain' }).Result | Should -Be 'NotSetUp'
-            "$script:Warned" | Should -Not -Match 'Every shell on this PC loads it'
+            Install-DFTool -Name plain -ToolsPath $script:Tools 3>$null 6>&1 | Out-String -Width 400 | Should -Not -Match 'new shell|New shells'
+            (Get-TestEntry plain)['state'] | Should -Be 'not-set-up'
         }
-        It 'loads in the next shell, until Remove-DFTool ends it' {
+        It 'loads in the next shell with +manual, until Remove-DFTool ends it' {
             $null = Install-Test @{ Name = 'plain' }
-            "$script:Warned" | Should -Match "plain isn't in Tools. Every shell on this PC loads it"
             Start-TestShell
-            "$((Get-DFToolStatus plain).State) $((Get-DFToolStatus plain).RequestedBy)" | Should -Be 'Active Install-DFTool'
+            Get-DFToolStatus plain 3>$null | Should -BeNullOrEmpty
+            Start-TestShell '+manual'
+            "$((Get-DFToolStatus plain).State) $((Get-DFToolStatus plain).RequestedBy)" | Should -Be 'Active +manual'
 
             Mock Find-DFToolSource {
                 $scoop = (Import-DFToolDb -ToolsPath $script:Tools)['scoop']
@@ -408,21 +409,30 @@ Describe 'Install-DFTool sets tools up' {
             Mock Invoke-DFManagerBatch { [pscustomobject]@{ Id = 'plain'; ExitCode = 0; Output = '' } }
             (Remove-DFTool plain -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null).Result | Should -Be 'Removed'
             (Get-TestEntry plain)?['requestedBy'] | Should -BeNullOrEmpty
-            Start-TestShell
+            Start-TestShell '+manual'
             Get-DFToolStatus plain 3>$null | Should -BeNullOrEmpty
         }
         It 'stays out when ExcludeTools names it, without a warning about Tools' {
             $null = Install-Test @{ Name = 'plain' }
-            Start-TestShell @() @{ ExcludeTools = @('plain') }
+            Start-TestShell '+manual' @{ ExcludeTools = @('plain') }
             (Get-DFToolStatus plain).State | Should -Be 'Excluded'
             "$script:Warned" | Should -Not -Match 'plain'
         }
-        It 'becomes config once it is in Tools and you name it again, and never the other way round' {
+        It 'stays a tool you installed by name once it is in Tools, whatever runs then' {
             $null = Install-Test @{ Name = 'plain' }
             (Get-TestEntry plain)['requestedBy'] | Should -Be 'manual'
             Set-DFTestConfig @{ Tools = @('plain') }
             $null = Install-Test @{ Name = 'plain' }
+            $null = Install-Test @{ Pending = $true }
+            (Get-TestEntry plain)['requestedBy'] | Should -Be 'manual'
+        }
+        It 'becomes one you installed by name when it was in Tools before' {
+            Set-DFTestConfig @{ Tools = @('plain') }
+            $null = Install-Test @{ Name = 'plain' }
             (Get-TestEntry plain)['requestedBy'] | Should -Be 'config'
+            Set-DFTestConfig @{ Tools = @() }
+            $null = Install-Test @{ Name = 'plain' }
+            (Get-TestEntry plain)['requestedBy'] | Should -Be 'manual'
         }
     }
 

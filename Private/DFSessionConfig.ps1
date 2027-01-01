@@ -107,7 +107,32 @@ function Set-DFSessionConfig {
         $hint = if ($suggestion) { " — did you mean '$suggestion'?" } else { ' (ignored)' }
         Write-Warning "DotForge: unknown config key '$key'$hint"
     }
+    if ($Config['Defaults'] -is [System.Collections.IDictionary]) {
+        $roles = [string[]](Get-DFRoleDb).Keys
+        foreach ($role in $Config['Defaults'].Keys) {
+            if ($role -in $roles) { continue }
+            $suggestion = Get-DFFieldSuggestion -Name $role -Known $roles
+            Write-Warning "DotForge: Defaults names unknown role '$role'$(if ($suggestion) { " — did you mean '$suggestion'?" })"
+        }
+    }
     $script:DFSessionConfig = Copy-DFConfigValue $Config
+    $script:DFConfigProblem = $null
+    $script:DFConfigMistake = $null
+    Set-DFConfigOrigin -FromFile:$FromFile
+}
+
+function Set-DFConfigOrigin {
+    <#
+    .SYNOPSIS
+        Notes that Start-DFSession ran, and where its settings came from, usable or not.
+    .PARAMETER FromFile
+        The config file. Without it: Start-DFSession -Config.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
+    [CmdletBinding()]
+    param([switch]$FromFile)
     $script:DFSessionConfigured = $true
     $script:DFConfigFromFile = [bool]$FromFile
 }
@@ -127,31 +152,194 @@ function Get-DFConfigFilePath {
     ConvertTo-DFPath (Join-Path (Get-DFXdgPath Config) 'dotforge' 'config.psd1')
 }
 
+function New-DFConfigProblem {
+    <#
+    .SYNOPSIS
+        One mistake in the configuration.
+    .PARAMETER Kind
+        NoFile, Unreadable, Tools (not a list of names, or misspelled), Name (an unknown tool or group) or Setting.
+    .PARAMETER Text
+        What is wrong.
+    .PARAMETER Fix
+        What to do about it. Only for the ones that stop a load.
+    .PARAMETER Where
+        The file and line, or what was passed.
+    .OUTPUTS
+        pscustomobject: Kind; Text; Fix; Where.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Kind, [Parameter(Mandatory)][string]$Text, [string]$Fix, [string]$Where)
+    [pscustomobject]@{ Kind = $Kind; Text = $Text; Fix = $Fix; Where = $Where }
+}
+
 function Read-DFConfigFile {
     <#
     .SYNOPSIS
-        Reads the config file, or returns an empty configuration with a warning when it is missing or unreadable.
+        Reads the config file, or says what keeps it from being read.
     .DESCRIPTION
         The file is a PowerShell data file (Import-PowerShellDataFile): the same
-        keys as Start-DFSession -Config, comments allowed, no code. A file that
-        is missing, malformed or holds code warns, naming the file, and yields
-        an empty configuration, so a typo never stops a shell from starting.
+        keys as Start-DFSession -Config, comments allowed, no code. Never
+        throws: a mistake in it must not stop a shell from starting.
     .OUTPUTS
-        System.Collections.Hashtable.
+        pscustomobject: Config (System.Collections.Hashtable); Problem (New-DFConfigProblem's result). One of them is $null.
     #>
     [CmdletBinding()]
     param()
     $path = Get-DFConfigFilePath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        Write-Warning "DotForge: no config file at $path, so no tools are configured. Put your settings there (see Get-Help Start-DFSession)."
-        return @{}
+    $shown = Format-DFHomePath $path
+    $problem = $null
+    $config = $null
+    if (-not [IO.File]::Exists($path)) {
+        $problem = New-DFConfigProblem -Kind NoFile -Text "there is no config file at $shown" -Fix "Make $shown with the tools you want, for example: @{ Tools = @('+core', '+manual') }" -Where $shown
+    } else {
+        try { $config = Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop }
+        catch {
+            # The parser says on which line; the error above it only that something is wrong.
+            $mistakes = $null
+            try { $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$mistakes) } catch { Write-Verbose "DotForge: $($_.Exception.Message)" }
+            $first = $mistakes | Select-Object -First 1
+            $text = if ($first) { $first.Message } else { "can't read it: $(($_.Exception.Message -split "`r?`n")[0])" }
+            # Something that's never closed is reported at the very end, often an empty line: name the last one with text.
+            $line = if ($first) { [Math]::Min($first.Extent.StartLineNumber, (Get-Content -LiteralPath $path -Raw).TrimEnd().Split("`n").Count) }
+            $problem = New-DFConfigProblem -Kind Unreadable -Text $text -Fix 'Correct the file' -Where "$shown$(if ($line) { ", line $line" })"
+        }
+        if (-not $problem -and $config -isnot [System.Collections.IDictionary]) {
+            $config = $null
+            $problem = New-DFConfigProblem -Kind Unreadable -Text 'it has no settings in it' -Fix "Put your settings in one @{ }, for example: @{ Tools = @('+core', '+manual') }" -Where $shown
+        }
     }
-    try {
-        Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop
-    } catch {
-        Write-Warning "DotForge: can't read $path, so no tools are configured: $($_.Exception.Message)"
-        @{}
+    [pscustomobject]@{ Config = $config; Problem = $problem }
+}
+
+function Get-DFToolsProblem {
+    <#
+    .SYNOPSIS
+        What keeps the Tools setting from saying which tools you want: it's misspelled, or isn't a list of names.
+    .DESCRIPTION
+        An unknown name in the list isn't one: the other tools still load. With
+        a real Tools next to a misspelled one, the real one counts.
+    .PARAMETER Config
+        The settings.
+    .PARAMETER Where
+        Where they came from, for the message.
+    .OUTPUTS
+        New-DFConfigProblem's result, or nothing.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][System.Collections.IDictionary]$Config, [string]$Where)
+    $example = "Write it as Tools = @('+core', 'bat')"
+    if ($null -eq $Config) { return New-DFConfigProblem -Kind Tools -Text 'there are no settings in it' -Fix "Pass your settings, for example: @{ Tools = @('+core', 'bat') }" -Where $Where }
+    if ($Config.Contains('Tools')) {
+        $value = $Config['Tools']
+        if ($value -is [string] -or ($value -is [System.Collections.IEnumerable] -and $value -isnot [System.Collections.IDictionary])) { return }
+        return New-DFConfigProblem -Kind Tools -Text 'Tools has to be a tool name or a list of them' -Fix $example -Where $Where
     }
+    foreach ($key in $Config.Keys) {
+        if ($script:DFConfigKeys.Contains($key) -or $script:DFRemovedConfigKeys.ContainsKey($key)) { continue }
+        if ((Get-DFFieldSuggestion -Name $key -Known ([string[]]$script:DFConfigKeys.Keys)) -eq 'Tools') {
+            return New-DFConfigProblem -Kind Tools -Text "'$key' isn't a setting. Did you mean 'Tools'?" -Fix "Change '$key' to Tools" -Where $Where
+        }
+    }
+}
+
+function Use-DFSessionConfig {
+    <#
+    .SYNOPSIS
+        Makes the settings passed, or the config file's, the session's. With a mistake that leaves the tools you want unknown, returns it and changes nothing.
+    .DESCRIPTION
+        An open shell keeps the settings it has then, as it keeps its tools.
+    .PARAMETER Config
+        The configuration passed to Start-DFSession -Config. Left out: the config file is read.
+    .OUTPUTS
+        New-DFConfigProblem's result, or nothing.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][System.Collections.IDictionary]$Config)
+    $fromFile = -not $PSBoundParameters.ContainsKey('Config')
+    $where = 'the settings passed to Start-DFSession -Config'
+    $problem = $null
+    if ($fromFile) {
+        $read = Read-DFConfigFile
+        $Config = $read.Config
+        $problem = $read.Problem
+        $where = Format-DFHomePath (Get-DFConfigFilePath)
+    }
+    if (-not $problem) { $problem = Get-DFToolsProblem -Config $Config -Where $where }
+    $script:DFConfigProblem = $problem
+    $script:DFConfigMistake = $null
+    if ($problem) { return $problem }
+    Set-DFSessionConfig -Config $Config -FromFile:$fromFile
+}
+
+function Get-DFConfigProblem {
+    <#
+    .SYNOPSIS
+        Every mistake in the configuration in use. While there is one, nothing is offered for uninstall and no git setting is put back.
+    .DESCRIPTION
+        A mistake must never look like a request to remove something. So this
+        also covers the ones a load works around: an unknown tool, group,
+        setting or role. Worked out once per configuration.
+    .PARAMETER KnownTools
+        Every tool name DotForge has a record for. Default: the session's.
+    .OUTPUTS
+        New-DFConfigProblem's results.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][string[]]$KnownTools)
+    if ($script:DFConfigProblem) { return $script:DFConfigProblem }
+    if ($null -ne $script:DFConfigMistake -and -not $KnownTools) { return $script:DFConfigMistake }
+    if (-not $KnownTools) {
+        $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
+        $KnownTools = @(Get-DFToolNames @pathArgs)
+    }
+    $groups = @((Get-DFGroupDb).Keys)
+    $script:DFConfigMistake = @(
+        foreach ($key in $script:DFSessionConfig.Keys) {
+            if (-not $script:DFConfigKeys.Contains($key)) { New-DFConfigProblem -Kind Setting -Text "'$key' isn't a setting" }
+        }
+        foreach ($setting in 'Tools', 'ExcludeTools') {
+            $allowed = @($groups) + @(if ($setting -eq 'Tools') { $script:DFRecordGroups.Keys })
+            foreach ($name in @(Get-DFConfig $setting)) {
+                if (-not $name) { continue }
+                $isKnown = if ("$name".StartsWith('+')) { "$name".Substring(1) -in $allowed } else { "$name" -in $KnownTools }
+                if (-not $isKnown) { New-DFConfigProblem -Kind Name -Text "$setting names $name, which DotForge doesn't know" }
+            }
+        }
+        $defaults = Get-DFConfig Defaults
+        if ($null -ne $defaults -and $defaults -isnot [System.Collections.IDictionary]) { New-DFConfigProblem -Kind Setting -Text 'Defaults has to be a table of roles, like @{ pager = ''less'' }' }
+        elseif ($defaults) {
+            $roles = (Get-DFRoleDb).Keys
+            foreach ($role in $defaults.Keys) { if ($role -notin $roles) { New-DFConfigProblem -Kind Setting -Text "Defaults names $role, which isn't a role" } }
+        }
+    )
+    $script:DFConfigMistake
+}
+
+function Format-DFConfigProblem {
+    <#
+    .SYNOPSIS
+        The message for a mistake that leaves the tools you want unknown.
+    .PARAMETER Problem
+        New-DFConfigProblem's result.
+    .PARAMETER Result
+        What that means: 'nothing was loaded'.
+    .PARAMETER Then
+        What to do once it's corrected: 'open a new shell'.
+    .PARAMETER Sentence
+        In one paragraph, for an error: PowerShell joins an error's lines.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Problem, [Parameter(Mandatory)][string]$Result, [Parameter(Mandatory)][string]$Then, [switch]$Sentence)
+    if ($Sentence) {
+        if ($Problem.Kind -eq 'NoFile') { return "DotForge: $Result, because there is no config file yet. $($Problem.Fix)" }
+        return "DotForge: $Result, because the config has a mistake in it ($($Problem.Where)): $($Problem.Text -replace '(?<![.?!])$', '.') $($Problem.Fix), then $Then."
+    }
+    if ($Problem.Kind -eq 'NoFile') { return "DotForge: $Result, because there is no config file yet.`n  To fix   $($Problem.Fix)" }
+    "DotForge: $Result, because the config has a mistake in it.`n  Where    $($Problem.Where)`n  Mistake  $($Problem.Text)`n  To fix   $($Problem.Fix), then $Then."
 }
 
 function Copy-DFConfigValue {
@@ -182,24 +370,24 @@ function Copy-DFConfigValue {
 $script:DFSessionConfigured = $false
 $script:DFConfigFromFile = $false
 
+# What keeps the configuration from being used (New-DFConfigProblem), or $null; and its lesser mistakes, once worked out.
+$script:DFConfigProblem = $null
+$script:DFConfigMistake = $null
+
 function Update-DFSessionConfig {
     <#
     .SYNOPSIS
-        Reads the config file again, so that a command works from what it says now. Throws when it's missing or unreadable.
+        Reads the config file again, so that a command works from what it says now. Returns the mistake when it can't be used.
     .DESCRIPTION
         Leaves a configuration passed to Start-DFSession -Config as it is.
     .OUTPUTS
-        None.
+        New-DFConfigProblem's result, or nothing.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only session state.')]
     [CmdletBinding()]
     param()
-    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { return }
-    $path = Get-DFConfigFilePath
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "there is no config file at $path" }
-    try { $config = Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop }
-    catch { throw "can't read ${path}: $($_.Exception.Message)" }
-    Set-DFSessionConfig -Config $config -FromFile
+    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { return $script:DFConfigProblem }
+    Use-DFSessionConfig
 }
 $script:DFLegacyConfigWarned = $false
 

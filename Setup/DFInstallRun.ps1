@@ -39,8 +39,10 @@ function Get-DFInstallRequest {
     )
     $groups = Get-DFGroupDb
     $known = @($ToolDb.Keys)
-    $config = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb $groups -KnownTools $known 3>$null | ForEach-Object { $_.Name })
-    $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Config $config -ToolDb $ToolDb })
+    # What +manual and +managed pick is already here: your config doesn't ask for it, so it's never installed or marked as such.
+    $selected = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -GroupDb $groups -RecordGroup (Get-DFRecordGroup) -KnownTools $known)
+    $config = @($selected | Where-Object { -not (Test-DFRecordGroup $_.RequestedBy) } | ForEach-Object { $_.Name })
+    $dropped = @(if ($Mode -eq 'Sync') { Get-DFSyncDropped -Selected @($selected | ForEach-Object { $_.Name }) -ToolDb $ToolDb })
     $names = switch ($Mode) {
         'Missing' { @(Get-DFToolStatus -Missing 3>$null | ForEach-Object { $_.Name }) }
         'Name' { @(Resolve-DFRequestedTools -Tools $Name -GroupDb $groups -KnownTools $known -Source 'Install-DFTool' | ForEach-Object { $_.Name }) }
@@ -134,8 +136,10 @@ function Get-DFPendingCandidate {
     }
     # Adds what they require, as a load does.
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $null = Resolve-DFToolRequirements -Records $records -ToolDb $wanted -RequestedBy @{} -Excluded $excluded @pathArgs
+    $requirements = Resolve-DFToolRequirements -Records $records -ToolDb $wanted -RequestedBy @{} -Excluded $excluded @pathArgs
     foreach ($record in $records) {
+        # A helper that is gone isn't brought back either: what needed it may be found without it.
+        if ($requirements.Helper.ContainsKey($record.name) -and -not (& $IsAvailable $record)) { continue }
         $entry = if ($entries.ContainsKey($record.name)) { $entries[$record.name] } else { @{} }
         if ($entry['state'] -eq 'skipped') {
             $intent = $Setting[$record.name] ?? $Setting['*'] ?? 'Ask'
@@ -282,7 +286,7 @@ function New-DFInstallRun {
             # Asked once, when it's clear which tools go ahead. What fixes a check joins the plan, from the
             # source the check names, even when you have that tool from elsewhere.
             $check = @(Get-DFSetupCheck -Decision $decision -Install $plan -ToolDb $ToolDb -Ask $AskFinish)
-            $finish = @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool } | ForEach-Object Finish)
+            $finish = @($check | Where-Object { $_.Included -and $_.Finish.tool -notin $plan.Items.Tool } | ForEach-Object { $_.Finish })
             if (-not $finish) { break }
             foreach ($item in $finish) { if (-not $install.Contains($item.tool)) { $install.Add($item.tool); $Via[$item.tool] = $item.source } }
             continue
@@ -371,22 +375,23 @@ function Get-DFInstallRunQuestion {
         New-DFInstallRun's result.
     .PARAMETER Removal
         Get-DFSyncRemoval's rows.
+    .PARAMETER GitRelease
+        Get-DFSyncGitRelease's tools.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Run, [AllowEmptyCollection()][object[]]$Removal = @())
+    param([Parameter(Mandatory)][pscustomobject]$Run, [AllowEmptyCollection()][object[]]$Removal = @(), [AllowEmptyCollection()][string[]]$GitRelease = @())
     $installing = @($Run.Install.Items | ForEach-Object { $_.Tool })
     $only = @($Run.Decision.Values | Where-Object { $_.Action -eq 'Go' -and $_.Tool -notin $installing }).Count
     $count = { param($Number) "$Number tool$(if ($Number -ne 1) { 's' })" }
     $uninstall = @($Removal | Where-Object Action -eq 'Uninstall').Count
-    $stop = @($Removal | Where-Object Action -eq 'Stop').Count
     $parts = @(
         if ($installing) { "install $(& $count $installing.Count)" }
         if ($only) { if ($installing) { "set up $only more" } else { "set up $(& $count $only)" } }
         if ($uninstall) { "uninstall $(& $count $uninstall)" }
-        if ($stop) { "stop loading $(& $count $stop)" }
+        if ($GitRelease) { 'put your git settings back' }
     )
     if (-not $parts) { return }
     $text = if ($parts.Count -eq 1) { $parts[0] } else { "$($parts[0..($parts.Count - 2)] -join ', ') and $($parts[-1])," }
@@ -464,7 +469,7 @@ function Invoke-DFInstallRun {
 function Complete-DFInstallRun {
     <#
     .SYNOPSIS
-        Records why each tool is here, loads the tools in this session, and says which ones aren't in Tools.
+        Records why each tool is here, loads the tools in this session, and says which ones new shells don't load.
     .PARAMETER Result
         Invoke-DFInstallRun's rows. A tool the session can't load becomes NotActive.
     .PARAMETER Mark
@@ -484,8 +489,7 @@ function Complete-DFInstallRun {
     $here = @($Result | Where-Object { $_.Result -in 'Installed', 'SetUp', 'Ready', 'NotSetUp', 'NotFound' })
     $marks = @{}
     foreach ($row in $here) { $marks[$row.Tool] = $Mark[$row.Tool] ?? 'dependency' }
-    $manual = @()
-    try { $manual = @(Set-DFToolRequestedBy -Mark $marks) }
+    try { Set-DFToolRequestedBy -Mark $marks }
     catch { Write-Warning "DotForge: couldn't record the tools you asked for ($($_.Exception.Message)); new shells may not load them." }
 
     $load = @($here | Where-Object {
@@ -497,10 +501,39 @@ function Complete-DFInstallRun {
         Register-DFTool -Name $load @pathArgs
         Set-DFInstallActivationResult -Result $Result
     }
+    # No shell loads a tool until its setup works, so one that failed has nothing to say here.
+    $byName = @($marks.Keys | Where-Object { $marks[$_] -eq 'manual' -and (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $_)) } | Sort-Object)
+    if ($byName) { Write-DFNewShellNotice -Name $byName @pathArgs }
+}
+
+function Write-DFNewShellNotice {
+    <#
+    .SYNOPSIS
+        Says which of the tools you installed by name a new shell won't load, and the line that changes that.
+    .PARAMETER Name
+        The tools, set up.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Advice for the person who ran the command, not output for a script.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Name, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $excluded = @(Get-DFExcludedToolNames)
-    foreach ($name in $manual) {
-        if (-not (Test-DFSetupFinished -Entry (Get-DFSetupEntry -Name $name))) { continue }   # no shell loads it until its setup works
-        if ($name -in $excluded) { Write-Warning "DotForge: $name is in ExcludeTools, so new shells won't load it." }
-        else { Write-Warning "DotForge: $name isn't in Tools. Every shell on this PC loads it from now on; add it to Tools to have it on your other PCs." }
-    }
+    foreach ($tool in $Name | Where-Object { $_ -in $excluded }) { Write-Warning "DotForge: $tool is in ExcludeTools, so new shells won't load it." }
+    $noFile = $script:DFConfigProblem -and $script:DFConfigProblem.Kind -eq 'NoFile'
+    $loads = @(if (-not $noFile) { Get-DFLoadName -Request @(Get-DFSessionRequest -KnownTools @(Get-DFToolNames @pathArgs) 3>$null) @pathArgs })
+    $left = @($Name | Where-Object { $_ -notin $excluded -and $_ -notin $loads })
+    if (-not $left) { return }
+    $here = -not @($left | Where-Object { -not (Test-DFToolActive $_) })
+    $lead = if ($here) { "$($left -join ', ') $(if ($left.Count -eq 1) { 'is' } else { 'are' }) loaded in this shell only. For every new shell," } else { "New shells won't load $($left -join ', '). To change that," }
+    $file = Format-DFHomePath (Get-DFConfigFilePath)
+    $quoted = @($left | ForEach-Object { "'$_'" })
+    $what = if ($quoted.Count -eq 1) { "$($quoted[0]) or '+manual'" } else { "$($quoted -join ', '), or only '+manual'," }
+    $how = if ($noFile) { "make $file with this line: @{ Tools = @('+manual') }" }
+        elseif ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { "add $what to Tools in the settings you pass to Start-DFSession." }
+        else { "add $what to Tools in $file." }
+    Write-Host "DotForge: $lead $how"
 }

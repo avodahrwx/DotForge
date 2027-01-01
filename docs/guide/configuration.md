@@ -7,13 +7,13 @@
 ## Quick start
 
 Put your settings in `~/.config/dotforge/config.psd1` (in `$XDG_CONFIG_HOME/dotforge` when that is
-set). Every key is optional except `Tools`:
+set). Every key is optional:
 
 <!-- fragment -->
 
 ```powershell
 @{
-    Tools        = @('+core')
+    Tools        = @('+core', '+manual')
     Theme        = 'catppuccin-mocha'
     InstallOrder = @('scoop', 'winget')
     Defaults     = @{ listing = 'eza' }
@@ -28,20 +28,61 @@ Import-Module DotForge
 Start-DFSession
 ```
 
-1. `Theme` sets one color theme for every tool that has themes.
-2. `InstallOrder` makes `Install-DFTool` prefer scoop, then winget, for tools whose own record doesn't say otherwise.
-3. `Defaults` says that eza, not lsd, owns `ls`, `ll`, `la` and `tree`.
-4. `ExcludeTools` leaves lsd unconfigured, even when a group requested it.
+1. `Tools` says which tools a new shell loads: here a group, and every tool you install by name. See [Which tools load](#which-tools-load).
+2. `Theme` sets one color theme for every tool that has themes.
+3. `InstallOrder` makes `Install-DFTool` prefer scoop, then winget, for tools whose own record doesn't say otherwise.
+4. `Defaults` says that eza, not lsd, owns `ls`, `ll`, `la` and `tree`.
+5. `ExcludeTools` leaves lsd unconfigured, even when a group requested it.
 
 A key you don't set keeps its default. A misspelled key warns at startup and names the closest known key. To see what the session is using, read a setting back with `Get-DFConfig`, e.g. `Get-DFConfig Theme`.
 
 The file is a PowerShell data file: the same hashtable you would write in a script, with comments,
-`$true` and `$false`, but no code (no variables, no commands). A file that is missing or can't be read
-warns, naming it, and the shell starts with no tools configured; it never stops the shell.
+`$true` and `$false`, but no code (no variables, no commands). With a mistake in it, no tool may load: see
+[When the config has a mistake in it](#when-the-config-has-a-mistake-in-it). It never stops the shell.
 
 `Start-DFSession -Config <hashtable>` uses that hashtable instead, for scripts and one-off sessions.
 It replaces the file entirely: the two are never merged. The examples in this guide pass `-Config` so
 each one is self-contained; the same keys go in your file.
+
+## Which tools load
+
+`Tools` decides what a new shell loads, out of the tools that are installed and set up. An entry is one of these:
+
+| Entry | What it loads |
+| --- | --- |
+| `'bat'` | That tool |
+| `'+core'` | The tools in a group. `Get-DFToolGroup` lists the groups |
+| `'+manual'` | The tools you installed by name on this PC, with `Install-DFTool <name>` |
+| `'+managed'` | Every tool DotForge set up on this PC, for whatever reason |
+
+- **Taking a tool out of `Tools`** stops it loading in new shells. The program, its settings and its setup stay. To uninstall it too, run `Sync-DFTool -Prune` or `Remove-DFTool`.
+- **A tool that another one needs** loads with it. That includes the package manager, when a program is only found once that has loaded: with `hexyl` from cargo in `Tools`, `cargo` and `rustup` load too, and stop when you take hexyl out.
+- **`+manual` and `+managed`** differ on each PC, and work in `Tools` only. They never cause an install.
+- **Without a `Tools` line**, the tools you installed by name load, as with `+manual`. With `Tools = @()`, none does.
+- **`ExcludeTools`** always wins, also over a tool that another one needs.
+
+`Get-DFToolStatus` shows why each tool was loaded, in `RequestedBy`: `Tools`, a group, or the tool that needs it.
+
+### When the config has a mistake in it
+
+Depending on the mistake, a new shell loads nothing or works around it:
+
+| What is wrong | A new shell loads |
+| --- | --- |
+| There is no config file | Nothing. The message says where to make one |
+| The file can't be read, for example a missing quote or bracket | Nothing. The message names the line |
+| `Tools` is misspelled, or isn't a name or a list of names | Nothing |
+| One name or `+group` in `Tools` is unknown | All the others, with a warning |
+| Another setting is misspelled | Everything in `Tools`, with a warning |
+
+```text
+WARNING: DotForge: nothing was loaded, because the config has a mistake in it.
+  Where    ~\.config\dotforge\config.psd1, line 12
+  Mistake  Missing closing ')' in subexpression.
+  To fix   Correct the file, then open a new shell.
+```
+
+`Install-DFTool` and `Sync-DFTool` read the file again each time, and stop on a mistake that leaves your tools unknown. With any mistake at all, no tool is offered for uninstall and none of your git settings is put back.
 
 ## All settings
 
@@ -51,7 +92,7 @@ each one is self-contained; the same keys go in your file.
 | `InstallOrder` | string[] | DotForge's order | Sources `Install-DFTool` prefers, in order (`scoop`, `winget`, `choco`, `npm`, `crates`, `psgallery`, …). Ordering only: a source you leave out is still used. A tool's own preference (`install.prefer` in its record) comes first. |
 | `IncludeSources` | string[] | every source | The only sources `Install-DFTool` uses, registries included, e.g. `@('scoop', 'psgallery', 'npm', 'crates', 'fnm')`. A tool none of them has is not installed. `InstallVia` can still name another for one tool. |
 | `ExcludeSources` | string[] | none | Sources `Install-DFTool` never uses, unless `InstallVia` names one for a tool. |
-| `Tools` | string[] | none | Tool names and `+groups` to configure. |
+| `Tools` | string[] | `+manual` | The tools a new shell loads: names and `+groups`. See [Which tools load](#which-tools-load). |
 | `ExcludeTools` | string[] | none | Tools and `+groups` removed from `Tools`; exclusions win. |
 | `ExistingData` | hashtable | ask | What `Install-DFTool` does with data a tool already has: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
 | `SkipSetup` | string[] | none | Tools whose one-time setup script never runs, and whose git settings are never made (`delta`, `gnupg`, `mdv`, `openssh`, `gitsign`). See [Safety](safety.md). |

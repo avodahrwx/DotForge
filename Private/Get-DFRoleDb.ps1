@@ -79,7 +79,7 @@ function ConvertTo-DFRoleRecord {
     $behaviors = ConvertTo-DFRoleBehaviors -Behaviors $props['behaviors']?.Value
     $reservedAliases = [string[]]@(if ($null -ne $resProps) { $resProps['aliases']?.Value })
     if ($behaviors.Value) {
-        $reservedAliases = [string[]]@(@($behaviors.Value.aliases.Keys) + @($behaviors.Value.pickers | ForEach-Object alias | Where-Object { $_ }))
+        $reservedAliases = [string[]]@(@($behaviors.Value.aliases.Keys) + @($behaviors.Value.pickers | ForEach-Object { $_.alias } | Where-Object { $_ }))
     }
     # behaviors.env variables are the role's too.
     $reservedEnv = [string[]]@(if ($null -ne $resProps) { $resProps['env']?.Value })
@@ -114,7 +114,7 @@ function ConvertTo-DFRoleRecord {
             if ($record.hook -cne $expected) { "hook '$($record.hook)' must be $expected" }
             elseif ($behaviors.Problem) { $behaviors.Problem }
             elseif ($fallback) {
-                $bad = @($fallback.PSObject.Properties['env']?.Value.PSObject.Properties | ForEach-Object Name | Where-Object { $_ -notin $reservedEnv })
+                $bad = @($fallback.PSObject.Properties['env']?.Value.PSObject.Properties | ForEach-Object { $_.Name } | Where-Object { $_ -notin $reservedEnv })
                 if ($bad) { "fallback sets $($bad -join ', '), which the role does not reserve" }
             }
         }
@@ -148,7 +148,7 @@ function ConvertTo-DFRoleBehaviors {
     [CmdletBinding()]
     param([AllowNull()][object]$Behaviors)
     if ($null -eq $Behaviors) { return [pscustomobject]@{ Value = $null; Problem = $null } }
-    $words = [string[]]@($Behaviors.PSObject.Properties['words']?.Value.PSObject.Properties | ForEach-Object Name)
+    $words = [string[]]@($Behaviors.PSObject.Properties['words']?.Value.PSObject.Properties | ForEach-Object { $_.Name })
     $aliases = [ordered]@{}
     foreach ($alias in @($Behaviors.PSObject.Properties['aliases']?.Value.PSObject.Properties)) {
         if ($alias) { $aliases[$alias.Name] = [string[]]@($alias.Value) }

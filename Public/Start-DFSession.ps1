@@ -10,8 +10,9 @@ function Start-DFSession {
              else the config file, $XDG_CONFIG_HOME/dotforge/config.psd1
              (~/.config/dotforge/config.psd1). -Config replaces the file
              entirely; the two are never merged. The file is a PowerShell data
-             file (literal values and comments, no code). A missing or
-             unreadable file warns, naming it, and configures nothing.
+             file (literal values and comments, no code). With no file, one
+             that can't be read, or no usable Tools, it loads nothing and says
+             what to correct.
           2. Exports the XDG folders (XDG_CONFIG_HOME and the rest).
           3. Resolves Tools and ExcludeTools: +groups expand, exclusions win.
           4. Reads only the requested tools' records, checks which are
@@ -31,9 +32,10 @@ function Start-DFSession {
         prints a line at a time when the load ends.
 
         Tools that aren't requested are never looked at, except those
-        set up earlier: one you deleted from Tools loads until you run
-        Sync-DFTool, and one another tool needs loads too. Nothing is installed:
-        run Install-DFTool -Missing for that. Calling Start-DFSession again
+        another tool needs. Put +manual in Tools to also load every tool you
+        installed by name (settings without a Tools line do that), or +managed
+        for every tool DotForge set up on this PC. Nothing is installed: run
+        Install-DFTool -Missing for that. Calling Start-DFSession again
         applies the new config and activates newly requested tools; a tool no
         longer requested stays active until you open a new shell.
 
@@ -82,20 +84,26 @@ function Start-DFSession {
 
     Write-DFDevBuildNotice
     # -Config replaces the config file entirely; the two are never merged.
-    if (-not $PSBoundParameters.ContainsKey('Config')) { $Config = Read-DFConfigFile }
-    Set-DFSessionConfig -Config $Config -FromFile:(-not $PSBoundParameters.ContainsKey('Config'))
+    $fromFile = -not $PSBoundParameters.ContainsKey('Config')
+    $configArgs = if ($fromFile) { @{} } else { @{ Config = $Config } }
+    $problem = Use-DFSessionConfig @configArgs
     Set-DFXdgEnvironment
+    if ($problem) {
+        # Nobody knows which tools you want, so none loads. What an open shell has stays.
+        Set-DFConfigOrigin -FromFile:$fromFile
+        Write-Warning (Format-DFConfigProblem -Problem $problem -Result 'nothing was loaded' -Then 'open a new shell')
+        return
+    }
 
-    $request = @(Resolve-DFRequestedTools -Tools @(Get-DFConfig Tools) -ExcludeTools @(Get-DFConfig ExcludeTools) `
-        -GroupDb (Get-DFGroupDb) -KnownTools @(Get-DFToolNames @pathArgs) -Manual @(Get-DFManualTool) -Recorded @(Get-DFSetUpTool))
+    $request = @(Get-DFSessionRequest -KnownTools @(Get-DFToolNames @pathArgs))
     # ShowBanner: the first line now, the rest's slow parts in the background while tools load.
-    $banner = Start-DFBanner -Tools @($request | Where-Object { -not $_.Excluded } | ForEach-Object Name)
+    $banner = Start-DFBanner -Tools @($request | Where-Object { -not $_.Excluded } | ForEach-Object { $_.Name })
 
     # A second call only adds; a tool that is no longer requested can't be
     # cleanly undone (aliases, environment, prompt hooks), so say so.
     if ($script:DFSessionStatus) {
-        $still = @($request | Where-Object { -not $_.Excluded } | ForEach-Object Name)
-        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $still } | ForEach-Object Name)
+        $still = @(Get-DFLoadName -Request $request @pathArgs)
+        $dropped = @($script:DFSessionStatus.Values | Where-Object { $_.State -eq 'Active' -and $_.Name -notin $still } | ForEach-Object { $_.Name })
         if ($dropped) {
             Write-Warning "DotForge: $($dropped -join ', ') $(if ($dropped.Count -eq 1) { 'is' } else { 'are' }) no longer requested, but $(if ($dropped.Count -eq 1) { 'stays' } else { 'stay' }) active until you open a new shell."
         }
@@ -115,7 +123,7 @@ function Start-DFSession {
     }
 
     if (-not (Get-DFConfig SkipConflictCheck -Default $false)) {
-        $activeNames = @($script:DFSessionStatus.Values | Where-Object State -eq 'Active' | ForEach-Object Name)
+        $activeNames = @($script:DFSessionStatus.Values | Where-Object State -eq 'Active' | ForEach-Object { $_.Name })
         $active = if ($activeNames) { @((Import-DFToolDb -Name $activeNames @pathArgs).Values) } else { @() }
         Write-DFConflictNotice -Tools $active
     }

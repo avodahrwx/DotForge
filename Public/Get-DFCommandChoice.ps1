@@ -40,11 +40,11 @@ function Get-DFCommandChoice {
             @(@($offers | Group-Object Name | Where-Object {
                 $tools = @($_.Group | Where-Object Kind -ne 'Own')
                 $All -or @($_.Group.Owner | Select-Object -Unique).Count -gt 1 -or ($tools -and (Get-DFPowerShellCommand -Name $_.Name))
-            } | ForEach-Object Name) + @((Get-DFCommandChoiceSetting).Keys)) | Sort-Object -Unique
+            } | ForEach-Object { $_.Name }) + @((Get-DFCommandChoiceSetting).Keys)) | Sort-Object -Unique
         }
         foreach ($command in $names) {
             $first = Get-DFCommandMeaning -Name $command | Select-Object -First 1
-            $able = @(@($offers | Where-Object Name -eq $command | ForEach-Object Owner) + @(if (& $native $command) { $script:DFNativeOwner }) | Select-Object -Unique)
+            $able = @(@($offers | Where-Object Name -eq $command | ForEach-Object { $_.Owner }) + @(if (& $native $command) { $script:DFNativeOwner }) | Select-Object -Unique)
             if (-not $first -and -not $able) { continue }
             $runs = if (-not $first) { 'nothing' } elseif ($first.Owner) { $first.Owner } else { 'program' }
             $choice = [pscustomobject]@{
