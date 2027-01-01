@@ -120,9 +120,11 @@ function Invoke-DFInstallCommand {
     }
     $missing = @(if ($Mode -eq 'Pending') { Get-DFPendingMissing -Config $request.Config -ToolDb $db -IsAvailable $isAvailable })
     if (-not $question -and -not $untouched -and -not @($run.Check | Where-Object Text) -and -not @($run.Decision.Values | Where-Object { $_.Tool -in $request.Names -and $Name })) {
+        $before = @(Get-DFSetUpTool)
         $recorded = @(Save-DFReadyTool -Run $run -ToolDb $db -Mark $request.Mark -Everything:$current)
+        $more = @($recorded | Where-Object { $_ -notin $before })
         Save-DFFoundManager -Name $recorded -Finder $finder
-        Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC has what your config asks for' } default { 'nothing to install' } })$(if ($recorded) { ". $($recorded.Count) of $(if ($Mode -eq 'Sync') { 'its tools' } else { 'them' }) $(if ($WhatIfPreference) { 'would be added to' } elseif ($recorded.Count -eq 1) { 'is now in' } else { 'are now in' }) DotForge's record" })."
+        Write-Host "DotForge: $(switch ($Mode) { 'Pending' { 'every installed tool is set up' } 'Sync' { 'this PC has what your config asks for' } default { 'nothing to install' } })$(if ($more) { ". DotForge $(if ($WhatIfPreference) { 'would manage' } else { 'now manages' }) $($more.Count) more: $($more -join ', ')" })."
         Write-DFPendingMissing -Name $missing
         & $sayDropped
         return

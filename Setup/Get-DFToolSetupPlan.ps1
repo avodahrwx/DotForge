@@ -31,7 +31,7 @@ function Get-DFToolSetupPlan {
         (Find-DFToolConflict's items, undecided); Links (the links in effect
         once it has run); OwnFolder (the folder the program always uses, when it
         ignores the one it is given); Unrecorded (the machine record needs an entry even if
-        nothing else changes); Notes (what of yours is kept); Remarks (what to know about the change); Download (what it downloads,
+        nothing else changes); Folder (the program's, when it isn't on PATH and new shells don't know it yet); Notes (what of yours is kept); Remarks (what to know about the change); Download (what it downloads,
         in words; empty when it downloads nothing or has it already); Problem (why it
         can't be set up); Done; Redo; Repair.
     #>
@@ -47,7 +47,7 @@ function Get-DFToolSetupPlan {
     $plan = [pscustomobject]@{
         PSTypeName = 'DotForge.SetupPlan'
         Tool = $Tool.name; Steps = [object[]]@(); Question = [object[]]@(); Links = [object[]]@(); OwnFolder = ''
-        Unrecorded = $false; Notes = [string[]]@(); Remarks = [string[]]@(); Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
+        Unrecorded = $false; Folder = ''; Notes = [string[]]@(); Remarks = [string[]]@(); Download = ''; Problem = ''; Done = $false; Redo = $Redo -or $null -ne $Repair; Repair = $Repair
     }
     $tools = (Get-DFMachineRecordState).Tools
     if ($null -eq $tools) { $plan.Problem = Get-DFMachineRecordError; return $plan }
@@ -85,8 +85,10 @@ function Get-DFToolSetupPlan {
     $plan.Download = $configure.Download
     $plan.Steps = [object[]]@(@($place.Steps) + @($deploy.Steps) + @($configure.Steps) + @($git.Steps) + @($role.Steps) + @($desktop.Steps) + @($service.Steps) + @($switch.Steps) | Where-Object { $_ })
     if ($null -ne $Repair) { $plan.Steps = [object[]]@(Select-DFRepairStep -Step $plan.Steps -Repair $Repair -Entry $entry) }
+    $unlisted = Find-DFUnlistedProgramFolder -Tool $Tool
+    if ($unlisted -ne "$($entry['programFolder'])") { $plan.Folder = $unlisted }
     # A failed setup with no steps left still has to be recorded as ready.
-    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $switch.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up' -or [bool](Find-DFUnlistedProgramFolder -Tool $Tool)
+    $plan.Unrecorded = $place.Unrecorded -or $deploy.Unrecorded -or $configure.Unrecorded -or $role.Unrecorded -or $switch.Unrecorded -or $forgets -or $entry['state'] -eq 'not-set-up' -or [bool]$unlisted
     $plan.Done = -not $plan.Steps.Count -and -not $plan.Unrecorded
     $plan
 }

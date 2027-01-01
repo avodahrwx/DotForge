@@ -17,6 +17,8 @@ All notable changes to DotForge are documented here.
   installation stays as it is: this command never installs, updates, removes or downloads anything. It shows a plan, asks once, and leaves the
   shell you're in alone. `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf` shows what adopting everything you have would
   change. Whether a tool loads is still up to `Tools` in your config.
+- **Messages name the simplest command.** For a tool that is on your PC and not set up that is `Initialize-DFTool`, in a new shell, in
+  `Get-DFToolStatus` and everywhere else; for several tools your config asks for, `Initialize-DFTool -Requested`. The status says "can be adopted".
 - **A program you installed with cargo, npm, bun, pnpm, fnm or mise works like one DotForge installed:** adopting it, or setting it up with
   `Install-DFTool`, also sets up that package manager when it has to load first, and a new shell that loads the tool loads the manager too.
 - **See what you have, and what loads.** `Get-DFToolStatus` now says whether a tool is installed, whether this shell finds it, whether DotForge
@@ -27,7 +29,7 @@ All notable changes to DotForge are documented here.
 - `Get-DFRole` shows which members this shell loaded, in `Active`.
 - **Choose who gets a command name:** `Commands = @{ cat = 'coreutils'; sort = 'powershell' }` in your config. Each name takes a tool,
   `powershell` or `dotforge`; the others keep DotForge's order. When Microsoft's coreutils has the name through your profile,
-  `Install-DFTool coreutils` turns it off there (it needs administrator rights), and back on when you delete the line.
+  `Initialize-DFTool coreutils` turns it off there (it needs administrator rights), and back on when you delete the line.
 - **`whence` says what runs when you type a name**, why, and who else has it, with the flags of zsh's `whence`. `Get-DFCommandChoice` returns the
   same as objects.
 - `la` and `ll` work without any of these tools.

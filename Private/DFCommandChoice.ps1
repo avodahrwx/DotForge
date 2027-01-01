@@ -299,5 +299,5 @@ function Write-DFCommandNotice {
     [CmdletBinding()]
     param()
     $names = @(Get-DFCommandPending | Sort-Object -Unique)
-    if ($names) { Write-DFCommandWarning -Text "Commands in your config and $($script:DFShadowTool)' code in your profile disagree about $($names -join ', '). Run Install-DFTool $($script:DFShadowTool) to settle it (needs administrator rights)" }
+    if ($names) { Write-DFCommandWarning -Text "Commands in your config and $($script:DFShadowTool)' code in your profile disagree about $($names -join ', '). Run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool) to settle it (needs administrator rights)" }
 }

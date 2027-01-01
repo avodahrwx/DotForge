@@ -7,6 +7,7 @@
 # ── DotForge config (pass to Start-DFSession -Config) ─────────────────────────
 $DFConfig = @{
     # What a new shell loads. '+manual' is every tool you installed by name (Install-DFTool glow).
+    # Add the tools you adopted (Initialize-DFTool bat) by name, or all of them with '+managed'.
     Tools = @('+core', '+prompt', '+git', '+manual')
     # Preferred install sources for Install-DFTool (ordering only)
     InstallOrder = @('scoop', 'winget')

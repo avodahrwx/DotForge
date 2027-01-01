@@ -155,7 +155,7 @@ Describe 'DFDesktopPath expected entries and note' {
     }
     It 'notes a folder missing from the user Path' -Skip:(-not $IsWindows) {
         Mock Get-DFSystemPathValue { '' }
-        Get-DFDesktopPathNote -Tool $script:deskpTool | Should -Be "deskp's folder isn't on the desktop Path; Install-DFTool deskp adds it"
+        Get-DFDesktopPathNote -Tool $script:deskpTool | Should -Be "deskp's folder isn't on the desktop Path; Initialize-DFTool deskp adds it"
     }
     It 'leaves the shadow check to Install-DFTool (too slow for every load)' -Skip:(-not $IsWindows) {
         $sys = Join-Path $TestDrive 'sys'

@@ -338,7 +338,7 @@ function Initialize-DFRolePrompt {
 
 ## One-time setup
 
-`Install-DFTool` runs a tool's setup, once per machine. A load never does: it applies tools that are set up, and leaves the others alone. A tool with nothing to set up (no `xdg.dirs`, `setup`, `desktop`, `verify` or `native` paths, and no setup script) loads wherever it is installed. So a companion must never create files, except caches: declare them here. It has two parts, either or both.
+Setting a tool up happens once per machine, when it's installed (`Install-DFTool`) or adopted (`Initialize-DFTool`). A load never does it: it applies tools that are set up, and leaves the others alone. A tool with nothing to set up (no `xdg.dirs`, `setup`, `desktop`, `verify` or `native` paths, and no setup script) loads wherever it is installed. So a companion must never create files, except caches: declare them here. It has two parts, either or both.
 
 **Deploying a file that stays DotForge's.** A theme or a completion spec that nobody needs to edit goes in `setup.deploy`, not `setup.seed`. The destination starts with an `${XDG_…_HOME}` token, or with `${EXECUTABLE_DIR}` for a file that belongs beside the program (a scoop shim or link is followed to the real one). A folder as the source stands for every file in it. `Install-DFTool` records each copy's hash: it updates a copy that is still as DotForge wrote it, and keeps one the user edited. When the files are named after something else, say what they are with `"deployText": "Tab completions for {name}"`: the plan shows that, with the file names in place of `{name}`.
 
@@ -415,7 +415,7 @@ It's written to the user's global git config once, only when git has no value in
   Complete-DFToolSetup -Name television
   ```
 
-  The plan shows the download only when it's needed. Where nothing may be downloaded, `Request-DFSetupDownload` stops the script, and the setup is undone. `tests/SetupScripts.Contract.Tests.ps1` lists every program a shipped script starts, with "here" or "downloads": a new one has to be added there.
+  The plan shows the download only when it's needed. `Initialize-DFTool` may not download anything: it names `Install-DFTool` instead, and if a script gets that far, `Request-DFSetupDownload` stops it and the setup is undone. `tests/SetupScripts.Contract.Tests.ps1` lists every program a shipped script starts, with "here" or "downloads": a new one has to be added there.
 - Without a script, DotForge records the seeds itself.
 - Users can opt out of the whole setup step with `SkipSetup = @('<name>')` in their `Start-DFSession` config.
 - `Install-DFTool <name> -Redo` runs setup again: a deleted seed comes back, an edited one is kept.

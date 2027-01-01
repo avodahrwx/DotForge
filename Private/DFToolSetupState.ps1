@@ -199,22 +199,25 @@ function Get-DFHeldTool {
     [OutputType([hashtable])]
     param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
     $held = @{}
+    # Whether a download is really needed is looked up when it's set up, not in every new shell.
+    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:([bool]($Record -and $Record.setup -and $Record.setup.downloads)) }
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
         if ($entry['state'] -eq 'not-set-up') {
+            $record = $Records | Where-Object name -eq $name | Select-Object -First 1
             $problem = $entry['problem']
             $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
-            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again"; Failed = $what }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. $(& $setUp $name $record) tries again"; Failed = $what }
         } elseif ($entry['state'] -eq 'skipped') {
-            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again"; Failed = '' }
+            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $name)"; Failed = '' }
         }
     }
     foreach ($record in $Records) {
         $entry = if ($tools) { $tools[$record.name] }
         if ($held.ContainsKey($record.name) -or ($entry -and $entry['state'] -in 'ready', 'needs-action')) { continue }
         if (-not (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)) { continue }
-        $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. Install-DFTool $($record.name) sets it up" }
+        $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. $(& $setUp $record.name $record) sets it up" }
         $held[$record.name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = $detail; Failed = '' }
     }
     foreach ($name in $script:DFSetupHold) { $held[$name] = [pscustomobject]@{ State = ''; Detail = ''; Failed = '' } }

@@ -56,7 +56,7 @@ Describe 'Get-DFToolStatus' {
             Set-TestConfigFile "@{ Tools = @('glow', 'btop', 'yq') }"
             Get-Row bat | Should -Be 'Active Yes Yes Yes No Yes'; (Get-DFToolStatus bat).Detail | Should -Be "a new shell won't load it; DotForge has no record of installing it"
             Get-Row glow | Should -Be 'Inactive Yes Yes Yes Yes No'; (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
-            (Get-DFToolStatus btop).Detail | Should -Match "a new shell will ask for it, and it isn't set up: Install-DFTool btop"
+            (Get-DFToolStatus btop).Detail | Should -Match "a new shell will ask for it, and it isn't set up: Initialize-DFTool btop"
             (Get-DFToolStatus yq).Detail | Should -Match '^a new shell will load it'
             (Get-DFToolStatus zoxide).Detail | Should -Match "a new shell won't ask for it"
         }
@@ -72,14 +72,25 @@ Describe 'Get-DFToolStatus' {
             Get-Row hexyl | Should -Be 'Inactive Yes No Yes No No'
             $status = Get-DFToolStatus hexyl
             $status.Path | Should -Be $path; $status.Source | Should -Be 'crates'
-            $status.Detail | Should -Be "DotForge installed it from crates; this shell can't find it, because cargo isn't loaded"
+            $status.Detail | Should -Be "DotForge installed it from crates; this shell can't find it, because cargo isn't loaded; to use it here: Register-DFTool hexyl; to load it in every shell, add it to Tools"
+        }
+        It 'set up, and not in Tools: what you can do, and not in a list' {
+            (Get-DFToolStatus lsd).Detail | Should -Be 'to use it here: Register-DFTool lsd; to load it in every shell, add it to Tools; DotForge has no record of installing it'
+            (Get-DFToolStatus lsd, btop | Where-Object Name -eq lsd).Detail | Should -Be ''
+        }
+        It 'a tool whose setup has to download something' {
+            Set-TestRecord btop @{ setup = @{ downloads = @{ what = 'its themes'; unless = '${BTOP_DATA}/themes' } }; xdg = @{ method = 'env'; dirs = @('${XDG_DATA_HOME}/btop'); vars = @{ BTOP_DATA = '${XDG_DATA_HOME}/btop' }; native = @{ BTOP_DATA = @() } } }
+            (Get-DFToolStatus btop).Detail | Should -Match '^Already installed\. Its setup needs a download: Install-DFTool btop'
+            (Get-DFToolStatus btop, lsd | Where-Object Name -eq btop).Detail | Should -Be 'can be set up, with a download: Install-DFTool btop'
+            $null = New-Item -ItemType File -Force (Join-Path $Env:XDG_DATA_HOME 'btop/themes/x')
+            (Get-DFToolStatus btop, lsd | Where-Object Name -eq btop).Detail | Should -Be 'can be adopted'
         }
         It 'in Tools, never set up' { Get-Row ripgrep | Should -Be 'NotSetUp Yes Yes No Yes No' }
         It 'here, never asked for: what you can do' {
-            Get-Row btop | Should -Be 'Inactive Yes Yes No No No'; (Get-DFToolStatus btop).Detail | Should -Be 'can be set up: Install-DFTool btop; DotForge has no record of installing it'
-            (Get-DFToolStatus yq).Detail | Should -Be 'nothing to set up: add it to Tools; DotForge has no record of installing it'
+            Get-Row btop | Should -Be 'Inactive Yes Yes No No No'; (Get-DFToolStatus btop).Detail | Should -Be 'Already installed. DotForge can adopt it: Initialize-DFTool btop'
+            (Get-DFToolStatus yq).Detail | Should -Be 'no setup needed: add it to Tools'
         }
-        It 'in Tools, not installed' { Get-Row zoxide | Should -Be 'Missing No No No Yes No'; (Get-DFToolStatus zoxide).Detail | Should -Match 'Install-DFTool -Missing will install it via scoop' }
+        It 'in Tools, not installed' { Get-Row zoxide | Should -Be 'Missing No No No Yes No'; (Get-DFToolStatus zoxide).Detail | Should -Match 'Install-DFTool zoxide will install it via scoop' }
         It 'uninstalled after this shell loaded it' {
             Remove-Item "$script:Root\bin\bat.exe"
             Get-Row bat | Should -Be 'Active No No Yes Yes Yes'; (Get-DFToolStatus bat).Detail | Should -Be 'this shell loaded it, and its program is gone'
@@ -120,7 +131,7 @@ Describe 'Get-DFToolStatus' {
             @{ Case = 'not installed'; Do = { Remove-Item "$script:Root\bin\btop.exe" }; Says = "it needs btop, which isn't installed: Install-DFTool btop" }
             @{ Case = 'left out'; Do = { Set-TestConfigFile "@{ Tools = @('glow'); ExcludeTools = @('btop') }" }; Says = 'it needs btop, which your settings leave out' }
             @{ Case = 'not set up'; Do = {}; Says = "it needs btop, which won't load" }
-            @{ Case = 'not set up itself, which a load looks at first'; Do = { Update-DFMachineRecord { param([hashtable]$Tools) $Tools.Remove('glow') }; Remove-Item "$script:Root\bin\btop.exe" }; Says = "it isn't set up: Install-DFTool glow" }
+            @{ Case = 'not set up itself, which a load looks at first'; Do = { Update-DFMachineRecord { param([hashtable]$Tools) $Tools.Remove('glow') }; Remove-Item "$script:Root\bin\btop.exe" }; Says = "it isn't set up: Initialize-DFTool glow" }
         ) {
             Set-TestRecord glow @{ requires = @('btop') }; Set-TestConfigFile "@{ Tools = @('glow') }"
             & $Do
@@ -129,14 +140,14 @@ Describe 'Get-DFToolStatus' {
             (Get-DFToolStatus glow).Detail | Should -Match '^a new shell will load it'
         }
         It 'leaves alone what you skipped, and what isn''t set up: <State>, in Tools <Asked>' -ForEach @(
-            @{ State = 'skipped'; Asked = $true; Says = "a new shell will ask for it, and it's left alone, as you chose: Install-DFTool yq asks again" }
-            @{ State = 'skipped'; Asked = $false; Says = "it's left alone, as you chose: Install-DFTool yq asks again" }
-            @{ State = 'not-set-up'; Asked = $true; Says = "a new shell will ask for it, and its setup couldn't copy its config: disk full: Install-DFTool yq tries again" }
-            @{ State = 'not-set-up'; Asked = $false; Says = "its setup couldn't copy its config: disk full: Install-DFTool yq tries again" }
+            @{ State = 'skipped'; Asked = $true; Says = "a new shell will ask for it, and it's left alone, as you chose. To adopt it with your existing configuration: Initialize-DFTool yq -Existing Follow" }
+            @{ State = 'skipped'; Asked = $false; Says = "it's left alone, as you chose. To adopt it with your existing configuration: Initialize-DFTool yq -Existing Follow" }
+            @{ State = 'not-set-up'; Asked = $true; Says = "a new shell will ask for it, and its setup couldn't copy its config: disk full: Initialize-DFTool yq tries again" }
+            @{ State = 'not-set-up'; Asked = $false; Says = "its setup couldn't copy its config: disk full: Initialize-DFTool yq tries again" }
         ) {
             Set-TestEntry @{ yq = [ordered]@{ state = $State; problem = @{ step = 'copy its config'; reason = 'disk full' } } }
             if ($Asked) { Set-TestConfigFile "@{ Tools = @('yq') }" }
-            (Get-DFToolStatus yq).Detail | Should -Be "$Says; DotForge has no record of installing it"
+            (Get-DFToolStatus yq).Detail | Should -Be $Says
         }
         It 'only asks for a program nobody can be sure of' {
             New-TestProgram tldr; Set-TestEntry @{ tlrc = (New-TestEntry) }; Set-TestConfigFile "@{ Tools = @('tlrc') }"
@@ -151,7 +162,7 @@ Describe 'Get-DFToolStatus' {
         It 'a program in its own folder, which isn''t on PATH: says that, and not that it isn''t installed' {
             Set-TestRecord zoxide @{ programFolders = @('${PROGRAMFILES}/Zoxide') }
             $null = New-Item -ItemType File -Force (Join-Path (Get-DFNativeRoot PROGRAMFILES) 'Zoxide/zoxide.exe')
-            (Get-DFToolStatus zoxide).Detail | Should -Be "this shell can't find it, because its folder isn't on PATH; Install-DFTool zoxide makes new shells find it there; DotForge has no record of installing it"
+            (Get-DFToolStatus zoxide).Detail | Should -Be "this shell can't find it, because its folder isn't on PATH; Initialize-DFTool zoxide makes new shells find it there; DotForge has no record of installing it"
         }
     }
 
@@ -344,7 +355,7 @@ Describe 'Get-DFToolStatus' {
         It 'a filtered list shows the facts as Yes, No and ?' {
             $lines = @((Get-DFToolStatus -All | Out-String -Width 120) -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { ($_ -replace ' +', ' ').Trim() })
             $lines[0] | Should -Be 'Name State Installed Managed Enabled Loaded Detail'
-            $lines | Should -Contain 'btop Inactive Yes No No No can be set up: Install-DFTool btop'
+            $lines | Should -Contain 'btop Inactive Yes No No No can be adopted'
             $lines | Should -Contain "sd Inactive ? No No No cargo may have installed it, and isn't loaded in this shell"
         }
         It 'one tool by name shows everything' {

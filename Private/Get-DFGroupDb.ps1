@@ -33,7 +33,7 @@ function Get-DFGroupDb {
 # The groups whose members are in the machine record, so they differ on each PC. They work in Tools only, and never install anything.
 $script:DFRecordGroups = [ordered]@{
     manual  = 'Tools you installed by name on this PC (Install-DFTool <name>)'
-    managed = 'Every tool DotForge set up on this PC'
+    managed = 'Every tool DotForge manages on this PC, installed or adopted'
 }
 
 function Get-DFRecordGroup {

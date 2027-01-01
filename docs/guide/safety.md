@@ -11,7 +11,7 @@
 | **Reads** | the configuration passed to `Start-DFSession`, environment variables, its own tool records, your requested installed tools and modules, package managers' local catalog files. |
 | **Writes** | Folders and files under your XDG folders (`~\.config`, `~\.local\share`, `~\.local\state`, `~\.cache`, `~\.local\bin`). A line in your global git config for delta and one for gnupg, each once. Shims, only when you run `New-DFShim`. |
 | **Changes for the session only** | Environment variables, `PATH`, aliases, functions, PSReadLine options and key bindings, the prompt. Nothing is written to the registry or to user/machine environment variables. |
-| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Update-DFModule` or a picker action. |
+| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, `Remove-DFTool`, `Update-DFModule` or a picker action. `Initialize-DFTool` never starts one. |
 | **Network** | DotForge itself makes no requests while importing or registering. Only `trifle`/`ftrifle`, `Update-DFPackageCache`, `Update-DFCategoryDb`, `Update-DFToolIdentityGuide`, `Install-DFTool`, `Update-DFModule` and the package-manager pickers use it. |
 | **Elevation** | Never on its own. `please`, `sudo` and the Chocolatey pickers ask through gsudo's UAC prompt when you use them. |
 
@@ -58,7 +58,17 @@ ripgrep and wget stop working properly when their variable names a file that doe
 
 ## What a new shell does
 
-A new shell loads the tools in your `Tools` list that are set up, with the tools those need, and nothing else. It sets variables, aliases, functions, completions and key bindings, all for that shell only. It doesn't look for your data, make links, copy config files or run setup scripts: `Install-DFTool` does that, after showing you a plan.
+A new shell loads the tools in your `Tools` list that are set up, with the tools those need, and nothing else. It sets variables, aliases, functions, completions and key bindings, all for that shell only. It doesn't look for your data, make links, copy config files or run setup scripts: that is setting a tool up, and only `Install-DFTool`, `Initialize-DFTool` and `Sync-DFTool` do it, after showing you a plan.
+
+## What adopting a tool does
+
+`Initialize-DFTool` takes over the configuration and shell integration of a program you installed yourself:
+
+- It never installs, downloads, updates, replaces or removes software, and starts no package manager. The plan names every file, folder, link and desktop setting it would make.
+- DotForge doesn't count the program as its own. `Sync-DFTool -Prune` never offers it for uninstall. Only `Remove-DFTool <tool>`, which you type yourself, uninstalls it.
+- Your data stays where it is. When a tool has some, nothing happens until you choose.
+- The shell you run it in is the same afterwards, also when a step fails.
+- A step that fails is undone for that tool, and the other tools go on.
 
 A few things still happen on every load, each for a reason:
 
@@ -79,16 +89,18 @@ A few things still happen on every load, each for a reason:
 
 ## Files DotForge writes
 
+"Setting up" stands for `Install-DFTool`, `Initialize-DFTool` and `Sync-DFTool`.
+
 | Path | Written by | When |
 | --- | --- | --- |
 | `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME`, `$XDG_BIN_HOME` | `Start-DFSession` | exports the folders for the session, and adds `$XDG_BIN_HOME` to the end of `PATH` |
-| Tool folders listed in each record's `xdg.dirs` | `Install-DFTool` | creates them if missing |
-| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
-| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
-| `themes\catppuccin_*.theme` in btop's program folder | `Install-DFTool` | updated when DotForge's copy changes, unless you edited yours |
-| `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | `Install-DFTool` | once, only if missing |
-| `$XDG_CONFIG_HOME\mdv\config.yaml` | `Install-DFTool` | once, only if missing |
-| `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files, git settings and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
+| Tool folders listed in each record's `xdg.dirs` | setting up | creates them if missing |
+| `$XDG_CONFIG_HOME\carapace\specs\*.yaml` (`scoop.yaml`, `mdv.yaml`, …) | setting up | updated when DotForge's copy changes, unless you edited yours |
+| `$XDG_CONFIG_HOME\delta\catppuccin.gitconfig` | setting up | updated when DotForge's copy changes, unless you edited yours |
+| `themes\catppuccin_*.theme` in btop's program folder | setting up | updated when DotForge's copy changes, unless you edited yours |
+| `$XDG_CONFIG_HOME\fastfetch\config.jsonc` | setting up | once, only if missing |
+| `$XDG_CONFIG_HOME\mdv\config.yaml` | setting up | once, only if missing |
+| `$XDG_STATE_HOME\dotforge\tools.json` (an empty `tools.lock`, and `repair.lock` during an update or repair) | setting up, `Update-DFTool`, the update pickers, a new shell after another app updated a tool, and the commands that undo their work | records, per tool, which data it uses, which setup ran, and the links, files, git settings and desktop variables DotForge made; if it can't be read, only tools with nothing to set up are loaded, no setup runs, and it's never overwritten |
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
@@ -136,7 +148,7 @@ While a shell loads, for tools that are set up:
 - each tool's own shell-setup command: `carapace _carapace powershell`, `zoxide init`, `starship init`, `oh-my-posh init`, `direnv hook pwsh`, `fnm env`, `mdcat --completions`, `scoop-search --hook`, `vivid generate`, `is init` (inshellisense mode). Their output is run in your session with `Invoke-Expression`, the way these tools document. Most of these outputs are cached and reused until the tool is upgraded.
 - a background thread that pre-loads PowerShell modules being registered, to speed up startup. It's removed when registration finishes.
 
-When you run `Install-DFTool`: `git config --get` and `git config --global` (for delta, gnupg and the tool that signs your commits), `gpg --list-keys` to check a GPG signing key, and the setup commands the plan lists.
+When a tool is set up: `git config --get` and `git config --global` (for delta, gnupg and the tool that signs your commits), `gpg --list-keys` to check a GPG signing key, and the setup commands the plan lists.
 
 When you use them: package managers (`Install-DFTool`, picker actions), `gsudo` (`please`, `sudo`, Chocolatey pickers), `pipx list` (`trifle`'s installed check), `gh` (`trifle -GitInfo`), and whatever command a picker's preview runs. `trifle` refreshes stale catalog data on background threads in the same PowerShell process.
 

@@ -21,6 +21,7 @@ This is an experimental project developed out of my own PowerShell profile and g
 
 ## What it does
 
+- **Installs new tools, or adopts the ones you have.** DotForge then manages a tool's configuration and shell integration, and your installation stays as it is. You choose which tools load in your shell.
 - **Configures 47 command-line tools** (bat, eza, fzf, ripgrep, zoxide, delta, starship, …) with XDG folders, sensible defaults and one shared color theme, from a JSON record per tool.
 - **Lets you pick one tool per job**: prompt, pager, editor, `ls` replacement and more. Only the tool you choose (or the best installed one) hooks into the shell; see [roles](docs/guide/configuration.md#choose-a-tool-for-each-role).
 - **Adds fuzzy pickers and short commands**: change folders, check out git branches, browse help, install packages, all through fzf.
@@ -44,7 +45,15 @@ Install the module:
 Install-PSResource -Name DotForge -Scope CurrentUser
 ```
 
-Then add these lines to your profile (`notepad $PROFILE`), and open a new terminal:
+See which tools you already have, and what DotForge would change to manage them. Neither line changes anything:
+
+```powershell
+Import-Module DotForge
+Get-DFToolStatus -Installed -Unmanaged
+Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+```
+
+Adopt the ones you want with `Initialize-DFTool bat, fzf`. Then add these lines to your profile (`notepad $PROFILE`), with your own tools in the list, and open a new terminal:
 
 ```powershell
 Import-Module DotForge
@@ -58,7 +67,7 @@ DotForge: Environment ready. Package managers: scoop, winget, choco
 
 1. `Import-Module DotForge` loads the module and its general commands (`which`, `touch`, `mkcd`, `up`, …).
 2. `Start-DFSession` sets up the XDG folders and configures the installed tools you request. Tools you don't request are left alone.
-3. If a requested tool is missing, the session warns you and points to `Install-DFTool -Missing`; normal loads never install software.
+3. If a requested tool is missing or not set up, the session says so and names the command; normal loads never install software.
 
 Install a tool you don't have yet with `Install-DFTool -Name ripgrep`. To run the latest code from GitHub instead of the Gallery, clone the repository and `Import-Module <clone>\DotForge.psd1`.
 
@@ -66,7 +75,7 @@ Install a tool you don't have yet with `Install-DFTool -Name ripgrep`. To run th
 
 | Page | Read it to |
 | --- | --- |
-| [Getting started](docs/guide/getting-started.md) | install DotForge and set up your profile, step by step |
+| [Getting started](docs/guide/getting-started.md) | adopt the tools you have, choose what loads, and install new ones, step by step |
 | [Changing over from 0.7](docs/guide/changing-over.md) | see what to run after updating, and what replaced each removed command |
 | [Configuration](docs/guide/configuration.md) | choose tools, change themes, pick between eza and lsd, and set every configuration key |
 | [Tools](docs/guide/tools.md) | see the tools and the commands each adds |

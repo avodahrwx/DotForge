@@ -85,6 +85,6 @@ function Select-DFMuxTool {
     if ($named) { return $named }
     $all = @((Import-DFToolDb).Values | Where-Object { Get-DFSessionBlock -Tool $_ } | ForEach-Object { $_.name } | Sort-Object)
     if ($With -and $With -notin $all) { throw "DotForge: '$With' isn't a multiplexer it knows. There are: $($all -join ', ')." }
-    if ($With) { throw "DotForge: $With isn't set up in this shell. Add it to Tools in your config, then run Install-DFTool $With." }
-    throw "DotForge: no multiplexer is set up in this shell. Add one to Tools in your config ($($all -join ', ')), then run Install-DFTool with its name."
+    if ($With) { throw "DotForge: $With isn't loaded in this shell. Add it to Tools in your config, then run Install-DFTool $With." }
+    throw "DotForge: no multiplexer is loaded in this shell. Add one to Tools in your config ($($all -join ', ')), then run Install-DFTool with its name."
 }

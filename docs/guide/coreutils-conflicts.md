@@ -129,9 +129,9 @@ Start-DFSession -Config @{ Tools = @('+core'); Commands = @{ cat = 'bat'; ls = '
 ```
 
 - **For `coreutils`**, that's all: its version stays, and the warning goes.
-- **For anything else**, coreutils has to give the name up. Run `Install-DFTool coreutils`: its plan shows which names it turns off, and it asks Windows for administrator rights. A new shell then has the change. It holds for every user of the PC, and through updates of coreutils.
+- **For anything else**, coreutils has to give the name up. Run `Initialize-DFTool coreutils`: its plan shows which names it turns off, and it asks Windows for administrator rights. A new shell then has the change. It holds for every user of the PC, and through updates of coreutils.
 
-Delete the line and run `Install-DFTool coreutils` again, and the name goes back to what it was. `la` can't be turned off alone: it goes with `ls`.
+Delete the line and run `Initialize-DFTool coreutils` again, and the name goes back to what it was. `la` can't be turned off alone: it goes with `ls`.
 
 You can also do it yourself, in a shell with administrator rights: `coreutils-manager disable cat`, `coreutils-manager enable cat`, and `coreutils-manager status` for the list.
 
@@ -155,7 +155,7 @@ The check is cheap: it reads the same list the coreutils hook uses, and costs no
 | --- | --- | --- |
 | `rm: unexpected argument '-R' found` | you typed PowerShell's options, and `rm` is coreutils' | `rm -r`, or `Remove-Item -Recurse` |
 | uutils' commands print nothing | Microsoft's C++ runtime is missing; scoop doesn't bring it | `winget install Microsoft.VCRedist.2015+.x64` |
-| `cat` prints plain text, without bat's colors | coreutils' `cat` wins | `Commands = @{ cat = 'bat' }`, then `Install-DFTool coreutils` |
+| `cat` prints plain text, without bat's colors | coreutils' `cat` wins | `Commands = @{ cat = 'bat' }`, then `Initialize-DFTool coreutils` |
 | `coreutils-manager disable la` fails | there is no `la` utility | Disable `ls`; that removes `la` too. |
 | The warning appears again after a coreutils upgrade | a new utility now collides | Run `Get-DFCommandConflict` and handle the new name. |
 | The check stopped reporting anything after a coreutils upgrade | coreutils changed the internals DotForge reads | Nothing else breaks; see [external dependencies](../external-dependencies.md). |

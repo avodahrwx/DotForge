@@ -2,7 +2,19 @@
 
 **Audience:** PowerShell users on Windows 11 who are comfortable editing their profile.  
 **Topic:** installing DotForge and configuring your command-line tools with it.  
-**Goal:** a profile that sets up only the tools you request on each new shell, plus one new tool installed with DotForge.
+**Goal:** DotForge manages the tools you choose, every new shell loads the ones you want, and you know how to add another.
+
+DotForge can install new tools or adopt tools you already have. When you adopt a tool, DotForge manages its configuration and shell integration while preserving your existing installation. You can choose which integrations load in your shell and, once release is available, stop managing a tool without uninstalling it.
+
+| You want to | Command |
+| --- | --- |
+| See what you have | `Get-DFToolStatus -Installed` |
+| Adopt a tool you have | `Initialize-DFTool bat` |
+| Install a tool you don't have | `Install-DFTool bat` |
+| Use a tool in this shell only | `Register-DFTool bat` |
+| Load a tool in every shell | Add it to `Tools` in your config |
+| Get everything your config asks for, on a new PC too | `Sync-DFTool` |
+| Uninstall a tool | `Remove-DFTool bat` |
 
 ## Before you start
 
@@ -37,36 +49,9 @@ Install DotForge from the PowerShell Gallery for your user account:
 Install-PSResource -Name DotForge -Scope CurrentUser
 ```
 
-## Step 2: try it in one session
+## Step 2: see what you have
 
-Configure your tools in the current shell only, to see what DotForge does before you commit to it:
-
-```powershell
-Import-Module DotForge
-Start-DFSession -Config @{ Tools = @('+core', '+prompt') }
-```
-
-When every requested tool is installed and set up, it prints nothing. On a new PC it ends with notices like these:
-
-<!-- output: varies -->
-```text
-WARNING: DotForge: 2 requested tools aren't installed: bat, eza. Run Install-DFTool -Missing to install them.
-WARNING: DotForge: 3 tools aren't set up, so they weren't loaded: delta, fzf, zoxide. Run Install-DFTool -Pending.
-```
-
-A shell only loads tools that are set up, because setting one up can create files and links. You ask for that once, with a plan to look at first ([step 5](#step-5-install-and-set-up-your-tools)). Until then such a tool works as it did before DotForge.
-
-What each line does:
-
-1. `Import-Module DotForge` loads the module and defines the general helpers (`which`, `touch`, `up`, `mkcd`, …). Nothing else changes yet.
-2. `Start-DFSession` sets the XDG base-directory variables (`XDG_CONFIG_HOME` and the rest) and exports them, so the tools themselves use the same folders.
-3. Its `Tools` list loads the requested tools that are installed and set up: environment variables, aliases, pickers, completions, prompt and theme. The others are named, with the command to run next.
-
-The [troubleshooting page](troubleshooting.md) explains each warning.
-
-## Step 3: see what changed
-
-List the tools you already have that DotForge knows, and hasn't set up. This only looks; it starts no program and changes nothing:
+List the tools on this PC that DotForge knows and doesn't manage yet. This only looks; it starts no program and changes nothing:
 
 ```powershell
 Import-Module DotForge
@@ -77,12 +62,81 @@ Get-DFToolStatus -Installed -Unmanaged
 ```text
 Name      State     Installed  Managed  Enabled  Loaded  Detail
 ----      -----     ---------  -------  -------  ------  ------
-bat       Inactive  Yes        No       No       No      can be set up: Install-DFTool bat; DotForge has no record of ...
-yq        Inactive  Yes        No       No       No      nothing to set up: add it to Tools; DotForge has no record of ...
+bat       Inactive  Yes        No       No       No      can be adopted
+fzf       Inactive  Yes        No       No       No      can be adopted
+yq        Inactive  Yes        No       No       No      no setup needed: add it to Tools
 ...
 ```
 
-To use one of them through DotForge, add it to `Tools` and run `Install-DFTool -Pending` ([step 5](#step-5-install-and-set-up-your-tools)). [What you have, and what loads](configuration.md#what-you-have-and-what-loads) explains the columns.
+[What you have, and what loads](configuration.md#what-you-have-and-what-loads) explains the columns. If the list is empty, go on with [step 4](#step-4-choose-what-loads).
+
+## Step 3: adopt your tools
+
+See what adopting all of them would change. `-WhatIf` shows the plan and nothing else:
+
+```powershell
+Import-Module DotForge
+Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+```
+
+<!-- output: varies -->
+```text
+DotForge: adopt existing tools
+
+  btop  file    themes\catppuccin_*.theme beside btop
+  peco  file    ~\.config\peco\config.json
+  No configuration changes needed: bat, fzf, hexyl, yq
+
+  4  Adopt without configuration changes
+  2  Adopt and create configuration files
+
+No software will be installed, updated or removed.
+Your current shell will stay as it is.
+```
+
+Then adopt the ones you want, or the whole list:
+
+<!-- system -->
+
+```powershell
+Import-Module DotForge
+Initialize-DFTool bat, fzf
+```
+
+1. **Your installation stays as it is.** `Initialize-DFTool` never installs, downloads, updates or removes software, and DotForge never uninstalls a tool it only adopted unless you ask it to with `Remove-DFTool`.
+2. **It sets a tool up when that's needed:** folders, a default config file, links, settings for desktop apps. Many tools need none of it. The plan lists every change, and you confirm once.
+3. **If a tool already has data of its own, you choose what happens to it.** To keep using it where it is: `Initialize-DFTool docker -Existing Follow`. See [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config).
+4. **The shell you're in doesn't change.** To use a tool here, run `Register-DFTool bat`. For every shell, go on with step 4.
+5. **What a tool needs comes along.** Adopting PSFzf also sets up the fzf you have, and the plan says "needed by PSFzf". If something it needs isn't on this PC, the tool is left as it is and you're told which command solves it.
+
+Running it again is safe: a tool that is managed and complete isn't changed.
+
+## Step 4: choose what loads
+
+`Tools` in your config decides what a new shell loads. Try it in the current shell first:
+
+```powershell
+Import-Module DotForge
+Start-DFSession -Config @{ Tools = @('+core', '+prompt') }
+```
+
+`+core` and `+prompt` are groups; `Get-DFToolGroup` lists them all. When every tool is installed and set up, this prints nothing. On a new PC it ends with notices like these:
+
+<!-- output: varies -->
+```text
+WARNING: DotForge: 2 requested tools aren't installed: dust, eza. Run Install-DFTool -Missing to install them.
+WARNING: DotForge: 3 tools your config asks for are installed but not set up: bat, delta, zoxide.
+  Preview: Initialize-DFTool -Requested -WhatIf
+  Set up:  Initialize-DFTool -Requested
+```
+
+A shell only loads tools that are set up, because setting one up can create files and links. Until then such a tool works as it did before DotForge. The [troubleshooting page](troubleshooting.md) explains each warning.
+
+What each line does:
+
+1. `Import-Module DotForge` loads the module and defines the general helpers (`which`, `touch`, `up`, `mkcd`, …). Nothing else changes yet.
+2. `Start-DFSession` sets the XDG base-directory variables (`XDG_CONFIG_HOME` and the rest) and exports them, so the tools themselves use the same folders.
+3. Its `Tools` list loads the requested tools that are installed and set up: environment variables, aliases, pickers, completions, prompt and theme.
 
 Look up one tool's record to see what DotForge will do with it:
 
@@ -97,7 +151,7 @@ name executable description
 bat  bat.exe    Modern cat replacement with syntax highlighting and Git integration
 ```
 
-Check the XDG folders DotForge set up:
+Check the XDG folders DotForge uses:
 
 ```powershell
 Import-Module DotForge
@@ -115,33 +169,24 @@ XDG_STATE_HOME=...\.local\state
 
 The paths are under your home folder unless you set the variables yourself first; DotForge never overrides a value that is already set. `XDG_BIN_HOME` is also added to the end of `PATH`, so programs installed there (Claude Code's own installer puts `claude.exe` there) are found.
 
-## Step 4: make it permanent
+### Make it permanent
 
-Add the same two lines to your profile so every new shell is configured. Open your profile with `notepad $PROFILE` (or your editor), and add:
-
-```powershell
-Import-Module DotForge
-Start-DFSession -Config @{ Tools = @('+core', '+prompt', '+manual') }
-```
-
-`+manual` stands for the tools you install by name later, with `Install-DFTool <name>`.
-
-To customize what DotForge does (tools, themes, and which tool wins `ls`), keep your settings in
-`~/.config/dotforge/config.psd1` instead. The [configuration guide](configuration.md) lists every
-setting:
+Keep your settings in `~/.config/dotforge/config.psd1`. Name the tools you adopted, and the groups you want:
 
 <!-- fragment -->
 
 ```powershell
 @{
-    Tools        = @('+core', '+prompt', '+manual')
+    Tools        = @('bat', 'fzf', '+prompt', '+manual')
     Theme        = 'catppuccin-mocha'
     Defaults     = @{ listing = 'eza' }
     ExcludeTools = @('lsd')
 }
 ```
 
-Then `Start-DFSession`, with no `-Config`, reads that file:
+`+manual` stands for the tools you install by name later, with `Install-DFTool <name>`. To load everything DotForge manages on this PC, adopted tools too, write `+managed`. The [configuration guide](configuration.md) lists every setting.
+
+Then add two lines to your profile, so that every new shell reads that file. Open it with `notepad $PROFILE` (or your editor):
 
 ```powershell
 Import-Module DotForge
@@ -150,9 +195,9 @@ Start-DFSession
 
 Open a new terminal to check that it loads without errors.
 
-## Step 5: install and set up your tools
+## Step 5: install new tools
 
-When a requested tool isn't installed or set up, the session says so and points here. Preview the install first with `-WhatIf`:
+When a tool your config asks for isn't installed, the session says so. Preview the install first with `-WhatIf`:
 
 ```powershell
 Import-Module DotForge
@@ -179,17 +224,16 @@ Install-DFTool -Missing
 1. `Install-DFTool` builds one plan: a source for each tool (scoop, winget, choco, or a registry such as npm or the PowerShell Gallery), in stages, so that a manager or runtime installs before the tools that need it (for example fnm, then node, then a tool from npm).
 2. It never installs something you didn't ask for. When a tool needs a manager you don't have (say, a JavaScript package manager), it asks which one, showing a default; Enter keeps it. Third-party feeds (a scoop bucket) and admin prompts (choco) appear in the plan before you confirm.
 3. `-UseDefaults` answers every question with the default and doesn't ask for confirmation. From a script with no one to ask, and no `-UseDefaults`, only the tools that need no decision are installed; the rest are reported with the reason.
-4. Each tool is also set up: its folders, links and default config files are created, and its one-time setup runs. The plan lists these changes too. If a tool already has data of its own, you choose what happens to it first; see [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config).
-5. New tools are configured in the current session right away. `Install-DFTool -Name ripgrep` installs one tool by name. New shells load it when `Tools` has its name or `+manual`; otherwise it's loaded in this shell only, and a message says what to add. See [Which tools load](configuration.md#which-tools-load).
+4. Each tool is also set up, as in step 3. The plan lists those changes too.
+5. New tools are loaded in the current session right away. `Install-DFTool ripgrep` installs one tool by name. New shells load it when `Tools` has its name or `+manual`; otherwise it's loaded in this shell only, and a message says what to add. See [Which tools load](configuration.md#which-tools-load).
 
-`Install-DFTool` also works on tools you already have: it sets them up. A tool that isn't set up isn't loaded. To see what's left to set up on this PC, and then do it, run:
+`Install-DFTool` also takes a tool you already have: it sets it up, and loads it here. A few tools need that command, because their setup downloads something; `Initialize-DFTool` then names it.
 
-<!-- system -->
+## When setting up fails, or has to be done again
 
-```powershell
-Install-DFTool -Pending -WhatIf
-Install-DFTool -Pending
-```
+A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and a program this run had just installed is uninstalled again. You're told what failed, why, and how to fix it, with the details in `$XDG_STATE_HOME\dotforge\logs`. A file you changed in the meantime is kept, and the message says so. If a run is cut off, by a closed window or a power cut, the next one undoes it before it starts.
+
+A tool whose setup failed isn't loaded. Fix the cause and run the same command again.
 
 A finished step isn't repeated, even if you deleted what it made. To get it back, ask for it:
 
@@ -201,11 +245,16 @@ Install-DFTool -Name fastfetch -Redo
 
 It makes missing links, folders, config files and desktop settings again, and runs the tool's setup script once more. It never overwrites a file or variable that is there: to get a default config file back, rename yours first.
 
-A tool is set up completely or not at all. If a step fails, everything done for that tool is undone, and a program this run had just installed is uninstalled again. You're told what failed, why, and how to fix it, with the details in `$XDG_STATE_HOME\dotforge\logs`. A file you changed in the meantime is kept, and the message says so. If a run is cut off, by a closed window or a power cut, the next `Install-DFTool` undoes it before it starts.
+After an update of DotForge, a shell can say that it has new setup steps. This goes through every tool DotForge manages:
 
-A tool whose setup failed isn't loaded. Fix the cause and run `Install-DFTool <tool>` again.
+<!-- system -->
 
-Some tools need one more thing before they work. fnm, for example, needs a default Node version. `Install-DFTool` asks whether to install that too, as part of the same plan (`-UseDefaults` includes it). If you say no, or the install fails, the tool still loads, and each new shell tells you what is missing until it's there. `Get-DFToolStatus -NeedsAction` lists those tools, and `Install-DFTool -Pending` offers the fix again.
+```powershell
+Install-DFTool -Pending -WhatIf
+Install-DFTool -Pending
+```
+
+Some tools need one more thing before they work. fnm, for example, needs a default Node version. `Install-DFTool` asks whether to install that too, as part of the same plan (`-UseDefaults` includes it); `Initialize-DFTool` only names the command. Until it's there the tool still loads, and each new shell tells you what is missing. `Get-DFToolStatus -NeedsAction` lists those tools, and `Install-DFTool -Pending` offers the fix.
 
 ## Updating and removing tools
 

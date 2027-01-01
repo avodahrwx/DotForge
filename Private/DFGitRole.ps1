@@ -51,11 +51,11 @@ function Write-DFGitRoleNotice {
         if (-not $chosen) {
             # A misspelled role or setting looks the same as none. Its own message says so.
             if (Get-DFConfigProblem) { continue }
-            Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { "Install-DFTool $tool" } else { 'Sync-DFTool' }) to put your earlier git settings back."
+            Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { Get-DFNextCommand -For NotSetUp -Name $tool } else { 'Sync-DFTool' }) to put your earlier git settings back."
         } elseif ($loaded -and $holder.Tool -ne $chosen) {
-            Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run Install-DFTool $chosen."
+            Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run $(Get-DFNextCommand -For NotSetUp -Name $chosen)."
         } elseif ($loaded -and $holder.Key -ne "$(Get-DFConfig SigningKey)") {
-            Write-Warning "DotForge: your config has another SigningKey than git was set up with. Run Install-DFTool $chosen."
+            Write-Warning "DotForge: your config has another SigningKey than git was set up with. Run $(Get-DFNextCommand -For NotSetUp -Name $chosen)."
         }
     }
 }

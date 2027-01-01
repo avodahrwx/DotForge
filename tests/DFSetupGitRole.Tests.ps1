@@ -171,6 +171,17 @@ Describe 'Git settings for the tool that signs commits' -Skip:(-not $IsWindows) 
 
     Context 'when you change your mind' {
         BeforeEach { Set-TestChoice sshy $script:Key; $null = Invoke-TestSetup sshy }
+        It 'is settled by the command a new shell names, which installs nothing: <Title>' -ForEach @(
+            @{ Title = 'another tool'; Default = 'webby'; Key = $true }, @{ Title = 'another key'; Default = 'sshy'; Key = $false }, @{ Title = 'no tool'; Default = ''; Key = $true }
+        ) {
+            $config = @{ Tools = @('sshy', 'pgpy', 'webby') }
+            if ($Default) { $config.Defaults = @{ 'commit-signing' = $Default } }
+            # Another key: a second one, as a new SigningKey.
+            $config.SigningKey = if ($Key) { $script:Key } else { $second = ConvertTo-DFPath (Join-Path $Env:HOME 'id2.pub'); Set-Content $second 'ssh-ed25519 BBBB me'; $second }
+            (Get-TestLoad $config) -match 'Run (Initialize-DFTool \w+)' | Should -BeTrue
+            & ([scriptblock]::Create("$($Matches[1]) -ToolsPath `$script:Tools")) *>$null
+            Get-TestLoad $config | Should -Not -Match 'Run '
+        }
         It 'puts everything back when you name none, and says so first' {
             Set-TestChoice
             (Get-TestPlan sshy).Steps.Text | Should -Contain 'puts back gpg.format in your git settings: ssh -> not set'
@@ -299,9 +310,9 @@ Describe 'Git settings for the tool that signs commits' -Skip:(-not $IsWindows) 
             Get-TestLoad @{ Tools = @('sshy'); Defaults = @{ 'commit-signing' = 'sshy' }; SigningKey = $script:Key } | Should -Not -Match 'signing|git'
         }
         It 'names the command when they differ: <name>' -ForEach @(
-            @{ name = 'another tool'; default = 'webby'; key = $true; says = 'names webby for commit-signing, and git isn''t set up for it yet\. Run Install-DFTool webby' }
-            @{ name = 'another key'; default = 'sshy'; key = $false; says = 'another SigningKey than git was set up with\. Run Install-DFTool sshy' }
-            @{ name = 'no tool'; default = ''; key = $true; says = 'no longer names a tool for commit-signing, and git still uses sshy\. Run Install-DFTool sshy' }
+            @{ name = 'another tool'; default = 'webby'; key = $true; says = 'names webby for commit-signing, and git isn''t set up for it yet\. Run Initialize-DFTool webby' }
+            @{ name = 'another key'; default = 'sshy'; key = $false; says = 'another SigningKey than git was set up with\. Run Initialize-DFTool sshy' }
+            @{ name = 'no tool'; default = ''; key = $true; says = 'no longer names a tool for commit-signing, and git still uses sshy\. Run Initialize-DFTool sshy' }
         ) {
             $config = @{ Tools = @('sshy', 'webby') }
             if ($default) { $config.Defaults = @{ 'commit-signing' = $default } }
@@ -311,7 +322,7 @@ Describe 'Git settings for the tool that signs commits' -Skip:(-not $IsWindows) 
         It 'never lets another tool stand in for one that isn''t requested' {
             $said = Get-TestLoad @{ Tools = @('sshy'); Defaults = @{ 'commit-signing' = 'webby' }; SigningKey = $script:Key }
             $said | Should -Match 'names .webby., which is not requested in Tools — no other tool takes its place'
-            $said | Should -Not -Match 'Install-DFTool'
+            $said | Should -Not -Match 'Install-DFTool|Initialize-DFTool'
         }
     }
 }

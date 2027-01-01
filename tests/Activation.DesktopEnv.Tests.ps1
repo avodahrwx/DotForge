@@ -38,7 +38,7 @@ Describe 'Activation: desktop variables note' -Skip:(-not $IsWindows) {
     It 'an active tool''s status says which desktop variables desktop apps lack' {
         Register-WithoutDesktop deska
         (Get-DFToolStatus deska).State | Should -Be 'Active'
-        (Get-DFToolStatus deska).Detail | Should -Match "DESK_A isn't set for desktop apps; Install-DFTool deska sets it"
+        (Get-DFToolStatus deska).Detail | Should -Match "DESK_A isn't set for desktop apps; Initialize-DFTool deska sets it"
     }
     It 'a requested tool that isn''t installed gets the note too' {
         @{ name = 'deskm'; executable = 'no-such-deskm.exe'
@@ -64,6 +64,6 @@ Describe 'Activation: desktop variables note' -Skip:(-not $IsWindows) {
            desktopPath = @(@{ path = '${XDG_DATA_HOME}/deskp/current'; commands = @('deskp') }) } |
             ConvertTo-Json -Depth 6 | Set-Content (Join-Path $script:UserTools 'deskp.json')
         Register-WithoutDesktop deskp
-        (Get-DFToolStatus deskp).Detail | Should -Match "deskp's folder isn't on the desktop Path; Install-DFTool deskp adds it"
+        (Get-DFToolStatus deskp).Detail | Should -Match "deskp's folder isn't on the desktop Path; Initialize-DFTool deskp adds it"
     }
 }

@@ -52,8 +52,8 @@ each one is self-contained; the same keys go in your file.
 | --- | --- |
 | `'bat'` | That tool |
 | `'+core'` | The tools in a group. `Get-DFToolGroup` lists the groups |
-| `'+manual'` | The tools you installed by name on this PC, with `Install-DFTool <name>` |
-| `'+managed'` | Every tool DotForge set up on this PC, for whatever reason |
+| `'+manual'` | The tools you installed by name on this PC, with `Install-DFTool <name>`. Tools you adopted aren't among them: add their names, or `+managed` |
+| `'+managed'` | Every tool DotForge manages on this PC: installed through it, or adopted |
 
 - **Taking a tool out of `Tools`** stops it loading in new shells. The program, its settings and its setup stay. To uninstall it too, run `Sync-DFTool -Prune` or `Remove-DFTool`.
 - **A tool that another one needs** loads with it. That includes the package manager, when a program is only found once that has loaded: with `hexyl` from cargo in `Tools`, `cargo` and `rustup` load too, and stop when you take hexyl out. `Update-DFTool hexyl` and `Remove-DFTool hexyl` still find it then: they load cargo in that shell first.
@@ -68,16 +68,16 @@ each one is self-contained; the same keys go in your file.
 | Filter | Shows the tools that |
 | --- | --- |
 | `-Installed` | are on this PC |
-| `-Managed`, `-Unmanaged` | DotForge set up here, or didn't |
+| `-Managed`, `-Unmanaged` | DotForge manages on this PC, or doesn't |
 | `-Enabled` | a new shell will ask for, going by your config as it is now |
 | `-Loaded` | this shell loaded |
 | `-All` | DotForge knows |
 
-Filters narrow each other down: `-Installed -Unmanaged` shows what you have and haven't set up. Each column answers one question with `Yes`, `No` or `?`:
+Filters narrow each other down: `-Installed -Unmanaged` shows what you have and can adopt, and `Initialize-DFTool` takes that list: `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf`. Each column answers one question with `Yes`, `No` or `?`:
 
 - **`?` means DotForge can't tell.** `Detail` says why. Such a tool fits no filter; `-All` and its name show it. In a script the value is `$null`.
 - **`Enabled` and `Loaded` can differ.** After you edit your config, `Enabled` is about the next shell, and `Loaded` about this one.
-- **`Managed` isn't the same as "installed by DotForge".** You can install a program yourself and let DotForge set it up.
+- **`Managed` isn't the same as "installed by DotForge".** You can install a program yourself and let DotForge adopt it.
 
 One tool by name shows everything, also for a tool you never asked for:
 
@@ -126,7 +126,7 @@ WARNING: DotForge: nothing was loaded, because the config has a mistake in it.
   To fix   Correct the file, then open a new shell.
 ```
 
-`Install-DFTool` and `Sync-DFTool` read the file again each time, and stop on a mistake that leaves your tools unknown. With any mistake at all, no tool is offered for uninstall and none of your git settings is put back.
+`Install-DFTool`, `Initialize-DFTool` and `Sync-DFTool` read the file again each time, and stop on a mistake that leaves your tools unknown. With any mistake at all, no tool is offered for uninstall and none of your git settings is put back.
 
 ## All settings
 
@@ -138,7 +138,7 @@ WARNING: DotForge: nothing was loaded, because the config has a mistake in it.
 | `ExcludeSources` | string[] | none | Sources `Install-DFTool` never uses, unless `InstallVia` names one for a tool. |
 | `Tools` | string[] | `+manual` | The tools a new shell loads: names and `+groups`. See [Which tools load](#which-tools-load). |
 | `ExcludeTools` | string[] | none | Tools and `+groups` removed from `Tools`; exclusions win. |
-| `ExistingData` | hashtable | ask | What `Install-DFTool` does with data a tool already has: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
+| `ExistingData` | hashtable | ask | What happens to the data a tool already has when it's set up: `Follow`, `KeepXdg`, `Skip` or `Ask`, per tool, with `'*'` for the rest. See [When DotForge finds your existing config](#when-dotforge-finds-your-existing-config). |
 | `SkipSetup` | string[] | none | Tools whose one-time setup script never runs, and whose git settings are never made (`delta`, `gnupg`, `mdv`, `openssh`, `gitsign`). See [Safety](safety.md). |
 | `Defaults` | hashtable | none | Role → tool: which installed tool fills each role (`prompt`, `pager`, `listing`, …). See [Choose a tool for each role](#choose-a-tool-for-each-role). |
 | `SigningKey` | string | the key git has | The key that signs your commits, for the tool you name in `Defaults` under `commit-signing`: a GPG key id, or the path of a public SSH key. See [Signing your commits](tools.md#signing-your-commits). |
@@ -406,19 +406,19 @@ Why: you already use a tool, and its config or data is in the tool's own default
 DotForge never moves or hides it:
 
 1. A tool you don't list in `Tools` is never touched.
-2. A tool you list isn't loaded until you set it up with `Install-DFTool`. Until then it works as it did before DotForge.
+2. A tool you list isn't loaded until you adopt it with `Initialize-DFTool`, or set it up with `Install-DFTool`. Until then it works as it did before DotForge.
 3. When setup finds data of yours, you decide what happens to it. Your data can stay where it is: DotForge links the XDG location to it (a junction; a single file gets a symlink when Windows Developer Mode is on), leaves the variable that would hide it unset, and loads the tool. Everything stays findable under `~\.config` and `~\.local`, and the tool works the same inside and outside DotForge's shells. `Get-DFToolStatus <tool>` lists its links.
 4. A new shell never looks for data and never makes links. It uses what was decided at setup.
 
-### Deciding with Install-DFTool
+### Deciding what happens to your data
 
-`Install-DFTool` asks before it installs or changes anything. For a tool you already have, it only does the setup:
+`Initialize-DFTool` and `Install-DFTool` ask before they change anything:
 
 | Answer | What happens |
 | --- | --- |
 | `Follow` | The tool keeps using your data where it is, and the XDG location is linked to it. If the XDG location holds data too, that copy is renamed to `<name>.dotforge-moved` |
 | `KeepXdg` | Only when both places hold data: the tool uses the XDG copy, and the other one is renamed |
-| `Skip` | DotForge leaves the tool alone on this PC and new shells don't load it. `Install-DFTool <tool>` asks again |
+| `Skip` | DotForge leaves the tool alone on this PC and new shells don't load it. That stands until you answer again with `-Existing`; `Install-DFTool <tool>` also asks again |
 | `Later` (or Enter) | Nothing changes. A tool that isn't installed yet stays uninstalled |
 
 To answer without being asked, use `-Existing` for one call:
@@ -426,7 +426,7 @@ To answer without being asked, use `-Existing` for one call:
 <!-- system -->
 
 ```powershell
-Install-DFTool -Name bat -Existing Follow
+Initialize-DFTool bat -Existing Follow
 ```
 
 Or set `ExistingData` in your config file, which is useful on a new PC:
@@ -440,7 +440,7 @@ Or set `ExistingData` in your config file, which is useful on a new PC:
 }
 ```
 
-With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. Only `Install-DFTool` reads `ExistingData`; a new shell never asks and never changes this.
+With `-UseDefaults` and no setting, the answer is `Follow`, except when both places hold data: DotForge doesn't guess which copy you want, so that tool is left undecided. `ExistingData` is only read when a tool is set up; a new shell never asks and never changes this.
 
 `Remove-DFTool` removes the links DotForge made, never what they point to. If a link itself disappears, `Get-DFToolStatus` names it, and `Install-DFTool <tool> -Redo` makes it again. When a link's target disappears (you uninstalled the tool another way), `Get-DFToolStatus` says so, and `Install-DFTool <tool> -Redo` sets the tool up in the XDG folders.
 
@@ -455,10 +455,10 @@ A tool record suggests which of its variables those programs need. `Get-DFToolSt
 <!-- fragment -->
 
 ```text
-KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
+KOMOREBI_CONFIG_HOME isn't set for desktop apps; Initialize-DFTool komorebi sets it
 ```
 
-`Install-DFTool` writes them to the Windows user environment when it sets a tool up. Its plan lists each one before you confirm:
+Setting a tool up writes them to the Windows user environment. The plan lists each one before you confirm:
 
 <!-- fragment -->
 
@@ -466,11 +466,11 @@ KOMOREBI_CONFIG_HOME isn't set for desktop apps; Install-DFTool komorebi sets it
   komorebi     desktop KOMOREBI_CONFIG_HOME = C:\Users\you\.config\komorebi
 ```
 
-Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, `Install-DFTool` doesn't bring it back unless you ask, with `-Redo`.
+Loading a shell never writes them. A variable you already set to something else is kept, and the plan says so. A variable isn't written when the tool follows your existing data (desktop apps find that data without it), or when you set that variable yourself in your shell. If you remove one that DotForge wrote, it stays gone unless you ask for it, with `Install-DFTool <tool> -Redo`.
 
 Some packages set a tool's folder variable themselves each time they're updated, which would send desktop apps to another folder. `Update-DFTool` and the update pickers put DotForge's value back after such an update. When a tool was updated another way, your next shell does, just after its prompt appears. A value you changed yourself is kept.
 
-To have `Install-DFTool` leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
+To have DotForge leave the Windows user environment alone, set `DesktopConfig` in your config file. The notes stop too:
 
 <!-- fragment -->
 
@@ -498,10 +498,10 @@ A tool can also name a folder desktop apps need on the user `PATH`. fnm's is `$X
 <!-- fragment -->
 
 ```text
-fnm's folder isn't on the desktop Path; Install-DFTool fnm adds it
+fnm's folder isn't on the desktop Path; Initialize-DFTool fnm adds it
 ```
 
-`Install-DFTool fnm` adds the folder to the end of the user `PATH` and leaves every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours.
+`Initialize-DFTool fnm` adds the folder to the end of the user `PATH` and leaves every other entry as it was. A folder already there, written any way (other case, a trailing `\`, `%USERPROFILE%\...`, a junction to it), is left alone and stays yours.
 
 If another copy of one of the tool's commands (`node`, `npm`, `npx`) is already on the `PATH`, the plan names the copy desktop apps find first. To have them find fnm's first, move its folder up in the same Windows dialog; DotForge still recognizes it there. A copy on the system `PATH` always comes first.
 

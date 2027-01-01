@@ -192,7 +192,7 @@ Describe 'Install-DFTool sets tools up' {
             Start-TestShell 'runa', 'needs'
             (Get-DFToolStatus runa).State | Should -Be 'NotSetUp'
             (Get-DFToolStatus needs).State | Should -Be 'Blocked'
-            "$script:Warned" | Should -Match "1 tool isn't set up, so it wasn't loaded: runa \(couldn't run .*: no network\)\. Run Install-DFTool -Pending"
+            "$script:Warned" | Should -Match "1 tool your config asks for is installed but not set up: runa \(couldn't run .*: no network\)\.\r?\n  Preview: Initialize-DFTool runa -WhatIf"
             $Env:RUN_A | Should -BeNullOrEmpty
             Set-Content (Join-Path $script:Tools 'runa.setup.ps1') "Complete-DFToolSetup -Name 'runa'"
             $rows = Install-Test @{ Pending = $true }
@@ -275,15 +275,15 @@ Describe 'Install-DFTool sets tools up' {
             Update-DFMachineRecord { param([hashtable]$Tools) $Tools['runa'] = [ordered]@{ choice = 'Fresh'; chosenBy = 'default'; setupAt = 'x'; artifacts = @(@{ type = 'seed'; path = "$script:Xdg\a.conf" }) } }
             Set-DFTestConfig @{ Tools = @('runa', 'plain') }
             $text = Install-DFTool -Pending -WhatIf -ToolsPath $script:Tools 6>&1 | Out-String
-            $text | Should -Match "2 of them would be added to DotForge's record"
+            $text | Should -Match 'every installed tool is set up\. DotForge would manage 2 more: plain, runa'
             Get-TestEntry plain | Should -BeNullOrEmpty
-            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match "2 of them are now in DotForge's record"
+            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Match 'every installed tool is set up\. DotForge now manages 2 more: plain, runa'
             foreach ($name in 'runa', 'plain') { "$((Get-TestEntry $name)['state']) $((Get-TestEntry $name)['requestedBy'])" | Should -Be 'ready config' }
             (Get-TestEntry)['locations']['RUN_A']['how'] | Should -Be 'variable'
             (Get-DFMachineRecordState).SetupVersion | Should -Be (Get-DFSetupVersion)
             Get-Content "$script:Xdg/a.conf" | Should -Be 'mine'
             $before = (Get-Item (Get-DFMachineRecordPath)).LastWriteTimeUtc
-            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Not -Match 'record'
+            Install-DFTool -Pending -ToolsPath $script:Tools 6>&1 | Out-String | Should -Not -Match 'more'
             (Get-Item (Get-DFMachineRecordPath)).LastWriteTimeUtc | Should -Be $before
         }
         It 'imports what an older version recorded in its own files' {

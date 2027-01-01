@@ -196,7 +196,7 @@ foreach ($kind in 'CONFIG', 'DATA', 'STATE', 'CACHE') { Set-Item "Env:XDG_${kind
 foreach ($name in 'CARGO_HOME', 'RUSTUP_HOME') { Set-Item "Env:$name" $null }
 $Env:Path = "$Base\bin;$Env:SystemRoot\System32"
 $module = Import-Module "$Root/DotForge.psd1" -PassThru
-$next = & $module { param($Root) . "$Root/Setup/DFNextShell.ps1"; Get-DFNextShell } $Root
+$next = & $module { param($Root) . "$Root/Setup/DFSetupDownload.ps1"; . "$Root/Setup/DFNextShell.ps1"; Get-DFNextShell } $Root
 Start-DFSession 3>$null 6>$null
 @($next.Tools.Keys | Sort-Object) -join ','
 @(Get-DFToolStatus 3>$null | Where-Object State -eq 'Active' | ForEach-Object Name | Sort-Object) -join ','

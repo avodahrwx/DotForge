@@ -575,11 +575,11 @@ State is what this shell did with the tool:
     Inactive     this shell wasn't asked to load it
     Missing      not installed
     NotSetUp     installed, but not set up, or its setup failed and was
-                 undone; see Install-DFTool -Pending
+                 undone; Detail names the command
     Blocked      installed, but a tool it requires isn't active
     Failed       its activation threw an error
     Excluded     left out, by ExcludeTools for example
-    Skipped      you told Install-DFTool to leave it alone
+    Skipped      you told DotForge to leave it alone
 ```
 
 ```text
@@ -587,7 +587,7 @@ Five facts stand beside it. Each is $true, $false, or $null when it
 can't be known; the screen shows Yes, No and ?, and Detail says why:
     Installed    its program or module is on this PC
     Available    this shell can find it
-    Managed      DotForge set it up here, whoever installed it
+    Managed      DotForge manages it on this PC, whoever installed it
     Enabled      a new shell will ask for it, by your config as it is now
     Loaded       this shell loaded it
 ```
@@ -661,7 +661,15 @@ Lists the requested tools that aren't installed; Install-DFTool -Missing install
 Get-DFToolStatus -NotSetUp
 ```
 
-Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
+Lists the tools your config asks for that are installed and not set up; Initialize-DFTool -Requested sets them up.
+
+**Example 6**
+
+```powershell
+Get-DFToolStatus -Installed -Unmanaged
+```
+
+Lists the tools you have that DotForge doesn't manage; Initialize-DFTool adopts them.
 
 **See also:** [getting-started](guide/getting-started.md)
 
@@ -823,7 +831,7 @@ Install-DFTool -Pending [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatI
 Install-DFTool [-Name] <string[]> [-Via <string>] [-Existing <string>] [-Redo] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
-Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, its one-time setup runs, and the variables and Path folder desktop apps need are written to the Windows user environment (unless DesktopConfig is $false in your config). A tool that is installed already is only set up, and one that is set up is left as it is.
+Each tool is installed if it's missing, then set up: its existing data is linked or kept, its folders and default config files are created, its one-time setup runs, and the variables and Path folder desktop apps need are written to the Windows user environment (unless DesktopConfig is $false in your config). A tool that is installed already is only set up, and one that is set up is left as it is. To adopt tools you have, without installing anything, use Initialize-DFTool.
 
 Existing data: when a tool already has data in its own folder, you choose what happens to it before anything is installed. Follow uses it where it is, KeepXdg uses the copy in the XDG folder (when both hold data) and Skip leaves the tool alone on this PC. The copy that isn't used is renamed, never deleted. The answer comes from -Existing, from ExistingData in your config, or from a question. A tool you leave undecided isn't installed or changed.
 
@@ -849,7 +857,7 @@ Modes:
   - -Confirm:$false: interactive, but without the final confirmation.
 ```
 
-Afterwards, the tools are activated in this session. A tool you named that isn't in your Tools setting is loaded in every shell on this PC, until Remove-DFTool removes it. It ends with a summary, one line per result; -PassThru also returns the results as objects, for a script.
+Afterwards, the tools are activated in this session. New shells load a tool you named when Tools has its name or +manual; a message says so when it has neither. It ends with a summary, one line per result; -PassThru also returns the results as objects, for a script.
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
@@ -1153,9 +1161,9 @@ Adds one or more tools to the current session, without restarting the shell.
 Register-DFTool [-Name] <string[]> [-ToolsPath <string>] [<CommonParameters>]
 ```
 
-Start-DFSession configures the tools your profile requests. Use Register-DFTool to add another tool (or +group) to the session you are in, for example to try one out, or after installing it. Install-DFTool calls it for the tools it installs.
+Start-DFSession configures the tools your profile requests. Use Register-DFTool to add another tool (or +group) to the session you are in, for example to try one out, or after adopting it. Install-DFTool calls it for the tools it installs.
 
-Each named tool goes through the same steps Start-DFSession uses: its record is read, role winners are recomputed over the session's tools plus the new ones, and an installed tool that is set up is activated. One that isn't set up is left alone, and the warning names the Install-DFTool command. What activating does:
+Each named tool goes through the same steps Start-DFSession uses: its record is read, role winners are recomputed over the session's tools plus the new ones, and an installed tool that is set up is activated. One that isn't set up is left alone, and the warning names the command that sets it up. What activating does:
 
 ```text
   1. Its XDG configuration: the env vars in xdg.vars.
@@ -1392,8 +1400,8 @@ Start-DFSession is DotForge's profile entry point:
      installed, and picks role winners among them.
   5. Activates each installed tool that is set up: environment
      variables, aliases, pickers, companion, role hook. One tool's
-     failure never stops the rest. Nothing is set up here: that is
-     Install-DFTool's work.
+     failure never stops the rest. Nothing is set up here:
+     Initialize-DFTool and Install-DFTool do that.
   6. Checks for coreutils shadowing DotForge's commands (SkipConflictCheck
      turns this off).
   7. Warns about requested tools that aren't installed, aren't set up
@@ -1402,7 +1410,7 @@ Start-DFSession is DotForge's profile entry point:
 
 With ShowBanner, it clears the screen (unless BannerClear is $false) and prints one line at once; slow banner work (fastfetch, drive health, the public IP) runs in the background while tools load, and the banner prints a line at a time when the load ends.
 
-Tools that aren't requested are never looked at, except those another tool needs. Put +manual in Tools to also load every tool you installed by name (settings without a Tools line do that), or +managed for every tool DotForge set up on this PC. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
+Tools that aren't requested are never looked at, except those another tool needs. Put +manual in Tools to also load every tool you installed by name (settings without a Tools line do that), or +managed for every tool DotForge manages on this PC. Nothing is installed: run Install-DFTool -Missing for that. Calling Start-DFSession again applies the new config and activates newly requested tools; a tool no longer requested stays active until you open a new shell.
 
 ```text
 Config keys (see docs/guide/configuration.md for all of them):

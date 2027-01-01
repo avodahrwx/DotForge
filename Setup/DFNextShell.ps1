@@ -164,7 +164,7 @@ function Get-DFNextObstacle {
         $needed = $Lookup.ToolDb[$name]
         if (-not $needed -or $name -in $Seen) { continue }
         if (-not $Lookup.Next.Tools.ContainsKey($name)) { return "it needs $name, which your settings leave out" }
-        if ((Get-DFToolInventory -Tool $needed -ToolDb $Lookup.ToolDb).Installed -eq $false) { return "it needs $name, which isn't installed: Install-DFTool $name" }
+        if ((Get-DFToolInventory -Tool $needed -ToolDb $Lookup.ToolDb).Installed -eq $false) { return "it needs $name, which isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         if (Get-DFNextObstacle -Tool $needed -Lookup $Lookup -Seen ($Seen + $Tool.name)) { return "it needs $name, which won't load" }
     }
     ''
@@ -207,15 +207,20 @@ function Get-DFNextHold {
     .PARAMETER Tool
         The tool record.
     .OUTPUTS
-        pscustomobject: State (NotSetUp or Skipped); Detail (the rest of a sentence about the tool, with what to do). Nothing when it wouldn't.
+        pscustomobject: State (NotSetUp or Skipped); Kind (Skipped, Failed or Open: never set up); Detail (the rest of a sentence about the tool, with what to do);
+        Download (its setup needs one); Command (the one that sets it up). Nothing when it wouldn't.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     $held = (Get-DFHeldTool -Records @($Tool) -ToolsPath $script:DFSessionToolsPath)[$Tool.name]
     if (-not $held) { return }
-    $install = "Install-DFTool $($Tool.name)"
-    $detail = if ($held.State -eq 'Skipped') { "it's left alone, as you chose: $install asks again" }
-              elseif ($held.Failed) { "$(if ($held.Failed.StartsWith("couldn't")) { 'its setup ' })$($held.Failed): $install tries again" }
-              else { "it isn't set up: $install" }
-    [pscustomobject]@{ State = $held.State; Detail = $detail }
+    $download = [bool](Get-DFSetupDownload -Tool $Tool)
+    $command = Get-DFNextCommand -For NotSetUp -Name $Tool.name -Download:$download
+    $kind = if ($held.State -eq 'Skipped') { 'Skipped' } elseif ($held.Failed) { 'Failed' } else { 'Open' }
+    $detail = switch ($kind) {
+        'Skipped' { "it's left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $Tool.name)" }
+        'Failed' { "$(if ($held.Failed.StartsWith("couldn't")) { 'its setup ' })$($held.Failed): $command tries again" }
+        default { "it isn't set up: $command" }
+    }
+    [pscustomobject]@{ State = $held.State; Kind = $kind; Detail = $detail; Download = $download; Command = $command }
 }

@@ -82,7 +82,7 @@ Describe 'Start-DFSession' {
 
     It 'lists up to five missing tools by name, with the install command' {
         Start-DFSession -Config @{ Tools = @('alpha', 'gamma') } -ToolsPath $script:Tools -WarningVariable w 3>$null
-        "$w" | Should -Match "1 requested tool isn't installed: gamma\. Run Install-DFTool -Missing"
+        "$w" | Should -Match "1 requested tool isn't installed: gamma\. Run Install-DFTool gamma to install it\."
     }
 
     It 'gives only the count and the commands when more than five are missing' {

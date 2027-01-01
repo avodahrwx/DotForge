@@ -203,7 +203,7 @@ Describe 'Start-DFSession install hints' {
         try {
             $Env:Path = "$Env:SystemRoot\System32"   # the status looks for itself, and glow can be on this PC
             Start-DFSession -Config @{ Tools = @('glow') } -ToolsPath $script:Tools 3>$null
-            (Get-DFToolStatus -Name glow).Detail | Should -Match 'Install-DFTool -Missing will install it via scoop'
+            (Get-DFToolStatus -Name glow).Detail | Should -Match 'Install-DFTool glow will install it via scoop'
         } finally { $Env:Path = $path }
     }
 }

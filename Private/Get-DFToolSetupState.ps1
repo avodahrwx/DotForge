@@ -14,7 +14,7 @@ function Write-DFMachineRecordWarning {
     param()
     if ($script:DFMachineRecordWarned) { return }
     $script:DFMachineRecordWarned = $true
-    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then only tools with nothing to set up are loaded, and nothing is set up or recorded. Fix the file, or delete it and run Install-DFTool -Pending."
+    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then only tools with nothing to set up are loaded, and nothing is set up or recorded. Fix the file, or delete it and run Initialize-DFTool -Requested."
 }
 
 function Read-DFToolSetupState {

@@ -354,8 +354,8 @@ function Get-DFDesktopPathNote {
         if ($guard) {
             "$($Tool.name)'s Path entry is skipped: $($guard.Name) is $($guard.Current) $($guard.Where), so its folder isn't under $($entry.UnderValue)"
         } elseif ((Find-DFDesktopPathSegment -Value $userPath -Folder $entry.Path) -lt 0) {
-            $redo = if (${Written}?.Path?.ContainsKey($entry.Path)) { ' -Redo' }
-            "$($Tool.name)'s folder isn't on the desktop Path; Install-DFTool $($Tool.name)$redo adds it"
+            $command = if (${Written}?.Path?.ContainsKey($entry.Path)) { "Install-DFTool $($Tool.name) -Redo" } else { Get-DFNextCommand -For NotSetUp -Name $Tool.name }
+            "$($Tool.name)'s folder isn't on the desktop Path; $command adds it"
         }
     }
 }

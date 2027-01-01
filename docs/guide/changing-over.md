@@ -6,7 +6,7 @@
 
 ## Run this once
 
-In 0.7, starting a shell also set your tools up. Now `Install-DFTool` does that, and a shell only loads tools that are set up. After updating, open a new shell and run:
+In 0.7, starting a shell also set your tools up. Now you ask for that once, and a shell only loads tools that are set up. After updating, open a new shell and run:
 
 <!-- system -->
 
@@ -29,12 +29,12 @@ Only development builds had these:
 | You used | Now |
 | --- | --- |
 | `Resolve-DFToolConflict` | `Install-DFTool -Pending`: it asks about each tool |
-| `Resolve-DFToolConflict bat -Adopt` | `Install-DFTool bat -Existing Follow` |
-| `Resolve-DFToolConflict bat -KeepXdg` | `Install-DFTool bat -Existing KeepXdg` |
+| `Resolve-DFToolConflict bat -Adopt` | `Initialize-DFTool bat -Existing Follow` |
+| `Resolve-DFToolConflict bat -KeepXdg` | `Initialize-DFTool bat -Existing KeepXdg` |
 | `Get-DFToolStatus -Conflict` | `Get-DFToolStatus -NotSetUp` |
-| `Set-DFDesktopEnv komorebi` | `Install-DFTool komorebi`; with `-Redo` to bring back a setting you removed |
+| `Set-DFDesktopEnv komorebi` | `Initialize-DFTool komorebi`, or `Install-DFTool komorebi -Redo` to bring back a setting you removed |
 | `Set-DFDesktopEnv`, answering Replace | Delete your own value in Windows, then `Install-DFTool komorebi -Redo` |
-| `Set-DFDesktopEnv fnm`, answering Before | `Install-DFTool fnm`, then move its folder up in the Windows `PATH` dialog |
+| `Set-DFDesktopEnv fnm`, answering Before | `Initialize-DFTool fnm`, then move its folder up in the Windows `PATH` dialog |
 
 `Remove-DFDesktopEnv` stays.
 
@@ -43,7 +43,8 @@ Only development builds had these:
 - **A tool you install by name loads in new shells only when `Tools` asks for it.** Add its name, or `+manual` for every tool you install that way. In development builds after 0.7 it always loaded, and so did a tool you took out of `Tools`. To get that back, add `+managed`.
 - **`Sync-DFTool` only adds.** It names the tools you took out of `Tools`; `Sync-DFTool -Prune` offers to uninstall them.
 - **A mistake in the config file** can leave a new shell without tools. The message names the line. See [When the config has a mistake in it](configuration.md#when-the-config-has-a-mistake-in-it).
-- **`Register-DFTool` doesn't set a tool up.** For a tool that isn't set up, it names the `Install-DFTool` command.
+- **`Register-DFTool` doesn't set a tool up.** For a tool that isn't set up, it names the command that does it.
+- **Tools you installed yourself** have a command of their own: [`Initialize-DFTool`](getting-started.md#step-3-adopt-your-tools) adopts them, and never installs anything.
 - **In a script** that prepares a new PC, use `Sync-DFTool -UseDefaults` instead of `Install-DFTool -Missing -UseDefaults`. It installs what is missing and sets everything up.
 
 See [When DotForge finds your existing config](configuration.md#when-dotforge-finds-your-existing-config) for what `Follow` and `KeepXdg` do.

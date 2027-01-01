@@ -123,7 +123,7 @@ function Get-DFToolPresence {
     $found = @{}
     foreach ($answer in Get-DFToolInventory -Tool @($Name | ForEach-Object { $ToolDb[$_] }) -ToolDb $ToolDb) {
         $tool = $ToolDb[$answer.Name]
-        $kind, $why, $advice = if ($answer.Installed -eq $false) { 'Missing', $answer.Why, "Install-DFTool $($tool.name)" }
+        $kind, $why, $advice = if ($answer.Installed -eq $false) { 'Missing', $answer.Why, (Get-DFNextCommand -For Missing -Name $tool.name) }
             elseif ($null -eq $answer.Installed -or $null -eq $answer.Available) {
                 'Unknown', $answer.Why, $(switch ($answer.Because) {
                     'Shared' { "If it's $($tool.name): Install-DFTool $($tool.name)" }
@@ -186,7 +186,12 @@ function Get-DFAdoptionItem {
         if ($decision.Action -eq 'Problem' -and $decision.Tool -in $Adoption.Again) { & $item $decision.Tool 'First' "an earlier setup was cut off. It's put back, and then looked at again"; continue }
         switch ($decision.Action) {
             'Ready' { & $item $decision.Tool $(if ($managed) { 'Done' } else { 'Plain' }) }
-            'Go' { & $item $decision.Tool $(if ($managed) { if ($decision.Plan.Steps.Count) { 'Finish' } else { 'Done' } } elseif ($decision.Plan.Steps.Count) { 'Change' } else { 'Plain' }) }
+            # Without a step, only a folder that shells don't know yet is work: the rest is DotForge's own notes.
+            'Go' {
+                $steps = $decision.Plan.Steps.Count
+                if ($managed -and -not $steps -and $decision.Plan.Folder) { & $item $decision.Tool 'Finish' "its folder isn't on PATH. New shells that load it will find it" }
+                else { & $item $decision.Tool $(if ($managed) { if ($steps) { 'Finish' } else { 'Done' } } elseif ($steps) { 'Change' } else { 'Plain' }) }
+            }
             default { & $item $decision.Tool $_ $decision.Reason }
         }
     }
@@ -213,12 +218,12 @@ function Write-DFAdoptionPlan {
     $run = $Adoption.Run
     $items = @(Get-DFAdoptionItem -Adoption $Adoption)
     # Kind -> the word in front of its text, and the start of that text which the word replaces.
-    $label = @{ Download = 'needs'; Skip = 'skipped'; Waiting = 'waits'; Problem = 'problem'; Missing = 'missing'; Unknown = 'unknown'; First = 'first' }
+    $label = @{ Download = 'needs'; Skip = 'skipped'; Waiting = 'waits'; Problem = 'problem'; Missing = 'missing'; Unknown = 'unknown'; First = 'first'; Finish = 'path' }
     Write-Host 'DotForge: adopt existing tools'
     Write-Host ''
     Write-DFToolSetupPlan -NeededBy $run.NeededBy `
-        -Plan @($items | Where-Object Kind -in 'Change', 'Finish', 'Undecided' | ForEach-Object { $run.Decision[$_.Tool].Plan }) `
-        -Line @($items | Where-Object { $label.ContainsKey($_.Kind) } | ForEach-Object { [pscustomobject]@{ Tool = $_.Tool; Label = $label[$_.Kind]; Text = $_.Text -creplace '^(waits|its setup needs) ' -creplace '(Install-DFTool \S+) downloads it$', '$1'; Attention = $_.Kind -ne 'Skip' } }) `
+        -Plan @($items | Where-Object { $_.Kind -in 'Change', 'Finish', 'Undecided' -and ($_.Kind -ne 'Finish' -or -not $_.Text) } | ForEach-Object { $run.Decision[$_.Tool].Plan }) `
+        -Line @($items | Where-Object { $label.ContainsKey($_.Kind) -and ($_.Kind -ne 'Finish' -or $_.Text) } | ForEach-Object { [pscustomobject]@{ Tool = $_.Tool; Label = $label[$_.Kind]; Text = $_.Text -creplace '^(waits|its setup needs) ' -creplace '(Install-DFTool \S+) downloads it$', '$1'; Attention = $_.Kind -notin 'Skip', 'Finish' } }) `
         -Plain @($items | Where-Object Kind -eq 'Plain' | ForEach-Object { $_.Tool } | Sort-Object) -Complete @($items | Where-Object Kind -eq 'Done' | ForEach-Object { $_.Tool } | Sort-Object)
     Write-DFRunRemark -Run $run -Plan @($items | Where-Object Kind -in 'Change', 'Finish' | ForEach-Object { $run.Decision[$_.Tool].Plan })
     if ($items.Count -gt 1) { Write-Host ''; Write-DFAdoptionCount -Item $items -Run $run }

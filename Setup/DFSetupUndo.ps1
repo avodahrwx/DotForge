@@ -181,7 +181,7 @@ function Get-DFSetupUndoProblem {
     if (-not $undo -or $undo['run'] -eq (Get-DFSetupRun).Id) { return }
     if (Test-DFSetupBusy -Undo $undo) { return 'another shell is setting it up; try again when that is done' }
     if ($undo['left']) { return "an earlier setup failed, and this couldn't be put back: $($undo['left'] -join '; ')" }
-    'an earlier setup was cut off; Install-DFTool puts everything back before it starts again'
+    "an earlier setup was cut off; it's put back before anything else is done"
 }
 
 function New-DFSetupUndoStep {

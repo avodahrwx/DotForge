@@ -109,7 +109,7 @@ function Get-DFRequirementObstacle {
     $kind, $text = if (-not $tool) { 'Unknown', "which DotForge doesn't know" }
         elseif ($Name -in @(Get-DFExcludedToolNames)) { 'Excluded', 'which is in ExcludeTools' }
         elseif ($Uncertain[$Name]) { 'Uncertain', $Uncertain[$Name] }
-        elseif (-not (& $IsAvailable $tool)) { 'Missing', "which isn't installed: Install-DFTool $Name" }
+        elseif (-not (& $IsAvailable $tool)) { 'Missing', "which isn't installed: $(Get-DFNextCommand -For Missing -Name $Name)" }
         elseif (Test-DFSkipStands -Name $Name -Setting $Setting) { 'Skipped', "which you decided to leave alone: $command $Name -Existing Follow" }
         else {
             $entry = Get-DFSetupEntry -Name $Name

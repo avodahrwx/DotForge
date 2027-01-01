@@ -127,7 +127,7 @@ function Get-DFCommandReason {
     $chosen = ${script:DFCommandChosen}?[$Meaning.Name]
     $hooked = $Meaning.Typed -and $Meaning.Owner -eq $script:DFShadowTool -and $Meaning.Name -in @((Get-Variable -Name '__COREUTILS__' -Scope Global -ErrorAction Ignore).Value)
     if ($chosen -and ($chosen -eq $Meaning.Owner -or ($chosen -eq $script:DFNativeOwner -and -not $Meaning.Owner))) { return 'Commands' }
-    if ($hooked) { return "its code in your profile$(if ($chosen) { if ($script:DFCommandSwitched) { "; a new shell gives it to $chosen" } else { "; run Install-DFTool $($script:DFShadowTool) to give it to $chosen" } })" }
+    if ($hooked) { return "its code in your profile$(if ($chosen) { if ($script:DFCommandSwitched) { "; a new shell gives it to $chosen" } else { "; run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool) to give it to $chosen" } })" }
     if (-not $Meaning.Owner) { return 'first on PATH' }
     $words = @{ you = 'you defined it'; $script:DFOwnOwner = "DotForge's own"; $script:DFNativeOwner = "PowerShell's own" }
     if ($words[$Meaning.Owner]) { return $words[$Meaning.Owner] }

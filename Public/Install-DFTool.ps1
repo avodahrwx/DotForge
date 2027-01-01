@@ -10,7 +10,8 @@ function Install-DFTool {
         its one-time setup runs, and the variables and Path folder desktop apps
         need are written to the Windows user environment (unless DesktopConfig
         is $false in your config). A tool that is installed already is only
-        set up, and one that is set up is left as it is.
+        set up, and one that is set up is left as it is. To adopt tools you
+        have, without installing anything, use Initialize-DFTool.
 
         Existing data: when a tool already has data in its own folder, you
         choose what happens to it before anything is installed. Follow uses it
@@ -53,9 +54,9 @@ function Install-DFTool {
           - -WhatIf: the plan only.
           - -Confirm:$false: interactive, but without the final confirmation.
 
-        Afterwards, the tools are activated in this session. A tool you named
-        that isn't in your Tools setting is loaded in every shell on this PC,
-        until Remove-DFTool removes it.
+        Afterwards, the tools are activated in this session. New shells load a
+        tool you named when Tools has its name or +manual; a message says so
+        when it has neither.
         It ends with a summary, one line per result; -PassThru also returns
         the results as objects, for a script.
     .PARAMETER Missing

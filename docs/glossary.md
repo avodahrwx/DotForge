@@ -32,7 +32,7 @@ not loaded.
 
 - **Discover:** see which tools are already on this PC (`Get-DFToolStatus -Installed`). Looking changes nothing.
 - **Install:** get a program that isn't on the PC, through its source (`Install-DFTool`). DotForge manages it from then on.
-- **Adopt:** bring a tool that is already on the PC under DotForge's management. The installation stays as it is, and is never DotForge's to remove. `Initialize-DFTool` does this; it's being built.
+- **Adopt:** bring a tool that is already on the PC under DotForge's management. The installation stays as it is, and is never DotForge's to remove. `Initialize-DFTool` does this.
 - **Set up:** do the lasting work a tool needs: folders, links, config files, desktop settings. Installing, adopting and repairing all use it, and some tools need none of it. It never happens
   when a shell opens. A tool that is managed can be set up further without being adopted again.
 - **Manage:** look after a tool's configuration and its place in your shell. DotForge manages a tool once it's installed through DotForge or adopted.
@@ -74,7 +74,7 @@ A tool is always in exactly one of these.
 
 - **Installed:** the program or module is on this PC.
 - **Available:** this shell finds its program on `PATH`, or the module in a module folder. What starts when you type the name is a question for `whence`.
-- **Managed:** the record says that DotForge set it up here. Who installed it doesn't matter.
+- **Managed:** DotForge manages it on this PC: it was installed through DotForge, or adopted.
 - **Enabled:** a new shell will ask for it, going by your config as it is now.
 - **Loaded:** this shell loaded it.
 - **Unknown:** DotForge can't tell, and says why. Shown as `?`; in a script it's `$null`. It's never treated as a yes or a no.

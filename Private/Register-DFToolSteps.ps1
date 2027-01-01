@@ -391,7 +391,7 @@ function Write-DFConflictNotice {
     $ours = & $line { param($Name) ($offers | Where-Object { $_.Name -eq $Name -and $_.Owner -ne $script:DFShadowTool } | Select-Object -First 1)?.Owner ?? $script:DFOwnOwner }
     Write-Warning @"
 DotForge: $($script:DFShadowTool)' code in your profile takes $($names -join ', ') before your other tools get them. Say in your config who should have them:
-  your other tools:  $ours   then run Install-DFTool $($script:DFShadowTool)
+  your other tools:  $ours   then run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool)
   $($script:DFShadowTool):         $theirs
 "@
 }

@@ -251,8 +251,8 @@ function Get-DFDesktopEnvNote {
         $current = Get-DFDesktopEnvValue -Name $want.Name
         if ($want.Name -in $Skip) { continue }
         if (-not $current) {
-            $redo = if (${written}?.Vars?.ContainsKey($want.Name)) { ' -Redo' }
-            "$($want.Name) isn't set for desktop apps; Install-DFTool $($Tool.name)$redo sets it"
+            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { "Install-DFTool $($Tool.name) -Redo" } else { Get-DFNextCommand -For NotSetUp -Name $Tool.name }
+            "$($want.Name) isn't set for desktop apps; $command sets it"
         }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }

@@ -19,8 +19,8 @@ function Start-DFSession {
              installed, and picks role winners among them.
           5. Activates each installed tool that is set up: environment
              variables, aliases, pickers, companion, role hook. One tool's
-             failure never stops the rest. Nothing is set up here: that is
-             Install-DFTool's work.
+             failure never stops the rest. Nothing is set up here:
+             Initialize-DFTool and Install-DFTool do that.
           6. Checks for coreutils shadowing DotForge's commands (SkipConflictCheck
              turns this off).
           7. Warns about requested tools that aren't installed, aren't set up
@@ -34,7 +34,7 @@ function Start-DFSession {
         Tools that aren't requested are never looked at, except those
         another tool needs. Put +manual in Tools to also load every tool you
         installed by name (settings without a Tools line do that), or +managed
-        for every tool DotForge set up on this PC. Nothing is installed: run
+        for every tool DotForge manages on this PC. Nothing is installed: run
         Install-DFTool -Missing for that. Calling Start-DFSession again
         applies the new config and activates newly requested tools; a tool no
         longer requested stays active until you open a new shell.
@@ -132,7 +132,7 @@ function Start-DFSession {
     $newSteps = -not $ToolsPath -and (Test-DFNewSetupStep)   # the version is the shipped tools'
     Write-DFSessionNotice -NewSetupSteps:$newSteps
     if ($newSteps -and -not @($script:DFSessionStatus.Values | Where-Object State -eq 'Missing')) {
-        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
+        Write-Warning "DotForge: this version has new setup steps. Run $(Get-DFNextCommand -For NewSteps)."
     }
     Register-DFIdleRepair
 }

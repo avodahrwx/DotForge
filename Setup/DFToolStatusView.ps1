@@ -152,16 +152,18 @@ function Get-DFStatusLine {
     elseif ($gone -and $Row.Managed -and $Row.State -eq 'Inactive') { 'it was set up here, and its program is gone' }
 
     if ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available) { "this shell didn't find it when it loaded its tools, and a new one will" }
-    # Its folder is one the record names, and only an install notes that the program is there.
-    elseif ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available -eq $false -and $tool.programFolders) { "Install-DFTool $($Row.Name) makes new shells find it there" }
+    # Its folder is one the record names, and setting it up notes that the program is there.
+    elseif ($Row.State -eq 'Missing' -and $Row.Installed -and $Row.Available -eq $false -and $tool.programFolders) { "$(Get-DFNextCommand -For NotSetUp -Name $Row.Name) makes new shells find it there" }
 
     if ($Row.Loaded -and $Row.Enabled -eq $false) { "a new shell won't load it" }
     elseif (-not $Row.Loaded -and $Row.Enabled -eq $false -and $Row.State -notin 'Inactive', 'Excluded') { "a new shell won't ask for it" }
 
-    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup }
+    if ($Row.State -in 'Inactive', 'Excluded' -and $tool) { Get-DFStatusNextLine -Row $Row -Tool $tool -Lookup $Lookup -Single:$Single }
     if ($null -eq $Row.Enabled) { "can't tell whether a new shell loads it, because of the mistake in the config" }
     if ($null -eq $Row.Managed) { "can't tell whether it's set up, because the record can't be read" }
-    if ($Single -and $Row.Installed -and $null -ne $Row.Managed -and -not $Row.Source) { 'DotForge has no record of installing it' }
+    # Of a tool you could adopt or add to Tools, that goes without saying.
+    $yours = $Row.Managed -eq $false -and $Row.State -eq 'Inactive'
+    if ($Single -and $Row.Installed -and $null -ne $Row.Managed -and -not $Row.Source -and -not $yours) { 'DotForge has no record of installing it' }
 }
 
 function Get-DFStatusNextLine {
@@ -179,9 +181,9 @@ function Get-DFStatusNextLine {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup, [switch]$Single)
     if ($Row.Enabled) {
-        if ($Row.Installed -eq $false) { return "a new shell will ask for it, and it isn't installed: Install-DFTool $($Row.Name)" }
+        if ($Row.Installed -eq $false) { return "a new shell will ask for it, and it isn't installed: $(Get-DFNextCommand -For Missing -Name $Row.Name)" }
         # Without the record nobody knows; the last line of Detail says so.
         $obstacle = if ($null -ne $Row.Managed) { Get-DFNextObstacle -Tool $Tool -Lookup $Lookup }
         # This shell left it out for the same reason, and its own line says so.
@@ -189,11 +191,19 @@ function Get-DFStatusNextLine {
         if ($obstacle) { "a new shell will $(Format-DFNextObstacle -Obstacle $obstacle)" }
         elseif ($Row.Installed -and $Row.Available -and $null -ne $Row.Managed) { 'a new shell will load it' }
         else { 'a new shell will ask for it' }
-    } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $Row.Managed -eq $false -and $Row.State -eq 'Inactive' -and -not $Tool.installerOnly) {
+    } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $null -ne $Row.Managed -and $Row.State -eq 'Inactive' -and -not $Tool.installerOnly) {
+        if ($Row.Managed) {
+            # For a list this would be a line for every tool you don't use.
+            $found = $Row.Available -or @(Get-DFToolNeed -Name $Row.Name)
+            if ($Single -and $found) { "to use it here: $(Get-DFNextCommand -For NotLoaded -Name $Row.Name)"; 'to load it in every shell, add it to Tools' }
+            return
+        }
         $held = Get-DFNextHold -Tool $Tool
-        if (-not $held) { 'nothing to set up: add it to Tools' }
-        elseif ($held.State -eq 'Skipped' -or -not $held.Detail.StartsWith("it isn't")) { $held.Detail }
-        else { "can be set up: Install-DFTool $($Row.Name)" }
+        if (-not $held) { 'no setup needed: add it to Tools' }
+        elseif ($held.Kind -ne 'Open') { $held.Detail }
+        elseif ($Single) { "Already installed. $(if ($held.Download) { 'Its setup needs a download' } else { 'DotForge can adopt it' }): $($held.Command)" }
+        elseif ($held.Download) { "can be set up, with a download: $($held.Command)" }
+        else { 'can be adopted' }
     }
 }
 

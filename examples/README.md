@@ -31,6 +31,17 @@ The examples pass `-Config` so each one runs on its own. In your own profile, ke
 
 ## Common patterns
 
+### Adopt the tools you have
+
+See what you have that DotForge doesn't manage, and what adopting it would change:
+
+```powershell
+Import-Module DotForge
+Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+```
+
+Remove `-WhatIf` to adopt them. To leave some out, put a filter in between: `Where-Object Name -ne docker`. New shells load the ones you name in `Tools`.
+
 ### Install missing tools on first run
 
 The session already knows which requested tools are missing (each record knows its real executable: ripgrep's is `rg.exe`), so let it plan the install:

@@ -114,18 +114,18 @@ Describe 'Commands in the config' {
         It 'says in the warning what to write in the config' {
             Mock Get-DFCoreutilsShadowSet { [string[]]@('cat', 'ls', 'la') }
             Start-Fake $null 'one', 'pagr'
-            "$($script:Warned)" | Should -BeLike "*Commands = @{ cat = 'pagr'; la = 'one'; ls = 'one' }*then run Install-DFTool coreutils*Commands = @{ cat = 'coreutils'; la = 'coreutils'; ls = 'coreutils' }*"
+            "$($script:Warned)" | Should -BeLike "*Commands = @{ cat = 'pagr'; la = 'one'; ls = 'one' }*then run Initialize-DFTool coreutils*Commands = @{ cat = 'coreutils'; la = 'coreutils'; ls = 'coreutils' }*"
         }
         It 'counts la as settled when ls is coreutils''' {
             Mock Get-DFCoreutilsShadowSet { [string[]]@('ls', 'la') }
             Start-Fake @{ ls = 'coreutils' } 'one'
             $script:Warned | Where-Object { $_ -like '*in your profile*' } | Should -BeNullOrEmpty
         }
-        It 'says which names wait for Install-DFTool' {
+        It 'says which names wait for a setup' {
             Mock Get-DFCoreutilsShadowSet { [string[]]@('cat', 'ls', 'la', 'sort') }
             Start-Fake @{ cat = 'pagr'; sort = 'powershell'; rm = 'powershell' }
             Get-DFCommandPending | Sort-Object | Should -Be 'cat', 'sort'
-            "$($script:Warned)" | Should -BeLike '*disagree about cat, sort. Run Install-DFTool coreutils*'
+            "$($script:Warned)" | Should -BeLike '*disagree about cat, sort. Run Initialize-DFTool coreutils*'
         }
         It 'can''t split la from ls' {
             Mock Get-DFCoreutilsShadowSet { [string[]]@('ls', 'la') }
@@ -138,7 +138,7 @@ Describe 'Commands in the config' {
                 Start-Fake @{ sort = 'powershell' }
                 $choice = Get-DFCommandChoice sort
                 $choice.Runs | Should -Be 'coreutils'
-                $choice.Why | Should -Be 'its code in your profile; run Install-DFTool coreutils to give it to powershell'
+                $choice.Why | Should -Be 'its code in your profile; run Initialize-DFTool coreutils to give it to powershell'
             } finally { Remove-Variable __COREUTILS__ -Scope Global }
         }
     }

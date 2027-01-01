@@ -66,7 +66,7 @@ Describe 'The Desktop steps of a setup' -Skip:(-not $IsWindows) {
         $null = New-Item -ItemType File -Force $record -Value '{ broken'
         $notes = @(Get-DFDesktopEnvNote -Tool (New-TestTool) 3>$null)
         $notes.Count | Should -Be 2
-        $notes | Should -Match 'Install-DFTool desk (sets|adds) it$'
+        $notes | Should -Match 'Initialize-DFTool desk (sets|adds) it$'
     }
     It 'does not record what another tool set, and a failed write keeps that tool''s record' {
         $theirs = [pscustomobject]@{ tool = 'other'; value = 'C:\gone'; since = 'earlier' }

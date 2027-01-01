@@ -514,7 +514,7 @@ function Write-DFSessionNotice {
             $names = foreach ($m in $missing) {
                 if ($m.PSObject.Properties['FallbackTool']) { "$($m.Name) ($($m.FallbackRole) — using $($m.FallbackTool))" } else { $m.Name }
             }
-            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
+            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run $(Get-DFNextCommand -For Missing -Name $missing.Name -Requested) to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
         } else {
             Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { '; install them with Install-DFTool -Missing.' })"
         }
@@ -526,11 +526,16 @@ function Write-DFSessionNotice {
     # Register-DFTool names its own. With an unreadable record, that warning says it all.
     $notSetUp = @($all | Where-Object { $_.State -eq 'NotSetUp' -and $_.RequestedBy -ne 'Register-DFTool' -and -not $_.Warned })
     if ($notSetUp -and $null -ne (Get-DFMachineRecordState).Tools) {
-        $what = if ($notSetUp.Count -eq 1) { "1 tool isn't set up, so it wasn't loaded" } else { "$($notSetUp.Count) tools aren't set up, so they weren't loaded" }
+        # Without a config it's what you installed by name.
+        $asks = if (${script:DFConfigProblem}?.Kind -ne 'NoFile') { ' your config asks for' }
+        $what = if ($notSetUp.Count -eq 1) { "1 tool$asks is installed but not set up" } else { "$($notSetUp.Count) tools$asks are installed but not set up" }
         foreach ($tool in $notSetUp) { $tool.Warned = $true }
         # Which tools, unless there are many: after updating from an older DotForge it can be all of them.
         $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
-        Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
+        $one = if ($notSetUp.Count -eq 1) { $script:DFSessionToolDb[$notSetUp[0].Name] }
+        $ask = @{ For = 'NotSetUp'; Name = $notSetUp.Name; Requested = $true; Download = [bool]($one -and $one.setup -and $one.setup.downloads) }
+        $lines = "DotForge: $what$(if ($names) { ": $($names -join ', ')" }).", "  Preview: $(Get-DFNextCommand @ask -Preview)", "  Set up:  $(Get-DFNextCommand @ask)"
+        Write-Warning ($lines -join [Environment]::NewLine)
     }
     Write-DFGitRoleNotice
     Write-DFCommandNotice
@@ -750,7 +755,7 @@ function Add-DFInstallHint {
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }
             $how = if ($item.ProvidedBy) { "comes with $($item.ProvidedBy)" } else { "via $($item.Manager.name)" }
-            Add-DFToolStatusDetail -Status $todo[$item.Tool] -Text "Install-DFTool -Missing will install it $how"
+            Add-DFToolStatusDetail -Status $todo[$item.Tool] -Text "$(Get-DFNextCommand -For Missing -Name $item.Tool) will install it $how"
         }
         foreach ($gap in $plan.Gaps) { if ($todo.ContainsKey($gap.Tool)) { Add-DFToolStatusDetail -Status $todo[$gap.Tool] -Text "can't install yet: $($gap.Reason)" } }
     } catch {

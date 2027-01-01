@@ -208,20 +208,20 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 
 **You'll notice:** the notice in a new shell, the status and the guide lead you to `Initialize-DFTool`.
 
-**Files:** new `Private/Get-DFNextCommand.ps1`; `Private/Invoke-DFSessionActivation.ps1`, `Setup/DFToolStatusView.ps1`, `Setup/DFNextShell.ps1`, `Private/DFToolSetupState.ps1`, `Private/Get-DFToolSetupState.ps1`, `Public/Start-DFSession.ps1`; the help of both commands, `Sync-DFTool` and
+**Files:** new `Shared/Get-DFNextCommand.ps1`; `Private/Invoke-DFSessionActivation.ps1`, `Setup/DFToolStatusView.ps1`, `Setup/DFNextShell.ps1`, `Private/DFToolSetupState.ps1`, `Private/Get-DFToolSetupState.ps1`, `Public/Start-DFSession.ps1`; the help of both commands, `Sync-DFTool` and
 `Get-DFToolStatus`; the guide, `README.md`, `examples/`, `docs/glossary.md`, `CHANGELOG.md`.
 **Tests:** `Get-DFToolStatus`, `Activation.Record`, `Install-DFTool.Setup`, new `Get-DFNextCommand`; the documentation tests.
 
-- [ ] **E4's table in one function.** It gets a situation and the tools, and returns the command. The notice, the status and the summaries all use it
-- [ ] The notice in a new shell, in the spec's form, with the preview first. Missing tools stay a message of their own
-- [ ] The status says "can be adopted", and with one tool also the command. A tool that needs no setup keeps its own line: it only has to be in `Tools`. Television gets the install command, and a tool that is managed
+- [x] **E4's table in one function.** It gets a situation and the tools, and returns the command. The notice, the status and the summaries all use it
+- [x] The notice in a new shell, in the spec's form, with the preview first. Missing tools stay a message of their own
+- [x] The status says "can be adopted", and with one tool also the command. A tool that needs no setup keeps its own line: it only has to be in `Tools`. Television gets the install command, and a tool that is managed
   and not loaded gets `Register-DFTool` and `Tools`
-- [ ] Go through task 1's list. A test looks for messages that still name `Install-DFTool` for a tool that is here and only needs setting up
-- [ ] **Getting started** opens with what DotForge is for, in the spec's words: install new tools, or adopt the ones you have. Then it leads with what you have: look, preview, adopt, add to `Tools`. Release is only named as coming. The pages on configuration, troubleshooting, changing over and safety follow. Every example runs in the documentation tests or is marked
-- [ ] The guide says in one table which command is for which wish, as at the top of the spec
-- [ ] "Adopt" and "set up" are used as E14 says, in every message, help text and page. `+manual` and `+managed` are explained in plain words
-- [ ] Measure a new shell with four tools that aren't set up: no difference from task 1
-- [ ] Update T-112 in `TODO.md` (only letting go of a tool is left), and commit
+- [x] Go through task 1's list. A test looks for messages that still name `Install-DFTool` for a tool that is here and only needs setting up
+- [x] **Getting started** opens with what DotForge is for, in the spec's words: install new tools, or adopt the ones you have. Then it leads with what you have: look, preview, adopt, add to `Tools`. Release is only named as coming. The pages on configuration, troubleshooting, changing over and safety follow. Every example runs in the documentation tests or is marked
+- [x] The guide says in one table which command is for which wish, as at the top of the spec
+- [x] "Adopt" and "set up" are used as E14 says, in every message, help text and page. `+manual` and `+managed` are explained in plain words
+- [x] Measure a new shell with four tools that aren't set up: no difference from task 1
+- [x] Update T-112 in `TODO.md` (only letting go of a tool is left), and commit
 
 ## Task 9: review, trial, merge
 
@@ -371,3 +371,14 @@ Task 4 (2027-01-01):
 - **Two mistakes from task 6 came out.** After the first adoption on a fresh PC, every new shell said that there are new setup steps: `Initialize-DFTool` now records the setup version there, as `Install-DFTool` does. And the commands for a decision
   about existing data were printed on one line.
 - Tests: `Initialize-DFTool.Manager` 23 (new), `Initialize-DFTool.Run` 67, and 16 files around them. All passed.
+
+### Task 8
+
+- **`Get-DFNextCommand` is in `Shared/`,** not in `Private/`: the texts about desktop settings there use it too. A test reads the texts of all modules for a hand-written `Install-DFTool`, with a short list of the right ones and why.
+- **One case keeps `Install-DFTool -Pending`:** new setup steps after an update of DotForge. Only that goes through every managed tool.
+- **The examples in the guide found a mistake that the tests had missed:** `Get-DFToolStatus` loads only some of the setup files, and one it needed wasn't among them. A test now reads the code: whoever loads only some of them names every file those use.
+- **Following a message found another:** a managed tool whose folder isn't on `PATH` (7-Zip from winget) was told to run a command that then said "nothing to do". `Initialize-DFTool` now notes the folder, and the plan says so.
+- **Shorter than in the status design:** "DotForge has no record of installing it" is left out for a tool that isn't managed and not loaded. The line before it says what you can do with it.
+- **Getting started** opens with the text above and a table of wishes and commands. All 177 examples in the documentation run.
+- **On this PC:** 34 tools aren't managed: 16 "can be adopted", 17 "no setup needed", and television names the install command.
+- **Startup,** 7 rounds in turns with `main`: 2.39 s and 2.38 s with the config of this PC, 0.68 s and 0.67 s with four tools that aren't set up. No difference.

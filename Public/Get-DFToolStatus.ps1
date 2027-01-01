@@ -21,17 +21,17 @@ function Get-DFToolStatus {
             Inactive     this shell wasn't asked to load it
             Missing      not installed
             NotSetUp     installed, but not set up, or its setup failed and was
-                         undone; see Install-DFTool -Pending
+                         undone; Detail names the command
             Blocked      installed, but a tool it requires isn't active
             Failed       its activation threw an error
             Excluded     left out, by ExcludeTools for example
-            Skipped      you told Install-DFTool to leave it alone
+            Skipped      you told DotForge to leave it alone
 
         Five facts stand beside it. Each is $true, $false, or $null when it
         can't be known; the screen shows Yes, No and ?, and Detail says why:
             Installed    its program or module is on this PC
             Available    this shell can find it
-            Managed      DotForge set it up here, whoever installed it
+            Managed      DotForge manages it on this PC, whoever installed it
             Enabled      a new shell will ask for it, by your config as it is now
             Loaded       this shell loaded it
 
@@ -88,7 +88,11 @@ function Get-DFToolStatus {
     .EXAMPLE
         Get-DFToolStatus -NotSetUp
 
-        Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
+        Lists the tools your config asks for that are installed and not set up; Initialize-DFTool -Requested sets them up.
+    .EXAMPLE
+        Get-DFToolStatus -Installed -Unmanaged
+
+        Lists the tools you have that DotForge doesn't manage; Initialize-DFTool adopts them.
     .OUTPUTS
         DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
     .LINK
@@ -119,7 +123,7 @@ function Get-DFToolStatus {
         else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFNextShell, DFToolStatusView) { . $setupFile }
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFToolStatusView) { . $setupFile }
     # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
     $result = @(Invoke-DFWithRecordAsIs -Do {
         $lookup = New-DFStatusLookup

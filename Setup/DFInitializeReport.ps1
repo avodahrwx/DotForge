@@ -73,7 +73,7 @@ function Get-DFAdoptionSentence {
             if ($Adoption.Run.Waiting.Contains($name)) { "$name wasn't adopted: it $($Row.Detail.TrimEnd('.'))." }
             elseif ($Row.Detail.StartsWith('left alone')) { "$name was $($Row.Detail)$(if (-not $decision.Earlier) { '.' })" } else { "$name was left alone: $($Row.Detail)." }
         }
-        'Missing' { "$name isn't installed: Install-DFTool $name" }
+        'Missing' { "$name isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         'Unknown' { "$name wasn't adopted, because it isn't certain that it's here: $($Row.Detail)" }
         'NotSetUp' { "$name $(if ($managed) { 'is still managed, but its setup couldn''t be completed' } else { "couldn't be adopted" })$(if ($name -in (Get-DFSetupRun).Failures.Tool) { '. What happened is below.' } else { ": $($Row.Detail)" })" }
     }
@@ -124,12 +124,12 @@ function Write-DFAdoptionResultCount {
         Ready         = 'already managed, with nothing to do', 'already managed, with nothing to do', ''
         NeedsAction   = 'still needs something', 'still need something', 'Why'
         Undecided     = 'needs your decision', 'need your decision', 'Initialize-DFTool <name> -Existing Follow, or Skip'
-        NeedsDownload = 'skipped, because its setup needs a download', 'skipped, because their setup needs a download', 'Install-DFTool <name>'
+        NeedsDownload = 'skipped, because its setup needs a download', 'skipped, because their setup needs a download', (Get-DFNextCommand -For NotSetUp -Name '<name>' -Download)
         Skipped       = 'left alone, as you decided', 'left alone, as you decided', 'Names'
         Waiting       = "wasn't adopted, because it needs another one", "weren't adopted, because they need another one", 'Why'
         NotSetUp      = "couldn't be adopted", "couldn't be adopted", 'Why'
         Unknown       = "wasn't adopted, because it isn't certain that it's here", "weren't adopted, because it isn't certain that they're here", 'Why'
-        Missing       = "isn't installed", "aren't installed", 'Install-DFTool <name>'
+        Missing       = "isn't installed", "aren't installed", (Get-DFNextCommand -For Missing -Name '<name>')
     }
     $groups = @{}
     foreach ($row in $Result | Sort-Object Tool) {

@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 9e12fa784ebed313022496eac38e7bb372a68242a0bc248ef9df23105b7ba244
+# sources-sha256: d8895a611017084d747ebe4c9ee1c44dfa25af388e7d96856c7170cf46805e34
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -343,8 +343,8 @@ function Get-DFDesktopEnvNote {
         $current = Get-DFDesktopEnvValue -Name $want.Name
         if ($want.Name -in $Skip) { continue }
         if (-not $current) {
-            $redo = if (${written}?.Vars?.ContainsKey($want.Name)) { ' -Redo' }
-            "$($want.Name) isn't set for desktop apps; Install-DFTool $($Tool.name)$redo sets it"
+            $command = if (${written}?.Vars?.ContainsKey($want.Name)) { "Install-DFTool $($Tool.name) -Redo" } else { Get-DFNextCommand -For NotSetUp -Name $Tool.name }
+            "$($want.Name) isn't set for desktop apps; $command sets it"
         }
         elseif (-not (Test-DFDesktopEnvMatch -Current $current -Value $want.Value)) { "desktop apps see $($want.Name) = $current" }
     }
@@ -882,8 +882,8 @@ function Get-DFDesktopPathNote {
         if ($guard) {
             "$($Tool.name)'s Path entry is skipped: $($guard.Name) is $($guard.Current) $($guard.Where), so its folder isn't under $($entry.UnderValue)"
         } elseif ((Find-DFDesktopPathSegment -Value $userPath -Folder $entry.Path) -lt 0) {
-            $redo = if (${Written}?.Path?.ContainsKey($entry.Path)) { ' -Redo' }
-            "$($Tool.name)'s folder isn't on the desktop Path; Install-DFTool $($Tool.name)$redo adds it"
+            $command = if (${Written}?.Path?.ContainsKey($entry.Path)) { "Install-DFTool $($Tool.name) -Redo" } else { Get-DFNextCommand -For NotSetUp -Name $Tool.name }
+            "$($Tool.name)'s folder isn't on the desktop Path; $command adds it"
         }
     }
 }
@@ -2541,6 +2541,61 @@ function Get-DFFingerprintCache {
     Write-DFFileAtomic -Path $cacheFile -Value $value
     Write-DFFileAtomic -Path $keyFile   -Value $Fingerprint
     $value
+}
+
+# ---- Shared/Get-DFNextCommand.ps1
+#Requires -Version 7.2
+
+function Get-DFNextCommand {
+    <#
+    .SYNOPSIS
+        The simplest command that does what someone wants in a situation: the one DotForge's messages name.
+    .DESCRIPTION
+        One table for every message, so that a new shell, the status and a
+        summary name the same command for the same thing. Only texts: nothing
+        is looked up. Design: E4 in
+        docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md.
+    .PARAMETER For
+        Missing: not installed. NotSetUp: on this PC, and its setup is open.
+        Skipped: left alone, as you chose. NewSteps: DotForge has new setup
+        steps, for every tool it manages. NotLoaded: set up, and not loaded in
+        this shell.
+    .PARAMETER Name
+        The tools.
+    .PARAMETER Requested
+        A new shell asks for these tools, so one short command can stand for several.
+    .PARAMETER Download
+        Setting it up downloads something, or may have to.
+    .PARAMETER Preview
+        The command that only shows what would happen.
+    .EXAMPLE
+        Get-DFNextCommand -For NotSetUp -Name bat, eza -Requested
+
+        Initialize-DFTool -Requested
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][ValidateSet('Missing', 'NotSetUp', 'Skipped', 'NewSteps', 'NotLoaded')][string]$For,
+        [AllowEmptyCollection()][string[]]$Name = @(),
+        [switch]$Requested,
+        [switch]$Download,
+        [switch]$Preview
+    )
+    $names = $Name -join ', '
+    $short = $Requested -and $Name.Count -gt 1
+    $command = switch ($For) {
+        'Missing' { if ($short) { 'Install-DFTool -Missing' } else { "Install-DFTool $names" } }
+        # It never downloads; the other command does, when it has to.
+        'NotSetUp' { if ($Download) { "Install-DFTool $names" } elseif ($short) { 'Initialize-DFTool -Requested' } else { "Initialize-DFTool $names" } }
+        'Skipped' { "Initialize-DFTool $names -Existing Follow" }
+        # Some can need something installed, and only this one goes through every tool DotForge manages.
+        'NewSteps' { 'Install-DFTool -Pending' }
+        'NotLoaded' { "Register-DFTool $names" }
+    }
+    if ($Preview) { "$command -WhatIf" } else { $command }
 }
 
 # ---- Shared/Get-DFPackageRef.ps1
@@ -5756,7 +5811,7 @@ function Write-DFCommandNotice {
     [CmdletBinding()]
     param()
     $names = @(Get-DFCommandPending | Sort-Object -Unique)
-    if ($names) { Write-DFCommandWarning -Text "Commands in your config and $($script:DFShadowTool)' code in your profile disagree about $($names -join ', '). Run Install-DFTool $($script:DFShadowTool) to settle it (needs administrator rights)" }
+    if ($names) { Write-DFCommandWarning -Text "Commands in your config and $($script:DFShadowTool)' code in your profile disagree about $($names -join ', '). Run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool) to settle it (needs administrator rights)" }
 }
 
 # ---- Private/DFCommandMeaning.ps1
@@ -5889,7 +5944,7 @@ function Get-DFCommandReason {
     $chosen = ${script:DFCommandChosen}?[$Meaning.Name]
     $hooked = $Meaning.Typed -and $Meaning.Owner -eq $script:DFShadowTool -and $Meaning.Name -in @((Get-Variable -Name '__COREUTILS__' -Scope Global -ErrorAction Ignore).Value)
     if ($chosen -and ($chosen -eq $Meaning.Owner -or ($chosen -eq $script:DFNativeOwner -and -not $Meaning.Owner))) { return 'Commands' }
-    if ($hooked) { return "its code in your profile$(if ($chosen) { if ($script:DFCommandSwitched) { "; a new shell gives it to $chosen" } else { "; run Install-DFTool $($script:DFShadowTool) to give it to $chosen" } })" }
+    if ($hooked) { return "its code in your profile$(if ($chosen) { if ($script:DFCommandSwitched) { "; a new shell gives it to $chosen" } else { "; run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool) to give it to $chosen" } })" }
     if (-not $Meaning.Owner) { return 'first on PATH' }
     $words = @{ you = 'you defined it'; $script:DFOwnOwner = "DotForge's own"; $script:DFNativeOwner = "PowerShell's own" }
     if ($words[$Meaning.Owner]) { return $words[$Meaning.Owner] }
@@ -6244,11 +6299,11 @@ function Write-DFGitRoleNotice {
         if (-not $chosen) {
             # A misspelled role or setting looks the same as none. Its own message says so.
             if (Get-DFConfigProblem) { continue }
-            Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { "Install-DFTool $tool" } else { 'Sync-DFTool' }) to put your earlier git settings back."
+            Write-Warning "DotForge: your config no longer names a tool for $role, and git still uses $tool. Run $(if ($loaded) { Get-DFNextCommand -For NotSetUp -Name $tool } else { 'Sync-DFTool' }) to put your earlier git settings back."
         } elseif ($loaded -and $holder.Tool -ne $chosen) {
-            Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run Install-DFTool $chosen."
+            Write-Warning "DotForge: your config names $chosen for $role, and git isn't set up for it yet. Run $(Get-DFNextCommand -For NotSetUp -Name $chosen)."
         } elseif ($loaded -and $holder.Key -ne "$(Get-DFConfig SigningKey)") {
-            Write-Warning "DotForge: your config has another SigningKey than git was set up with. Run Install-DFTool $chosen."
+            Write-Warning "DotForge: your config has another SigningKey than git was set up with. Run $(Get-DFNextCommand -For NotSetUp -Name $chosen)."
         }
     }
 }
@@ -6853,8 +6908,8 @@ $script:DFConfigKeys = [ordered]@{
     SigningKey         = 'The key that signs your commits, for the commit-signing role: a GPG key id, or the path of a public SSH key'
     Theme              = 'Shared theme name'
     SkipSetup          = 'Tools whose one-time setup never runs'
-    ExistingData       = 'Tool (or ''*'') -> what Install-DFTool does with data the tool already has: Ask, Follow, KeepXdg or Skip'
-    DesktopConfig      = 'Whether Install-DFTool writes the variables and Path folders desktop apps need to the Windows user environment (default $true)'
+    ExistingData       = 'Tool (or ''*'') -> what a setup does with data the tool already has: Ask, Follow, KeepXdg or Skip'
+    DesktopConfig      = 'Whether a setup writes the variables and Path folders desktop apps need to the Windows user environment (default $true)'
     RepairAtStart      = 'Whether a new shell puts back what an update made outside DotForge broke, after the prompt appears (default $true)'
     SkipConflictCheck  = 'Skip the coreutils shadowing check'
     Commands           = 'Command name -> the tool that gets it, powershell or dotforge'
@@ -8240,22 +8295,25 @@ function Get-DFHeldTool {
     [OutputType([hashtable])]
     param([AllowEmptyCollection()][object[]]$Records = @(), [string]$ToolsPath)
     $held = @{}
+    # Whether a download is really needed is looked up when it's set up, not in every new shell.
+    $setUp = { param($Name, $Record) Get-DFNextCommand -For NotSetUp -Name $Name -Download:([bool]($Record -and $Record.setup -and $Record.setup.downloads)) }
     $tools = (Get-DFMachineRecordState).Tools
     foreach ($name in $(if ($tools) { $tools.Keys })) {
         $entry = $tools[$name]
         if ($entry['state'] -eq 'not-set-up') {
+            $record = $Records | Where-Object name -eq $name | Select-Object -First 1
             $problem = $entry['problem']
             $what = if (${problem}?['step']) { "couldn't $($problem['step']): $($problem['reason'])" } else { "its setup didn't finish: $(${problem}?['reason'])" }
-            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. Install-DFTool $name tries again"; Failed = $what }
+            $held[$name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = "$what. $(& $setUp $name $record) tries again"; Failed = $what }
         } elseif ($entry['state'] -eq 'skipped') {
-            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. Install-DFTool $name asks again"; Failed = '' }
+            $held[$name] = [pscustomobject]@{ State = 'Skipped'; Detail = "left alone, as you chose. To adopt it with your existing configuration: $(Get-DFNextCommand -For Skipped -Name $name)"; Failed = '' }
         }
     }
     foreach ($record in $Records) {
         $entry = if ($tools) { $tools[$record.name] }
         if ($held.ContainsKey($record.name) -or ($entry -and $entry['state'] -in 'ready', 'needs-action')) { continue }
         if (-not (Test-DFToolNeedsSetup -Tool $record -ToolsPath $ToolsPath)) { continue }
-        $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. Install-DFTool $($record.name) sets it up" }
+        $detail = if ($null -eq $tools) { "DotForge's record can't be read" } else { "not set up on this PC yet. $(& $setUp $record.name $record) sets it up" }
         $held[$record.name] = [pscustomobject]@{ State = 'NotSetUp'; Detail = $detail; Failed = '' }
     }
     foreach ($name in $script:DFSetupHold) { $held[$name] = [pscustomobject]@{ State = ''; Detail = ''; Failed = '' } }
@@ -9222,7 +9280,7 @@ function Get-DFGroupDb {
 # The groups whose members are in the machine record, so they differ on each PC. They work in Tools only, and never install anything.
 $script:DFRecordGroups = [ordered]@{
     manual  = 'Tools you installed by name on this PC (Install-DFTool <name>)'
-    managed = 'Every tool DotForge set up on this PC'
+    managed = 'Every tool DotForge manages on this PC, installed or adopted'
 }
 
 function Get-DFRecordGroup {
@@ -10522,7 +10580,7 @@ function Write-DFMachineRecordWarning {
     param()
     if ($script:DFMachineRecordWarned) { return }
     $script:DFMachineRecordWarned = $true
-    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then only tools with nothing to set up are loaded, and nothing is set up or recorded. Fix the file, or delete it and run Install-DFTool -Pending."
+    Write-Warning "DotForge: $(Get-DFMachineRecordError). Until then only tools with nothing to set up are loaded, and nothing is set up or recorded. Fix the file, or delete it and run Initialize-DFTool -Requested."
 }
 
 function Read-DFToolSetupState {
@@ -12731,7 +12789,7 @@ function Write-DFSessionNotice {
             $names = foreach ($m in $missing) {
                 if ($m.PSObject.Properties['FallbackTool']) { "$($m.Name) ($($m.FallbackRole) — using $($m.FallbackTool))" } else { $m.Name }
             }
-            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run Install-DFTool -Missing to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
+            Write-Warning "DotForge: $what`: $($names -join ', ')$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { ". Run $(Get-DFNextCommand -For Missing -Name $missing.Name -Requested) to install $(if ($n -eq 1) { 'it' } else { 'them' })." })"
         } else {
             Write-Warning "DotForge: $what. See Get-DFToolStatus -Missing$(if ($NewSetupSteps) { '. This version also has new setup steps. Run Sync-DFTool to do both.' } else { '; install them with Install-DFTool -Missing.' })"
         }
@@ -12743,11 +12801,16 @@ function Write-DFSessionNotice {
     # Register-DFTool names its own. With an unreadable record, that warning says it all.
     $notSetUp = @($all | Where-Object { $_.State -eq 'NotSetUp' -and $_.RequestedBy -ne 'Register-DFTool' -and -not $_.Warned })
     if ($notSetUp -and $null -ne (Get-DFMachineRecordState).Tools) {
-        $what = if ($notSetUp.Count -eq 1) { "1 tool isn't set up, so it wasn't loaded" } else { "$($notSetUp.Count) tools aren't set up, so they weren't loaded" }
+        # Without a config it's what you installed by name.
+        $asks = if (${script:DFConfigProblem}?.Kind -ne 'NoFile') { ' your config asks for' }
+        $what = if ($notSetUp.Count -eq 1) { "1 tool$asks is installed but not set up" } else { "$($notSetUp.Count) tools$asks are installed but not set up" }
         foreach ($tool in $notSetUp) { $tool.Warned = $true }
         # Which tools, unless there are many: after updating from an older DotForge it can be all of them.
         $names = @($notSetUp | Where-Object { $_.SetupFailed -or $notSetUp.Count -le 8 } | ForEach-Object { if ($_.SetupFailed) { "$($_.Name) ($($_.SetupFailed))" } else { $_.Name } })
-        Write-Warning "DotForge: $what$(if ($names) { ": $($names -join ', ')" }). Run Install-DFTool -Pending."
+        $one = if ($notSetUp.Count -eq 1) { $script:DFSessionToolDb[$notSetUp[0].Name] }
+        $ask = @{ For = 'NotSetUp'; Name = $notSetUp.Name; Requested = $true; Download = [bool]($one -and $one.setup -and $one.setup.downloads) }
+        $lines = "DotForge: $what$(if ($names) { ": $($names -join ', ')" }).", "  Preview: $(Get-DFNextCommand @ask -Preview)", "  Set up:  $(Get-DFNextCommand @ask)"
+        Write-Warning ($lines -join [Environment]::NewLine)
     }
     Write-DFGitRoleNotice
     Write-DFCommandNotice
@@ -12967,7 +13030,7 @@ function Add-DFInstallHint {
         foreach ($item in $plan.Items) {
             if (-not $todo.ContainsKey($item.Tool)) { continue }
             $how = if ($item.ProvidedBy) { "comes with $($item.ProvidedBy)" } else { "via $($item.Manager.name)" }
-            Add-DFToolStatusDetail -Status $todo[$item.Tool] -Text "Install-DFTool -Missing will install it $how"
+            Add-DFToolStatusDetail -Status $todo[$item.Tool] -Text "$(Get-DFNextCommand -For Missing -Name $item.Tool) will install it $how"
         }
         foreach ($gap in $plan.Gaps) { if ($todo.ContainsKey($gap.Tool)) { Add-DFToolStatusDetail -Status $todo[$gap.Tool] -Text "can't install yet: $($gap.Reason)" } }
     } catch {
@@ -14653,7 +14716,7 @@ function Write-DFConflictNotice {
     $ours = & $line { param($Name) ($offers | Where-Object { $_.Name -eq $Name -and $_.Owner -ne $script:DFShadowTool } | Select-Object -First 1)?.Owner ?? $script:DFOwnOwner }
     Write-Warning @"
 DotForge: $($script:DFShadowTool)' code in your profile takes $($names -join ', ') before your other tools get them. Say in your config who should have them:
-  your other tools:  $ours   then run Install-DFTool $($script:DFShadowTool)
+  your other tools:  $ours   then run $(Get-DFNextCommand -For NotSetUp -Name $script:DFShadowTool)
   $($script:DFShadowTool):         $theirs
 "@
 }
@@ -16848,17 +16911,17 @@ function Get-DFToolStatus {
             Inactive     this shell wasn't asked to load it
             Missing      not installed
             NotSetUp     installed, but not set up, or its setup failed and was
-                         undone; see Install-DFTool -Pending
+                         undone; Detail names the command
             Blocked      installed, but a tool it requires isn't active
             Failed       its activation threw an error
             Excluded     left out, by ExcludeTools for example
-            Skipped      you told Install-DFTool to leave it alone
+            Skipped      you told DotForge to leave it alone
 
         Five facts stand beside it. Each is $true, $false, or $null when it
         can't be known; the screen shows Yes, No and ?, and Detail says why:
             Installed    its program or module is on this PC
             Available    this shell can find it
-            Managed      DotForge set it up here, whoever installed it
+            Managed      DotForge manages it on this PC, whoever installed it
             Enabled      a new shell will ask for it, by your config as it is now
             Loaded       this shell loaded it
 
@@ -16915,7 +16978,11 @@ function Get-DFToolStatus {
     .EXAMPLE
         Get-DFToolStatus -NotSetUp
 
-        Lists the installed tools that aren't set up; Install-DFTool -Pending sets them up.
+        Lists the tools your config asks for that are installed and not set up; Initialize-DFTool -Requested sets them up.
+    .EXAMPLE
+        Get-DFToolStatus -Installed -Unmanaged
+
+        Lists the tools you have that DotForge doesn't manage; Initialize-DFTool adopts them.
     .OUTPUTS
         DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
     .LINK
@@ -16946,7 +17013,7 @@ function Get-DFToolStatus {
         else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFNextShell, DFToolStatusView) { . $setupFile }
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFToolStatusView) { . $setupFile }
     # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
     $result = @(Invoke-DFWithRecordAsIs -Do {
         $lookup = New-DFStatusLookup
@@ -17117,7 +17184,8 @@ function Install-DFTool {
         its one-time setup runs, and the variables and Path folder desktop apps
         need are written to the Windows user environment (unless DesktopConfig
         is $false in your config). A tool that is installed already is only
-        set up, and one that is set up is left as it is.
+        set up, and one that is set up is left as it is. To adopt tools you
+        have, without installing anything, use Initialize-DFTool.
 
         Existing data: when a tool already has data in its own folder, you
         choose what happens to it before anything is installed. Follow uses it
@@ -17160,9 +17228,9 @@ function Install-DFTool {
           - -WhatIf: the plan only.
           - -Confirm:$false: interactive, but without the final confirmation.
 
-        Afterwards, the tools are activated in this session. A tool you named
-        that isn't in your Tools setting is loaded in every shell on this PC,
-        until Remove-DFTool removes it.
+        Afterwards, the tools are activated in this session. New shells load a
+        tool you named when Tools has its name or +manual; a message says so
+        when it has neither.
         It ends with a summary, one line per result; -PassThru also returns
         the results as objects, for a script.
     .PARAMETER Missing
@@ -17591,14 +17659,14 @@ function Register-DFTool {
     .DESCRIPTION
         Start-DFSession configures the tools your profile requests. Use
         Register-DFTool to add another tool (or +group) to the session you
-        are in, for example to try one out, or after installing it.
+        are in, for example to try one out, or after adopting it.
         Install-DFTool calls it for the tools it installs.
 
         Each named tool goes through the same steps Start-DFSession uses: its
         record is read, role winners are recomputed over the session's tools
         plus the new ones, and an installed tool that is set up is activated.
         One that isn't set up is left alone, and the warning names the
-        Install-DFTool command. What activating does:
+        command that sets it up. What activating does:
 
           1. Its XDG configuration: the env vars in xdg.vars.
           2. The non-XDG env vars in its "env" block.
@@ -18028,8 +18096,8 @@ function Start-DFSession {
              installed, and picks role winners among them.
           5. Activates each installed tool that is set up: environment
              variables, aliases, pickers, companion, role hook. One tool's
-             failure never stops the rest. Nothing is set up here: that is
-             Install-DFTool's work.
+             failure never stops the rest. Nothing is set up here:
+             Initialize-DFTool and Install-DFTool do that.
           6. Checks for coreutils shadowing DotForge's commands (SkipConflictCheck
              turns this off).
           7. Warns about requested tools that aren't installed, aren't set up
@@ -18043,7 +18111,7 @@ function Start-DFSession {
         Tools that aren't requested are never looked at, except those
         another tool needs. Put +manual in Tools to also load every tool you
         installed by name (settings without a Tools line do that), or +managed
-        for every tool DotForge set up on this PC. Nothing is installed: run
+        for every tool DotForge manages on this PC. Nothing is installed: run
         Install-DFTool -Missing for that. Calling Start-DFSession again
         applies the new config and activates newly requested tools; a tool no
         longer requested stays active until you open a new shell.
@@ -18141,7 +18209,7 @@ function Start-DFSession {
     $newSteps = -not $ToolsPath -and (Test-DFNewSetupStep)   # the version is the shipped tools'
     Write-DFSessionNotice -NewSetupSteps:$newSteps
     if ($newSteps -and -not @($script:DFSessionStatus.Values | Where-Object State -eq 'Missing')) {
-        Write-Warning 'DotForge: this version has new setup steps. Run Install-DFTool -Pending.'
+        Write-Warning "DotForge: this version has new setup steps. Run $(Get-DFNextCommand -For NewSteps)."
     }
     Register-DFIdleRepair
 }

@@ -56,7 +56,7 @@ Describe 'DFDesktopEnv' {
     }
     It 'the note says a missing variable isn''t set' -Skip:(-not $IsWindows) {
         Set-DFDesktopEnvValue -Name BAR -Value 'plain'
-        @(Get-DFDesktopEnvNote -Tool (New-DesktopRecord)) | Should -Be @("FOO isn't set for desktop apps; Install-DFTool deska sets it")
+        @(Get-DFDesktopEnvNote -Tool (New-DesktopRecord)) | Should -Be @("FOO isn't set for desktop apps; Initialize-DFTool deska sets it")
     }
     It 'the note says what desktop apps see when it differs' -Skip:(-not $IsWindows) {
         Set-DFDesktopEnvValue -Name FOO -Value 'C:\theirs'

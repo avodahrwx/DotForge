@@ -100,6 +100,29 @@ Describe 'The module''s own code' {
     }
 }
 
+Describe 'A command that loads only some of the setup files' {
+    It 'names every file that those files use' {
+        $ast = { param($File) [System.Management.Automation.Language.Parser]::ParseFile($File, [ref]$null, [ref]$null) }
+        $definedIn = @{}
+        foreach ($file in Get-ChildItem (Join-Path $script:Repo 'Setup') -Filter *.ps1) {
+            foreach ($function in (& $ast $file.FullName).FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { $definedIn[$function.Name] = $file.BaseName }
+        }
+        $calls = foreach ($file in Get-ChildItem (Join-Path $script:Repo 'Public'), (Join-Path $script:Repo 'Private') -Filter *.ps1) {
+            foreach ($match in [regex]::Matches([IO.File]::ReadAllText($file.FullName), 'in Get-DFSetupFile -Name (?<names>[\w, ]+)\)')) { [pscustomobject]@{ File = $file.Name; Names = @($match.Groups['names'].Value -split ',\s*') } }
+        }
+        @($calls).Count | Should -BeGreaterThan 0
+        $missing = foreach ($call in $calls) {
+            foreach ($name in $call.Names) {
+                foreach ($command in (& $ast (Join-Path $script:Repo "Setup/$name.ps1")).FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                    $needs = $definedIn["$($command.GetCommandName())"]
+                    if ($needs -and $needs -notin $call.Names) { "$($call.File): $name.ps1 calls $($command.GetCommandName()), which is in $needs.ps1" }
+                }
+            }
+        }
+        $missing | Sort-Object -Unique | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Argument completers' {
     It 'call only exported functions, because PowerShell runs them outside the module' {
         $manifests = @("$PSScriptRoot/../DotForge.psd1") + @(Get-ChildItem "$PSScriptRoot/../Modules" -Filter '*.psd1' -Recurse | ForEach-Object FullName)

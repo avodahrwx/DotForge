@@ -7,14 +7,14 @@ function Register-DFTool {
     .DESCRIPTION
         Start-DFSession configures the tools your profile requests. Use
         Register-DFTool to add another tool (or +group) to the session you
-        are in, for example to try one out, or after installing it.
+        are in, for example to try one out, or after adopting it.
         Install-DFTool calls it for the tools it installs.
 
         Each named tool goes through the same steps Start-DFSession uses: its
         record is read, role winners are recomputed over the session's tools
         plus the new ones, and an installed tool that is set up is activated.
         One that isn't set up is left alone, and the warning names the
-        Install-DFTool command. What activating does:
+        command that sets it up. What activating does:
 
           1. Its XDG configuration: the env vars in xdg.vars.
           2. The non-XDG env vars in its "env" block.

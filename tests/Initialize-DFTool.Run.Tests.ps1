@@ -67,6 +67,21 @@ Describe 'Initialize-DFTool, for real' {
             Get-Short (Invoke-Test needs) | Should -Be 'base Adopted, needs Adopted'
             $script:Said | Should -Match '(?m)^needs was adopted\. No configuration changes were needed\.\nbase was adopted, because needs needs it\. Its configuration folder was created\.$'
         }
+        It 'makes new shells find a program whose folder isn''t on PATH, <Case>, and leaves PATH here' -ForEach @(
+            @{ Case = 'when it''s adopted'; Entry = $null; Result = 'Adopted' }
+            @{ Case = 'when it was managed already'; Entry = @{ state = 'ready'; requestedBy = 'config' }; Result = 'SetUp' }
+        ) {
+            $folder = ConvertTo-DFPath (Split-Path (New-TestProgram 'zip/zip.exe')); Set-TestRecord zip @{ programFolders = @('${PROGRAMFILES}/zip') }
+            Mock Expand-DFNativePath { $folder } -ParameterFilter { $Template -eq '${PROGRAMFILES}/zip' }
+            Mock Expand-DFNativePath { $Template } -ParameterFilter { $Template -ne '${PROGRAMFILES}/zip' }
+            if ($Entry) { Set-TestEntry zip $Entry }
+            $path = $Env:Path
+            if ($Entry) { $null = Invoke-Test zip @{ WhatIf = $true }; $script:Said | Should -Match '(?m)^  zip  path    its folder isn''t on PATH\. New shells that load it will find it$' }
+            Get-Short (Invoke-Test zip) | Should -Be "zip $Result"
+            (Get-TestEntry zip)['programFolder'] | Should -Be $folder
+            $Env:Path | Should -Be $path
+            Get-Short (Invoke-Test zip) | Should -Be 'zip Ready'
+        }
         It 'completes the setup of one that is managed: that isn''t adopting' {
             Set-TestEntry files @{ state = 'ready'; requestedBy = 'manual'; source = 'scoop' }
             Get-Short (Invoke-Test files) | Should -Be 'files SetUp'

@@ -49,10 +49,22 @@ Describe 'A load and the machine record' {
     It 'leaves nothing of a tool that isn''t set up in the shell, and names the command' {
         $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1)
         (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
-        (Get-DFToolStatus loada).Detail | Should -Match 'Install-DFTool loada sets it up'
+        (Get-DFToolStatus loada).Detail | Should -Match 'not set up on this PC yet\. Initialize-DFTool loada sets it up'
         $Env:LOAD_A | Should -BeNullOrEmpty
         Get-Alias loadax -Scope Global -ErrorAction Ignore | Should -BeNullOrEmpty
-        "$warnings" | Should -Match "1 tool .*loada.*Run Install-DFTool -Pending\."
+        "$warnings" | Should -Be ("DotForge: 1 tool your config asks for is installed but not set up: loada.", '  Preview: Initialize-DFTool loada -WhatIf', '  Set up:  Initialize-DFTool loada' -join [Environment]::NewLine)
+    }
+    It 'names one command for several, and the one that may download for a tool whose setup has to' {
+        $said = "$(Start-DFSession -Config @{ Tools = @('loada', 'loadb') } 3>&1)"
+        $said | Should -Match '(?m)^DotForge: 2 tools your config asks for are installed but not set up: loada, loadb\.\r?$'
+        $said | Should -Match '(?m)^  Preview: Initialize-DFTool -Requested -WhatIf\r?$'
+        $said | Should -Match '(?m)^  Set up:  Initialize-DFTool -Requested\r?$'
+        $record = Get-Content (Join-Path $script:UserTools 'loada.json') -Raw | ConvertFrom-Json -AsHashtable
+        $record['setup'] = @{ downloads = @{ what = 'its data'; unless = '${LOAD_A}/data' } }
+        $record | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $script:UserTools 'loada.json')
+        Reset-DFTestSession
+        "$(Start-DFSession -Config @{ Tools = @('loada') } 3>&1)" | Should -Match '(?m)^  Set up:  Install-DFTool loada\r?$'
+        (Get-DFToolStatus loada).Detail | Should -Match 'Install-DFTool loada sets it up'
     }
     It 'loads a tool with nothing to set up, without an entry' {
         Start-DFSession -Config @{ Tools = @('plain') } 3>$null
@@ -61,7 +73,7 @@ Describe 'A load and the machine record' {
     }
     It 'names every tool that isn''t set up in one line, once' {
         Write-LoadRecord loadc LOAD_C
-        $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'loadc') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match '-Pending' })
+        $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'loadc') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match '-Requested' })
         $warnings.Count | Should -Be 1
         $warnings[0] | Should -Match 'loada, loadc'
         @(Register-DFTool -Name plain 3>&1 | Where-Object { "$_" -match 'loadc' }) | Should -BeNullOrEmpty
@@ -185,7 +197,7 @@ Describe 'A load and the machine record' {
         }
         It 'loads only tools with nothing to set up, warns once and changes nothing' {
             New-OldConfig loada
-            $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match "can't be read|-Pending" })
+            $warnings = @(Start-DFSession -Config @{ Tools = @('loada', 'plain') } 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match "can't be read|-Requested" })
             $warnings.Count | Should -Be 1
             (Get-DFToolStatus plain).State | Should -Be 'Active'
             (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
@@ -196,10 +208,10 @@ Describe 'A load and the machine record' {
 
     Context 'Register-DFTool' {
         It 'doesn''t set a tool up, and names the command once' {
-            $warnings = @(Register-DFTool -Name loada 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'Install-DFTool' })
+            $warnings = @(Register-DFTool -Name loada 3>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'Initialize-DFTool' })
             (Get-DFToolStatus loada).State | Should -Be 'NotSetUp'
             $warnings | Should -HaveCount 1
-            $warnings[0] | Should -Match 'Install-DFTool loada'
+            $warnings[0] | Should -Match 'Initialize-DFTool loada'
             Test-Path (Get-DFMachineRecordPath) | Should -BeFalse
         }
     }
@@ -218,7 +230,7 @@ Describe 'A load and the machine record' {
             $text | Should -Match "1 requested tool isn't installed: absent\. This version also has new setup steps\. Run Sync-DFTool to do both\."
             $text | Should -Not -Match 'Install-DFTool'
             "$(Register-DFTool -Name loada 3>&1)" | Should -Not -Match 'absent'
-            "$(Register-DFTool -Name absent 3>&1)" | Should -Match "isn't installed: absent\. Run Install-DFTool -Missing"
+            "$(Register-DFTool -Name absent 3>&1)" | Should -Match "isn't installed: absent\. Run Install-DFTool absent to install it"
         }
         It 'says nothing when they are the same, or nothing was ever set up' {
             "$(Start-DFSession -Config @{ Tools = @('plain') } 3>&1)" | Should -Not -Match 'new setup steps'
