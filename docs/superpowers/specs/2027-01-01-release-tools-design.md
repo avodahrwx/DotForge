@@ -1,16 +1,21 @@
 # Releasing tools
 
-**Status:** approved 2027-01-01, except for R12, which needs your answer before this piece is built. Nothing is built.
+**Status:** approved 2027-01-01, with R12 as the last answer. Being built.
 
 **Piece 4** of [the tool lifecycle](../../tool-lifecycle.md): stop managing a tool, and keep the software. It comes after the [corrections](2027-01-01-install-notes-design.md), and its [plan](../plans/2027-01-01-release-tools.md) has the
 tasks. The reasons for the order are in the [investigation](2027-01-01-installations-investigation.md).
 
 **New since your second review:**
 
-- **R12 is a new proposal:** `-Unmanaged` keeps its meaning, and `-Adoptable` is the list to adopt from.
+- **R12:** `-Unmanaged` keeps its meaning, and `-Adoptable` is the list to adopt from. You agreed on 2027-01-01.
 - **R1:** a place that can't be reached right now is never a reason to remove something.
 - **R13:** the instructions are saved as a Markdown page to read, and no longer as a script.
 - **R14:** something keeps its maker when another tool needs it, and a release of several tools goes by what really stays managed.
+
+**Found while checking the assumptions, before anything was built.** Both are my proposals, and both leave more in place or say more than you approved:
+
+- **R15:** a link to a folder stays. On this PC three programs have a path through one stored inside them, and would stop working.
+- **R16:** more programs need a line than I had counted, and some need something other than a variable.
 
 ## What it's for
 
@@ -89,7 +94,8 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 
 | Thing | When you release the tool | Here now |
 | --- | --- | --- |
-| A link DotForge made | Removed. What it points to stays | 2 (bitwarden, uv): removed |
+| A link to a file that DotForge made | Removed. What it points to stays | 0 |
+| A link to a folder | Stays, and the plan says how to remove it ([R15](#r15-links-to-folders)) | 2 (bitwarden, uv): stay. It also isn't known for certain who made them |
 | One of DotForge's files | Removed, if DotForge made it and you didn't change it | 27 (carapace, delta): stay. Not known who made them, and 3 came from your dotfiles |
 | A line or setting in git | Gets back the value it had, or is removed if it had none | 1 (delta's theme): stays. Not known who made it |
 | A file that something staying needs | Stays, such as delta's theme while git's line for it stays | |
@@ -109,7 +115,7 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 
 | | Decision | Status | Choice |
 | --- | --- | --- | --- |
-| R12 | Adopting a released tool again, from a list | **recommended** | `-Adoptable` lists what you can adopt. A tool you released is only adopted again when a person says yes |
+| R12 | Adopting a released tool again, from a list | selected | `-Adoptable` lists what you can adopt. A tool you released is only adopted again when a person says yes |
 | R1 | Settings and data the program won't find by itself | selected | They stay, desktop settings that lead to them stay too, and you get a line for the rest |
 | R2 | Your config still asks for the tool | selected | It stays released until you adopt it again |
 | R3 | The command's name | selected | `Reset-DFTool` |
@@ -123,6 +129,8 @@ The rule is the one in [Undoing a change](../../tool-lifecycle.md#undoing-a-chan
 | R11 | What DotForge remembers | selected | That you released it, when, what stayed and why |
 | R13 | How you keep the instructions | selected | On the screen, and as a Markdown page in your home folder |
 | R14 | How DotForge knows that something is still needed | selected | From its notes, and two cases it checks |
+| R15 | Links to folders | proposed | They stay, because other programs may have stored a path through them |
+| R16 | Settings that don't come through the tool's own variable | proposed | The tool's record says how the program gets them, and you get that line |
 
 ### R12. Adopting a released tool again, from a list
 
@@ -149,7 +157,7 @@ What you asked for, together:
 
 | Option for the list | For | Against |
 | --- | --- | --- |
-| **`-Adoptable`, and `-Unmanaged` unchanged** _(recommended, your idea)_ | Each filter means what its name says. Tools you skipped aren't in the list either, which `-Installed -Unmanaged` gets wrong today. One word instead of two | One more filter to know |
+| **`-Adoptable`, and `-Unmanaged` unchanged** _(selected, your idea)_ | Each filter means what its name says. Tools you skipped aren't in the list either, which `-Installed -Unmanaged` gets wrong today. One word instead of two | One more filter to know |
 | `-Unmanaged` leaves released tools out (my draft) | No new word | A filter that isn't true: a released tool isn't managed, and isn't listed. A script that counts on it gets a wrong answer without noticing |
 
 **The yes.** Naming a released tool asks to adopt it again, whether you type it or pipe it in. The plan puts it in a part of its own, and so does the question:
@@ -177,7 +185,7 @@ bat and delta stay released: adopting a released tool again needs your answer. I
 
 | Option for a released tool that is named | For | Against |
 | --- | --- | --- |
-| **It needs a person's yes** _(recommended)_ | All six points, and no new switch. The same result for the same tools, typed or piped. Nothing unattended can undo a decision you made | A script can't adopt a released tool again. If you ever need that, it can be added without changing anything else |
+| **It needs a person's yes** _(selected)_ | All six points, and no new switch. The same result for the same tools, typed or piped. Nothing unattended can undo a decision you made | A script can't adopt a released tool again. If you ever need that, it can be added without changing anything else |
 | Naming it is always enough, unattended too | One rule less | A weekly script with a saved list would take back your decision, and you'd read about it later, if at all |
 | It needs a switch, such as `-Force` or `-Again` | Works in scripts too | `Initialize-DFTool bat` would no longer be enough, or the switch would only matter in scripts. That's hard to remember |
 | Names you type count, a list doesn't | What you'd guess | The result depends on how PowerShell passes the name. You turned that down twice (E1, E13) |
@@ -193,8 +201,8 @@ bat and delta stay released: adopting a released tool again needs your answer. I
 DotForge tells many programs through a variable to keep their files in the XDG folders. Without DotForge that variable is gone, and the program looks in its own default place. Your files are all there, but it can look as if
 you'd lost them.
 
-On this PC 22 tools have files in such a folder. 5 of them may look there by themselves. For 5 more the variable is saved in your Windows account, so they go on working: Claude Code, GnuPG, komorebi, npm and rustup. **12 need a line:**
-bat, broot, bun, glow, less, mdv, python, ripgrep, starship, uv, wget and zellij.
+On this PC **15 tools need a line:** bat, broot, bun, fzf, glow, less, mdv, PSReadLine, python, ripgrep, starship, uv, wget, zellij and zoxide. (I had counted 12 before: fzf, PSReadLine and zoxide were missing.) For six the variable is saved in your Windows account, so they
+go on working: Claude Code, fnm, GnuPG, komorebi, npm and rustup. Others look in the folder by themselves, such as micro and psmux, or through `XDG_CONFIG_HOME`, which is in your Windows account too, such as lazygit and carapace.
 
 Settings that are there already can stay, as you asked:
 
@@ -242,6 +250,7 @@ That will be the normal case: `Tools` on this PC asks for all 57, most of them t
 | `Sync-DFTool -Prune` | Never offers to uninstall it |
 | `Initialize-DFTool -Requested`, `Initialize-DFTool +core`, `Install-DFTool +core` | Leave it, and say so |
 | `Install-DFTool -Missing`, `-Pending` | Leave it |
+| Another tool offers it: fnm offers to install Node | Isn't offered |
 | Another tool needs it, and you adopt or install that one | Left. The other tool waits: "PSFzf needs fzf, which you released. To adopt both: Initialize-DFTool fzf, PSFzf" |
 | `Defaults` names it for a role | Doesn't fill the role. Git keeps the settings it got back |
 | `Update-DFTool bat` | Updates the program, and nothing else |
@@ -287,7 +296,7 @@ It takes a tool, and never one installation.
 | Everything in its notes that's unchanged (my first draft) | Cleaner | On this PC it would have deleted three files that came from your dotfiles |
 | It asks about what it isn't sure of | You decide | Questions you can't easily answer either |
 
-- **For changes made before the corrections,** DotForge knows who made a link, a desktop setting, `gpg.program`, the settings for commit signing and coreutils' commands. It doesn't for its own files and delta's line. Those stay, with the command that
+- **For changes made before the corrections,** DotForge knows who made a desktop setting, `gpg.program`, the settings for commit signing and coreutils' commands. It doesn't for its own files, its links and delta's line. Those stay, with the command that
   removes them, so you can do it yourself.
 - **A value is put back only when DotForge noted it.**
 - **Setup scripts of a few tools do more:** claude-code adds up to three settings for PowerShell and Git Bash to Claude Code's own settings, broot is told not to offer its `br` function, and inshellisense unpacks its specs into `~\.inshellisense`. These
@@ -430,6 +439,38 @@ When you leave DotForge, `Get-DFToolStatus` is gone too.
 - The file was already removed when the other one fails: it's put back, as DotForge's own.
 - So something shared is only removed after all tools that need it have been released.
 
+### R15. Links to folders
+
+DotForge links its own folder to data you had already: `~\.local\share\uv\tools` leads to `%APPDATA%\uv\tools`. I had planned to remove such a link, because the data stays where it is.
+
+**On this PC that would break beets, glances and rich.** uv stored the path through the link in their launchers when it updated them on 2026-12-27. DotForge can't know which programs did something like that.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A link to a folder stays. One to a file is removed** _(proposed)_ | Nothing stops working. It follows your rule: DotForge can't tell whether something needs it, so it stays. It's easy to explain | A harmless link stays behind, nearly always: links to files need Developer Mode |
+| Every link DotForge made is removed (before) | Cleaner | Breaks programs, as here, and you'd find out later |
+| DotForge looks for programs that have the path in them | Would remove more | It would have to read through your folders and programs, and still couldn't find them all |
+| No link is removed | One rule less | A file has nothing in it that another program could have a path to |
+
+The plan names the link, where it leads, why it stays, and the command that removes it. The tool itself doesn't need it: without DotForge it looks in its own folder.
+
+### R16. Settings that don't come through the tool's own variable
+
+I tried real programs without DotForge, in an isolated folder. There are four ways a program gets its settings from DotForge, and the first was the only one I had planned for:
+
+| Through | For example | The line |
+| --- | --- | --- |
+| The tool's own variable | bat, ripgrep, fzf | `$Env:BAT_CONFIG_PATH = …` |
+| `XDG_CONFIG_HOME`, which DotForge sets in every shell | carapace, herdr: without it they look in `%APPDATA%` | `$Env:XDG_CONFIG_HOME = …`, once for all of them, and only when it isn't set by you or in your Windows account |
+| An argument that DotForge adds | procs, bottom, lsd | A function for your profile that adds it. It works in PowerShell only, and the plan says so |
+| A PowerShell command | PSReadLine's history | `Set-PSReadLineOption -HistorySavePath …` |
+
+| Option | For | Against |
+| --- | --- | --- |
+| **The tool's record says which of them it is, for each file that its own variable doesn't lead to** _(proposed)_ | No tool is forgotten: a test fails when a record names such a file and doesn't say. No tool's name in core code | About 20 records get a short entry |
+| Only variables, as planned | Nothing to add | PSReadLine's history and fzf's settings would be gone from sight without a word |
+| DotForge says for every tool where its folder is, and nothing else | Simple | You'd have to find out yourself how to tell the program |
+
 ## What changes for you
 
 | You do | Today | After |
@@ -459,7 +500,9 @@ Numbers in the last column are from your review.
 | Two tools that share a file, released together: both work; the first fails; the second fails | It goes; it stays; it stays or is put back | |
 | git's line for delta's theme stays | The theme file stays | 10 |
 | A file you edited, a desktop variable you changed, a git setting you changed | All three stay, and are named | |
-| A link | Only the link is removed. Its target has the same files. A folder in its place is left alone | |
+| A link to a file | Only the link is removed. Its target is unchanged. A file in its place is left alone | |
+| A link to a folder | It stays, whoever made it, and the plan has the command that removes it (R15) | |
+| A program that gets its settings through the XDG variable, an argument or a PowerShell command | The line has that, and works in a fresh PowerShell (R16) | |
 | A git setting DotForge replaced | Has its old value again | |
 | Release, then `Sync-DFTool`, then a new shell | Still released, in all three | 11 |
 | Release, then adopt the list from `-Adoptable`, `+core`, and `-Requested` | Still released | 12 |

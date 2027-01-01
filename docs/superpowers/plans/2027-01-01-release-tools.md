@@ -10,12 +10,10 @@ fails.
 
 **Built with:** PowerShell 7.2+, Pester 6.
 
-**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R14), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
+**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R16), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
 [The tool lifecycle](../../tool-lifecycle.md). The words are in the [glossary](../../glossary.md).
 
 **Comes after:** [the corrections](2027-01-01-install-notes.md), merged. This plan uses their notes about who made a change.
-
-**Waits for your answer to R12.** Tasks 2 and 3 are written for what the spec recommends.
 
 ## The tasks
 
@@ -59,14 +57,14 @@ The spec doesn't mention them, and they could easily go wrong. Each has its test
 
 No code changes. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
 
-- [ ] **Every way a tool becomes managed.** Go through each place that writes the reason, or "ready", and say what it has to do with a released tool. Compare with R2's table. Is one missing from it?
-- [ ] Where a new shell decides what loads, and whether "released" fits beside "skipped". What an older DotForge does with such a note
-- [ ] **For each kind of change:** is the note enough to undo it, and to put it back? Try each in an isolated folder, with a record from the code before the corrections, and one from after
-- [ ] Does any program keep a path through one of DotForge's links, so that removing the link breaks it? Look at what uv's tools and Bitwarden store, without opening anything secret
-- [ ] **The line for each of the 12 tools, and the command for the Windows account:** does the program find its settings with only that? Try it in an isolated folder. Which programs need more than a variable, such as an argument their wrapper adds?
-- [ ] Which of the five programs that "may look there by themselves" really do
-- [ ] What undoing uses today (`Undo-DFSetupStep`, `Undo-DFGitRole`, the desktop settings, coreutils' commands), and which of it can start a package manager
-- [ ] Save, for task 9: the time a new shell takes, and every file, git setting and variable after adopting ten tools in the virtual machine
+- [x] **Every way a tool becomes managed.** Go through each place that writes the reason, or "ready", and say what it has to do with a released tool. Compare with R2's table. Is one missing from it?
+- [x] Where a new shell decides what loads, and whether "released" fits beside "skipped". What an older DotForge does with such a note
+- [x] **For each kind of change:** is the note enough to undo it, and to put it back? Try each in an isolated folder, with a record from the code before the corrections, and one from after
+- [x] Does any program keep a path through one of DotForge's links, so that removing the link breaks it? Look at what uv's tools and Bitwarden store, without opening anything secret
+- [x] **The line for each tool that needs one, and the command for the Windows account:** does the program find its settings with only that? Try it in an isolated folder. Which programs need more than a variable, such as an argument their wrapper adds?
+- [x] Which of the five programs that "may look there by themselves" really do
+- [x] What undoing uses today (`Undo-DFSetupStep`, `Undo-DFGitRole`, the desktop settings, coreutils' commands), and which of it can start a package manager
+- [x] Save, for task 9 (moved there): the time a new shell takes, and every file, git setting and variable after adopting ten tools in the virtual machine
 
 ## Task 2: remembering a release
 
@@ -98,8 +96,9 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [ ] **A group, `-Requested` and `Sync-DFTool`** leave it, in the plan too, and name it once
 - [ ] **A name** adopts or installs it again after your yes, however it's passed. Released tools have a part of their own in the plan, and the question counts them
 - [ ] **With `-Confirm:$false`** it stays released, typed or piped, and the result says so. The other tools go on
+- [ ] **A tool that another one offers** (fnm offers Node) isn't offered
 - [ ] **A tool that needs a released one** waits, and the line names both. That holds for a package manager that has to load first, too
-- [ ] **The note ends only when the tool is ready.** Test a setup that fails, your no, a run that is cut off, and a download that isn't possible
+- [ ] **The note ends only when the tool is ready.** Backing out marks a tool "not set up" today, and uninstalling clears its state: both have to keep the release. Test a setup that fails, your answer to leave its existing data alone, your no, a run that is cut off, and a download that isn't possible
 - [ ] The claim to an installation doesn't come back. Test: installed by DotForge, released, adopted, taken out of `Tools`, and `-Prune`
 - [ ] One place refuses to make a released tool managed unless it was named. So a new command can't forget to ask
 - [ ] Uninstalling a released tool works, and it stays released
@@ -117,6 +116,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [ ] The facts come from the notes and from looking at the thing itself: the link's target, the file's hash, the setting's value
 - [ ] Each change is marked as the tool's, the installation's, or both, as in the lifecycle page's table. Nothing uses it yet. A test goes through every kind, and fails for a new one without a mark
 - [ ] **Still needed (R14):** another managed tool's notes or record, a git line that stays, a variable that leads to your data. When another managed tool needs it, the note goes to that tool, with who made it unchanged
+- [ ] A link to a folder stays, whoever made it (R15), and only a link to a file can go
 - [ ] What always stays is listed with its reason: default config files, copies that were renamed, what setup scripts did, and the service
 - [ ] Older notes: every kind, with the command to remove it yourself when there is one
 - [ ] Commit
@@ -135,6 +135,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [ ] The desktop settings that stay are in the plan, with the command that removes them
 - [ ] **Whether a place is there has three answers:** yes, no, and can't be reached. Only a certain no lets a setting go. Test without access, with a drive that isn't there, and with a network name that doesn't answer, and measure how long that one takes
 - [ ] A program that only this shell finds, through a folder DotForge puts on `PATH`: the plan names the folder
+- [ ] **The other ways (R16):** the XDG variable, an argument and a PowerShell command. The record says which, and a test fails for a record that names such a file and doesn't say. Programs are only tried with a folder of their own: zoxide ignores a redirected one
 - [ ] The line and the command are made in one place, and a test runs both in a fresh PowerShell. Tests 1 and 2 from "Watch for these"
 - [ ] A test makes a folder that can't be read, for a made-up tool and for GnuPG's record, and plans a release. Nothing tries to open it
 - [ ] Commit
@@ -166,6 +167,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [ ] One question for the whole list. None with `-Confirm:$false`. Nobody to answer: nothing changes
 - [ ] **It can't install or uninstall, even by mistake.** The same refusal as for adopting holds while it runs
 - [ ] **Before each change, it's noted how to put it back,** with the code that setting up uses. Just before, the thing is looked at again: changed since the plan means that it stays
+- [ ] **What is put back is DotForge's again.** A link that was removed and made again has a new date, and counts as somebody else's today. That is wrong for `-Redo` too, so correct it there
 - [ ] **A step that fails** puts that tool back, and it stays managed. The tools it needs stay managed too, and the others go on. Test a failure at every step, for every kind of change
 - [ ] **Putting back fails too:** it says what is missing, doesn't call the tool restored, and the tool doesn't load. Both commands it names finish it. Test each
 - [ ] A release that is cut off at any step is put back by each of the four commands in R6
@@ -214,4 +216,28 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 ## What was checked
 
-_Filled in by task 1 and after each task._
+### Task 1, 2027-01-01
+
+**Ways a tool becomes managed.** "Ready" is written in three places: `Set-DFEntryReady`, `Set-DFSetupProgress`, and when an earlier entry is put back. So one refusal covers every command. R2's table missed one way, which is added: a tool that another one offers.
+
+**A new shell and an older DotForge.** "Released" fits beside "skipped", but the check has to come before the one that lets tools without a setup through. Today's version keeps such a note when it writes the record. It leaves bat alone, and loads eza.
+
+**Undoing and putting back.** The notes are enough for each kind. Two exceptions: a link that is put back counts as somebody else's (task 7), and a link from before the corrections counts as unknown, so both links on this PC stay. Undoing a setup can start a package manager only when that setup
+installed the program and was cut off. A release stops before that.
+
+**A path through a link.** Yes: three launchers that uv made have one. This led to R15. Bitwarden's own data wasn't looked at.
+
+**Programs without DotForge.** Tried with a made-up settings file in an isolated folder:
+
+| Result | Programs |
+| --- | --- |
+| Finds it with the variable alone | bat (tested earlier), bun, curl, fzf, ripgrep, starship, uv, wget, zellij |
+| Looks in `~\.config` by itself | fastfetch, gdu, micro, mise, ov, psmux (its own help says so) |
+| Needs `XDG_CONFIG_HOME` | carapace, herdr, lazygit |
+| Needs an argument | procs. bottom couldn't be tried without a window |
+| Needs a PowerShell command | PSReadLine, for its history |
+| Not tried | broot, glow, less, mdv and python: they write to your real folders, or need a window. Their documentation names the variable. glances didn't start in the isolated folder |
+
+**A mistake of mine:** zoxide ignored the isolated folder, and my test added one entry to its list in `%LOCALAPPDATA%\zoxide`, which your shells don't use. I removed that entry, and the other 9 are as they were.
+
+**Left for task 9:** the state of the virtual machine after adopting ten tools. It's saved there right before the release, which compares the same thing.
