@@ -167,8 +167,8 @@ Detail      : a new shell won't load it; DotForge has no record of installing it
 - [x] **Glossary:** installed, available, managed, enabled, inactive, unknown. "Source" says what an empty one means
 - [x] `CLAUDE.md`, the changelog, and the backlog: T-112 (this piece), and T-80, which keeps only what this didn't do
 - [x] Tick the last box of piece 1's plan, which was done on 2026-12-31
-- [ ] **In the virtual machine:** a PC with tools and no config; hexyl from cargo, then a shell without cargo; tealdeer, replaced by tlrc; uutils with Git's Unix folder on `PATH`, and with scoop's Git; a config with a missing bracket
-- [ ] **On this PC, without installing it:** the plain list has the same tools, states and reasons as in task 1. The load takes the same time. `-Installed -Unmanaged` gives the 35 in the spec, or the difference is explained
+- [x] **In the virtual machine:** a PC with tools and no config; hexyl from cargo, then a shell without cargo; tealdeer, replaced by tlrc; uutils with Git's Unix folder on `PATH`, and with scoop's Git; a config with a missing bracket
+- [x] **On this PC, without installing it:** the plain list has the same tools, states and reasons as in task 1. The load takes the same time. `-Installed -Unmanaged` gives the 35 in the spec, or the difference is explained
 - [ ] Full suite green, merge into `main`, push, and check CI
 - [ ] Ask before installing the development build here
 
@@ -208,3 +208,22 @@ Task 4, on this PC: the same 57 tools that this shell loaded, in 0.07 to 0.1 s. 
 Task 5, on this PC: the plain list takes 0.35 s, where it took 0.14 s before. Of that, 0.15 s is the code from before, which looks at links and folders. The first time in a shell
 it takes 0.8 s, where it took 0.3 s. One tool by name: 0.14 s. `Update-DFTool`, `Remove-DFTool` and `mux` only need the names of what is loaded. They no longer ask the status
 command, so they didn't get slower.
+
+Task 6, the independent review (2026-12-31): the reviewer ran the status against real programs and files, and proved 11 faults. All are fixed, each with a test that fails on the code from before:
+
+- **A certain answer that was wrong.** Windows' empty `python.exe` counted as Python, and the `xargs` of Git and of Microsoft's coreutils as findutils'. Programs in `~/.local/bin` were missed
+  before a load, and so were those a vendor's own installer puts somewhere else. A folder that can't be read, a drive that isn't connected, pip's own folder and an empty module folder gave
+  a wrong answer. A record of your own that leaves out `.exe` wasn't seen as the same name.
+- **Looking changed a file:** before a load, it took over an older DotForge's files, or set another PC's record aside.
+- **`Detail` promised too much** about a new shell, and called a program missing that is here now.
+- **The note** could hold a script that only starts the program.
+- **Right from the start:** 20 configs, each judged as a real new shell does; a record that can't be read; updates never fill `Source`; `PATH` unchanged; no program started.
+- **Suspected by the reviewer, and fixed too:** a tool that came from npm under another version of Node.
+- **Left as it is:** two records of your own for one program can show "updated" for an update that changed nothing.
+
+Task 6, in the virtual machine, with real installs: each case in the list does what the spec says. Two more rounds after the review covered uv from its own installer, 7-Zip in its own folder, glances
+from pip, Git's and Microsoft's `xargs`, a record from another PC, and lazygit without git. What the status says about a new shell was then compared with a real new shell. That showed two
+more things to correct: the order of the checks, and no next step for 7-Zip. The trial also found that a load and `Install-DFTool` take Windows' empty `python.exe` for Python (T-114).
+
+Task 6, on this PC: the plain list has the same 59 tools, states, reasons and order as in task 1. `-Installed -Unmanaged` lists 34 tools, the 35 from the spec without findutils. The plain list takes
+about 0.45 s (0.14 s before), the first time in a shell 0.8 s, and one tool by name 0.18 s. **A load takes the same time:** 2.43 s, against 2.45 s for both of two copies of `main` (13 loads each).

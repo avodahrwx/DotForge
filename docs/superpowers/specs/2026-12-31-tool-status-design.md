@@ -383,7 +383,7 @@ out of date. That still holds: commands that act don't use it. Programs you alre
 | A new shell | | The same. Nothing new runs when a shell opens |
 
 - **Time:** the plain command takes about 0.2 s here now. Looking at every folder on `PATH` adds 0.13 s, and working out what a new shell would load 0.03 s (measured). All 111 tool records add
-  another 0.06 s, only when a filter needs them.
+  another 0.06 s, only when a filter needs them. _(As built, on this PC: about 0.45 s, and 0.8 s the first time in a shell. A new shell opens as fast as before.)_
 - **Setting up what you find:** `Install-DFTool hexyl` already does it, and doesn't install hexyl again. A tool with nothing to set up, such as yq, only has to be added to `Tools`.
   The command can install something hexyl needs, and it marks hexyl as installed by name. So don't send the whole list to it: that would mark all 35. Piece 3 is for that.
 - **The help is corrected.** It still says that `RequestedBy` can be "record", which piece 1 ended.
