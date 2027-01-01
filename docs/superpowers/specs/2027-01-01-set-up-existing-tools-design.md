@@ -281,6 +281,7 @@ What the needed tool needs joins too. Each one is there once, before the tools t
 | Here, not set up | `Initialize-DFTool bat`; for several your config asks for, `Initialize-DFTool -Requested` |
 | Its setup needs a download | `Install-DFTool television` |
 | Set up, and something more has to be installed | `Install-DFTool -Pending` |
+| DotForge was updated, and has new setup steps | `Install-DFTool -Pending`, which goes through every tool it manages |
 | Set up, and not loaded here | `Register-DFTool bat`, and `Tools` for every shell |
 | Uncertain | What makes it certain (E9) |
 

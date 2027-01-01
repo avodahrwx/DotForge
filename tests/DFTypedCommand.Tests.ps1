@@ -132,7 +132,7 @@ Describe 'coreutils.setup.ps1' {
         $script:Exit = 0
         $script:On = @{ cat = $true; ls = $true; rm = $true }
         Mock Get-DFCommandSwitchState { $script:On.Clone() }
-        Mock Invoke-DFManagerCommand { $script:Ran = $Argv -join ' '; if (-not $script:Exit) { $Argv | Select-Object -Skip 2 | ForEach-Object { $script:On[$_] = $false } }; [pscustomobject]@{ ExitCode = $script:Exit; Output = '' } }
+        Mock Invoke-DFNativeCommand { $script:Ran = $Argv -join ' '; if (-not $script:Exit) { $Argv | Select-Object -Skip 2 | ForEach-Object { $script:On[$_] = $false } }; [pscustomobject]@{ ExitCode = $script:Exit; Output = '' } }
         $script:Ran = ''
         $script:Setup = "$PSScriptRoot/../Tools/coreutils.setup.ps1"
     }
