@@ -13,6 +13,12 @@ All notable changes to DotForge are documented here.
 - **The Unix commands: `coreutils` (Microsoft's), `uutils` and `findutils`.** One coreutils wins, and gets each name that no better tool has:
   `cat` is bat's and `ls`, `la` and `ll` are eza's or lsd's when you have them. `rm`, `cp`, `sort` and the other PowerShell names change only in
   the lines you type, never in scripts. See [The Unix commands](docs/guide/coreutils-conflicts.md).
+- **See what you have, and what loads.** `Get-DFToolStatus` now says whether a tool is installed, whether this shell finds it, whether DotForge
+  set it up, and whether a new shell will ask for it and why. `-Installed`, `-Managed`, `-Unmanaged`, `-Enabled`, `-Loaded` and `-All` look at every
+  tool DotForge knows, so `Get-DFToolStatus -Installed -Unmanaged` lists what you have and haven't set up. What it can't tell shows as `?`, with the
+  reason. See [What you have, and what loads](docs/guide/configuration.md#what-you-have-and-what-loads).
+- **`Install-DFTool` and `Update-DFTool` note where a program they installed or updated is,** so that DotForge recognizes it later.
+- `Get-DFRole` shows which members this shell loaded, in `Active`.
 - **Choose who gets a command name:** `Commands = @{ cat = 'coreutils'; sort = 'powershell' }` in your config. Each name takes a tool,
   `powershell` or `dotforge`; the others keep DotForge's order. When Microsoft's coreutils has the name through your profile,
   `Install-DFTool coreutils` turns it off there (it needs administrator rights), and back on when you delete the line.
@@ -126,6 +132,8 @@ All notable changes to DotForge are documented here.
 
 - **`which` says what really runs.** It used to look only for programs, so `which cat` gave a path even when `cat` ran bat. Now it's
   `whence -c`, as in zsh: a program's path, or `cat: runs bat -pp`. `& (which git)` works as before; `which -p` looks only for programs.
+- **`Get-DFToolStatus` prints a table, and a name finds any tool,** also one you never asked for (state `Inactive`). A name it doesn't know gives a
+  warning with the closest one. It returns copies, so a script can't change the session by editing one.
 - **`IgnoreConflicts` is gone; use `Commands`.** An old config still loads, and a warning gives the new line.
 - **`paste` is now `put`** (`Get-DFFromClipboard`), the pair of `yank`. `paste` is a Unix command that joins files side by side,
   and coreutils keeps that name.

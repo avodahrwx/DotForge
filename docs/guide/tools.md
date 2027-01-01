@@ -292,6 +292,8 @@ Both show [tldr pages](https://tldr.sh): short help for a command, made of examp
 
 Install them with winget, DotForge's first choice for both. Scoop's packages set `TEALDEER_CONFIG_DIR` or `TLRC_CONFIG` in your Windows user environment to scoop's own folder, which competes with the one DotForge sets. Keep only one of the two installed: both are `tldr.exe`, so the one first on `PATH` runs whichever client wins the role.
 
+Because of that shared name, `Get-DFToolStatus` only says which of the two you have when DotForge installed it and the file hasn't changed since. Otherwise both show `?`.
+
 ### gnupg
 
 `Install-DFTool gnupg` installs [Gpg4win](https://www.gpg4win.org), which has GPG and a window for managing keys, and keeps your keys in `$XDG_CONFIG_HOME\gnupg` (`GNUPGHOME`), for desktop apps too. If you already have GPG, from any source, that copy is used.

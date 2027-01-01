@@ -12,7 +12,7 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Tool:** a program or PowerShell module that DotForge knows how to install and configure.
 - **Config:** what you ask for. Your settings, including the `Tools` list. You own it, and DotForge never edits it.
 - **Record:** what you have on this PC. DotForge's own list of the tools it manages and what it did for each.
-- **Source:** where a tool is installed from, such as winget, scoop or npm.
+- **Source:** where a tool is installed from, such as winget, scoop or npm. In a tool's status it's where DotForge installed it from; empty means that DotForge didn't install it, or doesn't know.
 - **Plan:** the list of steps a command is about to run. You see it before anything changes.
 - **Step:** one change in a plan, such as making a link or copying a file.
 - **Run:** one use of a command that carries out a plan.
@@ -53,6 +53,18 @@ A tool is always in exactly one of these.
 | **Ready** | Everything is done | yes |
 | **Needs action** | DotForge's part is done, but the tool needs one more thing, such as fnm without a default Node | yes |
 | **Skipped** | You told DotForge to leave it alone on this PC | no |
+
+### What the status says about a tool
+
+`Get-DFToolStatus` answers each of these with yes, no or unknown, for every tool DotForge knows.
+
+- **Installed:** the program or module is on this PC.
+- **Available:** this shell finds its program on `PATH`, or the module in a module folder. What starts when you type the name is a question for `whence`.
+- **Managed:** the record says that DotForge set it up here. Who installed it doesn't matter.
+- **Enabled:** a new shell will ask for it, going by your config as it is now.
+- **Loaded:** this shell loaded it.
+- **Unknown:** DotForge can't tell, and says why. Shown as `?`; in a script it's `$null`. It's never treated as a yes or a no.
+- **Inactive:** the state of a tool that this shell wasn't asked for. Nothing is wrong with it.
 
 ### Files and folders
 

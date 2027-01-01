@@ -153,7 +153,7 @@ It names only what `-Prune` could offer: installed by DotForge, and not loaded f
 - [x] **In the virtual machine:** fnm, node and one npm program, with only that program in `Tools`. In a new shell it's found. Take it out: neither it nor fnm loads. Then `Sync-DFTool -Prune`, and one config with a missing bracket
 - [x] **On this PC, without installing it:** compare the loaded tools and the load time with task 1. Both must be the same
 - [x] Full suite green, merge into `main`, push, and check CI
-- [ ] Ask before installing the development build here
+- [x] Ask before installing the development build here
 
 ## What was checked
 

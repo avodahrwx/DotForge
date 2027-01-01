@@ -61,7 +61,51 @@ each one is self-contained; the same keys go in your file.
 - **Without a `Tools` line**, the tools you installed by name load, as with `+manual`. With `Tools = @()`, none does.
 - **`ExcludeTools`** always wins, also over a tool that another one needs.
 
-`Get-DFToolStatus` shows why each tool was loaded, in `RequestedBy`: `Tools`, a group, or the tool that needs it.
+### What you have, and what loads
+
+`Get-DFToolStatus` shows the tools this shell worked with, and why each one was loaded, in `RequestedBy`: `Tools`, a group, or the tool that needs it. With a filter it looks at every tool DotForge knows:
+
+| Filter | Shows the tools that |
+| --- | --- |
+| `-Installed` | are on this PC |
+| `-Managed`, `-Unmanaged` | DotForge set up here, or didn't |
+| `-Enabled` | a new shell will ask for, going by your config as it is now |
+| `-Loaded` | this shell loaded |
+| `-All` | DotForge knows |
+
+Filters narrow each other down: `-Installed -Unmanaged` shows what you have and haven't set up. Each column answers one question with `Yes`, `No` or `?`:
+
+- **`?` means DotForge can't tell.** `Detail` says why. Such a tool fits no filter; `-All` and its name show it. In a script the value is `$null`.
+- **`Enabled` and `Loaded` can differ.** After you edit your config, `Enabled` is about the next shell, and `Loaded` about this one.
+- **`Managed` isn't the same as "installed by DotForge".** You can install a program yourself and let DotForge set it up.
+
+One tool by name shows everything, also for a tool you never asked for:
+
+```powershell
+Import-Module DotForge
+Get-DFToolStatus bat
+```
+
+<!-- output: varies -->
+```text
+Name        : bat
+State       : Active
+Installed   : Yes
+Available   : Yes
+Managed     : Yes
+Enabled     : Yes
+Loaded      : Yes
+RequestedBy : Tools
+Reasons     : Tools
+Roles       : pager
+Source      : scoop
+Path        : C:\Users\you\scoop\shims\bat.exe
+Detail      :
+```
+
+- **`Available`** is `No` when the program is on this PC and this shell can't find it, for example because its package manager isn't loaded.
+- **`Reasons`** are why a new shell will ask for it. There can be several.
+- **`Source`** is where DotForge installed it from. It's empty when DotForge didn't install it, or doesn't know.
 
 ### When the config has a mistake in it
 

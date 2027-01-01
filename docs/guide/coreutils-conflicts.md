@@ -16,6 +16,8 @@ Name the one you want in `Tools`:
 
 With both `coreutils` and `uutils`, Microsoft's wins unless you set `Defaults = @{ coreutils = 'uutils' }`. It's better to have only one: Microsoft's code in your profile takes the commands before uutils can.
 
+Git for Windows, Cygwin and UnxUtils bring programs with the same names. `Get-DFToolStatus` doesn't count those as `uutils`.
+
 Each name goes to the first of these that you have:
 
 | You type | 1. A better tool | 2. Your coreutils | 3. Without either |

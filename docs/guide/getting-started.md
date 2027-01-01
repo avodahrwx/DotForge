@@ -66,24 +66,23 @@ The [troubleshooting page](troubleshooting.md) explains each warning.
 
 ## Step 3: see what changed
 
-List the tools DotForge knows about and has found on this machine:
+List the tools you already have that DotForge knows, and hasn't set up. This only looks; it starts no program and changes nothing:
 
 ```powershell
 Import-Module DotForge
-Get-DFTool | Where-Object { Get-Command $_.executable -ErrorAction Ignore } |
-    Sort-Object name | Select-Object -ExpandProperty name
+Get-DFToolStatus -Installed -Unmanaged
 ```
 
 <!-- output: varies -->
 ```text
-bat
-carapace
-delta
-eza
-fd
-fzf
+Name      State     Installed  Managed  Enabled  Loaded  Detail
+----      -----     ---------  -------  -------  ------  ------
+bat       Inactive  Yes        No       No       No      can be set up: Install-DFTool bat; DotForge has no record of ...
+yq        Inactive  Yes        No       No       No      nothing to set up: add it to Tools; DotForge has no record of ...
 ...
 ```
+
+To use one of them through DotForge, add it to `Tools` and run `Install-DFTool -Pending` ([step 5](#step-5-install-and-set-up-your-tools)). [What you have, and what loads](configuration.md#what-you-have-and-what-loads) explains the columns.
 
 Look up one tool's record to see what DotForge will do with it:
 

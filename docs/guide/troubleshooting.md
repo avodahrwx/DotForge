@@ -32,7 +32,7 @@ Then see which tools were configured and which were skipped, and why:
 ```powershell
 Import-Module DotForge
 Start-DFSession -Config @{ Tools = @('+core') }
-Get-DFToolStatus | Format-Table Name, State, Detail
+Get-DFToolStatus
 ```
 
 <!-- output: varies -->
@@ -52,6 +52,9 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | `<tool> is loaded in this shell only` | you installed it by name, and `Tools` has neither its name nor `+manual` | Add one of them to `Tools`. |
 | A tool no longer loads in new shells | it isn't in `Tools` any more, or the tool that needed it isn't | Add it to `Tools`. To load every tool DotForge set up, add `+managed`. |
 | `it was installed with <manager>, which isn't loaded` | a program from that package manager is found only after the manager loads | Take the manager out of `ExcludeTools`, or install it again with `Install-DFTool`. |
+| `?` in `Get-DFToolStatus` | DotForge can't tell. `Detail` says why: a package manager isn't loaded, two tools share a program name, a drive isn't connected, or the config or record can't be read | Do what `Detail` says, or leave it: nothing is broken. |
+| `can't tell what a new shell loads` | your config has a mistake in it, so `Enabled` is unknown for every tool | Correct the file at the line in the message. |
+| `this shell loaded it, and its program is gone` | the program was uninstalled or moved while this shell was open | Install it again, or take it out of `Tools`. |
 | `no tool is offered for uninstall: …` | `Sync-DFTool -Prune` never offers anything while your config has a mistake in it or names no tool | Correct what the message names first. |
 | `Unknown tool '<name>'` | not a DotForge tool name | `Get-DFTool \| Select-Object name` lists valid names. |
 | `needs a manager for <source> (<managers>), and none is installed or requested` | the tool's only packages are in a source whose manager you don't have (e.g. the npm registry) | Run `Install-DFTool` interactively to pick one, pass `-UseDefaults`, or add a manager (`npm`, `pnpm`, …) to `Tools`. |

@@ -226,7 +226,7 @@ Each `Tools/*.json` must have at minimum:
   (optional) maps a source that installs it badly to the reason, ranked last unless the user names it.
 - `installs` (optional): makes the tool a package manager — `from` (its source), `install` (argv,
   `{id}`) or `function`/`args`, `update`/`remove` (argv or `{ function, args }`), `list`/`outdated` (function
-  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `feeds`, `restartCode`,
+  names in `Tools/<manager>.manage.ps1`), `batch`, `elevate`, `reactivate`, `foundAfterLoad` (what it installs is found only once it has loaded: cargo, npm, fnm), `launchers` (`true`: what it puts on `PATH` only starts the program and can't be followed, so no `program` is recorded), `feeds`, `restartCode`,
   `exitCodes` (code → what it means), `retry` (a second command when the first fails with its `exitCode`). A list of blocks when it
   installs from several sources (uv); records always normalize to a list, read one with
   `Get-DFInstallBlock -Manager -Source`. Core never names a manager.
@@ -266,6 +266,9 @@ Each `Tools/*.json` must have at minimum:
   `Private/DFCommandMeaning.ps1` (`docs/superpowers/specs/2026-12-31-command-choice-design.md`).
 - `notBeside` (optional): `["psmux.exe"]` in tmux's record: a copy of the program beside one of these files belongs to another tool
   (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
+- `installerOnly` (optional): `true` for a record that stands for a way of installing (`script`, `windows`). Its program's name never counts as shared,
+  and the status shows it only by name, with `-All`, or when asked for. `xdg.folderCheck.notBeside` names files that only lie beside a copy that can't
+  use a Windows folder (Git's GnuPG), because the status never starts a program to ask.
 - `env` (optional): a top-level map of environment variable → value for **non-XDG** session
   settings a tool takes only from a variable (`FZF_DEFAULT_COMMAND`, …); a setting the tool's config
   file can hold goes in a seeded file instead (policy, T-79: fzf's `fzfrc`, less's `lesskey`,
@@ -380,6 +383,12 @@ fields parsed from fragments must be read StrictMode-safe (`$obj.PSObject.Proper
 - **`after` ordering**: Any tool JSON may declare `"after": ["othertool"]` (ordering only; `requires` also requests the tool). The old `dependsOn` is a schema error. `Invoke-DFSessionActivation` (shared by `Start-DFSession` and `Register-DFTool -Name`) calls `Invoke-DFTopoSort` (private, `Private/Invoke-DFTopoSort.ps1`) to sort the requested tools using Kahn's algorithm before iterating. Dependencies outside the current registration set are skipped silently. Cycles emit `Write-Warning` and fall back to original order.
 - **`$DFCurrentTool` sidecar contract**: `Invoke-DFToolCompanion` (called from `Invoke-DFSessionActivation`'s per-tool loop) sets `$DFCurrentTool = $tool` immediately before dot-sourcing a companion `.ps1` and clears it after. Sidecars may read `$DFCurrentTool.settings` and other fields. Existing sidecars that do not reference `$DFCurrentTool` are unaffected. Sidecars needing their own subdirectory use `$PSScriptRoot`, which resolves to `Tools/` at dot-source time.
 - **`Install-DFTool` and `Sync-DFTool` share one body**, `Setup/Invoke-DFInstallCommand.ps1`. `-Redo` prunes the record entry of what is gone (`Setup/DFSetupRedo.ps1`) and then plans as usual. `Sync-DFTool` only adds; `-Prune` offers to uninstall what you took out of `Tools`: only a tool whose recorded `source` still lists it, never without a person saying yes (`Setup/DFSetupSync.ps1`).
+- **What is here and what loads: one home each** (`docs/superpowers/specs/2026-12-31-tool-status-design.md`). `Get-DFToolInventory` (`Setup/DFToolInventory.ps1`) says for every tool
+  whether it's installed and available; `Get-DFNextShell` (`Setup/DFNextShell.ps1`) says what a new shell would ask for, and why, from the config as it is now.
+  Both only look: no program started, no file or session state changed. **Each fact is `$true`, `$false` or `$null` (unknown, with `Why`), and unknown never becomes a
+  yes or a no.** `program` in the record (`Setup/DFProgramNote.ps1`: path, date, size) is written only for a program DotForge itself installed or updated; it's evidence,
+  never permission to uninstall or replace, and a changed file ends it. Code that needs the names of the loaded tools calls `Get-DFSessionTool`, never the public
+  `Get-DFToolStatus`, which returns copies.
 - **"Not on `PATH`" doesn't mean "not installed".** A program from cargo, bun, pnpm, fnm, mise or npm is only found once its manager has loaded (`installs.foundAfterLoad`, `needs` in the record), and a shell that doesn't need it doesn't load that. A command asks `Test-DFToolPresent` (`Setup/DFSetupProgramFolder.ps1`) or calls `Enable-DFToolNeed` first; what is needed on this PC comes from `Get-DFToolOnPC` and `Get-DFToolWithNeed` (`Private/Get-DFToolDependent.ps1`), never from the loaded tools alone. A manager's list that fails throws; it never returns nothing.
 - **One place judges the config**: `Private/DFSessionConfig.ps1`. `Use-DFSessionConfig` returns the mistake that leaves the wanted tools unknown (then nothing loads, and install and sync stop); `Get-DFConfigProblem` returns every mistake, and while there is one nothing is offered for uninstall and no git setting is put back. `requestedBy` priority is `manual` > `config` > `dependency` (`Get-DFRequestMark`).
 - **Never `ForEach-Object Name`** in module code (the property form): under `-WhatIf` it returns nothing. Write `ForEach-Object { $_.Name }`; `tests/ModuleSplit.Tests.ps1` checks it.
