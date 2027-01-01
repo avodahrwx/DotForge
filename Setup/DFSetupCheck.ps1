@@ -46,6 +46,7 @@ function Get-DFSetupCheck {
                 ($Ask -eq 'Ask' -and (Read-DFInstallChoice -Prompt "$($check.Message). Also ${what}?" -Options 'y', 'n' -Default 'y') -eq 'y'))
             $check.Text = if ($check.Included) { "$($check.Message), so this will $what" }
                 elseif ($offered -and $Ask -eq 'Later') { "$($check.Message); you'll be asked whether to $what" }
+                elseif ($offered -and (Test-DFLocalOnly)) { $check.Advice }
                 elseif ($offered) { "$($check.Message); to fix it, $what" }
                 elseif ($item.Tool -notin $installing) { $check.Message }
             $check

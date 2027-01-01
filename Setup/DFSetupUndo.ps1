@@ -704,6 +704,24 @@ function Clear-DFSetupUndo {
     catch { Write-Warning "DotForge: couldn't put $Name's record back ($($_.Exception.Message))." }
 }
 
+function Get-DFInterruptedSetup {
+    <#
+    .SYNOPSIS
+        The tools whose setup was cut off, or couldn't be put back completely: what Restore-DFInterruptedSetup backs out. Not one that another shell is setting up now.
+    .OUTPUTS
+        pscustomobject: Tool; CutOff (the run never ended; $false when some of it couldn't be put back); Installed (that run installed the program, so a package manager removes it again).
+    #>
+    [CmdletBinding()]
+    param()
+    $tools = (Get-DFMachineRecordState).Tools
+    if (-not $tools) { return }
+    foreach ($name in @($tools.Keys | Where-Object { $tools[$_]['undo'] } | Sort-Object)) {
+        $undo = $tools[$name]['undo']
+        if (Test-DFSetupBusy -Undo $undo) { continue }
+        [pscustomobject]@{ Tool = $name; CutOff = -not $undo['left']; Installed = [bool]($undo['installed'] -and $undo['installed']['done']) }
+    }
+}
+
 function Restore-DFInterruptedSetup {
     <#
     .SYNOPSIS
@@ -719,13 +737,11 @@ function Restore-DFInterruptedSetup {
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
     if ($WhatIfPreference) { return }
-    $tools = (Get-DFMachineRecordState).Tools
-    foreach ($name in @($tools.Keys | Where-Object { $tools[$_]['undo'] } | Sort-Object)) {
-        $entry = $tools[$name]
-        if (Test-DFSetupBusy -Undo $entry['undo']) { continue }
-        $cutOff = -not $entry['undo']['left']
+    foreach ($item in @(Get-DFInterruptedSetup)) {
+        $name = $item.Tool
+        $entry = Get-DFSetupEntry -Name $name
         $report = Invoke-DFSetupUndo -Tool $name -Step "$($entry['problem']?['step'])" -Reason "$($entry['problem']?['reason'])" -ToolDb $ToolDb -ToolsPath $ToolsPath -Interrupted
-        $what = if ($cutOff) { 'an earlier setup was cut off' } else { "an earlier setup wasn't put back completely" }
+        $what = if ($item.CutOff) { 'an earlier setup was cut off' } else { "an earlier setup wasn't put back completely" }
         Write-Host "DotForge: ${name}: $what. $(if ($report.Left) { "Still there: $($report.Left -join '; ')" } else { 'It is put back now.' })" -ForegroundColor Yellow
         foreach ($text in $report.Kept) { Write-Host "  Kept $text" }
     }

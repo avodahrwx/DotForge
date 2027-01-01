@@ -1,0 +1,108 @@
+#Requires -Version 7.2
+
+# Initialize-DFTool's body. See docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md.
+
+function Invoke-DFInitializeCommand {
+    <#
+    .SYNOPSIS
+        Adopts tools that are on this PC, with nothing installed or downloaded, and leaves this shell as it was.
+    .PARAMETER Name
+        Tools and +groups.
+    .PARAMETER Requested
+        The tools a new shell asks for, instead of names.
+    .PARAMETER Existing
+        Initialize-DFTool's.
+    .PARAMETER UseDefaults
+        Initialize-DFTool's.
+    .PARAMETER PassThru
+        Initialize-DFTool's.
+    .PARAMETER SkipConfirm
+        -Confirm:$false was passed.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        None, or with PassThru one result row per tool.
+    #>
+    [CmdletBinding()]
+    param(
+        [AllowEmptyCollection()][string[]]$Name = @(),
+        [switch]$Requested,
+        [string]$Existing,
+        [switch]$UseDefaults,
+        [switch]$PassThru,
+        [switch]$SkipConfirm,
+        [string]$ToolsPath
+    )
+    $given = @{ Name = $Name; Requested = $Requested; Existing = $Existing; UseDefaults = $UseDefaults; PassThru = $PassThru; SkipConfirm = $SkipConfirm; ToolsPath = $ToolsPath }
+    $adopt = { Invoke-DFShellAsItWas { Invoke-DFLocalOnly { Invoke-DFAdoption @given } } }
+    # A preview only looks: even reading the record can take an older one over.
+    if ($WhatIfPreference) { Invoke-DFWithRecordAsIs -Do $adopt } else { & $adopt }
+}
+
+function Invoke-DFAdoption {
+    <#
+    .SYNOPSIS
+        The steps of Invoke-DFInitializeCommand: check, plan, show, ask, carry out, report.
+    .PARAMETER Name
+        See Invoke-DFInitializeCommand.
+    .PARAMETER Requested
+        See Invoke-DFInitializeCommand.
+    .PARAMETER Existing
+        See Invoke-DFInitializeCommand.
+    .PARAMETER UseDefaults
+        See Invoke-DFInitializeCommand.
+    .PARAMETER PassThru
+        See Invoke-DFInitializeCommand.
+    .PARAMETER SkipConfirm
+        See Invoke-DFInitializeCommand.
+    .PARAMETER ToolsPath
+        See Invoke-DFInitializeCommand.
+    .OUTPUTS
+        See Invoke-DFInitializeCommand.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console text of Initialize-DFTool.')]
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param(
+        [AllowEmptyCollection()][string[]]$Name = @(),
+        [switch]$Requested,
+        [string]$Existing,
+        [switch]$UseDefaults,
+        [switch]$PassThru,
+        [switch]$SkipConfirm,
+        [string]$ToolsPath
+    )
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $problem = Update-DFSessionConfig
+    if ($problem -and $problem.Kind -ne 'NoFile') {
+        Write-Error (Format-DFConfigProblem -Problem $problem -Result 'nothing was changed' -Then $(if ($script:DFConfigFromFile -or -not $script:DFSessionConfigured) { 'run the command again' } else { 'run Start-DFSession again with them' }) -Sentence)
+        return
+    }
+    Start-DFSetupRun
+    if ($null -eq (Get-DFMachineRecordState).Tools) {
+        Write-Error "DotForge: $(Get-DFMachineRecordError). Nothing was adopted, because it couldn't be recorded. Fix or delete that file, then try again."
+        return
+    }
+    $db = Import-DFToolDb @pathArgs
+    $again = @(Get-DFInterruptedSetup)
+    $blocked = @($again | Where-Object Installed | ForEach-Object { $_.Tool }) -join ', '
+    if ($blocked) {
+        Write-Error "DotForge: nothing was adopted. Installing $blocked was cut off earlier, and putting that back takes a package manager. Run Install-DFTool $blocked first, then try again."
+        return
+    }
+    Restore-DFInterruptedSetup -ToolDb $db @pathArgs
+    $null = Get-DFConfigProblem -KnownTools @($db.Keys)   # worked out once, with this call's tools
+
+    $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
+    $adoption = New-DFAdoption -Name $Name -Requested:$Requested -ToolDb $db -Again @(if ($WhatIfPreference) { $again | ForEach-Object { $_.Tool } }) @pathArgs -Answer @{
+        Existing = $Existing; Setting = Get-DFExistingDataSetting -KnownTools @($db.Keys); UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference
+    }
+    if (-not $adoption.Names) { Write-Host "DotForge: there's nothing to adopt."; return }
+    Write-DFAdoptionPlan -Adoption $adoption
+    $untouched = @(Get-DFAdoptionRest -Adoption $adoption)
+    if ($WhatIfPreference) {
+        if ($PassThru) { $untouched }
+        return
+    }
+    Write-Error "DotForge: Initialize-DFTool isn't finished yet, and only shows what it would do. Use -WhatIf."
+}

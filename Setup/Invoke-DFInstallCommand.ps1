@@ -93,7 +93,7 @@ function Invoke-DFInstallCommand {
         -AskManager $(if ($UseDefaults) { 'Default' } elseif ($interactive) { 'Ask' } else { 'None' }) `
         -AskFinish $(if ($UseDefaults) { 'Default' } elseif (-not $interactive) { 'None' } elseif ($WhatIfPreference) { 'Later' } else { 'Ask' }) `
         -Redo:$Redo -Answer @{ Existing = "$Existing"; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference }
-    Write-DFInstallRun -Run $run
+    Write-DFInstallRun -Run $run -Ready:($Mode -eq 'Name')
     $removal = @(if ($Prune -and $request.Dropped) {
         $obstacle = Get-DFPruneObstacle -Config $request.Config
         # Nothing is uninstalled unless someone can say yes to it.

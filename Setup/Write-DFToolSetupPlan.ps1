@@ -3,30 +3,45 @@
 function Write-DFToolSetupPlan {
     <#
     .SYNOPSIS
-        Prints what setting tools up would change: one line per step, and one line for all tools that only need recording. Says nothing about a tool that is done.
+        Prints what setting tools up would change: one line per step, and one line for all tools that need no changes. Says nothing about a tool that is done.
     .PARAMETER Plan
         Get-DFToolSetupPlan results.
     .PARAMETER NeededBy
         Name -> the tools it only comes along for.
+    .PARAMETER Line
+        Lines for tools without a plan to carry out: Tool, Label, Text, Attention.
+    .PARAMETER Plain
+        More tools that need no changes.
+    .PARAMETER Complete
+        Tools that were managed before, and have nothing left to do.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan, [hashtable]$NeededBy = @{})
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan,
+        [hashtable]$NeededBy = @{},
+        [AllowEmptyCollection()][object[]]$Line = @(),
+        [AllowEmptyCollection()][string[]]$Plain = @(),
+        [AllowEmptyCollection()][string[]]$Complete = @()
+    )
     # Nothing to change on disk, so they don't get a line each.
     $recordOnly = @($Plan | Where-Object { $_.Unrecorded -and -not $_.Steps.Count -and -not $_.Question.Count -and -not $_.Problem -and -not $_.OwnFolder })
     $shown = @($Plan | Where-Object { -not $_.Done -and $_ -notin $recordOnly })
-    $width = (@($shown | ForEach-Object { $_.Tool.Length }) | Measure-Object -Maximum).Maximum
-    foreach ($item in $shown) {
+    $width = (@($shown + $Line | ForEach-Object { $_.Tool.Length }) | Measure-Object -Maximum).Maximum
+    foreach ($item in $shown + $Line) {
         $name = $item.Tool
         $along = @(if ($NeededBy[$item.Tool]) { [pscustomobject]@{ Label = 'needed'; Text = "by $($NeededBy[$item.Tool] -join ', ')"; Attention = $false } })
-        foreach ($line in $along + @(Get-DFSetupPlanLine -Plan $item)) {
-            $color = if ($line.Attention) { @{ ForegroundColor = 'Yellow' } } else { @{} }
-            Write-Host ("  {0}  {1,-7} {2}" -f $name.PadRight([int]$width), $line.Label, $line.Text) @color
+        foreach ($text in $along + @(if ($item -in $Line) { $item } else { Get-DFSetupPlanLine -Plan $item })) {
+            $color = if ($text.Attention) { @{ ForegroundColor = 'Yellow' } } else { @{} }
+            Write-Host ("  {0}  {1,-7} {2}" -f $name.PadRight([int]$width), $text.Label, $text.Text) @color
             $name = ''   # named once, on its first line
         }
     }
-    if ($recordOnly) { Write-Host "  Nothing to change, only recorded as set up: $(@($recordOnly | ForEach-Object { "$($_.Tool)$(if ($NeededBy[$_.Tool]) { " (needed by $($NeededBy[$_.Tool] -join ', '))" })" }) -join ', ')" }
+    $names = { param($Name) @($Name | ForEach-Object { "$_$(if ($NeededBy[$_]) { " (needed by $($NeededBy[$_] -join ', '))" })" }) -join ', ' }
+    $plainNames = @(@($recordOnly | ForEach-Object { $_.Tool }) + $Plain | Select-Object -Unique)
+    if ($plainNames) { Write-Host "  No configuration changes needed: $(& $names $plainNames)" }
+    if ($Complete) { Write-Host "  Already managed, with nothing to do: $(& $names $Complete)" }
 }
 
 function Get-DFSetupPlanLine {

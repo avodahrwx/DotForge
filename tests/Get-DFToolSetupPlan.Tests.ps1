@@ -258,7 +258,7 @@ Describe 'Write-DFToolSetupPlan' {
             '         file    D:\f'
             '  delta  change  one'
             '         change  two'
-            '  Nothing to change, only recorded as set up: fd, eza'
+            '  No configuration changes needed: fd, eza'
         )
     }
     It 'says which data it asks about, and shows a problem instead of steps' {

@@ -14,7 +14,9 @@ function Get-DFToolInventory {
         Every tool record: two can have the same program, and any of them can be a package manager.
     .OUTPUTS
         pscustomobject per tool: Name; Installed and Available ($true, $false, or $null for unknown); Path (the program, or the module's folder;
-        empty unless installed); Why (what makes it unknown, or is worth saying; often empty).
+        empty unless installed); Why (what makes it unknown, or is worth saying; often empty); Because (the kind of reason, for code that acts on it: Shared
+        when another tool has a program with that name, Manager when the package managers in By aren't loaded, Behind when this shell finds another copy
+        first, Quoted or OffPath for its folder on PATH; empty for any other); By.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyCollection()][pscustomobject[]]$Tool, [Parameter(Mandatory)][hashtable]$ToolDb)
@@ -84,7 +86,7 @@ function Get-DFModulePresence {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
-    $answer = [pscustomobject]@{ Name = $Tool.name; Installed = $false; Available = $false; Path = ''; Why = '' }
+    $answer = [pscustomobject]@{ Name = $Tool.name; Installed = $false; Available = $false; Path = ''; Why = ''; Because = ''; By = [string[]]@() }
     $lost = [System.Collections.Generic.List[string]]::new()
     foreach ($place in Get-DFSearchFolder -PathValue $Env:PSModulePath) {
         $folder = [IO.Path]::Combine($place, $Tool.executable)
@@ -126,7 +128,7 @@ function Get-DFProgramPresence {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
-    $answer = [pscustomobject]@{ Name = $Tool.name; Installed = $false; Available = $false; Path = ''; Why = '' }
+    $answer = [pscustomobject]@{ Name = $Tool.name; Installed = $false; Available = $false; Path = ''; Why = ''; Because = ''; By = [string[]]@() }
     $found = Get-DFFoundCopy -Tool $Tool -Lookup $Lookup
     $note = Get-DFProgramNote -Entry $Lookup.Entries[$Tool.name]
     $own = $found.Own; $noted = ${note}?.Exists
@@ -139,6 +141,7 @@ function Get-DFProgramPresence {
         if ($known.Unsure -and -not $own -and -not ($noted -and $hidden)) {
             $answer.Installed = $null
             if ($unsure) { $answer.Available = $null }
+            $answer.Because = 'Shared'
             $answer.Why = "$($Tool.executable) found; it could also be $(Join-DFNameList -Name @($others | ForEach-Object { "$_'s" }) -Word 'or')"
             return $answer
         }
@@ -148,7 +151,7 @@ function Get-DFProgramPresence {
         $answer.Installed = $true
         $answer.Path = if ($own) { ConvertTo-DFPath $own[0].Program } else { $note.Path }
         if ($found.First -and $found.First -in @($own | ForEach-Object { $_.File })) { $answer.Available = $true }
-        else { $answer.Why = Get-DFUnfoundReason -Tool $Tool -First $found.First -Lookup $Lookup }
+        else { $reason = Get-DFUnfoundReason -Tool $Tool -First $found.First -Lookup $Lookup; $answer.Why = $reason.Why; $answer.Because = $reason.Because; $answer.By = $reason.By }
         return $answer
     }
     $unknown = @(Get-DFUnsearchedPlace -Tool $Tool -Found $found -Note $note -Lookup $Lookup)
@@ -156,7 +159,9 @@ function Get-DFProgramPresence {
     if ($found.Alias.Launcher -and $found.First -eq $found.Alias.Launcher) { $answer.Available = $null }
     $theirs = @($found.Other | ForEach-Object { "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($_.Program))) is another tool's" } | Select-Object -First 1)
     if ($found.Alias.Placeholder) { $theirs += "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($found.Alias.Placeholder))) is Windows' placeholder, which only opens the Store" }
-    $answer.Why = @($unknown) + $theirs -join '; '
+    $answer.Why = @($unknown | ForEach-Object { $_.Why }) + $theirs -join '; '
+    $manager = $unknown | Where-Object Because -eq 'Manager'
+    if ($manager) { $answer.Because = 'Manager'; $answer.By = $manager.By }
     $answer
 }
 
@@ -266,17 +271,17 @@ function Get-DFUnfoundReason {
     .PARAMETER Lookup
         New-DFInventoryLookup's result.
     .OUTPUTS
-        System.String.
+        pscustomobject: Why, Because, By (see Get-DFToolInventory).
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [AllowEmptyString()][string]$First, [Parameter(Mandatory)][pscustomobject]$Lookup)
-    if ($First) { return "this shell finds $(Format-DFHomePath $First) first" }
+    $reason = { param($Because, $Why, $By = @()) [pscustomobject]@{ Why = $Why; Because = $Because; By = [string[]]$By } }
+    if ($First) { return & $reason 'Behind' "this shell finds $(Format-DFHomePath $First) first" }
     $hidden = @(Get-DFUnloadedBringer -Tool $Tool -Lookup $Lookup -Recorded)
-    if ($hidden) { return "this shell can't find it, because $(Join-DFNameList -Name $hidden) $(if ($hidden.Count -eq 1) { "isn't" } else { "aren't" }) loaded" }
+    if ($hidden) { return & $reason 'Manager' "this shell can't find it, because $(Join-DFNameList -Name $hidden) $(if ($hidden.Count -eq 1) { "isn't" } else { "aren't" }) loaded" $hidden }
     $folders = @($Lookup.Found[$Tool.name].Own | ForEach-Object { [IO.Path]::GetDirectoryName($_.File) })
-    if (@($folders | Where-Object { $_ -in $Lookup.Quoted })) { return "this shell can't find it, because its folder is in quotes on PATH" }
-    "this shell can't find it, because its folder isn't on PATH"
+    if (@($folders | Where-Object { $_ -in $Lookup.Quoted })) { return & $reason 'Quoted' "this shell can't find it, because its folder is in quotes on PATH" }
+    & $reason 'OffPath' "this shell can't find it, because its folder isn't on PATH"
 }
 
 function Get-DFUnsearchedPlace {
@@ -293,11 +298,11 @@ function Get-DFUnsearchedPlace {
     .PARAMETER Lookup
         New-DFInventoryLookup's result.
     .OUTPUTS
-        System.String.
+        pscustomobject per place: Why, Because, By (see Get-DFToolInventory).
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Found, [AllowNull()][pscustomobject]$Note, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $place = { param($Why, $Because = '', $By = @()) [pscustomobject]@{ Why = $Why; Because = $Because; By = [string[]]$By } }
     $roots = @(@($Found.Unreachable) + $(if ($Note) { Get-DFUnreachableRoot -Path $Note.Path }) | Where-Object { $_ } | Select-Object -Unique)
     $entry = $Lookup.Entries[$Tool.name]
     if ($entry) {
@@ -306,14 +311,14 @@ function Get-DFUnsearchedPlace {
         $roots = @($roots + $Lookup.Lost | Select-Object -Unique)
     }
     $closed = @(@($Found.Unreadable) + $(if ($Note -and -not $Note.Exists) { Get-DFUnreadableFolder -Path ([IO.Path]::GetDirectoryName($Note.Path)) }) | Where-Object { $_ } | Select-Object -Unique)
-    Get-DFLostPlaceText -Root $roots -Folder $closed
-    if ($Found.Alias.Launcher) { "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($Found.Alias.Launcher))) only starts one that is installed, and may have none" }
+    foreach ($text in Get-DFLostPlaceText -Root $roots -Folder $closed) { & $place $text }
+    if ($Found.Alias.Launcher) { & $place "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($Found.Alias.Launcher))) only starts one that is installed, and may have none" }
     $hidden = @(Get-DFUnloadedBringer -Tool $Tool -Lookup $Lookup)
-    if ($hidden) { return "$(Join-DFNameList -Name $hidden) may have installed it, and $(if ($hidden.Count -eq 1) { "isn't" } else { "aren't" }) loaded in this shell" }
+    if ($hidden) { return & $place "$(Join-DFNameList -Name $hidden) may have installed it, and $(if ($hidden.Count -eq 1) { "isn't" } else { "aren't" }) loaded in this shell" 'Manager' $hidden }
     $beside = @(foreach ($source in $(if ($Tool.packages) { $Tool.packages.PSObject.Properties })) { $Lookup.OffPath[$source.Name] }) | Where-Object { $_ -and $_ -in (Get-DFMaybeList -Lookup $Lookup) }
-    if ($beside) { return "$(Join-DFNameList -Name @($beside)) may have installed it in a folder that isn't on PATH" }
+    if ($beside) { return & $place "$(Join-DFNameList -Name @($beside)) may have installed it in a folder that isn't on PATH" }
     $versions = if ($entry) { Get-DFVersionBringer -Tool $Tool -Lookup $Lookup }
-    if ($versions) { "it may have been installed with another version that $versions manages" }
+    if ($versions) { & $place "it may have been installed with another version that $versions manages" }
 }
 
 function Get-DFVersionBringer {

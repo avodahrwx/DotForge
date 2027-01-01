@@ -136,25 +136,25 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** new `Public/Initialize-DFTool.ps1`, `Setup/Invoke-DFInitializeCommand.ps1`, `Setup/DFInitializeRun.ps1`; `Setup/Write-DFToolSetupPlan.ps1`, `Setup/DFSetupUndo.ps1`, `Setup/DFToolInventory.ps1`, `DotForge.psd1`.
 **Tests:** new `Initialize-DFTool`; `Install-DFTool.Setup`, `DFSetupUndo`.
 
-- [ ] **What can be piped in, settled first (E15):** names, and objects that stand for a tool. A file, a folder, a process or a command isn't bound by its `Name`: the command stops before it does anything, and says what
+- [x] **What can be piped in, settled first (E15):** names, and objects that stand for a tool. A file, a folder, a process or a command isn't bound by its `Name`: the command stops before it does anything, and says what
   it takes. Each row of E15's table is a test
-- [ ] **Names, a group and piped tools** all end in one list. It's worked on once, when the last one is in. `-Requested` is the other way, and can't be combined with names
-- [ ] An empty list does nothing and says so. Test 1 from "Watch for these"
-- [ ] Only the name is taken from an object. Test with a status object whose `Installed`, `Path` and `Source` were changed
-- [ ] **`-Requested`** takes what `Get-DFNextShell` says a new shell asks for
-- [ ] **What is here** comes from `Get-DFToolInventory`. Installed and unknown each go their own way, with the command or advice from E9's table. Task 1 says which tools that this shell can't find go on
-- [ ] No manager is loaded in this shell to look for a program, as `Install-DFTool` does. Test that `Enable-DFToolNeed` isn't called
-- [ ] **The plan** is made by the code `Install-DFTool` uses: existing data and `-Existing`, `SkipSetup`, `DesktopConfig`, what each tool needs (task 3), downloads (task 4), and checks such as fnm's. For a check it names
+- [x] **Names, a group and piped tools** all end in one list. It's worked on once, when the last one is in. `-Requested` is the other way, and can't be combined with names
+- [x] An empty list does nothing and says so. Test 1 from "Watch for these"
+- [x] Only the name is taken from an object. Test with a status object whose `Installed`, `Path` and `Source` were changed
+- [x] **`-Requested`** takes what `Get-DFNextShell` says a new shell asks for
+- [x] **What is here** comes from `Get-DFToolInventory`. Installed and unknown each go their own way, with the command or advice from E9's table. Task 1 says which tools that this shell can't find go on
+- [x] No manager is loaded in this shell to look for a program, as `Install-DFTool` does. Test that `Enable-DFToolNeed` isn't called
+- [x] **The plan** is made by the code `Install-DFTool` uses: existing data and `-Existing`, `SkipSetup`, `DesktopConfig`, what each tool needs (task 3), downloads (task 4), and checks such as fnm's. For a check it names
   the command, and never offers to install
-- [ ] Test each row of the table in E3 for this command. A needed tool that isn't installed holds back those that need it, and the line names `Install-DFTool`
-- [ ] A tool you skipped earlier stays skipped, for every way of selecting it, and with `-UseDefaults` and `-Confirm:$false`. `-Existing` changes that, and so does a config that now says something else (E13)
-- [ ] **Earlier runs that were cut off** are looked at first. When putting one back takes a package manager, the command stops there, for the preview too. It says which tool, and names `Install-DFTool <tool>`
-- [ ] **The preview,** as in the spec: a line for every tool, the counts for more than one, and the two closing sentences. `Install-DFTool` uses the same lines: "No configuration changes needed: hexyl", also with `-WhatIf`
-- [ ] A mistake in the config stops it, in the words `Install-DFTool` uses
-- [ ] `-WhatIf` changes no file, no variable and not the record. An older record isn't taken over either
-- [ ] With `-PassThru`, one object for each tool, with the new results `Adopted`, `Missing`, `Unknown` and `NeedsDownload`
-- [ ] Try it on this PC, from the worktree: all 34 tools with `-WhatIf`. Compare the counts with the spec, and check that nothing changed
-- [ ] Complete help, the reference, and commit
+- [x] Test each row of the table in E3 for this command. A needed tool that isn't installed holds back those that need it, and the line names `Install-DFTool`
+- [x] A tool you skipped earlier stays skipped, for every way of selecting it, and with `-UseDefaults` and `-Confirm:$false`. `-Existing` changes that, and so does a config that now says something else (E13)
+- [x] **Earlier runs that were cut off** are looked at first. When putting one back takes a package manager, the command stops there, for the preview too. It says which tool, and names `Install-DFTool <tool>`
+- [x] **The preview,** as in the spec: a line for every tool, the counts for more than one, and the two closing sentences. `Install-DFTool` uses the same lines: "No configuration changes needed: hexyl", also with `-WhatIf`
+- [x] A mistake in the config stops it, in the words `Install-DFTool` uses
+- [x] `-WhatIf` changes no file, no variable and not the record. An older record isn't taken over either
+- [x] With `-PassThru`, one object for each tool, with the new results `Adopted`, `Missing`, `Unknown` and `NeedsDownload`
+- [x] Try it on this PC, from the worktree: all 34 tools with `-WhatIf`. Compare the counts with the spec, and check that nothing changed
+- [x] Complete help, the reference, and commit
 
 **Later tasks use:** the run object, in the shape `Invoke-DFInstallRun` takes, with nothing to install.
 
@@ -330,3 +330,15 @@ Task 4 (2027-01-01):
 - **The folder that makes a download unnecessary is one of the tool's own** (`${TELEVISION_CONFIG}/cable`), so a folder you chose yourself and data that will be linked count too.
 - **The nine setup scripts start seven different commands,** and one of them downloads. The test follows the functions a script calls in its `common.ps1`.
 - "Nothing may be installed or downloaded now" is one switch in DotForge's core (`Invoke-DFLocalOnly`). Task 6 uses it for package managers.
+
+### Task 5
+
+- **The preview works, and agrees with the spec.** All 34 tools on this PC that are installed and not managed: 30 without configuration changes, 2 with files (btop, peco), docker asks, television needs a download. It took
+  0.8 seconds. The record, the config folders, your user variables and the shell were the same before and after.
+- **Two things came out while building it.** `Select-Object -First 1` puts a name of its own in front of an object's type, so a piped group of tools first got through: all type names are looked at now. And a tool that
+  is held back didn't say who needed it. That line is better in `Install-DFTool` too.
+- **The inventory's reason became a field** (`Because`, and `By` for the package managers), next to the sentence. The advice for a tool that isn't certain depends on it, and code shouldn't read sentences.
+- **What is decided by the command that runs, and not by a parameter:** that a skip stands, that a download holds a tool back, and which command a message names. All three ask whether anything may be installed now.
+- **With `-WhatIf -PassThru`** there are objects only for the tools that would be left alone, as with `Install-DFTool`.
+- `Initialize-DFTool -Requested` found something on this PC: a new completion file for psmux that carapace doesn't have yet. It says "Already managed, with setup to complete".
+- Tests: `Initialize-DFTool` 57, and 19 files around it. All passed.
