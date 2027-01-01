@@ -14,7 +14,10 @@ DotForge can install new tools or adopt tools you already have. When you adopt a
 | Use a tool in this shell only | `Register-DFTool bat` |
 | Load a tool in every shell | Add it to `Tools` in your config |
 | Get everything your config asks for, on a new PC too | `Sync-DFTool` |
+| Stop loading a tool | Take it out of `Tools` in your config |
+| Keep a tool, without DotForge managing it | `Reset-DFTool bat` |
 | Uninstall a tool | `Remove-DFTool bat` |
+| Leave DotForge, and keep your tools and settings | [`Reset-DFTool +managed`](safety.md#undo-everything), before you uninstall it |
 
 ## Before you start
 
@@ -55,7 +58,7 @@ List the tools on this PC that DotForge knows and doesn't manage yet. This only 
 
 ```powershell
 Import-Module DotForge
-Get-DFToolStatus -Installed -Unmanaged
+Get-DFToolStatus -Adoptable
 ```
 
 <!-- output: varies -->
@@ -76,7 +79,7 @@ See what adopting all of them would change. `-WhatIf` shows the plan and nothing
 
 ```powershell
 Import-Module DotForge
-Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 ```
 
 <!-- output: varies -->
@@ -303,7 +306,39 @@ DotForge: fnm was updated outside DotForge. The update changed FNM_DIR for deskt
 
 DotForge couldn't look right before such an update. So if you had deleted one of its files since its last look, that file comes back too. To turn that off, set `RepairAtStart = $false` in your config file. `Get-DFToolStatus` still shows what is missing, and `Install-DFTool <tool> -Redo` puts it back.
 
-To remove a package, run the following command:
+### Stop using a tool
+
+There are three ways, and each one leaves your settings and data where they are:
+
+| You want to | Type | The program | DotForge |
+| --- | --- | --- | --- |
+| Stop loading it in new shells | Take it out of `Tools`, or add it to `ExcludeTools` | stays | goes on managing it |
+| Keep it, and look after it yourself | `Reset-DFTool bat` | stays | stops managing it, and undoes what it made |
+| Get rid of it | `Remove-DFTool bat` | goes | stops managing it, unless another installation stays |
+
+**To release a tool,** look at the plan first. It says what DotForge undoes, what stays and why, and whether the program needs a line in your profile to find your settings:
+
+```powershell
+Import-Module DotForge
+Reset-DFTool bat -WhatIf
+```
+
+<!-- output: varies -->
+```text
+DotForge: release tools
+
+  bat  your settings stay in ~\.config\bat\bat.conf, and bat needs a line to find them (below)
+
+  Without DotForge, bat doesn't know where your settings are.
+  To keep using them, add this to your PowerShell profile:
+
+    $Env:BAT_CONFIG_PATH = "$HOME\.config\bat\bat.conf"
+...
+```
+
+Then run it without `-WhatIf`. A released tool doesn't load any more, also when your config still asks for it. `Get-DFToolStatus -Released` lists the tools you released, with those lines, and `Initialize-DFTool bat` has DotForge manage it again. See [What releasing a tool does](safety.md#what-releasing-a-tool-does).
+
+**To uninstall a tool,** run:
 
 <!-- system -->
 

@@ -90,7 +90,7 @@ One rule for releasing, uninstalling and switching. DotForge undoes a change onl
 | 2. [Discovery and status](superpowers/specs/2026-12-31-tool-status-design.md) | See what is installed, and what DotForge manages | built |
 | 3. [Adoption](superpowers/specs/2027-01-01-set-up-existing-tools-design.md) | Bring software you have under DotForge's management | built |
 | [Corrections](superpowers/specs/2027-01-01-install-notes-design.md) | See what an uninstall removes before you agree, and keep your own files when DotForge has newer ones | built |
-| 4. [Release](superpowers/specs/2027-01-01-release-tools-design.md) | Let go of a tool, and keep the software | being built |
+| 4. [Release](superpowers/specs/2027-01-01-release-tools-design.md) | Let go of a tool, and keep the software | built |
 | 5. Installations | See every installation, where it came from and which one is in use. Update or uninstall a particular one | later |
 | 6. Packages | Ask for a particular distribution or package | later |
 | 7. Switching | Use another installation, and keep your settings and data | later |

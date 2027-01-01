@@ -49,8 +49,8 @@ See which tools you already have, and what DotForge would change to manage them.
 
 ```powershell
 Import-Module DotForge
-Get-DFToolStatus -Installed -Unmanaged
-Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+Get-DFToolStatus -Adoptable
+Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 ```
 
 Adopt the ones you want with `Initialize-DFTool bat, fzf`. Then add these lines to your profile (`notepad $PROFILE`), with your own tools in the list, and open a new terminal:
@@ -69,7 +69,7 @@ DotForge: Environment ready. Package managers: scoop, winget, choco
 2. `Start-DFSession` sets up the XDG folders and configures the installed tools you request. Tools you don't request are left alone.
 3. If a requested tool is missing or not set up, the session says so and names the command; normal loads never install software.
 
-Install a tool you don't have yet with `Install-DFTool -Name ripgrep`. To run the latest code from GitHub instead of the Gallery, clone the repository and `Import-Module <clone>\DotForge.psd1`.
+Install a tool you don't have yet with `Install-DFTool -Name ripgrep`. Changed your mind? `Reset-DFTool bat` lets go of a tool and keeps the program and your settings, and [you can leave DotForge](docs/guide/safety.md#undo-everything) the same way. To run the latest code from GitHub instead of the Gallery, clone the repository and `Import-Module <clone>\DotForge.psd1`.
 
 ## Documentation
 

@@ -15,15 +15,21 @@ All notable changes to DotForge are documented here.
   the lines you type, never in scripts. See [The Unix commands](docs/guide/coreutils-conflicts.md).
 - **Adopt the tools you already have: `Initialize-DFTool`.** DotForge then manages a tool's configuration and shell integration, and your
   installation stays as it is: this command never installs, updates, removes or downloads anything. It shows a plan, asks once, and leaves the
-  shell you're in alone. `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf` shows what adopting everything you have would
+  shell you're in alone. `Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf` shows what adopting everything you have would
   change. Whether a tool loads is still up to `Tools` in your config.
+- **Let go of a tool, and keep it: `Reset-DFTool`.** DotForge stops managing the tool and undoes what it made for it, if you didn't change it and
+  nothing else needs it. The program, your settings and your data stay. When a program only finds your settings through DotForge, you get the line
+  for your PowerShell profile, on the screen and saved as a page in your home folder. A step that fails is put back. A released tool stays
+  released until you name it and say yes, also when your config still asks for it. `Reset-DFTool +managed` is how you leave DotForge: see
+  [Undo everything](docs/guide/safety.md#undo-everything).
+- **`Get-DFToolStatus -Adoptable` and `-Released`** list the tools you have and could adopt, and the ones you released.
 - **Messages name the simplest command.** For a tool that is on your PC and not set up that is `Initialize-DFTool`, in a new shell, in
   `Get-DFToolStatus` and everywhere else; for several tools your config asks for, `Initialize-DFTool -Requested`. The status says "can be adopted".
 - **A program you installed with cargo, npm, bun, pnpm, fnm or mise works like one DotForge installed:** adopting it, or setting it up with
   `Install-DFTool`, also sets up that package manager when it has to load first, and a new shell that loads the tool loads the manager too.
 - **See what you have, and what loads.** `Get-DFToolStatus` now says whether a tool is installed, whether this shell finds it, whether DotForge
   set it up, and whether a new shell will ask for it and why. `-Installed`, `-Managed`, `-Unmanaged`, `-Enabled`, `-Loaded` and `-All` look at every
-  tool DotForge knows, so `Get-DFToolStatus -Installed -Unmanaged` lists what you have and haven't set up. What it can't tell shows as `?`, with the
+  tool DotForge knows, so `Get-DFToolStatus -Installed` lists what you have. What it can't tell shows as `?`, with the
   reason. See [What you have, and what loads](docs/guide/configuration.md#what-you-have-and-what-loads).
 - **`Install-DFTool` and `Update-DFTool` note where a program they installed or updated is,** so that DotForge recognizes it later.
 - `Get-DFRole` shows which members this shell loaded, in `Active`.

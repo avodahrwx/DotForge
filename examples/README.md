@@ -37,10 +37,21 @@ See what you have that DotForge doesn't manage, and what adopting it would chang
 
 ```powershell
 Import-Module DotForge
-Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf
+Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf
 ```
 
 Remove `-WhatIf` to adopt them. To leave some out, put a filter in between: `Where-Object Name -ne docker`. New shells load the ones you name in `Tools`.
+
+### Let go of a tool, and keep it
+
+See what releasing a tool would undo, and what the program needs to find your settings without DotForge:
+
+```powershell
+Import-Module DotForge
+Reset-DFTool bat -WhatIf
+```
+
+Remove `-WhatIf` to release it. `Get-DFToolStatus -Released` shows the instructions again, and `Initialize-DFTool bat` takes it back.
 
 ### Install missing tools on first run
 

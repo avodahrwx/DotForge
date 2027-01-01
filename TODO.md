@@ -2,13 +2,15 @@
 
 Open work only. Each item has an ID (`T-12`): name it in the commit that resolves the item
 (`Closes T-12`), and delete the item in that same commit. Finished work lives in `CHANGELOG.md` and
-git history, not here. IDs are never reused; the next free one is **T-118**.
+git history, not here. IDs are never reused; the next free one is **T-121**.
 
 ## Unclassified
 
 - [ ] T-110 **Offer to uninstall helpers that nothing needs any more** — cargo and rustup stay installed after you remove the last program that came from cargo (their record says `dependency`). `Sync-DFTool -Prune` could offer them, like `apt autoremove`. Until then such a helper also keeps what it requires: npm, which comes with node, keeps node from being offered. Left out of `docs/superpowers/specs/2026-12-31-tools-decide-loading-design.md` (L8).
 - [ ] T-111 **Load only the `PATH` part of a package manager** — a manager that loads only because a program needs it (`needs` in the record) loads completely: fnm also brings its folder hook, and mise its project settings. Loading just its folder would be faster and quieter. Same spec, L3.
-- [ ] T-112 **The rest of the tool lifecycle: release** — one piece is left, with its own short spec ("Later" in `docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md`): let go of a tool and keep the program. DotForge undoes what it set up. It builds on `Get-DFToolInventory`, `Get-DFNextShell` and the reasons in the record (`requestedBy`), and messages get a line in `Shared/Get-DFNextCommand.ps1`.
+- [ ] T-118 **The tool lifecycle, piece 5: installations** — see every installation of a tool, where it came from and which one is in use, and update or uninstall a particular one. What it has to settle is in `docs/tool-lifecycle.md` ("What waits for which piece"). Needs its own short spec. T-117 belongs to it.
+- [ ] T-119 **The tool lifecycle, piece 6: packages** — ask for a particular distribution or package of a tool. Same page; after T-118.
+- [ ] T-120 **The tool lifecycle, piece 7: switching** — use another installation, and keep your settings and data. Same page; after T-119.
 - [ ] T-117 **Uninstall a GnuPG that came with Gpg4win** — Gpg4win brings GnuPG, and winget lists both even when only Gpg4win was installed (tried in the test machine, 2027-01-01). `Remove-DFTool gnupg` refuses because of it, also for a Gpg4win that DotForge installed. Gpg4win's uninstaller takes both away, so the record could say that `GnuPG.GnuPG` comes along with it, and the plan could name both. Second problem: winget's uninstall command returns at once and leaves a window that waits for an answer, so DotForge finds the program still there. Belongs to piece 5 of `docs/tool-lifecycle.md`.
 - [ ] T-115 **The tests leave registry keys behind** — about 50 keys with one value (`CLAUDE_CONFIG_DIR`) are under `HKCU:\Software\DotForge-Tests`, one more for each run of a test file that sets up claude with the key from `tests/TestSupport.ps1`. Harmless, and only tests read them. `Test-DFFull.ps1` could remove what its run made.
 - [ ] T-116 **Your own television channels aren't linked** — `Tools/television.json` links only `config.toml` from `%LOCALAPPDATA%\television\config`. Channels you put in `cable` there aren't seen once DotForge sets `TELEVISION_CONFIG`, and setup downloads the standard ones to the new folder. Check first where tv looks when the variable is set. Found by the review of `docs/superpowers/specs/2027-01-01-set-up-existing-tools-design.md`.

@@ -189,14 +189,14 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** the guide's pages on getting started, safety, configuration and troubleshooting; `README.md`, `examples/`, `docs/glossary.md`, `docs/tool-lifecycle.md`, `CHANGELOG.md`, `CLAUDE.md`, `TODO.md`; `Shared/Get-DFNextCommand.ps1`.
 **Tests:** the documentation tests, `Get-DFNextCommand`.
 
-- [ ] "Release" and "adopt" in every message and help text. The help says early that the program, your settings and your data stay
-- [ ] "Undo everything" starts with `Reset-DFTool +managed`, then the page with the instructions, then the rest
-- [ ] A table with what you want and what to type: stop loading, release, uninstall
-- [ ] The configuration page says that a release holds against `Tools`, which narrows what piece 1 said. `CLAUDE.md` too
-- [ ] The glossary's "not built yet" goes for release, and **Released** is one of the states
-- [ ] The guide, `README.md`, `examples/`, the help and the messages show `Get-DFToolStatus -Adoptable` where they now have `-Installed -Unmanaged` for adopting
-- [ ] T-112 leaves `TODO.md`. Pieces 5 to 7 get an item each, which points to the lifecycle page
-- [ ] Commit (`Closes T-112`)
+- [x] "Release" and "adopt" in every message and help text. The help says early that the program, your settings and your data stay
+- [x] "Undo everything" starts with `Reset-DFTool +managed`, then the page with the instructions, then the rest
+- [x] A table with what you want and what to type: stop loading, release, uninstall
+- [x] The configuration page says that a release holds against `Tools`, which narrows what piece 1 said. `CLAUDE.md` too
+- [x] The glossary's "not built yet" goes for release, and **Released** is one of the states
+- [x] The guide, `README.md`, `examples/`, the help and the messages show `Get-DFToolStatus -Adoptable` where they now have `-Installed -Unmanaged` for adopting
+- [x] T-112 leaves `TODO.md`. Pieces 5 to 7 get an item each, which points to the lifecycle page
+- [x] Commit (`Closes T-112`)
 
 ## Task 9: review, trial, merge
 
@@ -311,3 +311,12 @@ With the line from the page, bat found its settings in a fresh PowerShell. Adopt
 
 - **What you changed while the question was open** stays, also when the plan said it would be undone. The result says so.
 - **A tool that couldn't be put back completely** counts as not set up. It doesn't load, and the status names both commands.
+
+### Task 8, 2027-01-01
+
+Every example in the guide was run by the documentation tests, and all links lead somewhere.
+
+- **Three ways to stop using a tool** are in one table in Getting started: stop loading it, release it, uninstall it.
+- **"Undo everything"** starts with `Reset-DFTool +managed`, then your profile, then a new shell to try your programs in, and only then uninstalls DotForge. Until that step you can go back.
+- **Different from the plan:** the messages needed no new words, because tasks 2 to 7 wrote them with "release" and "adopt" already.
+- Pieces 5 to 7 are T-118 to T-120 in `TODO.md`.

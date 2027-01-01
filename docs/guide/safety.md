@@ -11,7 +11,7 @@
 | **Reads** | the configuration passed to `Start-DFSession`, environment variables, its own tool records, your requested installed tools and modules, package managers' local catalog files. |
 | **Writes** | Folders and files under your XDG folders (`~\.config`, `~\.local\share`, `~\.local\state`, `~\.cache`, `~\.local\bin`). A line in your global git config for delta and one for gnupg, each once. Shims, only when you run `New-DFShim`. |
 | **Changes for the session only** | Environment variables, `PATH`, aliases, functions, PSReadLine options and key bindings, the prompt. Nothing is written to the registry or to user/machine environment variables. |
-| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, `Remove-DFTool`, `Update-DFModule` or a picker action. `Initialize-DFTool` never starts one. |
+| **Runs** | Your installed tools' own setup commands while registering; package managers only when you run `Install-DFTool`, `Sync-DFTool`, `Update-DFTool`, `Remove-DFTool`, `Update-DFModule` or a picker action. `Initialize-DFTool` and `Reset-DFTool` never start one. |
 | **Network** | DotForge itself makes no requests while importing or registering. Only `trifle`/`ftrifle`, `Update-DFPackageCache`, `Update-DFCategoryDb`, `Update-DFToolIdentityGuide`, `Install-DFTool`, `Update-DFModule` and the package-manager pickers use it. |
 | **Elevation** | Never on its own. `please`, `sudo` and the Chocolatey pickers ask through gsudo's UAC prompt when you use them. |
 
@@ -69,8 +69,28 @@ A new shell loads the tools in your `Tools` list that are set up, with the tools
 - Your data stays where it is. When a tool has some, nothing happens until you choose.
 - The shell you run it in is the same afterwards, also when a step fails.
 - A step that fails is undone for that tool, and the other tools go on.
+- You can go back: [`Reset-DFTool`](#what-releasing-a-tool-does) undoes it, and your program is as before.
 
-A few things still happen on every load, each for a reason:
+## What releasing a tool does
+
+`Reset-DFTool` ends DotForge's management of a tool. It shows a plan, asks once, and releases nothing when you press Enter.
+
+- **The program stays, and so do your settings, data and history.** It never installs, updates or uninstalls anything, starts no package manager, and moves no files.
+- **DotForge undoes only what it knows it made,** that is still as it left it, and that nothing else needs: a link to a file, one of its own files, a line or setting in git (which gets its old value back), commands it turned off in Microsoft's coreutils.
+- **Everything else stays, and the plan says why:** you changed it, it was there before, DotForge didn't note who made it, a setting of yours uses it, or a drive can't be reached.
+- **A default config file stays.** It's yours from the moment it's there.
+- **A link to a folder stays** too, because your data may be behind it. The plan has the command that removes it.
+- **A program that only finds your settings through DotForge** gets a line for your PowerShell profile, and a command for programs you don't start from PowerShell. Variables for desktop apps stay when what they lead to is there, or when nobody can look.
+- **The instructions are saved** in `~\dotforge-released-<date>.md`, when there is something to keep. The page has names, paths and commands, and nothing from inside your files. It never goes over a file that exists.
+- **When a step fails,** everything done for that tool is put back and it stays managed. The other tools go on. A release that was cut off, for example because the window closed, is put back by the next command that works on the tool, such as `Initialize-DFTool` or `Reset-DFTool`.
+- **A tool that another managed tool needs** isn't released, unless you name both.
+- **The shell you run it in stays as it is.**
+
+A released tool stays released until you name it and say yes: `Initialize-DFTool bat`, or `Install-DFTool bat`. A new shell, a group, `Sync-DFTool` and a script leave it alone.
+
+## What happens on every load
+
+A few things happen each time, each for a reason:
 
 | What | Why |
 | --- | --- |
@@ -148,6 +168,7 @@ DotForge never goes over to another installation by itself: that one can be anot
 | `ownership.json.migrated`, `setup-state.json.migrated`, `desktop-env.json.migrated` in the same folder | the first load after updating DotForge | your older state files, kept after their contents moved to `tools.json`; safe to delete |
 | `tools.<date>.json` in the same folder | a load on another PC, or after reinstalling Windows | a record written on another machine, set aside; safe to delete |
 | `$XDG_STATE_HOME\psreadline\history` | PSReadLine | your command history from now on |
+| `~\dotforge-released-<date>.md` | `Reset-DFTool` | when you release tools and there is something to keep; never over a file that exists. Yours to delete |
 | `$XDG_CACHE_HOME\dotforge\*` | init-script, help-topic, help-flag and `LS_COLORS` caches; catalog caches in `catalogs\` | as needed; safe to delete |
 | `$XDG_DATA_HOME\dotforge\tool-categories.json`, `tool-identities.json` | `Update-DFCategoryDb`, `Update-DFToolIdentityGuide` | only when you run them |
 | `$HOME\.local\bin\<name>.cmd` (or `$DFConfig.ShimsPath`) | `New-DFShim` | only when you run it |
@@ -176,7 +197,7 @@ git config --global --get-all include.path
 git config --global --fixed-value --unset-all include.path "$Env:XDG_CONFIG_HOME\delta\catppuccin.gitconfig"
 ```
 
-The first line shows your includes; the second removes DotForge's. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before you set delta up. Your existing delta settings aren't changed.
+The first line shows your includes; the second removes DotForge's. `Reset-DFTool delta` removes it too, if DotForge added it. Once you remove it, DotForge doesn't add it again, because the setup is recorded as done. To stop it from ever being added, set `$DFConfig.SkipSetup = @('delta')` before you set delta up. Your existing delta settings aren't changed.
 
 When it sets gnupg up and git has no `gpg.program`, it sets that to the GPG it set up, so that git can sign with your keys. A value of yours is never changed. When an update moves GPG, DotForge corrects its own value. To see the value and where it is set, or to remove it:
 
@@ -234,8 +255,21 @@ DotForge sends nothing while importing the module or registering tools, and has 
 
 ## Undo everything
 
-1. Remove the DotForge lines from your profile and open a new shell. Every session-only change is gone.
-2. Remove the delta include and `gpg.program` from your global git config, if DotForge added them (commands above).
-3. Delete `$XDG_CACHE_HOME\dotforge`, `$XDG_STATE_HOME\dotforge` and `$XDG_DATA_HOME\dotforge`.
-4. Move relocated tool data back, or keep using the new locations by setting the variables yourself.
-5. `Uninstall-PSResource DotForge`.
+To leave DotForge and keep your tools, settings and data:
+
+1. **Release every tool.** The first line shows what would happen, and the second does it:
+
+   <!-- system -->
+
+   ```powershell
+   Reset-DFTool +managed -WhatIf
+   Reset-DFTool +managed
+   ```
+
+2. **Read the page it saved,** `~\dotforge-released-<date>.md`. It has the lines your programs need to find your settings, and it names what stayed, why, and how to undo that yourself.
+3. **Change your profile:** take the DotForge lines out, and put the lines from the page in. For programs you don't start from PowerShell, also run the page's second block. Your profile then doesn't need the lines for the same variables.
+4. **Open a new shell** and try the programs you use. To go back, put the DotForge lines in again and run `Initialize-DFTool` with the names of your tools.
+5. **Uninstall DotForge:** `Uninstall-PSResource DotForge`.
+6. **Delete what it kept for itself:** the `dotforge` folders in `~\.cache`, `~\.local\state` and `~\.local\share`. Your DotForge config, with any tool records of your own, is in `~\.config\dotforge`; keep it if you may come back.
+
+Your settings and data stay in the XDG folders. To move a tool's files back to where the program looks by itself, move them yourself while the program is closed, and leave its line out. Commands you made with `New-DFShim` go on working.

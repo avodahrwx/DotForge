@@ -60,6 +60,7 @@ each one is self-contained; the same keys go in your file.
 - **`+manual` and `+managed`** differ on each PC, and work in `Tools` only. They never cause an install.
 - **Without a `Tools` line**, the tools you installed by name load, as with `+manual`. With `Tools = @()`, none does.
 - **`ExcludeTools`** always wins, also over a tool that another one needs.
+- **A tool you released on this PC** with `Reset-DFTool` doesn't load, also when `Tools` names it or a group has it. That way several PCs can share one config. A new shell says so in one line, until you adopt the tool again or your config stops asking for it.
 
 ### What you have, and what loads
 
@@ -69,11 +70,13 @@ each one is self-contained; the same keys go in your file.
 | --- | --- |
 | `-Installed` | are on this PC |
 | `-Managed`, `-Unmanaged` | DotForge manages on this PC, or doesn't |
+| `-Adoptable` | are on this PC and that you could adopt. Not the ones you released or told DotForge to skip |
+| `-Released` | you released, with what stayed and how to go on using your settings |
 | `-Enabled` | a new shell will ask for, going by your config as it is now |
 | `-Loaded` | this shell loaded |
 | `-All` | DotForge knows |
 
-Filters narrow each other down: `-Installed -Unmanaged` shows what you have and can adopt, and `Initialize-DFTool` takes that list: `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf`. Each column answers one question with `Yes`, `No` or `?`:
+`Initialize-DFTool` and `Reset-DFTool` take such a list: `Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf`. Filters narrow each other down: `-Installed -Unmanaged` shows everything you have that DotForge doesn't manage, also what you released. Each column answers one question with `Yes`, `No` or `?`:
 
 - **`?` means DotForge can't tell.** `Detail` says why. Such a tool fits no filter; `-All` and its name show it. In a script the value is `$null`.
 - **`Enabled` and `Loaded` can differ.** After you edit your config, `Enabled` is about the next shell, and `Loaded` about this one.

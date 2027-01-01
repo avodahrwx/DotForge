@@ -25,7 +25,7 @@ Specs, plans, messages and help all use these words, and only these, for these t
 ### Why a tool loads
 
 - **Your `Tools` list** decides what a new shell loads. The record only says what can load.
-- **Installed by name:** you asked for it with `Install-DFTool <name>`. DotForge remembers that until you remove the tool. `+manual` stands for all of them. An adopted tool isn't one of them.
+- **Installed by name:** you asked for it with `Install-DFTool <name>`. DotForge remembers that until you uninstall or release the tool. `+manual` stands for all of them. An adopted tool isn't one of them.
 - **Managed tools:** `+managed` stands for every tool DotForge manages, installed or adopted.
 - **Helper:** a tool that loads because another one needs it, such as the package manager that puts a program's folder on `PATH`. You didn't ask for it, and it stops loading
   when nothing that loads needs it.
@@ -47,12 +47,15 @@ not loaded.
 - **Load:** use a tool's variables, aliases, functions and theme in one shell. That happens when a shell opens, for the enabled tools, or with `Register-DFTool` for the shell you're in. It changes nothing on
   the PC.
 - **Disable:** stop loading a tool in new shells, by taking it out of `Tools` or naming it in `ExcludeTools`. It stays installed and managed.
-- **Release:** end DotForge's management of a tool. The program stays, and so do your settings and data. It holds for the whole tool, whichever installations there are, until you adopt it again. Not built yet.
+- **Release:** end DotForge's management of a tool. The program stays, and so do your settings and data. It holds for the whole tool, whichever installations there are, until you adopt it again. `Reset-DFTool` does this. DotForge undoes only what it
+  made and nobody changed.
 - **Switch:** use another installation of a tool, and keep your settings and data. Not built yet.
 - **Uninstall:** remove one installation of a tool from the PC (`Remove-DFTool`). If it was the last one, DotForge stops managing the tool, and a release still holds. If another one stays, so do your settings, and DotForge goes on managing the tool. When
   the one in use was uninstalled, it waits until you adopt the one that stays.
 
 **Install or adopt?** You install a package. You adopt an installation that is there.
+
+**Release, disable or uninstall?** Disable, and a tool only stops loading: DotForge still manages it. Release, and DotForge lets go of it: the program stays. Uninstall, and the program goes.
 
 **Adopt or set up?** Adopt says what you want: DotForge takes care of a tool you have. Set up says what work that takes, which can be none.
 
@@ -79,7 +82,7 @@ A tool is always in exactly one of these.
 | **Needs action** | DotForge's part is done, but the tool needs one more thing, such as fnm without a default Node | yes |
 | **Needs adoption** | The installation it used was uninstalled, and another one is here. DotForge kept its settings and still manages it, until you adopt the other one or release the tool | no |
 | **Skipped** | You told DotForge to leave it alone on this PC | no |
-| **Released** | You ended DotForge's management of it. Not built yet | no |
+| **Released** | You ended DotForge's management of it, and it stays so until you adopt it again, whatever your config asks for | no |
 
 ### What the status says about a tool
 
