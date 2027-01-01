@@ -13,8 +13,8 @@ function New-DFStatusLookup {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
-    param()
-    $pathArgs = if ($script:DFSessionToolsPath) { @{ ToolsPath = $script:DFSessionToolsPath } } else { @{} }
+    param([string]$ToolsPath = $script:DFSessionToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     [pscustomobject]@{
         ToolDb  = Import-DFToolDb @pathArgs
         Entries = (Get-DFMachineRecordState).Tools
@@ -186,7 +186,7 @@ function Get-DFStatusNextLine {
         $obstacle = if ($null -ne $Row.Managed) { Get-DFNextObstacle -Tool $Tool -Lookup $Lookup }
         # This shell left it out for the same reason, and its own line says so.
         if ($obstacle -like 'leave *' -and $Row.State -eq 'Excluded') { return }
-        if ($obstacle) { "a new shell will $(if ($obstacle.StartsWith('leave ')) { $obstacle } else { "ask for it, and $obstacle" })" }
+        if ($obstacle) { "a new shell will $(Format-DFNextObstacle -Obstacle $obstacle)" }
         elseif ($Row.Installed -and $Row.Available -and $null -ne $Row.Managed) { 'a new shell will load it' }
         else { 'a new shell will ask for it' }
     } elseif ($Row.Enabled -eq $false -and $Row.Installed -and $Row.Managed -eq $false -and $Row.State -eq 'Inactive' -and -not $Tool.installerOnly) {

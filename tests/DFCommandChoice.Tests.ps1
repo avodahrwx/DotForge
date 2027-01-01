@@ -234,7 +234,7 @@ Describe 'Turning commands of Microsoft''s coreutils on and off' {
         Mock Test-DFToolAvailable { $script:Installed }
         Mock Get-DFSetupScriptPath { }
         Mock Get-DFAdminProgram { 'dfswitch.cmd' }
-        Mock Invoke-DFManagerCommand {
+        Mock Invoke-DFNativeCommand {
             $verb = $Argv[1]; $names = @($Argv | Select-Object -Skip 2)
             $script:Calls += "$verb $($names -join ' ')"
             if ($script:Fail -and $script:Fail -in $names) { return [pscustomobject]@{ ExitCode = 5; Output = @() } }
@@ -329,23 +329,23 @@ Describe 'What may run as administrator' {
         Get-DFAdminProgram -Executable 'x.exe' | Should -Be $inside
     }
     It 'runs nothing from a record of your own' {
-        Mock Invoke-DFManagerCommand { }
+        Mock Invoke-DFNativeCommand { }
         $tool = (Import-DFToolDb -Name coreutils)['coreutils']
         $tool.source = 'user'
         { Set-DFCommandSwitch -Tool $tool -Off 'cat' } | Should -Throw "*isn't DotForge's own*"
         Set-DFTestConfig @{ Commands = @{ cat = 'powershell' } }
         (Get-DFSetupCommandSwitch -Tool $tool -Entry @{}).Steps | Should -BeNullOrEmpty
         Set-DFTestConfig $null
-        Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly
+        Should -Invoke Invoke-DFNativeCommand -Times 0 -Exactly
     }
     It 'passes on only names the program lists, whatever the record says' {
         Mock Get-DFAdminProgram { 'x.exe' }
         Mock Get-DFCommandSwitchState { @{ cat = $false } }
-        Mock Invoke-DFManagerCommand { [pscustomobject]@{ ExitCode = 0 } }
+        Mock Invoke-DFNativeCommand { [pscustomobject]@{ ExitCode = 0 } }
         Mock Import-DFToolDb { @{ x = [pscustomobject]@{ name = 'x'; source = 'builtin'; executable = 'x.exe'; commandSwitch = [pscustomobject]@{ on = @('enable'); off = @('disable') } } } }
         Undo-DFCommandSwitch -Step ([ordered]@{ path = 'x'; on = @('--evil', 'nope'); off = @('--evil') })
         { Set-DFCommandSwitch -Tool (Import-DFToolDb)['x'] -On '--evil' } | Should -Throw '*has no command --evil*'
-        Should -Invoke Invoke-DFManagerCommand -Times 0 -Exactly
+        Should -Invoke Invoke-DFNativeCommand -Times 0 -Exactly
     }
 }
 

@@ -61,6 +61,23 @@ function Test-DFSkipStands {
     $entry['state'] -eq 'skipped' -and ($entry['chosenBy'] -ne 'config' -or ($Setting[$Name] ?? $Setting['*'] ?? 'Ask') -eq 'Skip')
 }
 
+function Get-DFExistingDataText {
+    <#
+    .SYNOPSIS
+        Where a tool's existing data is, when that is what its setup asks about.
+    .PARAMETER Plan
+        Get-DFToolSetupPlan's result, with a question.
+    .OUTPUTS
+        System.String: part of a sentence.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Plan)
+    $both = @($Plan.Question | Where-Object TargetHasContent)
+    if ($both) { "both $(Format-DFHomePath $both[0].Existing) and $(Format-DFHomePath $both[0].Target) hold data" }
+    else { "it already has data in $(Format-DFHomePath $Plan.Question[0].Existing)" }
+}
+
 function Resolve-DFSetupChoice {
     <#
     .SYNOPSIS
@@ -105,9 +122,7 @@ function Resolve-DFSetupChoice {
         if ($asked) { return & $answer $asked 'asked' }
         return & $answer '' '' 'left for later'
     }
-    $found = if ($both) { "both $(Format-DFHomePath $both[0].Existing) and $(Format-DFHomePath $both[0].Target) hold data" }
-        else { "it already has data in $(Format-DFHomePath $Plan.Question[0].Existing)" }
-    & $answer '' '' "${found}: choose with -Existing, or ExistingData in your config"
+    & $answer '' '' "$(Get-DFExistingDataText -Plan $Plan): choose with -Existing, or ExistingData in your config"
 }
 
 function Read-DFSetupChoice {

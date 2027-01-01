@@ -170,6 +170,36 @@ function Get-DFNextObstacle {
     ''
 }
 
+function Format-DFNextObstacle {
+    <#
+    .SYNOPSIS
+        Get-DFNextObstacle's answer as the rest of a sentence that starts with "a new shell will".
+    .PARAMETER Obstacle
+        Its answer.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Obstacle)
+    if ($Obstacle.StartsWith('leave ')) { $Obstacle } else { "ask for it, and $Obstacle" }
+}
+
+function Get-DFToolsPlace {
+    <#
+    .SYNOPSIS
+        Where your settings come from, and so where Tools is changed.
+    .OUTPUTS
+        pscustomobject: Kind (NoFile: there are no settings yet, Session: passed to Start-DFSession, File); Text.
+    #>
+    [CmdletBinding()]
+    param()
+    $file = Format-DFHomePath (Get-DFConfigFilePath)
+    if (${script:DFConfigProblem}?.Kind -eq 'NoFile') { return [pscustomobject]@{ Kind = 'NoFile'; Text = $file } }
+    if ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { return [pscustomobject]@{ Kind = 'Session'; Text = 'the settings you pass to Start-DFSession' } }
+    [pscustomobject]@{ Kind = 'File'; Text = $file }
+}
+
 function Get-DFNextHold {
     <#
     .SYNOPSIS

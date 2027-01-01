@@ -165,27 +165,27 @@ No code changes. The glossary gets the words first: discover, install, adopt, se
 **Files:** `Setup/Invoke-DFInitializeCommand.ps1`, `Setup/DFInitializeRun.ps1`, new `Setup/DFShellState.ps1`; `Setup/DFSetupRecord.ps1`, `Private/DFToolSetupState.ps1`, `Private/Invoke-DFManagerCommand.ps1`, `Setup/DFSetupCommandSwitch.ps1`, `Private/DFToolService.ps1`, `Setup/DFSetupUndo.ps1`.
 **Tests:** `Initialize-DFTool`, `DFSetupRecord`, `Sync-DFTool`, `ToolsDecide`, new `DFShellState`.
 
-- [ ] **One question** for the whole list, and none with `-UseDefaults` or `-Confirm:$false`, as with `Install-DFTool`
-- [ ] **After your yes, each program is looked at again:** same path, date and size as in the plan. One that is gone or changed is left alone, with those that need it. The others go on
-- [ ] **Running a program as administrator and running a package manager become two things.** Coreutils' commands and Windows services use the first, and `Invoke-DFManagerCommand` uses it too. Nothing else changes for them
-- [ ] **It can't install, even by mistake.** The run is marked, and `Invoke-DFManagerCommand`, the only place a manager is started, refuses every call while it lasts. Test it with a step that tries, with one that is backed out, and with test 2 from
+- [x] **One question** for the whole list, and none with `-UseDefaults` or `-Confirm:$false`, as with `Install-DFTool`
+- [x] **After your yes, each program is looked at again:** same path, date and size as in the plan. One that is gone or changed is left alone, with those that need it. The others go on
+- [x] **Running a program as administrator and running a package manager become two things.** Coreutils' commands and Windows services use the first, and `Invoke-DFManagerCommand` uses it too. Nothing else changes for them
+- [x] **It can't install, even by mistake.** The run is marked, and `Invoke-DFManagerCommand`, the only place a manager is started, refuses every call while it lasts. Test it with a step that tries, with one that is backed out, and with test 2 from
   "Watch for these". Coreutils with a choice in `Commands` still works
-- [ ] **The shell is put back:** variables, `PATH`, the folder and preferences, in one place that runs on every way out. Test success, your no, a failing step, an unexpected error, Ctrl+C, and a pipeline that stops early.
+- [x] **The shell is put back:** variables, `PATH`, the folder and preferences, in one place that runs on every way out. Test success, your no, a failing step, an unexpected error, Ctrl+C, and a pipeline that stops early.
   Test 4 and 5 from "Watch for these"
-- [ ] **What is new on the PC counts at once.** What DotForge remembers about the PC is looked up again. Test the status and `Register-DFTool` right after, in the same shell
-- [ ] Nothing is loaded: the aliases, functions, roles, and the list of loaded tools are the same before and after
-- [ ] **The reason in the record** is `config` for a tool in `Tools`, `dependency` for one that only came along, and `adopted` for the others. `adopted` is only written for a tool that wasn't managed, or that was there as a
+- [x] **What is new on the PC counts at once.** What DotForge remembers about the PC is looked up again. Test the status and `Register-DFTool` right after, in the same shell
+- [x] Nothing is loaded: the aliases, functions, roles, and the list of loaded tools are the same before and after
+- [x] **The reason in the record** is `config` for a tool in `Tools`, `dependency` for one that only came along, and `adopted` for the others. `adopted` is only written for a tool that wasn't managed, or that was there as a
   `dependency`. It never replaces `manual` or `config`, and `config` never replaces it
-- [ ] A tool that is managed and complete isn't touched: the record is the same file as before. Test it with a tool DotForge installed, and that `Sync-DFTool -Prune` offers the same as before
-- [ ] `source` and `program` are never written. Test that `Sync-DFTool -Prune` offers none of these tools, also after one was in `Tools` for a while
-- [ ] A skip is recorded as `Install-DFTool` does, and so is a tool that still needs something: fnm without Node is set up and "needs action", and the line names the command that installs Node
-- [ ] An earlier setup that was cut off is put back first, when that takes no package manager. Test 3 from "Watch for these"
-- [ ] **The last lines** say what a new shell does with these tools, by asking `Get-DFNextShell` after the run. They name the place your settings came from: the file, or `Start-DFSession -Config`. Test with `+manual`, `+managed`, a name, a
+- [x] A tool that is managed and complete isn't touched: the record is the same file as before. Test it with a tool DotForge installed, and that `Sync-DFTool -Prune` offers the same as before
+- [x] `source` and `program` are never written. Test that `Sync-DFTool -Prune` offers none of these tools, also after one was in `Tools` for a while
+- [x] A skip is recorded as `Install-DFTool` does, and so is a tool that still needs something: fnm without Node is set up and "needs action", and the line names the command that installs Node
+- [x] An earlier setup that was cut off is put back first, when that takes no package manager. Test 3 from "Watch for these"
+- [x] **The last lines** say what a new shell does with these tools, by asking `Get-DFNextShell` after the run. They name the place your settings came from: the file, or `Start-DFSession -Config`. Test with `+manual`, `+managed`, a name, a
   group, an exclusion, and no config at all
-- [ ] "Adopted" is for a tool that wasn't managed. One that was, and got what was missing, is "already managed. Its setup was completed"
-- [ ] Test: the same tools by position, with `-Name`, and piped in two ways give the same files and the same record
-- [ ] Try it on this PC in an isolated folder, with peco, hexyl and PSFzf. Then the same again: "already managed"
-- [ ] Commit
+- [x] "Adopted" is for a tool that wasn't managed. One that was, and got what was missing, is "already managed. Its setup was completed"
+- [x] Test: the same tools by position, with `-Name`, and piped in two ways give the same files and the same record
+- [x] Try it on this PC in an isolated folder, with peco, hexyl and PSFzf. Then the same again: "already managed"
+- [x] Commit
 
 ## Task 7: programs that came from a package manager
 
@@ -342,3 +342,18 @@ Task 4 (2027-01-01):
 - **With `-WhatIf -PassThru`** there are objects only for the tools that would be left alone, as with `Install-DFTool`.
 - `Initialize-DFTool -Requested` found something on this PC: a new completion file for psmux that carapace doesn't have yet. It says "Already managed, with setup to complete".
 - Tests: `Initialize-DFTool` 57, and 19 files around it. All passed.
+
+### Task 6
+
+- **Tried with peco, hexyl, PSFzf, bat, glow, ripgrep and zellij** in an isolated home folder. fzf came along, "needed by PSFzf". Only the files in the plan were made, `source` and `program` stayed empty, and the variables, modules and
+  aliases of the shell were the same before and after. The second time: "3 tools already managed, with nothing to do", in 0.35 seconds.
+- **Results are handed on after the shell is put back.** PowerShell runs the next command of a pipeline while this one is still working, so `Initialize-DFTool … -PassThru | ForEach-Object { Register-DFTool $_.Tool }` would have loaded tools
+  into a shell that was then put back.
+- **Something older came out:** after a setup that failed, a variable that wasn't set before was left there, empty. PowerShell hands `$null` to .NET as an empty text. It's gone now, for `Install-DFTool` too.
+- **The last lines name your other tools when a new `Tools` line would lose them.** Without a `Tools` line, DotForge loads what you installed by name. A line with only the new tool would have ended that, so the advice is
+  `Tools = @('+manual', 'hexyl')`.
+- **With nothing to change there's no plan,** only what the report says.
+- **A program that changed between the plan and your yes** is left alone: "its program was changed after the plan was made: run the command again". So are those that need it.
+- **After a failed setup** the advice is the command you ran: "then run: Initialize-DFTool btop".
+- Running a program as administrator is `Invoke-DFNativeCommand` now. Only package managers, Windows services and coreutils' command switch may use it, and a test holds that.
+- Tests: `Initialize-DFTool.Run` 64, `DFShellState` 5, and 24 files around them. All passed.

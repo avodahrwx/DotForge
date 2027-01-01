@@ -90,6 +90,26 @@ function Set-DFEnv {
     if ($state.Kept[$Tool]) { $state.Kept[$Tool].Remove($Name) }
 }
 
+function Set-DFProcessVariable {
+    <#
+    .SYNOPSIS
+        Sets a variable of this process, or removes it when the value is $null.
+    .DESCRIPTION
+        PowerShell hands $null to .NET as an empty text, which would leave the
+        variable there, and empty. Some programs take that for a setting.
+    .PARAMETER Name
+        The variable.
+    .PARAMETER Value
+        Its value, or $null.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only this process.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][object]$Value)
+    [Environment]::SetEnvironmentVariable($Name, $(if ($null -eq $Value) { [NullString]::Value } else { [string]$Value }), 'Process')
+}
+
 function Test-DFEnvSetOutside {
     <#
     .SYNOPSIS

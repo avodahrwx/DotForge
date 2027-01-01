@@ -108,7 +108,7 @@ function Get-DFToolPresence {
     .PARAMETER ToolDb
         Every tool record.
     .OUTPUTS
-        System.Collections.Hashtable: name -> pscustomobject: Kind (Here, Missing, Unknown, or Problem when no new shell would find it); Why; Advice (what to do, or empty).
+        System.Collections.Hashtable: name -> pscustomobject: Kind (Here, Missing, Unknown, or Problem when no new shell would find it); Why; Advice (what to do, or empty); Path; Stamp (the file's date and size).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -130,7 +130,7 @@ function Get-DFToolPresence {
             }
             elseif ($answer.Because -eq 'Quoted' -and ($quoted = Get-DFQuotedDecision -Tool $tool)) { 'Problem', $quoted.Reason, '' }
             else { 'Problem', "$($answer.Why), and a new shell can't either ($(Format-DFHomePath $answer.Path))", '' }
-        $found[$tool.name] = [pscustomobject]@{ Kind = $kind; Why = "$why"; Advice = "$advice" }
+        $found[$tool.name] = [pscustomobject]@{ Kind = $kind; Why = "$why"; Advice = "$advice"; Path = $answer.Path; Stamp = $(if ($answer.Path) { Get-DFFileStamp -Path $answer.Path }) }
     }
     $found
 }
@@ -257,6 +257,104 @@ function Write-DFAdoptionCount {
     })
     $width = (@($groups | ForEach-Object { "$($_.Count)".Length }) | Measure-Object -Maximum).Maximum
     foreach ($group in $groups) { Write-Host "  $("$($group.Count)".PadLeft($width))  $($group.Text)" }
+}
+
+function Update-DFAdoption {
+    <#
+    .SYNOPSIS
+        Looks at the programs again right before the work starts, and leaves alone what isn't as the plan found it.
+    .DESCRIPTION
+        Between the plan and your yes, an app can have updated or removed a
+        program. Such a tool is left alone, with those that need it.
+    .PARAMETER Adoption
+        New-DFAdoption's result, changed in place.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER Setting
+        The ExistingData setting (Get-DFExistingDataSetting).
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        None.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the object it is given.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Adoption, [Parameter(Mandatory)][hashtable]$ToolDb, [hashtable]$Setting = @{}, [string]$ToolsPath)
+    $run = $Adoption.Run
+    $open = @($run.Decision.Values | Where-Object Action -in 'Go', 'Ready')
+    $now = Get-DFToolPresence -Name @($open | ForEach-Object { $_.Tool }) -ToolDb $ToolDb
+    foreach ($decision in $open) {
+        $name = $decision.Tool
+        $complete = $decision.Action -eq 'Ready' -and $name -in $Adoption.Managed
+        $why = if ($now[$name].Kind -ne 'Here') { "its program isn't here any more" }
+            elseif (-not $complete -and ($now[$name].Path -ne $Adoption.Presence[$name].Path -or $now[$name].Stamp -ne $Adoption.Presence[$name].Stamp)) { 'its program was changed after the plan was made: run the command again' }
+        if ($why) { $decision.Action = 'Problem'; $decision.Reason = $why }
+    }
+    $isHere = { param($Record) $Record -and ($now[$Record.name] ?? $Adoption.Presence[$Record.name])?.Kind -eq 'Here' }
+    $held = Get-DFHeldBackTool -Decision $run.Decision -Install $run.Install -Waiting $run.Waiting -ToolDb $ToolDb -IsAvailable $isHere -Setting $Setting -ToolsPath $ToolsPath
+    foreach ($name in $held.Keys) { $run.Waiting[$name] = $held[$name]; $run.Decision.Remove($name) }
+}
+
+function Invoke-DFAdoptionRun {
+    <#
+    .SYNOPSIS
+        Adopts the tools: sets up what the plan shows, and records them. Loads nothing.
+    .DESCRIPTION
+        A tool that is managed and complete isn't touched, and its entry in the
+        record stays as it is. source and program are never written: they say
+        that DotForge installed the program.
+    .PARAMETER Adoption
+        New-DFAdoption's result.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER ToolsPath
+        Tools folder, when not the module's.
+    .OUTPUTS
+        pscustomobject: Tool, Result (Adopted, SetUp, Ready, NeedsAction or NotSetUp), Detail.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][pscustomobject]$Adoption, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
+    $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $run = $Adoption.Run
+    # Only DotForge's own notes about it are open: nothing for a tool that works.
+    foreach ($item in Get-DFAdoptionItem -Adoption $Adoption | Where-Object Kind -eq 'Done') { $run.Decision[$item.Tool].Action = 'Ready' }
+    $plain = @($run.Decision.Values | Where-Object { $_.Action -eq 'Ready' -and $_.Tool -notin $Adoption.Managed } | ForEach-Object { $_.Tool })
+    if ($plain) { $null = Save-DFReadyTool -Run $run -ToolDb $ToolDb -Mark $Adoption.Mark -Only $plain -Without @(Get-DFLateReadyTool -Run $run -ToolDb $ToolDb) }
+    $rows = @(Invoke-DFInstallRun -Run $run -ToolDb $ToolDb -IsAvailable { $true } -Mark $Adoption.Mark @pathArgs)
+
+    $setUp = @(Get-DFSetUpTool)
+    foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $setUp }) { $row.Result = 'NotSetUp'; $row.Detail = "it couldn't be recorded as adopted" }
+    # A managed tool without a reason has been here since before DotForge wrote them down: it stays like that.
+    $marks = @{}
+    foreach ($row in $rows) {
+        $entry = Get-DFSetupEntry -Name $row.Tool
+        if ($entry.Count -and ($entry['requestedBy'] -or $row.Tool -notin $Adoption.Managed)) { $marks[$row.Tool] = $Adoption.Mark[$row.Tool] ?? 'dependency' }
+    }
+    try { Set-DFToolRequestedBy -Mark $marks }
+    catch { Write-Warning "DotForge: couldn't record that you asked for these tools ($($_.Exception.Message))." }
+    Set-DFSetupCheckResult -Result $rows -ToolDb $ToolDb
+    foreach ($row in $rows | Where-Object { $_.Result -in 'Ready', 'SetUp' -and $_.Tool -notin $Adoption.Managed }) { $row.Result = 'Adopted'; $row.Detail = 'adopted' }
+    $rows
+}
+
+function Get-DFAdoptionQuestion {
+    <#
+    .SYNOPSIS
+        The one question before anything changes.
+    .PARAMETER Item
+        Get-DFAdoptionItem's result.
+    .OUTPUTS
+        System.String, or nothing when there is nothing to change.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyCollection()][object[]]$Item = @())
+    $adopt = @($Item | Where-Object Kind -in 'Plain', 'Change' | ForEach-Object { $_.Tool })
+    $finish = @($Item | Where-Object Kind -eq 'Finish' | ForEach-Object { $_.Tool })
+    $what = { param($Name) if ($Name.Count -eq 1) { $Name[0] } else { "$($Name.Count) tools" } }
+    $parts = @(if ($adopt) { "adopt $(& $what $adopt)" }; if ($finish) { "complete the setup of $(& $what $finish)" }) -join ', and '
+    if ($parts) { "$($parts.Substring(0, 1).ToUpperInvariant())$($parts.Substring(1)) as planned above?" }
 }
 
 function Get-DFAdoptionRest {

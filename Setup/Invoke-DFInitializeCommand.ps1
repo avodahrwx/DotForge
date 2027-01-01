@@ -93,16 +93,26 @@ function Invoke-DFAdoption {
     Restore-DFInterruptedSetup -ToolDb $db @pathArgs
     $null = Get-DFConfigProblem -KnownTools @($db.Keys)   # worked out once, with this call's tools
 
+    $setting = Get-DFExistingDataSetting -KnownTools @($db.Keys)
     $interactive = -not $UseDefaults -and (Test-DFInteractiveHost)
     $adoption = New-DFAdoption -Name $Name -Requested:$Requested -ToolDb $db -Again @(if ($WhatIfPreference) { $again | ForEach-Object { $_.Tool } }) @pathArgs -Answer @{
-        Existing = $Existing; Setting = Get-DFExistingDataSetting -KnownTools @($db.Keys); UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference
+        Existing = $Existing; Setting = $setting; UseDefaults = $UseDefaults; Interactive = $interactive -and -not $WhatIfPreference
     }
     if (-not $adoption.Names) { Write-Host "DotForge: there's nothing to adopt."; return }
-    Write-DFAdoptionPlan -Adoption $adoption
-    $untouched = @(Get-DFAdoptionRest -Adoption $adoption)
+    $question = Get-DFAdoptionQuestion -Item @(Get-DFAdoptionItem -Adoption $adoption)
+    # With nothing to change, what the report says is all there is.
+    if ($question -or $WhatIfPreference) { Write-DFAdoptionPlan -Adoption $adoption; Write-Host '' }
     if ($WhatIfPreference) {
-        if ($PassThru) { $untouched }
+        if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
         return
     }
-    Write-Error "DotForge: Initialize-DFTool isn't finished yet, and only shows what it would do. Use -WhatIf."
+    if ($question -and $interactive -and -not $SkipConfirm -and (Read-DFInstallChoice -Prompt $question -Options 'y', 'n' -Default 'y') -ne 'y') {
+        Write-Host 'DotForge: nothing was changed.'
+        if ($PassThru) { Get-DFAdoptionRest -Adoption $adoption }
+        return
+    }
+    Update-DFAdoption -Adoption $adoption -ToolDb $db -Setting $setting @pathArgs
+    $results = @(Invoke-DFAdoptionRun -Adoption $adoption -ToolDb $db @pathArgs) + @(Get-DFAdoptionRest -Adoption $adoption)
+    Write-DFAdoptionReport -Adoption $adoption -Result $results -ToolDb $db @pathArgs
+    if ($PassThru) { $results }
 }

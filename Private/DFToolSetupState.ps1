@@ -108,11 +108,11 @@ function Get-DFRecordedLink {
 function Set-DFToolRequestedBy {
     <#
     .SYNOPSIS
-        Records why tools are here: config, manual or dependency.
+        Records why tools are here: manual, config, adopted or dependency.
     .DESCRIPTION
         See Get-DFRequestMark for which one wins. Writes nothing when nothing changes.
     .PARAMETER Mark
-        Tool name -> config, manual or dependency.
+        Tool name -> manual, config, adopted or dependency.
     .OUTPUTS
         None.
     #>
@@ -137,10 +137,12 @@ function Set-DFToolRequestedBy {
 function Get-DFRequestMark {
     <#
     .SYNOPSIS
-        Which of two reasons for having a tool the record keeps: manual before config before dependency.
+        Which of two reasons for having a tool the record keeps: manual before all, dependency after all, and of config and adopted the one that is there.
     .DESCRIPTION
         You installed it by name: that stays, whatever Tools says later, so a
-        tool you asked for is never offered for uninstall.
+        tool you asked for is never offered for uninstall. One that you adopted
+        doesn't become your config's by being in Tools for a while, nor does
+        adopting a tool again take it away from your config.
     .PARAMETER Now
         The recorded reason; empty for none.
     .PARAMETER New
@@ -151,7 +153,9 @@ function Get-DFRequestMark {
     [CmdletBinding()]
     [OutputType([string])]
     param([AllowEmptyString()][AllowNull()][string]$Now, [Parameter(Mandatory)][string]$New)
-    foreach ($mark in 'manual', 'config', 'dependency') { if ($mark -in $Now, $New) { return $mark } }
+    if ('manual' -in $Now, $New) { return 'manual' }
+    foreach ($mark in $Now, $New) { if ($mark -in 'config', 'adopted') { return $mark } }
+    'dependency'
 }
 
 function Clear-DFToolRequest {

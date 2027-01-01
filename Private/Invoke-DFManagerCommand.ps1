@@ -28,16 +28,15 @@ function Expand-DFInstallArgv {
 function Invoke-DFManagerCommand {
     <#
     .SYNOPSIS
-        Runs one package-manager command and returns its exit code and output. The only place DotForge runs a manager.
+        Runs one package-manager command and returns its exit code and output. The only place DotForge runs a manager. It refuses while tools are adopted.
     .DESCRIPTION
         Serves every operation (install, update, remove, list, outdated). An
         argv runs as a native command; a function (Install-PSResource,
         Update-PSResource) is called with -Arguments splatted. -Elevation, from
         Get-DFElevationMethod, says how to get administrator rights: an
-        elevator (gsudo) or Windows' sudo runs the argv in this console; RunAs
-        opens a separate administrator window, whose output can't be read, so
-        only its exit code comes back; Unavailable runs nothing and says why.
-        Tests mock this function.
+        elevator (gsudo) or Windows' sudo, or a separate administrator window
+        (Invoke-DFNativeCommand). Inside Invoke-DFLocalOnly it throws, whatever
+        the operation. Tests mock this function.
     .PARAMETER Operation
         install, update, remove, list or outdated (for messages).
     .PARAMETER Manager
@@ -75,6 +74,7 @@ function Invoke-DFManagerCommand {
         [pscustomobject]$Elevation,
         [System.Collections.IDictionary]$Environment
     )
+    if (Test-DFLocalOnly) { throw "nothing is installed while tools are adopted, so $($Manager.name) wasn't started" }
     $changes = @(if ($Environment) { Set-DFCommandEnvironment -Environment $Environment -Manager $Manager.name })
     try {
         if ($Function) {
@@ -90,45 +90,16 @@ function Invoke-DFManagerCommand {
                 return [pscustomobject]@{ ExitCode = 1; Output = $_.Exception.Message }
             }
         }
-        $method = if ($Elevation) { $Elevation.Method } else { 'None' }
-        if ($method -eq 'Unavailable') {
-            return [pscustomobject]@{ ExitCode = 1; Output = "$($Manager.name) needs administrator rights: $($Elevation.Detail)" }
-        }
-        if ($method -eq 'RunAs') {
-            # Start-Process joins -ArgumentList with spaces, so quote what would split.
-            $quoted = @($Argv | Select-Object -Skip 1 | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } })
-            try {
-                $process = Start-Process -FilePath $Argv[0] -ArgumentList $quoted -Verb RunAs -Wait -PassThru -ErrorAction Stop
-            } catch {
-                # A declined UAC prompt is Win32 error 1223 (ERROR_CANCELLED), usually wrapped by Start-Process.
-                $win32 = @($_.Exception, $_.Exception.InnerException) | Where-Object { $_ -is [System.ComponentModel.Win32Exception] } | Select-Object -First 1
-                $code = if ($win32) { $win32.NativeErrorCode } else { 1 }
-                return [pscustomobject]@{ ExitCode = $code; Output = "the administrator prompt was declined or failed: $($_.Exception.Message)" }
-            }
-            return [pscustomobject]@{ ExitCode = $process.ExitCode; Output = "ran in a separate administrator window (exit code $($process.ExitCode))" }
-        }
-        $exe, $rest = if ($method -in 'Elevator', 'WindowsSudo') { $Elevation.Executable, $Argv } else { $Argv[0], @($Argv | Select-Object -Skip 1) }
-        # A manager can resolve to a .ps1 shim (scoop.ps1) that runs in-process and
-        # never sets an exit code: don't read a stale one from an earlier command.
-        $global:LASTEXITCODE = 0
-        # *>&1, not 2>&1: an in-process .ps1 shim also writes to the host and the
-        # warning stream (scoop's "Installed apps:"), which would print mid-command.
-        $items = & $exe @rest *>&1
-        # list and outdated output is parsed: keep stderr and warnings out of it
-        # (pip's "[notice] A new release of pip is available" would break its JSON).
-        if ($Operation -in 'list', 'outdated') {
-            $items = $items | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] -and $_ -isnot [System.Management.Automation.WarningRecord] }
-        }
-        $out = $items | Out-String
-        $exitCode = $LASTEXITCODE
+        # list and outdated output is parsed.
+        $result = Invoke-DFNativeCommand -Name $Manager.name -Argv $Argv -Elevation $Elevation -OutputOnly:($Operation -in 'list', 'outdated')
         # Windows' sudo starts the elevated command without this process's
         # environment (checked 2026-10-25; gsudo passes it).
-        if ($method -eq 'WindowsSudo' -and $Environment -and $Environment.Count) {
+        if (${Elevation}?.Method -eq 'WindowsSudo' -and $Environment -and $Environment.Count) {
             $note = "DotForge's install variables were not passed through Windows' sudo: $(@($Environment.Keys) -join ', ')"
             Write-Warning "DotForge: $($Manager.name): $note. The install may use the tool's default folders; installing gsudo avoids this."
-            $out += "($note)"
+            $result.Output += "($note)"
         }
-        [pscustomobject]@{ ExitCode = $exitCode; Output = $out }
+        $result
     } finally {
         Restore-DFCommandEnvironment -Changes $changes
     }
@@ -176,8 +147,6 @@ function Restore-DFCommandEnvironment {
     param([AllowEmptyCollection()][object[]]$Changes = @())
     foreach ($change in $Changes) {
         if ([Environment]::GetEnvironmentVariable($change.Name) -cne $change.Value) { continue }
-        # ($null would reach .NET as "", which leaves the variable set but empty.)
-        $previous = if ($null -eq $change.Previous) { [NullString]::Value } else { $change.Previous }
-        [Environment]::SetEnvironmentVariable($change.Name, $previous)
+        Set-DFProcessVariable -Name $change.Name -Value $change.Previous
     }
 }

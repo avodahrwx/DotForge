@@ -676,7 +676,7 @@ function Restore-DFSetupVariable {
     param([Parameter(Mandatory)][string]$Tool)
     $written = (Get-DFEnvState).Written
     foreach ($variable in (Get-DFSetupRun).Variables[$Tool]) {
-        [Environment]::SetEnvironmentVariable($variable.Name, $variable.Value, 'Process')
+        Set-DFProcessVariable -Name $variable.Name -Value $variable.Value
         if ($null -eq $variable.Written) { $written.Remove($variable.Name) } else { $written[$variable.Name] = $variable.Written }
     }
     Set-DFToolLinkState -Name $Tool

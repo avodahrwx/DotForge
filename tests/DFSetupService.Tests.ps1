@@ -20,14 +20,14 @@ Describe 'A tool that brings a service' {
         $script:Service = $null; $script:ServiceExit = 0
         Mock Test-DFToolAvailable { $Executable -in $script:Installed }
         Mock Get-Service { $script:Service }
+        Mock Invoke-DFNativeCommand {
+            $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Argv[-1]))
+            $script:Calls.Add($command)
+            if ($command -match 'Stop-Service' -and -not $script:ServiceExit) { $script:Service.Status = 'Stopped' }
+            elseif (-not $script:ServiceExit) { $script:Service = [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
+            [pscustomobject]@{ ExitCode = $script:ServiceExit; Output = 'access denied' }
+        }
         Mock Invoke-DFManagerCommand {
-            if ($Argv[0] -eq 'powershell.exe') {
-                $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Argv[-1]))
-                $script:Calls.Add($command)
-                if ($command -match 'Stop-Service' -and -not $script:ServiceExit) { $script:Service.Status = 'Stopped' }
-                elseif (-not $script:ServiceExit) { $script:Service = [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
-                return [pscustomobject]@{ ExitCode = $script:ServiceExit; Output = 'access denied' }
-            }
             $script:Calls.Add($Argv -join ' ')
             if ($Argv[1] -eq 'install') { $script:Installed += 'svcd.exe'; $script:Service = [pscustomobject]@{ Status = 'Stopped'; StartType = 'Manual' } }
             else { $script:Installed = @('scoop.exe'); $script:Service = $null }
@@ -45,7 +45,7 @@ Describe 'A tool that brings a service' {
         $script:Calls | Should -BeNullOrEmpty
         (Install-Test).Result | Should -Be 'Installed'
         $script:Calls[1] | Should -Match 'Set-Service -Name svcd -StartupType Automatic; Start-Service -Name svcd'
-        Should -Invoke Invoke-DFManagerCommand -Times 1 -Exactly -ParameterFilter { $Argv[0] -eq 'powershell.exe' -and $Elevation.Method -eq 'RunAs' }
+        Should -Invoke Invoke-DFNativeCommand -Times 1 -Exactly -ParameterFilter { $Argv[0] -eq 'powershell.exe' -and $Elevation.Method -eq 'RunAs' }
     }
     It 'asks for no administrator rights when the installer started it' {
         Mock Get-Service { [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }

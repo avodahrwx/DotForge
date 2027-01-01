@@ -809,11 +809,9 @@ function Write-DFNewShellNotice {
     if (-not $left) { return }
     $here = -not @($left | Where-Object { -not (Test-DFToolActive $_) })
     $lead = if ($here) { "$($left -join ', ') $(if ($left.Count -eq 1) { 'is' } else { 'are' }) loaded in this shell only. For every new shell," } else { "New shells won't load $($left -join ', '). To change that," }
-    $file = Format-DFHomePath (Get-DFConfigFilePath)
+    $place = Get-DFToolsPlace
     $quoted = @($left | ForEach-Object { "'$_'" })
     $what = if ($quoted.Count -eq 1) { "$($quoted[0]) or '+manual'" } else { "$($quoted -join ', '), or only '+manual'," }
-    $how = if ($noFile) { "make $file with this line: @{ Tools = @('+manual') }" }
-        elseif ($script:DFSessionConfigured -and -not $script:DFConfigFromFile) { "add $what to Tools in the settings you pass to Start-DFSession." }
-        else { "add $what to Tools in $file." }
+    $how = if ($noFile) { "make $($place.Text) with this line: @{ Tools = @('+manual') }" } else { "add $what to Tools in $($place.Text)." }
     Write-Host "DotForge: $lead $how"
 }

@@ -148,7 +148,7 @@ function Set-DFCommandSwitch {
     $elevation = Get-DFElevationMethod -ToolDb (Import-DFToolDb)
     foreach ($part in @{ Names = $Off; Argv = $Tool.commandSwitch.off }, @{ Names = $On; Argv = $Tool.commandSwitch.on }) {
         if (-not $part.Names) { continue }
-        $run = Invoke-DFManagerCommand -Operation install -Manager $Tool -Argv (@($program) + $part.Argv + $part.Names) -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
+        $run = Invoke-DFNativeCommand -Name $Tool.name -Argv (@($program) + $part.Argv + $part.Names) -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
         if ($run.ExitCode -ne 0) { throw "$($Tool.executable) $($part.Argv) failed for $($part.Names -join ', ') (exit code $($run.ExitCode))" }
     }
     $state = Get-DFCommandSwitchState -Tool $Tool

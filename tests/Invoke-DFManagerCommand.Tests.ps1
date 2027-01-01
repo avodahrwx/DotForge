@@ -98,6 +98,24 @@ Describe 'Invoke-DFManagerCommand' {
     }
 }
 
+Describe 'Invoke-DFNativeCommand' {
+    It 'is used only for managers, services and the command switch: anything new that starts a program has to say here that it installs nothing' {
+        $users = Get-ChildItem "$PSScriptRoot/../Private", "$PSScriptRoot/../Setup", "$PSScriptRoot/../Public", "$PSScriptRoot/../Shared", "$PSScriptRoot/../Tools", "$PSScriptRoot/../Modules" -Recurse -Filter *.ps1 |
+            Where-Object { (Get-Content $_ -Raw) -match '(?m)^[^#]*\bInvoke-DFNativeCommand -' } | ForEach-Object { $_.Name } | Sort-Object
+        $users | Should -Be 'DFSetupCommandSwitch.ps1', 'DFToolService.ps1', 'Invoke-DFManagerCommand.ps1'
+    }
+}
+
+Describe 'Invoke-DFManagerCommand, while nothing may be installed' {
+    BeforeEach { Mock Invoke-DFNativeCommand { throw 'started' }; $script:Ran = $false; function Invoke-DFTestRan { $script:Ran = $true } }
+    It 'refuses <_>' -ForEach 'install', 'update', 'remove', 'list', 'outdated' {
+        { Invoke-DFLocalOnly { Invoke-DFManagerCommand -Operation $_ -Manager ([pscustomobject]@{ name = 'm' }) -Argv 'm', 'x' } } | Should -Throw 'nothing is installed while tools are adopted, so m wasn''t started'
+        { Invoke-DFLocalOnly { Invoke-DFManagerCommand -Operation $_ -Manager ([pscustomobject]@{ name = 'm' }) -Function Invoke-DFTestRan } } | Should -Throw 'nothing is installed*'
+        $script:Ran | Should -BeFalse
+        Should -Invoke Invoke-DFNativeCommand -Times 0
+    }
+}
+
 Describe 'Invoke-DFManagerCommand -Environment' {
     BeforeAll {
         function script:Probe { [CmdletBinding()] param($Name) [Environment]::GetEnvironmentVariable($Name) }

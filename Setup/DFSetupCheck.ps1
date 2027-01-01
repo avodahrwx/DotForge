@@ -74,8 +74,10 @@ function Set-DFSetupCheckResult {
         $failed = @(Get-DFFailedToolCheck -Tool $tool)
         $before = (Get-DFSetupEntry -Name $tool.name)['state']
         if ($before -eq 'not-set-up' -or (-not $failed -and $before -ne 'needs-action')) { continue }
+        $reason = @($failed | ForEach-Object { $_.Message }) -join '. '
+        $same = $failed -and $before -eq 'needs-action' -and (Get-DFSetupEntry -Name $tool.name)['problem']?['reason'] -eq $reason
         try {
-            if ($failed) { Set-DFSetupProgress -Name $tool.name -State needs-action -Step verify -Reason (@($failed.Message) -join '. ') }
+            if ($same) { } elseif ($failed) { Set-DFSetupProgress -Name $tool.name -State needs-action -Step verify -Reason $reason }
             else { Set-DFSetupProgress -Name $tool.name -State ready }
         } catch { Write-Warning "DotForge: couldn't record whether $($tool.name) is usable ($($_.Exception.Message))." }
         if ($failed -and $row.Result -ne 'NotActive') { $row.Result = 'NeedsAction'; $row.Detail = @($failed.Advice) -join '. ' }

@@ -13,6 +13,10 @@ All notable changes to DotForge are documented here.
 - **The Unix commands: `coreutils` (Microsoft's), `uutils` and `findutils`.** One coreutils wins, and gets each name that no better tool has:
   `cat` is bat's and `ls`, `la` and `ll` are eza's or lsd's when you have them. `rm`, `cp`, `sort` and the other PowerShell names change only in
   the lines you type, never in scripts. See [The Unix commands](docs/guide/coreutils-conflicts.md).
+- **Adopt the tools you already have: `Initialize-DFTool`.** DotForge then manages a tool's configuration and shell integration, and your
+  installation stays as it is: this command never installs, updates, removes or downloads anything. It shows a plan, asks once, and leaves the
+  shell you're in alone. `Get-DFToolStatus -Installed -Unmanaged | Initialize-DFTool -WhatIf` shows what adopting everything you have would
+  change. Whether a tool loads is still up to `Tools` in your config.
 - **See what you have, and what loads.** `Get-DFToolStatus` now says whether a tool is installed, whether this shell finds it, whether DotForge
   set it up, and whether a new shell will ask for it and why. `-Installed`, `-Managed`, `-Unmanaged`, `-Enabled`, `-Loaded` and `-All` look at every
   tool DotForge knows, so `Get-DFToolStatus -Installed -Unmanaged` lists what you have and haven't set up. What it can't tell shows as `?`, with the
@@ -379,6 +383,7 @@ All notable changes to DotForge are documented here.
 
 - **`Install-DFTool python` offers to install Python on a fresh Windows.** The empty `python.exe` that Windows brings only opens the Store, and no longer counts as Python. An empty module folder, which an
   uninstall can leave, no longer counts as the module.
+- After a setup that failed, a variable that wasn't set before no longer stays behind empty.
 - A program in a `PATH` folder that is written in quotes isn't loaded any more, because PowerShell finds nothing there. `Install-DFTool` says what to correct, and doesn't install a second copy.
 - `-WhatIf` showed less than the real command would do: inside DotForge some lists came back empty, for example which tools `Sync-DFTool` would
   uninstall.

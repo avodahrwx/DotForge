@@ -40,6 +40,6 @@ function Invoke-DFServiceCommand {
     # Encoded, because gsudo, sudo and the administrator window each read quotes and $ in their own way.
     $script = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'; try { $work } catch { `$_.Exception.Message; exit 1 }"
     $argv = 'powershell.exe', '-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-    $result = Invoke-DFManagerCommand -Operation $(if ($Do -eq 'Start') { 'install' } else { 'remove' }) -Manager $Tool -Argv $argv -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
+    $result = Invoke-DFNativeCommand -Name $Tool.name -Argv $argv -Elevation $(if ($elevation.Method -ne 'Direct') { $elevation })
     if ($result.ExitCode -ne 0) { "exit code $($result.ExitCode) $(@("$($result.Output)".Trim() -split "`r?`n" | Select-Object -First 2) -join ' ')".Trim() }
 }
