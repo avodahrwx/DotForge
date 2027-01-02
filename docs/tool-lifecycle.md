@@ -33,6 +33,27 @@ It isn't always one of each:
 
 **The one DotForge uses, and the one your shell finds, can differ.** When they do, the status will show both.
 
+## Where each answer comes from
+
+| Question | Answered by |
+| --- | --- |
+| What do you want? | Your config |
+| What is here? | Looking at the PC, each time |
+| What did DotForge do? | DotForge's notes |
+| What did you decide for this PC? | DotForge's notes |
+| What is loaded? | This shell |
+
+No answer stands in for another. Above all, DotForge's notes never say what is here.
+
+**Four facts are independent,** and no piece of work mixes them up:
+
+1. Which tool it is
+2. Which installation of it
+3. Which package manager can manage that installation
+4. Which installation you decided to use
+
+Who installed it is a question of its own again. Knowing the program and its package manager doesn't tell you that.
+
 ## What belongs to what
 
 | The tool's | The installation's | Both |
@@ -91,7 +112,7 @@ One rule for releasing, uninstalling and switching. DotForge undoes a change onl
 | 3. [Adoption](superpowers/specs/2027-01-01-set-up-existing-tools-design.md) | Bring software you have under DotForge's management | built |
 | [Corrections](superpowers/specs/2027-01-01-install-notes-design.md) | See what an uninstall removes before you agree, and keep your own files when DotForge has newer ones | built |
 | 4. [Release](superpowers/specs/2027-01-01-release-tools-design.md) | Let go of a tool, and keep the software | built |
-| 5. Installations | See every installation, where it came from and which one is in use. Update or uninstall a particular one | later |
+| 5. [Installations](superpowers/specs/2027-01-01-installations-design.md) | See every installation, where it came from and which one is in use. Update or uninstall a particular one | approved, being built in [four stages](superpowers/plans/2027-01-01-installations.md) |
 | 6. Packages | Ask for a particular distribution or package | later |
 | 7. Switching | Use another installation, and keep your settings and data | later |
 
@@ -127,7 +148,7 @@ From the [investigation](superpowers/specs/2027-01-01-installations-investigatio
 | **6. Packages** | How a tool's record names several distributions, what each contains, and what they share |
 | | `-Package`, and `InstallVia` with a package |
 | | Whether a compatible product, such as NanaZip for 7-Zip, is a distribution or a tool of its own |
-| **7. Switching** | Choosing an installation: a path, or one from the list |
+| **7. Switching** | Choosing an installation: a path, or one from the list, also through a pipeline |
 | | How DotForge knows that an installation can use your settings |
 | | Putting the program first on `PATH` without everything else in its folder. scoop has one folder for all its programs, and Git's has a `sort` and a `find` |
 | | The part that is both the tool's and the installation's: the signing key stays, `gpg.program` changes |
