@@ -227,7 +227,8 @@ function Set-DFTestXdg {
             AfterEach  { Restore-DFTestXdg }
         Folders are not created; DotForge creates what it writes. The variables
         that lead tools to their folders (xdg.vars in the records) are unset
-        until Restore-DFTestXdg.
+        until Restore-DFTestXdg. PATH is put back with them: loading a tool can
+        add to it, and all test files of a run share it.
     .PARAMETER Root
         Parent folder for the five homes. Default: $TestDrive\xdg.
     .OUTPUTS
@@ -236,7 +237,7 @@ function Set-DFTestXdg {
     param([string]$Root = (Join-Path $TestDrive 'xdg'))
     # A stack, so nested use (BeforeAll in a Describe, BeforeEach in a Context
     # inside it) restores each level in turn instead of losing the outer save.
-    $saved = @{}
+    $saved = @{ PATH = [Environment]::GetEnvironmentVariable('PATH', 'Process') }
     foreach ($kind in 'CONFIG', 'CACHE', 'DATA', 'STATE', 'BIN') {
         $name = "XDG_${kind}_HOME"
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')

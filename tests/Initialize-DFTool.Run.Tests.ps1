@@ -117,6 +117,7 @@ Describe 'Initialize-DFTool, for real' {
                 Remove-Item (Join-Path $script:Root 'xdg') -Recurse -Force; Set-DFTestXdg -Root (Join-Path $script:Root 'xdg')
                 & $way *> $null
                 "$((Get-ChildItem $Env:XDG_CONFIG_HOME -Recurse | ForEach-Object FullName) -join ';') $(Get-Reason files, needs, plain, base)"
+                Restore-DFTestXdg
             }
             $results[0] | Should -Match 'files=ready/adopted needs=ready/adopted plain=ready/adopted base=ready/dependency'
             @($results | Select-Object -Unique).Count | Should -Be 1

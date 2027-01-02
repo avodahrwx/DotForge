@@ -11,7 +11,9 @@
     appears in the real %APPDATA%, %LOCALAPPDATA% or home folder during the
     run. Some tools (glow) find those folders through a Windows API that
     ignores environment variables, so running the real tool in a test writes
-    there no matter how the XDG folders are redirected. Runs with
+    there no matter how the XDG folders are redirected. And it fails when a
+    test file leaves PATH, PSModulePath or an XDG folder changed: every file
+    that runs after it gets that value. Runs with
     $ErrorActionPreference = 'Stop', as GitHub Actions does. Exits 1 on any
     failure, failed container, sentinel file or stray folder, so CI and
     agents can gate on it. Run it from `pwsh -NoProfile`.
@@ -65,20 +67,28 @@ foreach ($name in Get-DFToolVariableName -ToolsPath (Join-Path $repo 'Tools') -R
 
 Push-Location $repo
 try {
+    $shared = 'PATH', 'PSModulePath', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'
+    # Importing DotForge adds its own Modules folder to PSModulePath, and that does no harm.
+    $own = (Join-Path $repo 'Modules') + [IO.Path]::PathSeparator
+    $read = { param($Name) "$([Environment]::GetEnvironmentVariable($Name, 'Process'))".Replace($own, '') }
+    $sharedBefore = @{}
+    foreach ($name in $shared) { $sharedBefore[$name] = & $read $name }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $result = Invoke-Pester -Path $Path -PassThru -Output $Output
     $written = @(Get-ChildItem $sentinel -Recurse -File)
+    $changed = @($shared | Where-Object { (& $read $_) -cne $sharedBefore[$_] })
     $stray = @(Get-DFUserToolFolder -ToolsPath $toolsPath | Where-Object { $_ -notin $foldersBefore })
 
     "Passed $($result.PassedCount) Failed $($result.FailedCount) Skipped $($result.SkippedCount) " +
-    "FailedContainers $($result.FailedContainersCount) SentinelFiles $($written.Count) StrayFolders $($stray.Count) " +
+    "FailedContainers $($result.FailedContainersCount) SentinelFiles $($written.Count) StrayFolders $($stray.Count) ChangedVariables $($changed.Count) " +
     "($([int]$clock.Elapsed.TotalSeconds) s)"
     foreach ($container in $result.FailedContainers) { "FAILED CONTAINER: $($container.Item)" }
     foreach ($test in $result.Failed) { "FAILED: $($test.ExpandedPath)`n    $($test.ErrorRecord[0].Exception.Message)" }
     foreach ($file in $written | Select-Object -First 20) { "WROTE OUTSIDE `$TestDrive: $($file.FullName)" }
+    foreach ($name in $changed) { "LEFT CHANGED FOR THE FILES AFTER IT: $name is now $([Environment]::GetEnvironmentVariable($name, 'Process'))" }
     foreach ($folder in $stray) { "CREATED A REAL TOOL FOLDER: $folder (a test ran the real tool; it is left for you to check)" }
 
-    $green = $result.FailedCount -eq 0 -and $result.FailedContainersCount -eq 0 -and $written.Count -eq 0 -and $stray.Count -eq 0
+    $green = $result.FailedCount -eq 0 -and $result.FailedContainersCount -eq 0 -and $written.Count -eq 0 -and $stray.Count -eq 0 -and $changed.Count -eq 0
     if (-not $green) { exit 1 }
 } finally {
     Pop-Location

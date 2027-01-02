@@ -65,7 +65,7 @@ Describe 'psreadline tool sidecar' {
             $null = Invoke-DFToolSetupPlan -Tool $tool -Plan (Get-DFToolSetupPlan -Tool $tool -Choice Follow) -ChosenBy asked
             Start-DFSession -Config @{ Tools = @('psreadline') } -ToolsPath $script:RealTools
             (Get-PSReadLineOption).HistorySavePath | Should -Be $mine
-        } finally { [IO.File]::Delete($mine) }
+        } finally { [IO.File]::Delete($mine); Restore-DFTestXdg }
     }
 
     It 'creates the $XDG_STATE_HOME/psreadline directory' {

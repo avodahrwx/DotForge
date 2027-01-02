@@ -11,7 +11,6 @@ Describe 'bun, pnpm, python, pip and pipx under XDG' {
         $script:FakeRoot = Join-Path $TestDrive 'roots'
         # TestDrive lasts for the whole Describe: start each test with no old files and no ownership record.
         Remove-Item $script:FakeRoot, (Join-Path $TestDrive 'xdg') -Recurse -Force -ErrorAction Ignore
-        Set-DFTestXdg
         Mock Get-DFNativeRoot { Join-Path $script:FakeRoot $Name }
         Mock Test-DFToolAvailable { $true }
         Mock Write-DFConflictNotice { }

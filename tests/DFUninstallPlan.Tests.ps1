@@ -14,7 +14,7 @@ Describe 'What an uninstall takes' -Skip:(-not $IsWindows) {
         Mock Import-DFManagerOps { }
         Mock Get-DFRegistryPath { '' }
     }
-    AfterEach { $Env:Path = $script:SavedPath; $Env:PSModulePath = $script:SavedModules; Set-DFTestConfig $null; Restore-DFTestXdg }
+    AfterEach { Stop-TestUninstall }
 
     Context 'each row of the table' {
         It 'certain: the program is in the package''s own folder' {

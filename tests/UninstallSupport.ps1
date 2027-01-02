@@ -4,9 +4,11 @@
 
 function New-TestProgram([string]$Path) { $file = Join-Path $script:Pc $Path; $null = [IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file, "program $Path"); ConvertTo-DFPath $file }
 function Get-TestHome([string]$Path) { Format-DFHomePath (ConvertTo-DFPath (Join-Path $script:Pc $Path)) }
-# An empty PC with five package managers and one tool.
+# An empty PC with five package managers and one tool. A test may start over with it: what was there before the first start is what Stop-TestUninstall puts back.
+$script:PcStarted = $false
 function Initialize-TestPc {
-    $script:SavedPath = $Env:Path; $script:SavedModules = $Env:PSModulePath
+    if ($script:PcStarted) { Stop-TestUninstall }
+    $script:SavedPath = $Env:Path; $script:SavedModules = $Env:PSModulePath; $script:PcStarted = $true
     Get-ChildItem $TestDrive -Recurse -Force -Attributes ReparsePoint -ErrorAction Ignore | ForEach-Object { $_.Delete() }
     Remove-Item (Join-Path $TestDrive '*') -Recurse -Force -ErrorAction Ignore
     Set-DFTestXdg; Reset-DFTestSession; Set-DFTestConfig @{}
@@ -64,5 +66,5 @@ function Start-TestUninstall {
         [pscustomobject]@{ ExitCode = 0; Output = '' }
     }
 }
-function Stop-TestUninstall { $Env:Path = $script:SavedPath; $Env:PSModulePath = $script:SavedModules; Set-DFTestConfig $null; Restore-DFTestXdg }
+function Stop-TestUninstall { $script:PcStarted = $false; $Env:Path = $script:SavedPath; $Env:PSModulePath = $script:SavedModules; Set-DFTestConfig $null; Restore-DFTestXdg }
 function Remove-Test([string[]]$Name, [hashtable]$With = @{}) { @(Remove-DFTool -Name $Name -Confirm:$false @With | ForEach-Object { "$($_.Tool) $($_.Result)$(if ($_.Result -ne 'Removed') { ": $($_.Detail)" })" }) }

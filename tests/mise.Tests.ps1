@@ -33,7 +33,8 @@ Describe 'mise companion' {
 }
 
 Describe 'mise activation scope' {
-    AfterEach { Remove-DFTestGlobal -Function mise, _dfprobe_wrapper }
+    BeforeEach { Set-DFTestXdg }
+    AfterEach { Remove-DFTestGlobal -Function mise, _dfprobe_wrapper; Restore-DFTestXdg }
 
     It 'keeps functions the activation defines (such as its mise wrapper) after the hook returns' {
         function global:mise { 'function _dfprobe_wrapper { ''wrapped'' }' }

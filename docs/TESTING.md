@@ -8,7 +8,7 @@
 - **Contract tests** run a real `Import-Module` in a child `pwsh`: the module split (`ModuleSplit.Tests.ps1`), the core bundle (`CoreBundle.Tests.ps1`), the public surface (`PublicSurface.Tests.ps1`).
 - **Shipped-data tests** check every `Tools/*.json`, `data/*.json` and generated file (tool registry, core bundle, reference docs, category and identity data) against its source.
 - **Doc examples** run every unmarked `powershell` block in README, `examples/` and `docs/guide/` in a sandbox and compare its output (`Docs.Examples.Tests.ps1`).
-- **"Green"** means: 0 failed tests **and 0 failed containers** (a file that fails discovery is neither passed nor failed), and a full run with every `XDG_*_HOME` pointed at empty sentinel folders leaves them empty. `build/Test-DFFull.ps1` checks all three and exits 1 otherwise; CI runs it on every push.
+- **"Green"** means: 0 failed tests **and 0 failed containers** (a file that fails discovery is neither passed nor failed), and a full run with every `XDG_*_HOME` pointed at empty sentinel folders leaves them empty, with `PATH`, `PSModulePath` and the XDG folders as they were before it: all files share them, so one that is left changed breaks the files after it. `build/Test-DFFull.ps1` checks all four and exits 1 otherwise; CI runs it on every push.
 
 ## Safety Net Map
 
