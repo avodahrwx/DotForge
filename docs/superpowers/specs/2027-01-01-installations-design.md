@@ -58,7 +58,7 @@ Looked at on 2027-01-01, without changing anything. GnuPG was left out.
 | Tool | In use | Also here |
 | --- | --- | --- |
 | curl | 8.23.0, part of Windows | scoop's 8.24.0_5 |
-| PSReadLine | 2.4.5, part of PowerShell 7 | 2.0.0, part of Windows PowerShell |
+| PSReadLine | 2.4.5, part of PowerShell 7 | 2.0.0, part of Windows |
 | 7zip | scoop's 26.07 | No second 7-Zip, but the `7z.exe` of another app, NanaZip |
 
 So two of 110 tools are here more than once, and only for curl is there anything to choose.
@@ -297,7 +297,7 @@ Each of these has a test. Afterwards DotForge looks once whether the one in use 
 | `Tool` | Which tool it provides | |
 | `Version` | Which version it is | Which program |
 | `Path` | Where it's found | Which program |
-| `Paths` | The other paths that lead to it | Which program |
+| `Paths` | Every path that leads to it, with `Path` first | Which program |
 | `Program` | The file that runs, when `Path` is a link or a launcher | Which program |
 | `PartOf` | Which other product it came with | Which program |
 | `OtherProduct` | Whether it only has the tool's file name, and is something else | Which program |
@@ -342,6 +342,8 @@ command. When the details aren't supported at all, it adds that a newer winget h
 - **Several ways to one program are one installation:** two folders on `PATH`, a link, an alias, or a launcher and the program it starts. `Paths` has all of them. A launcher that can't be followed is a row of its own, and says so.
 - **Several packages for one program are one installation,** and never a reason to uninstall both.
 - **Two places are two installations,** also with the same version or the same files. Nothing is merged because it looks the same.
+- **What one product brought is one installation,** also when it brought two files with that name. Git has a `git.exe` in `cmd` and one in `ucrt64\bin`, and a shell can find both. The same goes for one version of a package. Two versions of a package are two. _(Added while building: proposed, mine. Counting both would
+  say that Git is here twice, though one command updates or uninstalls it.)_
 - **The same file name isn't the same product.** NanaZip's `7z.exe` is shown as part of NanaZip, and `OtherProduct` is true for it. It can't be updated, uninstalled or adopted as 7zip, and when it's the only one, 7zip isn't installed. A Windows app counts as a tool only when the tool's record names
   that app. Piece 6 decides what NanaZip is.
 - **A place that can't be reached isn't empty.** The status then says that there may be one on that drive.

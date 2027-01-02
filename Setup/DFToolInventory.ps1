@@ -214,7 +214,7 @@ function Get-DFProgramPresence {
     # What this shell finds could be another tool's.
     if ($unsure -and $here.Resolved -in $unsure) { $answer.Available = $null }
     if ($own) {
-        $answer.Installed = $true; $answer.Path = $own[0].Path
+        $answer.Installed = $true; $answer.Path = if ($here.InUse -and $here.InUse -in $own) { $here.InUse.Path } else { $own[0].Path }
         if ($here.Resolved -and $here.Resolved -in $own) { $answer.Available = $true }
         else { $reason = Get-DFUnfoundReason -Tool $Tool -Copy $own[0] -First $found.First -Lookup $Lookup; $answer.Why = $reason.Why; $answer.Because = $reason.Because; $answer.By = $reason.By }
         return $answer

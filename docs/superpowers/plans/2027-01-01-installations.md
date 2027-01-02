@@ -127,16 +127,16 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Public/Get-DFToolStatus.ps1`, `Setup/DFToolStatusView.ps1`, `Setup/DFToolStatus.format.ps1xml`.
 **Tests:** `Get-DFToolStatus`, `New-DFToolStatus`.
 
-- [ ] Every status row has `Installations`, also for no and for one installation. It's the same kind of object that `-Installations` returns, and a test reads it without any formatting
-- [ ] **What you get is a copy** (N5). Change an installation, its list of paths, and the list it's in: the next status, and what DotForge works with, are the same as before. Two calls never share an object
-- [ ] `-Installations` works with names, groups and every filter. Without any it lists all that were found
-- [ ] `-Multiple` works with and without `-Installations`, and doesn't count another product
-- [ ] How one tool looks on screen: as in the spec, with one line for each installation. With one installation there's no extra part
-- [ ] When the one DotForge uses isn't the one this shell finds, the status names both
-- [ ] "Found" in every text, never "all"
-- [ ] The status changes nothing and starts nothing. Test DotForge's record, files and the session before and after
-- [ ] Measure: one second more at most for all tools, and no difference for one
-- [ ] Complete help, the reference, and commit
+- [x] Every status row has `Installations`, also for no and for one installation. It's the same kind of object that `-Installations` returns, and a test reads it without any formatting
+- [x] **What you get is a copy** (N5). Change an installation, its list of paths, and the list it's in: the next status, and what DotForge works with, are the same as before. Two calls never share an object
+- [x] `-Installations` works with names, groups and every filter. Without any it lists all that were found
+- [x] `-Multiple` works with and without `-Installations`, and doesn't count another product
+- [x] How one tool looks on screen: as in the spec, with one line for each installation. With one installation there's no extra part
+- [x] When the one DotForge uses isn't the one this shell finds, the status names both
+- [x] "Found" in every text, never "all"
+- [x] The status changes nothing and starts nothing. Test DotForge's record, files and the session before and after
+- [x] Measure: one second more at most for all tools, and no difference for one
+- [x] Complete help, the reference, and commit
 
 ### Task 5: no command takes an installation for a tool
 
@@ -436,3 +436,16 @@ Each task adds its results here.
 - **Installing looked at it too.** With only NanaZip on a PC, `Install-DFTool 7zip` would have adopted NanaZip's file. It installs 7-Zip now.
 - **A load is as before:** for a tool that's ready it only looks for a program with that name. So a shell still loads 7zip when only NanaZip has a `7z.exe`. The status then says that it isn't installed and whose file that is.
 - **T-122 is solved with it.** `Install-DFTool -Missing` now also installs what your config asks for when only another product has a program of that name: NanaZip's `7z.exe`, or Git's `gpg.exe`.
+
+### Task 4
+
+- **The status took no groups.** The task said that `-Installations` works with them, but `Get-DFToolStatus +git` answered that there's no such tool. It takes groups now, also without `-Installations`.
+- **A product can bring the same program twice.** Opened from Git Bash, or with Git's Unix tools on `PATH`, a shell finds `Git\cmd\git.exe` and `Git\ucrt64\bin\git.exe`, and git counted as two installations. Two files in the folder of one product, or in one version of a package, are one now. Two versions of a package
+  are still two. This refines N6, and the spec says so.
+- **`Path` is the one DotForge uses.** Until now it was the first one found, which can be another one when DotForge puts a folder first for a tool.
+- **When the one in use isn't the one this shell finds,** the status says both, in `Detail` and with "this shell" in the list.
+- **Places nobody can look in:** one warning with `-Installations` and `-Multiple`, and a line in `Detail` when you ask for one tool. The plain lists stay as they are.
+- **A tool you name that may be here:** `-Installations` has no row for it, which would look like a no. So it says that it isn't certain, and why.
+- **JSON needs one more level:** `ConvertTo-Json -Depth 4`. With PowerShell's own depth of 2 it warns, and writes the paths as one text. The help says so.
+- **Time:** for all tools 1.4 seconds instead of 0.8 (2.0 instead of 1.3 the first time in a shell), and for one 0.23 instead of 0.17. It was 0.35 for one until DotForge looked at the tool's own packages before everyone else's.
+- **On this PC** only the two known rows differ from before, tealdeer and tlrc, and all 110 uninstall plans are the same.

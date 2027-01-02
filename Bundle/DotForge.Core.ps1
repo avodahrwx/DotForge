@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 5351efca29b0211c1a20b7686665cc3b4895e8251ed9d2663386ddc4b679f08c
+# sources-sha256: 757e08a96855e3cd55751b8eb9c4aafb2583ae6df5f890a448ec18abd9ceb625
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -13440,7 +13440,7 @@ function New-DFToolStatus {
     .PARAMETER Detail
         Lines explaining the state (failure message, what blocks it, values kept over the tool's own). Joined with '; ' in Detail.
     .OUTPUTS
-        DotForge.ToolStatus. Get-DFToolStatus fills in the facts (Installed to Loaded), Reasons, Source and Path, on a copy.
+        DotForge.ToolStatus. Get-DFToolStatus fills in the facts (Installed to Loaded), Reasons, Source, Path and Installations, on a copy.
     #>
     [CmdletBinding()]
     param(
@@ -13450,22 +13450,23 @@ function New-DFToolStatus {
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
     $status = [pscustomobject]@{
-        PSTypeName  = 'DotForge.ToolStatus'
-        Name        = $Name
-        State       = $State
-        Installed   = $null
-        Available   = $null
-        Managed     = $null
-        Enabled     = $null
-        Loaded      = $null
-        RequestedBy = $RequestedBy
-        Reasons     = [string[]]@()
-        Roles       = [string[]]@()
-        Source      = ''
-        Path        = ''
-        NeedsAction = ''
-        Warned      = $false   # a load's one-time line named it
-        DetailItems = [System.Collections.Generic.List[string]]::new()
+        PSTypeName    = 'DotForge.ToolStatus'
+        Name          = $Name
+        State         = $State
+        Installed     = $null
+        Available     = $null
+        Managed       = $null
+        Enabled       = $null
+        Loaded        = $null
+        RequestedBy   = $RequestedBy
+        Reasons       = [string[]]@()
+        Roles         = [string[]]@()
+        Source        = ''
+        Path          = ''
+        Installations = [object[]]@()
+        NeedsAction   = ''
+        Warned        = $false   # a load's one-time line named it
+        DetailItems   = [System.Collections.Generic.List[string]]::new()
     }
     foreach ($line in $Detail) { if ($line) { $status.DetailItems.Add($line) } }
     # One place renders the lines, so no producer joins strings itself (T-28).
@@ -17786,11 +17787,14 @@ function Get-DFToolStatus {
             Source       where DotForge installed it from. Empty means that
                          DotForge has no record of installing it
             Path         its program, or the module's folder
+            Installations  each installation of it that was found, as the
+                         objects that -Installations returns
             NeedsAction  for a loaded tool that isn't usable yet, what is missing
                          and how to fix it (also in Detail); otherwise empty
             Detail       what else there is to say, and what to do next
     .PARAMETER Name
-        Only these tools. One name shows everything about that tool.
+        Only these tools, by name or as a +group. One name shows everything
+        about that tool.
     .PARAMETER Installed
         Only tools that are on this PC.
     .PARAMETER Managed
@@ -17808,6 +17812,16 @@ function Get-DFToolStatus {
         Only tools that this shell loaded.
     .PARAMETER All
         Every tool DotForge knows.
+    .PARAMETER Installations
+        Returns a row for each installation that was found, instead of one for
+        each tool. Names and filters say of which tools; without any it's all
+        of them. In use is the one DotForge uses; "this shell" is the one that
+        this shell finds, when that's another one. Via is the package manager
+        that looks after it: empty when none does, and ? when that isn't known
+        without asking one.
+    .PARAMETER Multiple
+        Only tools that are on this PC more than once. Another product that has
+        a program of the same name doesn't count.
     .PARAMETER Missing
         Only tools this shell was asked for that aren't installed.
     .PARAMETER Failed
@@ -17840,8 +17854,16 @@ function Get-DFToolStatus {
         Get-DFToolStatus -Released
 
         Lists the tools you released, and how to adopt one again.
+    .EXAMPLE
+        Get-DFToolStatus -Multiple -Installations
+
+        Lists the tools that are here more than once, with every installation that was found, where it's from and which one is in use.
+    .EXAMPLE
+        Get-DFToolStatus -Installations | Where-Object Via -eq 'scoop'
+
+        Lists the installations that scoop looks after, whoever installed them.
     .OUTPUTS
-        DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
+        DotForge.ToolStatus objects, or DotForge.Installation objects with -Installations. They're copies: changing one changes nothing in this shell. To make JSON of them, use ConvertTo-Json -Depth 4.
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
@@ -17857,12 +17879,14 @@ function Get-DFToolStatus {
         [switch]$Enabled,
         [switch]$Loaded,
         [switch]$All,
+        [switch]$Installations,
+        [switch]$Multiple,
         [switch]$Missing,
         [switch]$Failed,
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
-    $byFact = $Installed -or $Managed -or $Unmanaged -or $Adoptable -or $Released -or $Enabled -or $Loaded
+    $byFact = $Installed -or $Managed -or $Unmanaged -or $Adoptable -or $Released -or $Enabled -or $Loaded -or $Multiple -or ($Installations -and -not $All)
     $wide = $byFact -or $All
     # These four are about what a load did, so they only ever name this shell's tools.
     $states = @(if ($Missing) { 'Missing' } if ($Failed) { 'Failed' } if ($NotSetUp) { 'NotSetUp' })
@@ -17893,15 +17917,22 @@ function Get-DFToolStatus {
         $why = Add-DFStatusProgram -Row $rows -Lookup $lookup
         if ($Installed) { $rows = @($rows | Where-Object { $_.Installed }) }
         if ($Adoptable) { $rows = @($rows | Where-Object { Test-DFStatusAdoptable -Row $_ -Lookup $lookup }) }
+        $found = Add-DFStatusInstallation -Row $rows -Lookup $lookup
+        if ($Multiple) { $rows = @($rows | Where-Object { $found.Several.Contains($_.Name) }) }
+        if ($Installations -or $Multiple) { Write-DFInstallationWarning -Found $found -Row @(if ($Name) { $rows }) -Why $why }
         Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
         Add-DFSetupNoteDetail -Status $rows
         Update-DFToolCheckStatus -Status $rows
         Add-DFToolStatusNote -Status $rows
 
+        Read-DFStatusLook
         $look = if (@($names).Count -eq 1 -and $Name) { 'Single' } elseif ($wide -or $Name) { 'Facts' } else { 'Short' }
         foreach ($row in $rows) {
             if ($NeedsAction -and -not $row.NeedsAction) { continue }
+            if ($Installations) { $row.Installations; continue }
+            if ($Multiple) { Add-DFToolStatusDetail -Status $row -Text "$(@($row.Installations | Where-Object { -not $_.OtherProduct }).Count) installations found" }
             foreach ($line in Get-DFStatusLine -Row $row -Lookup $lookup -Why $why[$row.Name] -Single:($look -eq 'Single') -Released:$Released) { Add-DFToolStatusDetail -Status $row -Text $line }
+            if ($look -eq 'Single' -and $row.Installed) { foreach ($line in $found.Why[$row.Name]) { Add-DFToolStatusDetail -Status $row -Text $line } }
             Set-DFStatusLook -Row $row -Look $look
             $row
         }

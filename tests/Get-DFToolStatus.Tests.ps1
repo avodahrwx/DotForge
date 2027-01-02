@@ -241,6 +241,135 @@ Describe 'Get-DFToolStatus' {
         }
     }
 
+    Context 'installations (docs/superpowers/specs/2027-01-01-installations-design.md, N1 and N5)' {
+        BeforeEach {
+            # bat is in two places, glow in one, and what scoop has is known by its folder.
+            Set-TestRecord scoop @{ packages = @{}; xdg = $null; installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}'); putsIn = @("$script:Root\scoop\{id}") } }
+            New-TestProgram bat 'scoop\bat\current'
+            Mock Get-DFWindowsProduct { }
+            function Get-Place([object[]]$Of) { @($Of | Where-Object { $_ } | ForEach-Object { "$($_.Tool) $([IO.Path]::GetRelativePath($script:Root, $_.Path).Replace('\', '/'))$(if ($_.Via) { " via $($_.Via)" })$(if ($_.InUse) { ' *' })" }) }
+            # The screen's lines, without the spaces that line the columns up.
+            function Get-Screen([hashtable]$With) { @((Get-DFToolStatus @With 3>$null | Out-String -Width 300) -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { ($_ -replace ' +', ' ').Trim() }) }
+        }
+        It 'are on every row, as a list also for none and for one. Nothing has to be formatted to read them' {
+            foreach ($name in 'zoxide', 'glow', 'bat') { , (Get-DFToolStatus $name).Installations | Should -BeOfType [object[]] -Because $name }
+            @(foreach ($name in 'zoxide', 'glow', 'bat') { (Get-DFToolStatus $name).Installations.Count }) | Should -Be 0, 1, 2
+            $row = Get-DFToolStatus -Installed 3>$null | Where-Object Name -eq 'bat'
+            Get-Place $row.Installations | Should -Be 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop'
+            $row.Installations[0].PSObject.TypeNames[0] | Should -Be 'DotForge.Installation'
+            (Get-DFToolStatus | Where-Object Name -eq 'bat').Installations.Count | Should -Be 2 -Because 'the plain list has them too'
+        }
+        It 'are the same facts on a row and with -Installations' {
+            (Get-DFToolStatus bat).Installations | ConvertTo-Json -Depth 4 | Should -Be (Get-DFToolStatus bat -Installations | ConvertTo-Json -Depth 4)
+        }
+        It 'are copies: what a script does to one, to its paths or to the list changes nothing in DotForge' {
+            $read = { (Get-DFToolStatus bat | ConvertTo-Json -Depth 5), (Get-DFToolStatus bat -Installations | ConvertTo-Json -Depth 5), ((Get-DFMachineRecordState).Tools['bat'] | ConvertTo-Json -Depth 5), (Get-DFToolNeed -Name bat) }
+            $before = & $read
+            foreach ($row in @(Get-DFToolStatus bat)) {
+                foreach ($one in $row.Installations) { $one.Paths[0] = 'x'; foreach ($field in @($one.PSObject.Properties.Name)) { $one.$field = 'x' } }
+                $row.Installations[0] = 'x'; $row.Installations = @()
+            }
+            foreach ($one in Get-DFToolStatus bat -Installations) { $one.InUse = $false; $one.Via = 'winget'; $one.Path = 'x'; $one.Paths = @() }
+            & $read | Should -Be $before
+            $first = Get-DFToolStatus bat; $second = Get-DFToolStatus bat
+            [object]::ReferenceEquals($first.Installations, $second.Installations) | Should -BeFalse
+            for ($i = 0; $i -lt 2; $i++) {
+                [object]::ReferenceEquals($first.Installations[$i], $second.Installations[$i]) | Should -BeFalse
+                [object]::ReferenceEquals($first.Installations[$i].Paths, $second.Installations[$i].Paths) | Should -BeFalse
+            }
+        }
+        It '-Installations gives a row for each: <Case>' -ForEach @(
+            @{ Case = 'one name'; With = @{ Name = 'bat' }; Want = 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop' }
+            @{ Case = 'names, in your order'; With = @{ Name = 'glow', 'zoxide', 'bat' }; Want = 'glow bin/glow.exe *', 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop' }
+            @{ Case = 'a filter'; With = @{ Enabled = $true }; Want = 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop', 'ripgrep bin/ripgrep.exe *' }
+            @{ Case = 'two filters'; With = @{ Managed = $true; Loaded = $true }; Want = 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop' }
+            @{ Case = 'what a load did'; With = @{ NotSetUp = $true }; Want = @('ripgrep bin/ripgrep.exe *') }
+            @{ Case = 'a tool that isn''t here'; With = @{ Name = 'zoxide' }; Want = @() }
+        ) { Get-Place (Get-DFToolStatus @With -Installations 3>$null) | Should -Be $Want }
+        It '-Installations by itself lists what was found for every tool, and no way of installing' {
+            $all = Get-DFToolStatus -Installations 3>$null
+            @($all.Tool | Select-Object -Unique) | Should -Be 'bat', 'btop', 'glow', 'lsd', 'ripgrep', 'rustup', 'scoop', 'yq'
+            @(Get-DFToolStatus -Installations -All 3>$null).Tool | Should -Contain 'script'
+        }
+        It 'a named tool that can''t be known: says so, because no rows would look like a no' {
+            Get-DFToolStatus sd -Installations -WarningVariable warned 3>$null | Should -BeNullOrEmpty
+            $warned | Should -Be "DotForge: no installation of sd was found, and that isn't certain: cargo may have installed it, and isn't loaded in this shell."
+        }
+        It '-Multiple is a filter: tools that are here more than once, with and without -Installations' {
+            Get-Names @{ Multiple = $true } | Should -Be 'bat'
+            Get-Names @{ Multiple = $true; Name = 'glow', 'bat' } | Should -Be 'bat'
+            Get-Names @{ Multiple = $true; Unmanaged = $true } | Should -Be ''
+            Get-Place (Get-DFToolStatus -Multiple -Installations 3>$null) | Should -Be 'bat bin/bat.exe *', 'bat scoop/bat/current/bat.exe via scoop'
+            Get-Screen @{ Multiple = $true } | Select-Object -Last 1 | Should -Match '^bat Active Yes Yes Yes Yes 2 installations found'
+        }
+        It '-Multiple counts only what is certainly another installation of the tool: not <Case>' -ForEach @(
+            @{ Case = 'another app''s program of that name'; Make = {
+                foreach ($folder in '', '4711Someone.NanaGlow_abc\') { $null = [IO.Directory]::CreateDirectory("$script:Root\apps\$folder"); [IO.File]::WriteAllText("$script:Root\apps\${folder}glow.exe", '') }; $Env:Path += ";$script:Root\apps" } }
+            @{ Case = 'a file that only starts a program, nobody knows which'; Make = {
+                Set-TestRecord glow @{ executable = 'glow' }; $null = [IO.Directory]::CreateDirectory("$script:Root\cmd"); [IO.File]::WriteAllText("$script:Root\cmd\glow.cmd", '@echo'); $Env:Path += ";$script:Root\cmd" } }
+        ) {
+            & $Make
+            @(Get-DFToolStatus glow -Installations 3>$null).Count | Should -Be 2 -Because 'both are shown'
+            Get-Names @{ Multiple = $true } | Should -Be 'bat'
+        }
+        It '-Multiple doesn''t count a program that could be another tool''s' {
+            New-TestProgram tldr; New-TestProgram tldr 'later'; $Env:Path += ";$script:Root\later"
+            Get-Names @{ Multiple = $true } | Should -Be 'bat'
+        }
+        It 'a group is the same as its tools, typed' {
+            Mock Get-DFGroupDb { $db = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::OrdinalIgnoreCase); $db['view'] = [pscustomobject]@{ Description = ''; Tools = [string[]]@('bat', 'glow') }; $db }
+            Get-Names @{ Name = '+view' } | Should -Be 'bat glow'
+            Get-Place (Get-DFToolStatus +view -Installations) | Should -Be (Get-Place (Get-DFToolStatus bat, glow -Installations))
+            Get-Names @{ Name = 'glow', '+view' } | Should -Be 'glow bat'
+            (Get-DFToolStatus +nosuch 3>&1) | Should -Match "unknown group '\+nosuch'"
+        }
+        It 'on screen, one tool: a line for each, and nothing extra for one' {
+            $text = Get-Screen @{ Name = 'bat' }; $at = [array]::IndexOf($text, @($text -like 'Installations found*')[0])
+            $root = $script:Root -replace [regex]::Escape($HOME), '~'
+            $text[$at] | Should -Be "Installations found : in use ? via ? $root\bin\bat.exe"
+            $text[$at + 1] | Should -Be "? via scoop $root\scoop\bat\current\bat.exe"
+            $text[$at + 2] | Should -Match '^Detail :'
+            Get-Screen @{ Name = 'glow' } | Where-Object { $_ -match 'nstallation' } | Should -BeNullOrEmpty
+        }
+        It 'on screen, rows: what isn''t known is a ?, and another product says so' {
+            foreach ($folder in '', '4711Someone.NanaGlow_abc\') { $null = [IO.Directory]::CreateDirectory("$script:Root\apps\$folder"); [IO.File]::WriteAllText("$script:Root\apps\${folder}glow.exe", '') }; $Env:Path += ";$script:Root\apps"
+            $root = $script:Root -replace [regex]::Escape($HOME), '~'
+            $text = Get-Screen @{ Name = 'bat', 'glow'; Installations = $true }
+            $text[0] | Should -Be 'Tool Version Part of Via In use Path'
+            $text | Select-Object -Skip 2 | Should -Be "bat ? ? Yes $root\bin\bat.exe", "bat ? scoop No $root\scoop\bat\current\bat.exe", "glow ? ? Yes $root\bin\glow.exe", "glow ? NanaGlow No $root\apps\glow.exe (another product)"
+        }
+        It 'on screen, a narrow window: a long path goes on in the next line, and isn''t cut off' {
+            $text = (Get-DFToolStatus bat -Installations | Out-String -Width 70) -replace '\s+', ''
+            $text | Should -Match ([regex]::Escape("$($script:Root -replace [regex]::Escape($HOME), '~')\scoop\bat\current\bat.exe"))
+        }
+        It 'the one DotForge uses isn''t the one this shell finds: names both' {
+            Set-TestEntry @{ bat = (New-TestEntry -More @{ programFolder = "$script:Root\scoop\bat\current" }) }
+            $row = Get-DFToolStatus bat
+            Get-Place $row.Installations | Should -Be 'bat scoop/bat/current/bat.exe via scoop *', 'bat bin/bat.exe'
+            @($row.Installations | Where-Object Resolved).Path | Should -Be "$script:Root\bin\bat.exe"
+            $row.Path | Should -Be "$script:Root\scoop\bat\current\bat.exe"
+            $row.Detail | Should -Match ([regex]::Escape("this shell finds $(Format-DFHomePath "$script:Root\bin\bat.exe"), and DotForge uses $(Format-DFHomePath $row.Path)"))
+            $text = Get-Screen @{ Name = 'bat' }
+            @($text -match 'in use .*scoop.bat').Count | Should -Be 1; @($text -match '^this shell .*bin.bat').Count | Should -Be 1
+            (Get-Screen @{ Name = 'bat'; Installations = $true }) -match 'this shell' | Should -Match '^bat \? \? this shell '
+        }
+        It 'a place nobody can look in: one warning for a list, and a line for one tool. Not in the plain lists' {
+            $gone = @('Q', 'R', 'V', 'Y') | Where-Object { -not (Test-Path "${_}:\") } | Select-Object -First 1
+            $Env:Path += ";${gone}:\tools"
+            foreach ($with in @{ Installations = $true }, @{ Multiple = $true }, @{ Name = 'bat', 'glow'; Installations = $true }) {
+                $null = Get-DFToolStatus @with -WarningVariable warned 3>$null
+                @($warned).Count | Should -Be 1 -Because ($with.Keys -join ' ')
+                "$warned" | Should -Match "^DotForge: there may be more installations on ${gone}:.*can't be reached right now\.`$"
+            }
+            (Get-DFToolStatus bat).Detail | Should -Match "there may be another one on ${gone}:"
+            $plain = Get-DFToolStatus -Installed -WarningVariable warned 3>$null; $warned.Count | Should -Be 0; ($plain | Where-Object Name -eq 'glow').Detail | Should -Not -Match 'there may be'
+        }
+        It 'says found, and never all' {
+            $text = @(foreach ($with in @{ Name = 'bat' }, @{ Multiple = $true }, @{ Installations = $true }) { Get-Screen $with }) -join "`n"
+            $text | Should -Match 'found'; $text | Should -Not -Match '\ball\b'
+        }
+    }
+
     Context 'released tools, and the ones you could adopt' {
         BeforeEach {
             function Set-TestReleased([string[]]$Name) { Update-DFMachineRecord { param([hashtable]$Tools) foreach ($item in $Name) { $entry = Get-DFMachineRecordEntry -Tools $Tools -Name $item; Set-DFEntryReleased -Entry $entry; $entry['released']['at'] = '2027-01-01T12:00:00Z' } } }
@@ -386,6 +515,7 @@ Describe 'Get-DFToolStatus' {
         It 'leaves the shell, the session and every file as they were: <Case>' -ForEach @(
             @{ Case = 'plain'; With = @{} }, @{ Case = 'every tool'; With = @{ All = $true } }, @{ Case = 'installed'; With = @{ Installed = $true; Unmanaged = $true } }
             @{ Case = 'one tool'; With = @{ Name = 'sd' } }, @{ Case = 'missing'; With = @{ Missing = $true } }, @{ Case = 'needs action'; With = @{ NeedsAction = $true } }
+            @{ Case = 'installations'; With = @{ Installations = $true } }, @{ Case = 'more than one'; With = @{ Multiple = $true; Installations = $true } }
         ) {
             New-TestProgram tldr
             Set-TestConfigFile "@{ Tools = @('glow', 'nosuch'); Theme = 'other'; Defaults = @{ pager = 'glow' } }"
@@ -420,7 +550,7 @@ Describe 'Get-DFToolStatus' {
         }
         It 'starts no program' {
             Mock Invoke-DFManagerCommand { throw 'started' }; Mock Invoke-DFBoundedProcess { throw 'started' }; Mock Invoke-DFFolderCheck { throw 'started' }
-            { Get-DFToolStatus -All 3>$null } | Should -Not -Throw
+            { Get-DFToolStatus -All 3>$null; Get-DFToolStatus -Multiple 3>$null; Get-DFToolStatus -Installations 3>$null } | Should -Not -Throw
         }
         It 'reads only the setup files it uses' {
             $all = @([IO.Directory]::GetFiles((Join-Path $PSScriptRoot '../Setup'), '*.ps1')).Count

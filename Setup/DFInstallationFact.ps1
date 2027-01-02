@@ -72,7 +72,9 @@ function Get-DFInstallationOrigin {
     $origin = [pscustomobject]@{ PartOf = ''; Via = ''; Package = ''; Doubt = ''; Version = '' }
     if ($Copy.App -and $Copy.Kind -eq 'Other') { $origin.PartOf = $Copy.App; return $origin }
     if ($Copy.Owner) {
-        $whose = Get-DFPackageTool -Owner $Copy.Owner -Lookup $Lookup
+        # Its own packages first: looking through every tool's takes longer than all the rest.
+        $mine = foreach ($package in Get-DFToolPackage -Tool $Tool -Lookup $Lookup) { if ($package.By.Tool.name -eq $Copy.Owner.Manager -and (Test-DFPackageFolderName -Folder $Copy.Owner.Folder -Id $package.Id -End $Copy.Owner.End)) { $true; break } }
+        $whose = if (-not $mine) { Get-DFPackageTool -Owner $Copy.Owner -Lookup $Lookup }
         if ($whose -and $Tool.name -notin $whose) { $origin.PartOf = @($whose)[0] } else { $origin.Via = $Copy.Owner.Manager; $origin.Package = $Copy.Owner.Name }
         return $origin
     }
@@ -258,9 +260,7 @@ function Get-DFProductOrigin {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Copy, [Parameter(Mandatory)][pscustomobject]$Lookup)
     $result = [pscustomobject]@{ PartOf = ''; Version = ''; Doubt = '' }
-    if ($null -eq $Lookup.Product) { $Lookup.Product = @(Get-DFWindowsProduct) }
-    $around = @($Lookup.Product | Where-Object { $Copy.Real.StartsWith($_.Folder, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Folder.Length } -Descending)
-    $around = @($around | Where-Object { $_.Folder.Length -eq $around[0].Folder.Length })
+    $around = @(Get-DFProductAround -Path $Copy.Real -Lookup $Lookup)
     if (-not $around) { return $result }
     foreach ($product in $around) { if (Test-DFProductOfTool -Product $product.Name -Tool $Tool -Lookup $Lookup) { $result.Version = $product.Version; return $result } }
     foreach ($product in $around) {
@@ -272,6 +272,24 @@ function Get-DFProductOrigin {
     }
     $result.Doubt = "it's in the folder of $($around[0].Name), and whether it belongs to that isn't known"
     $result
+}
+
+function Get-DFProductAround {
+    <#
+    .SYNOPSIS
+        The programs in Windows' list in whose folder a file lies: the innermost folder, which can have several entries.
+    .PARAMETER Path
+        A real path, without links.
+    .PARAMETER Lookup
+        New-DFInventoryLookup's result, which keeps the list.
+    .OUTPUTS
+        Get-DFWindowsProduct's objects.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    if ($null -eq $Lookup.Product) { $Lookup.Product = @(Get-DFWindowsProduct) }
+    $around = @($Lookup.Product | Where-Object { $Path.StartsWith($_.Folder, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Folder.Length } -Descending)
+    $around | Where-Object { $_.Folder.Length -eq $around[0].Folder.Length }
 }
 
 function Test-DFProductOfTool {
@@ -331,6 +349,22 @@ function Get-DFWindowsProduct {
     }
 }
 
+function Get-DFPackageVersion {
+    <#
+    .SYNOPSIS
+        The version that the folder in a package's folder is named after (scoop's apps\jq\1.8).
+    .PARAMETER Copy
+        One of Find-DFInstallation's Copies, with an Owner.
+    .OUTPUTS
+        System.String; empty when there's no such folder.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Copy)
+    $inside = $Copy.Real.Substring([IO.Path]::Combine($Copy.Owner.Root, $Copy.Owner.Folder).Length).Trim('\').Split('\')
+    if ($inside.Count -gt 1 -and $inside[0] -match '^v?\d[\w.+-]*$') { $inside[0] } else { '' }
+}
+
 function Get-DFInstallationVersion {
     <#
     .SYNOPSIS
@@ -353,10 +387,7 @@ function Get-DFInstallationVersion {
         $text = try { [IO.File]::ReadAllText($manifest) } catch { '' }
         return $(if ($text -match '(?m)^\s*[''"]?ModuleVersion[''"]?\s*=\s*[''"]([^''"]+)[''"]') { $Matches[1] } else { '' })
     }
-    if ($Copy.Owner) {
-        $inside = $Copy.Real.Substring([IO.Path]::Combine($Copy.Owner.Root, $Copy.Owner.Folder).Length).Trim('\').Split('\')
-        if ($inside.Count -gt 1 -and $inside[0] -match '^v?\d[\w.+-]*$') { return $inside[0] }
-    }
+    if ($Copy.Owner -and ($version = Get-DFPackageVersion -Copy $Copy)) { return $version }
     if ($Copy.App -or -not $Copy.Followed) { return '' }
     $info = try { [Diagnostics.FileVersionInfo]::GetVersionInfo($Copy.Real) } catch { $null }
     foreach ($text in ${info}?.ProductVersion, ${info}?.FileVersion) { if ("$text".Replace(', ', '.') -match '\d+(?:\.\d+)+(?:p\d+|-[0-9A-Za-z][0-9A-Za-z.]*)?|^\d+$' -and $Matches[0] -notmatch '^[0.]+$') { return $Matches[0] } }

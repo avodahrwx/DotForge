@@ -43,6 +43,23 @@
         <ListItem><Label>Roles</Label><ScriptBlock>$_.Roles -join ', '</ScriptBlock></ListItem>
         <ListItem><PropertyName>Source</PropertyName></ListItem>
         <ListItem><PropertyName>Path</PropertyName></ListItem>
+        <ListItem>
+          <ItemSelectionCondition><ScriptBlock>@($_.Installations).Count -gt 1</ScriptBlock></ItemSelectionCondition>
+          <Label>Installations found</Label>
+          <ScriptBlock>
+            $cells = @(foreach ($one in $_.Installations) {
+              $path = if ("$($one.Path)".StartsWith("$HOME\", [StringComparison]::OrdinalIgnoreCase)) { "~$("$($one.Path)".Substring($HOME.Length))" } else { $one.Path }
+              , @(
+                if ($one.InUse) { 'in use' } elseif ($one.Resolved) { 'this shell' } else { '' }
+                if ($one.Version) { $one.Version } else { '?' }
+                if ($one.PartOf) { "part of $($one.PartOf)" } elseif ($null -eq $one.Via) { 'via ?' } elseif ($one.Via) { "via $($one.Via)" } else { '' }
+                if ($one.OtherProduct) { "$path  (another product)" } else { $path }
+              )
+            })
+            $width = foreach ($column in 0..2) { ($cells | ForEach-Object { "$($_[$column])".Length } | Measure-Object -Maximum).Maximum }
+            @(foreach ($cell in $cells) { "$("$($cell[0])".PadRight($width[0]))   $("$($cell[1])".PadRight($width[1]))   $("$($cell[2])".PadRight($width[2]))   $($cell[3])" }) -join "`n"
+          </ScriptBlock>
+        </ListItem>
         <ListItem><PropertyName>Detail</PropertyName></ListItem>
       </ListItems></ListEntry></ListEntries></ListControl>
     </View>
@@ -62,6 +79,29 @@
           <TableColumnItem><PropertyName>State</PropertyName></TableColumnItem>
           <TableColumnItem><PropertyName>RequestedBy</PropertyName></TableColumnItem>
           <TableColumnItem><PropertyName>Detail</PropertyName></TableColumnItem>
+        </TableColumnItems></TableRowEntry></TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>DotForge.Installation</Name>
+      <ViewSelectedBy><TypeName>DotForge.Installation</TypeName></ViewSelectedBy>
+      <TableControl>
+        <AutoSize />
+        <TableHeaders>
+          <TableColumnHeader><Label>Tool</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Version</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Part of</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Via</Label></TableColumnHeader>
+          <TableColumnHeader><Label>In use</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Path</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries><TableRowEntry><Wrap /><TableColumnItems>
+          <TableColumnItem><PropertyName>Tool</PropertyName></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($_.Version) { $_.Version } else { '?' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><PropertyName>PartOf</PropertyName></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($null -eq $_.Via) { '?' } else { $_.Via }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><ScriptBlock>if ($_.InUse) { 'Yes' } elseif ($_.Resolved) { 'this shell' } else { 'No' }</ScriptBlock></TableColumnItem>
+          <TableColumnItem><ScriptBlock>$path = if ("$($_.Path)".StartsWith("$HOME\", [StringComparison]::OrdinalIgnoreCase)) { "~$("$($_.Path)".Substring($HOME.Length))" } else { $_.Path }; if ($_.OtherProduct) { "$path  (another product)" } else { $path }</ScriptBlock></TableColumnItem>
         </TableColumnItems></TableRowEntry></TableRowEntries>
       </TableControl>
     </View>

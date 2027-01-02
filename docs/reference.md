@@ -563,7 +563,7 @@ Shows which tools +core requests.
 Shows your tools: what this shell did with each, what is installed, and what a new shell will load.
 
 ```text
-Get-DFToolStatus [[-Name] <string[]>] [-Installed] [-Managed] [-Unmanaged] [-Adoptable] [-Released] [-Enabled] [-Loaded] [-All] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
+Get-DFToolStatus [[-Name] <string[]>] [-Installed] [-Managed] [-Unmanaged] [-Adoptable] [-Released] [-Enabled] [-Loaded] [-All] [-Installations] [-Multiple] [-Missing] [-Failed] [-NotSetUp] [-NeedsAction] [<CommonParameters>]
 ```
 
 Without a filter, lists the tools this shell was asked to load, and what came of it. With one of the filters from -Installed to -All, it looks at every tool DotForge knows. Several filters together narrow the list. With names, it shows those tools, asked for or not.
@@ -606,6 +606,8 @@ The other properties:
     Source       where DotForge installed it from. Empty means that
                  DotForge has no record of installing it
     Path         its program, or the module's folder
+    Installations  each installation of it that was found, as the
+                 objects that -Installations returns
     NeedsAction  for a loaded tool that isn't usable yet, what is missing
                  and how to fix it (also in Detail); otherwise empty
     Detail       what else there is to say, and what to do next
@@ -613,7 +615,7 @@ The other properties:
 
 | Parameter | Type | Default | Required | Pipeline | Description |
 | --- | --- | --- | --- | --- | --- |
-| `-Name` | string[] |  |  |  | Only these tools. One name shows everything about that tool. |
+| `-Name` | string[] |  |  |  | Only these tools, by name or as a +group. One name shows everything about that tool. |
 | `-Installed` | switch |  |  |  | Only tools that are on this PC. |
 | `-Managed` | switch |  |  |  | Only tools that DotForge set up here. |
 | `-Unmanaged` | switch |  |  |  | Only tools that DotForge doesn't manage here, for whatever reason. |
@@ -622,12 +624,14 @@ The other properties:
 | `-Enabled` | switch |  |  |  | Only tools that a new shell will ask for. |
 | `-Loaded` | switch |  |  |  | Only tools that this shell loaded. |
 | `-All` | switch |  |  |  | Every tool DotForge knows. |
+| `-Installations` | switch |  |  |  | Returns a row for each installation that was found, instead of one for each tool. Names and filters say of which tools; without any it's all of them. In use is the one DotForge uses; "this shell" is the one that this shell finds, when that's another one. Via is the package manager that looks after it: empty when none does, and ? when that isn't known without asking one. |
+| `-Multiple` | switch |  |  |  | Only tools that are on this PC more than once. Another product that has a program of the same name doesn't count. |
 | `-Missing` | switch |  |  |  | Only tools this shell was asked for that aren't installed. |
 | `-Failed` | switch |  |  |  | Only tools that failed to load. |
 | `-NotSetUp` | switch |  |  |  | Only installed tools that weren't loaded because they aren't set up. |
 | `-NeedsAction` | switch |  |  |  | Only loaded tools that aren't usable yet. |
 
-**Outputs:** DotForge.ToolStatus objects. They're copies: changing one changes nothing in this shell.
+**Outputs:** DotForge.ToolStatus objects, or DotForge.Installation objects with -Installations. They're copies: changing one changes nothing in this shell. To make JSON of them, use ConvertTo-Json -Depth 4.
 
 **Example 1**
 
@@ -676,6 +680,22 @@ Get-DFToolStatus -Released
 ```
 
 Lists the tools you released, and how to adopt one again.
+
+**Example 7**
+
+```powershell
+Get-DFToolStatus -Multiple -Installations
+```
+
+Lists the tools that are here more than once, with every installation that was found, where it's from and which one is in use.
+
+**Example 8**
+
+```powershell
+Get-DFToolStatus -Installations | Where-Object Via -eq 'scoop'
+```
+
+Lists the installations that scoop looks after, whoever installed them.
 
 **See also:** [getting-started](guide/getting-started.md)
 

@@ -48,9 +48,9 @@ function Write-DFStatusWarning {
 function Resolve-DFStatusName {
     <#
     .SYNOPSIS
-        The tools that were named, each once, in that order and as DotForge spells them. Warns about one it doesn't know.
+        The tools that were named, each once, in that order and as DotForge spells them. A +group stands for its tools. Warns about one it doesn't know.
     .PARAMETER Name
-        The names.
+        Names and +groups.
     .PARAMETER Lookup
         New-DFStatusLookup's result.
     .OUTPUTS
@@ -62,7 +62,10 @@ function Resolve-DFStatusName {
     $known = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($tool in @($Lookup.ToolDb.Keys) + @(if ($script:DFSessionStatus) { $script:DFSessionStatus.Keys })) { $known[$tool] = $tool }
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($item in $Name) {
+    $asked = foreach ($item in $Name) {
+        if ($item -like '+*') { Resolve-DFRequestedTools -Tools $item -GroupDb (Get-DFGroupDb) -RecordGroup (Get-DFRecordGroup) -KnownTools ([string[]]$known.Values) -Source 'Get-DFToolStatus' | ForEach-Object { $_.Name } } else { $item }
+    }
+    foreach ($item in $asked) {
         if (-not $item -or -not $seen.Add($item)) { continue }
         if ($known.ContainsKey($item)) { $known[$item]; continue }
         $like = Get-DFFieldSuggestion -Name $item -Known ([string[]]$known.Values)
@@ -140,6 +143,57 @@ function Add-DFStatusProgram {
     $why
 }
 
+function Add-DFStatusInstallation {
+    <#
+    .SYNOPSIS
+        Fills in each tool's Installations. Returns which tools are certainly here more than once, and where there may be more.
+    .PARAMETER Row
+        New-DFStatusRow's objects.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
+    .OUTPUTS
+        pscustomobject: Several (the names of those tools); Why (name -> the places that can't be looked in, as sentences); Root and Folder (those places, for all tools together).
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][object[]]$Row = @(), [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $result = [pscustomobject]@{ Several = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase); Why = @{}; Root = @(); Folder = @() }
+    foreach ($item in $Row) {
+        $tool = $Lookup.ToolDb[$item.Name]
+        if (-not $tool) { continue }
+        $found = Get-DFInstallation -Tool $tool -Lookup $Lookup.Here
+        $item.Installations = $found.Installations
+        if ($found.Several) { $null = $result.Several.Add($item.Name) }
+        $result.Why[$item.Name] = $found.Why
+        $result.Root += $found.Blind.Root; $result.Folder += $found.Blind.Folder
+    }
+    $result.Root = [string[]]@($result.Root | Select-Object -Unique); $result.Folder = [string[]]@($result.Folder | Select-Object -Unique)
+    $result
+}
+
+function Write-DFInstallationWarning {
+    <#
+    .SYNOPSIS
+        Says once where there may be more installations, and of a tool you named that it isn't certain that it has none.
+    .PARAMETER Found
+        Add-DFStatusInstallation's result.
+    .PARAMETER Row
+        The tools you named, with their facts.
+    .PARAMETER Why
+        Add-DFStatusProgram's result.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Found, [AllowEmptyCollection()][object[]]$Row = @(), [hashtable]$Why = @{})
+    $places = @(Get-DFLostPlaceText -Root $Found.Root -Folder $Found.Folder -Start 'there may be more installations')
+    if ($places) { Write-Warning "DotForge: $($places -join '; ')." }
+    foreach ($item in $Row) {
+        # That place is in the first warning.
+        if ($item.Installations.Count -or $null -ne $item.Installed -or $Found.Why[$item.Name]) { continue }
+        Write-Warning "DotForge: no installation of $($item.Name) was found, and that isn't certain$(if ($Why[$item.Name]) { ": $($Why[$item.Name])" })."
+    }
+}
+
 function Get-DFStatusLine {
     <#
     .SYNOPSIS
@@ -169,6 +223,8 @@ function Get-DFStatusLine {
     }
     if ($Single -and $Row.Source -and -not $gone) { "DotForge installed it from $(Format-DFNotedPackage -Entry $Lookup.Entries[$Row.Name])" }
     if ($Why) { $Why }
+    $used = $Row.Installations | Where-Object { $_.InUse }; $first = $Row.Installations | Where-Object { $_.Resolved }
+    if ($Row.Available -and $used -and $first -and $used.Path -ne $first.Path) { "this shell finds $(Format-DFHomePath $first.Path), and DotForge uses $(Format-DFHomePath $used.Path)" }
     # A reason means that another program with this name is here: the load may have taken that one for it.
     if ($gone -and $Row.Loaded) { if ($Why) { 'this shell loaded it all the same' } else { 'this shell loaded it, and its program is gone' } }
     elseif ($gone -and $Row.Managed -and $Row.State -in 'Inactive', 'NeedsAdoption') { 'it was set up here, and its program is gone' }
@@ -351,10 +407,20 @@ function Set-DFStatusLook {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only the object it is given.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][ValidateSet('Short', 'Facts', 'Single')][string]$Look)
-    if (-not $script:DFStatusLook.Read) {
-        $script:DFStatusLook.Read = $true
-        # Without it PowerShell prints the objects its own way, which is no reason to fail.
-        try { Update-FormatData -PrependPath (Join-Path $PSScriptRoot 'DFToolStatus.format.ps1xml') -ErrorAction Stop } catch { Write-Verbose "DotForge: couldn't read how a status looks: $($_.Exception.Message)" }
-    }
     if ($Look -ne 'Short') { $Row.PSObject.TypeNames.Insert(0, "DotForge.ToolStatus.$Look") }
+}
+
+function Read-DFStatusLook {
+    <#
+    .SYNOPSIS
+        Tells PowerShell, once in each shell, how a status and an installation look on screen.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param()
+    if ($script:DFStatusLook.Read) { return }
+    $script:DFStatusLook.Read = $true
+    # Without it PowerShell prints the objects its own way, which is no reason to fail.
+    try { Update-FormatData -PrependPath (Join-Path $PSScriptRoot 'DFToolStatus.format.ps1xml') -ErrorAction Stop } catch { Write-Verbose "DotForge: couldn't read how a status looks: $($_.Exception.Message)" }
 }

@@ -378,7 +378,7 @@ function New-DFToolStatus {
     .PARAMETER Detail
         Lines explaining the state (failure message, what blocks it, values kept over the tool's own). Joined with '; ' in Detail.
     .OUTPUTS
-        DotForge.ToolStatus. Get-DFToolStatus fills in the facts (Installed to Loaded), Reasons, Source and Path, on a copy.
+        DotForge.ToolStatus. Get-DFToolStatus fills in the facts (Installed to Loaded), Reasons, Source, Path and Installations, on a copy.
     #>
     [CmdletBinding()]
     param(
@@ -388,22 +388,23 @@ function New-DFToolStatus {
         [AllowEmptyCollection()][AllowEmptyString()][string[]]$Detail = @()
     )
     $status = [pscustomobject]@{
-        PSTypeName  = 'DotForge.ToolStatus'
-        Name        = $Name
-        State       = $State
-        Installed   = $null
-        Available   = $null
-        Managed     = $null
-        Enabled     = $null
-        Loaded      = $null
-        RequestedBy = $RequestedBy
-        Reasons     = [string[]]@()
-        Roles       = [string[]]@()
-        Source      = ''
-        Path        = ''
-        NeedsAction = ''
-        Warned      = $false   # a load's one-time line named it
-        DetailItems = [System.Collections.Generic.List[string]]::new()
+        PSTypeName    = 'DotForge.ToolStatus'
+        Name          = $Name
+        State         = $State
+        Installed     = $null
+        Available     = $null
+        Managed       = $null
+        Enabled       = $null
+        Loaded        = $null
+        RequestedBy   = $RequestedBy
+        Reasons       = [string[]]@()
+        Roles         = [string[]]@()
+        Source        = ''
+        Path          = ''
+        Installations = [object[]]@()
+        NeedsAction   = ''
+        Warned        = $false   # a load's one-time line named it
+        DetailItems   = [System.Collections.Generic.List[string]]::new()
     }
     foreach ($line in $Detail) { if ($line) { $status.DetailItems.Add($line) } }
     # One place renders the lines, so no producer joins strings itself (T-28).

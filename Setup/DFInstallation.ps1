@@ -15,7 +15,8 @@ function Get-DFInstallation {
         New-DFInventoryLookup's result. For many tools with one lookup, each folder is gone through once.
     .OUTPUTS
         pscustomobject per tool: Tool; Installations (DotForge.Installation objects made for this answer, the one in use first and other products last);
-        Complete ($false when there can be more); Why (the places that can't be looked in, as sentences without a period).
+        Several ($true when it's certainly here more than once: another product, a program that could be another tool's, and a launcher that may start one of the others don't count);
+        Complete ($false when there can be more); Why (the places that can't be looked in, as sentences without a period); Blind (Get-DFBlindPlace's result).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyCollection()][pscustomobject[]]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
@@ -24,14 +25,43 @@ function Get-DFInstallation {
         # One in the package of another tool with the same program name is that tool's, and it's in that tool's list.
         $mine = @($here.Copies | Where-Object Kind -notin 'Other', 'Theirs')
         $sorted = @($mine | Where-Object { $_ -eq $here.InUse }) + @($mine | Where-Object { $_ -ne $here.InUse }) + @($here.Copies | Where-Object Kind -eq 'Other')
-        $why = [string[]]@(Get-DFBlindPlace -Tool $item -Here $here -Lookup $Lookup)
+        $blind = Get-DFBlindPlace -Tool $item -Lookup $Lookup
+        $why = [string[]]@(Get-DFLostPlaceText -Root $blind.Root -Folder $blind.Folder -Start $(if ($mine) { 'there may be another one' } else { 'it may be' }))
+        $installations = [object[]]@(foreach ($copy in $sorted) { New-DFInstallation -Tool $item -Copy $copy -Here $here -Lookup $Lookup })
         [pscustomobject]@{
             Tool          = $item.name
-            Installations = [object[]]@(foreach ($copy in $sorted) { New-DFInstallation -Tool $item -Copy $copy -Here $here -Lookup $Lookup })
+            Installations = $installations
+            Several       = Test-DFSeveralInstallation -Copy $sorted -Installation $installations
             Complete      = -not $why
             Why           = $why
+            Blind         = $blind
         }
     }
+}
+
+function Test-DFSeveralInstallation {
+    <#
+    .SYNOPSIS
+        Whether a tool is certainly here more than once.
+    .PARAMETER Copy
+        Its installations, from Find-DFInstallation.
+    .PARAMETER Installation
+        The same ones in the same order, as New-DFInstallation's results.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowEmptyCollection()][object[]]$Copy = @(), [AllowEmptyCollection()][object[]]$Installation = @())
+    $certain = 0; $from = @(); $open = @()
+    for ($i = 0; $i -lt $Copy.Count; $i++) {
+        if ($Copy[$i].Kind -ne 'Own') { continue }
+        # A Windows app is always a program of its own, also when its file can't be followed.
+        if ($Copy[$i].Followed -or $Copy[$i].App) { $certain++; $from += $Installation[$i].Via } else { $open += , $Installation[$i].Via }
+    }
+    # A launcher of a package manager that none of the others is from starts something else. Of any other launcher nobody knows.
+    foreach ($via in $open) { if ($via -and $via -notin $from) { $certain++; $from += $via } }
+    $certain -gt 1
 }
 
 function Find-DFInstallation {
@@ -108,11 +138,54 @@ function Add-DFInstallationCopy {
     $drives = foreach ($item in $List) { if ([IO.Path]::GetPathRoot($item.Real) -ne $root) { $true; break } }
     if ($drives) { foreach ($item in @($List) + $Copy) { $item.Real = Resolve-DFDrivePath -Path $item.Real -Lookup $Lookup } }
     $same = foreach ($item in $List) { if ($item.Real -eq $Copy.Real) { $item; break } }
-    if (-not $same) { $List.Add($Copy); return }
-    foreach ($path in $Copy.Paths) { if ($path -notin $same.Paths) { $same.Paths.Add($path) } }
-    $same.Files.AddRange($Copy.Files)
-    # One way that says whose it is is enough.
-    if ($Copy.Kind -eq 'Own') { $same.Kind = 'Own' }
+    if ($same) { Join-DFInstallationCopy -Into $same -Copy $Copy } else { $List.Add($Copy) }
+}
+
+function Join-DFInstallationCopy {
+    <#
+    .SYNOPSIS
+        Makes two ways to one installation one entry, which keeps the place of the first.
+    .PARAMETER Into
+        The entry that stays.
+    .PARAMETER Copy
+        The other one.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$Into, [Parameter(Mandatory)][pscustomobject]$Copy)
+    foreach ($path in $Copy.Paths) { if ($path -notin $Into.Paths) { $Into.Paths.Add($path) } }
+    $Into.Files.AddRange($Copy.Files)
+    # One way that says whose it is is enough, and so is one that leads to the program.
+    if ($Copy.Kind -eq 'Own') { $Into.Kind = 'Own' }
+    if ($Copy.Followed -and -not $Into.Followed) { $Into.Followed = $true; $Into.Real = $Copy.Real }
+}
+
+function Join-DFSameProduct {
+    <#
+    .SYNOPSIS
+        Two files of a tool that one product or package brought are one installation: Git has a git.exe in cmd and one in ucrt64\bin. Two versions of a package are two.
+    .PARAMETER List
+        The tool's installations.
+    .PARAMETER Lookup
+        New-DFInventoryLookup's result.
+    .OUTPUTS
+        None.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$List, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    if ($List.Count -lt 2) { return }
+    $first = @{}
+    # Reading Windows' list takes a moment, and one file alone has nothing to share a product with.
+    $loose = @($List | Where-Object { -not $_.Owner -and -not $_.App }).Count -gt 1
+    foreach ($copy in @($List)) {
+        if ($copy.App -or -not ($copy.Owner -or $loose)) { continue }
+        $place = if ($copy.Owner) { "$([IO.Path]::Combine($copy.Owner.Root, $copy.Owner.Folder))|$(Get-DFPackageVersion -Copy $copy)" } else { @(Get-DFProductAround -Path $copy.Real -Lookup $Lookup)[0]?.Folder }
+        if (-not $place) { continue }
+        # Another product's file isn't the tool, also when both lie in one folder.
+        $key = "$place|$(if ($copy.Kind -in 'Own', 'Unsure') { 'mine' } else { $copy.Kind })"
+        if ($first[$key]) { Join-DFInstallationCopy -Into $first[$key] -Copy $copy; $null = $List.Remove($copy) } else { $first[$key] = $copy }
+    }
 }
 
 function Find-DFProgramInstallation {
@@ -150,6 +223,7 @@ function Find-DFProgramInstallation {
     foreach ($hidden in Get-DFHiddenProgram -Tool $Tool -Known @($copies | ForEach-Object { $_.Real }) -Lookup $Lookup) {
         Add-DFInstallationCopy -List $copies -Lookup $Lookup -Copy (New-DFInstallationCopy -Kind Own -Path $hidden.File -Real (Get-DFTruePath -Path $hidden.File) -File $hidden.File -Lookup $Lookup -Field @{ Hidden = $true; Manager = $hidden.Manager })
     }
+    Join-DFSameProduct -List $copies -Lookup $Lookup
     [pscustomobject]@{
         Copies   = $copies.ToArray()
         InUse    = Select-DFUsedCopy -Copy @($copies | Where-Object Kind -ne 'Other') -First "$(${entry}?['programFolder'])" -Lookup $Lookup
@@ -212,23 +286,19 @@ function Get-DFBlindPlace {
         Where there can be another installation that nobody can see right now: a drive or share that is gone, or a folder that can't be read.
     .PARAMETER Tool
         The tool record.
-    .PARAMETER Here
-        Find-DFInstallation's result.
     .PARAMETER Lookup
         New-DFInventoryLookup's result.
     .OUTPUTS
-        System.String: sentences without a period.
+        pscustomobject: Root (drives and shares that can't be reached); Folder (folders that can't be read).
     #>
     [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Here, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
     $module = $Tool.type -eq 'module'
     $found = if (-not $module) { Get-DFFoundCopy -Tool $Tool -Lookup $Lookup }
     $note = Get-DFProgramNote -Entry $Lookup.Entries[$Tool.name]
     $roots = @(@($found.Unreachable) + $(if ($note) { Get-DFUnreachableRoot -Path $note.Path }) + $(Get-DFLostRoot -Lookup $Lookup -Module:$module) | Where-Object { $_ } | Select-Object -Unique)
     $closed = @(@($found.Unreadable) + @(Get-DFClosedPlace -Tool $Tool -Lookup $Lookup) | Where-Object { $_ } | Select-Object -Unique)
-    $another = if (@($Here.Copies | Where-Object Kind -notin 'Other', 'Theirs')) { 'there may be another one' } else { 'it may be' }
-    Get-DFLostPlaceText -Root $roots -Folder $closed -Start $another
+    [pscustomobject]@{ Root = [string[]]$roots; Folder = [string[]]$closed }
 }
 
 function Get-DFInstallationHere {

@@ -31,6 +31,10 @@ All notable changes to DotForge are documented here.
   set it up, and whether a new shell will ask for it and why. `-Installed`, `-Managed`, `-Unmanaged`, `-Enabled`, `-Loaded` and `-All` look at every
   tool DotForge knows, so `Get-DFToolStatus -Installed` lists what you have. What it can't tell shows as `?`, with the
   reason. See [What you have, and what loads](docs/guide/configuration.md#what-you-have-and-what-loads).
+- **See every installation that was found.** `Get-DFToolStatus curl` lists them when there's more than one: the version, what it came with or which
+  package manager looks after it, and which one is in use. `-Installations` gives a row for each, and `-Multiple` lists the tools that are on
+  your PC more than once. Both work with names, groups and every other filter. Scripts find the same facts in `Installations`.
+- **`Get-DFToolStatus` takes groups,** such as `Get-DFToolStatus +git`.
 - **`Install-DFTool` and `Update-DFTool` note where a program they installed or updated is,** so that DotForge recognizes it later.
 - `Get-DFRole` shows which members this shell loaded, in `Active`.
 - **Choose who gets a command name:** `Commands = @{ cat = 'coreutils'; sort = 'powershell' }` in your config. Each name takes a tool,

@@ -88,6 +88,20 @@ Describe 'The installations of a tool' -Skip:(-not $IsWindows) {
             Get-TestShort | Should -Be 'apps/jq/current/jq.exe via store'
             (Get-TestHere)[0].Version | Should -Be '1.7' -Because 'the link says which one counts, not the newest file'
         }
+        It 'two files that one product brought are one, like Git''s in cmd and in ucrt64\bin' {
+            Mock Get-DFWindowsProduct { [pscustomobject]@{ Name = 'jq 1.8'; Folder = "$(Join-Path $script:Pc 'Jq')\"; Version = '1.8' }; [pscustomobject]@{ Name = 'Other'; Folder = "$(Join-Path $script:Pc 'Jq2')\"; Version = '2' } }
+            foreach ($place in 'Jq/cmd', 'Jq/lib/bin', 'Jq2') { $null = New-TestProgram "$place/jq.exe" }
+            Set-TestPath Jq/cmd, Jq/lib/bin; Get-TestShort | Should -Be '*>Jq/cmd/jq.exe'
+            (Get-TestHere)[0].Paths | Should -Be @('Jq/cmd/jq.exe', 'Jq/lib/bin/jq.exe' | ForEach-Object { ConvertTo-DFPath (Join-Path $script:Pc $_) })
+            Set-TestPath Jq/lib/bin, Jq/cmd; Get-TestShort | Should -Be '*>Jq/lib/bin/jq.exe'
+            Set-TestPath Jq/cmd, Jq2, Jq/lib/bin; Get-TestShort | Should -Be '*>Jq/cmd/jq.exe', 'Jq2/jq.exe' -Because 'the folder of the second only starts like the first one''s'
+        }
+        It 'two files in one version of a package are one, and two versions are two' {
+            foreach ($place in '1.8/cmd', '1.8/bin', '1.7') { $null = New-TestProgram "apps/jq/$place/jq.exe" }
+            New-TestLink 'apps/jq/current' 'apps/jq/1.8'; Set-TestPath managers, apps/jq/current/cmd, apps/jq/1.8/bin
+            @(Get-TestHere).Count | Should -Be 1; (Get-TestHere)[0].Version | Should -Be '1.8'
+            Set-TestPath managers, apps/jq/1.8/bin, apps/jq/1.7; @(Get-TestHere | ForEach-Object { $_.Version }) | Should -Be '1.8', '1.7'
+        }
         It 'a package''s folder without its program is no installation' { $null = New-TestProgram 'apps/jq/current/readme.txt'; @(Get-TestHere).Count | Should -Be 0 }
     }
 
