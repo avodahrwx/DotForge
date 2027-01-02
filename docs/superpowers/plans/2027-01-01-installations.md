@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to work through the tasks in order.
 > Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** approved on 2027-01-01. Stage 5.1 is being built. Each later stage starts after the one before is merged.
+**Status:** approved on 2027-01-01. Stage 5.1 is finished and merged (2027-01-02). Each later stage starts after the one before is merged.
 
 **Goal:** you see every installation of a tool that DotForge finds and which one is in use, and an update or uninstall is about exactly the one you mean.
 
@@ -161,7 +161,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 - [x] **On this PC,** from the worktree: compare the status of all tools with what task 1 saved, and explain every difference. The same tools load, in the same time
 - [x] **In the virtual machine:** curl from Windows and scoop, one tool from scoop and winget, a tool from an ordinary installer, NanaZip alone, and a drive that is taken away
 - [x] Write the results below, and correct the spec where the code ended up different
-- [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
+- [x] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 
 ---
 

@@ -1,6 +1,6 @@
 # Seeing and choosing installations
 
-**Status:** approved on 2027-01-01, with your refinements from both reviews worked in. Built in four stages, by the [plan](../plans/2027-01-01-installations.md).
+**Status:** approved on 2027-01-01, with your refinements from both reviews worked in. Built in four stages, by the [plan](../plans/2027-01-01-installations.md). Stage 5.1 is finished.
 
 **Piece 5** of [the tool lifecycle](../../tool-lifecycle.md): see the installations of a tool, which one is in use, and which package manager looks after each. Update or uninstall a particular one. What was settled before is in
 [the investigation](2027-01-01-installations-investigation.md) and [the corrections](2027-01-01-install-notes-design.md).
@@ -9,7 +9,7 @@
 
 ## Still open
 
-Neither holds up stage 5.1. I bring each back to you before the stage that needs it.
+Stage 5.1 didn't need them. I bring each back to you before the stage that does.
 
 | | What | Before |
 | --- | --- | --- |
