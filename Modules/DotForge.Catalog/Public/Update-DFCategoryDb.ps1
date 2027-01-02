@@ -32,6 +32,8 @@ function Update-DFCategoryDb {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param()
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
 
     Update-DFReleaseData -FileName 'tool-categories.json' -Validator 'Test-DFCategoryDbSchema' `
         -Label 'category database' -Cmdlet $PSCmdlet

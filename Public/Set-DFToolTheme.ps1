@@ -46,6 +46,8 @@ function Set-DFToolTheme {
         [string]$Name,
         [Parameter(Mandatory, Position = 1)][string]$Theme
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $tool = if ($script:DFSessionToolDb) { $script:DFSessionToolDb[$Name] }
     if (-not $tool -or -not (Test-DFToolActive $Name)) { Write-Error "DotForge: $Name isn't active in this session."; return }
     if (-not $tool.theme) { Write-Error "DotForge: $Name has no theme to switch."; return }

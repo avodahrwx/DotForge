@@ -107,6 +107,8 @@ function Update-DFModule {
         [switch]$Prune,
         [switch]$UpdateHelp
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     # -All:$false counts as leaving it out. Not a throw: with -ErrorAction SilentlyContinue, a function carries on after one.
     if ($Prune -and -not $Name -and -not $All) {
         $problem = [ArgumentException]::new('-Prune removes old versions, so it needs to know of which modules: add -Name, or -All for every module.')

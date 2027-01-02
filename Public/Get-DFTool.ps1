@@ -51,6 +51,8 @@ function Get-DFTool {
         [Parameter(ParameterSetName = 'ByTag')][string]$Tag,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     $dbArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @dbArgs

@@ -56,6 +56,8 @@ function Register-DFTool {
         [Parameter(Mandatory, Position = 0)][string[]]$Name,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     if ($ToolsPath) { $ToolsPath = ConvertTo-DFPath $ToolsPath }
 
     # An old-style global $DFConfig is no longer read; say so instead of silently

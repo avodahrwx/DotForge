@@ -57,6 +57,8 @@ function New-DFTool {
         [ValidatePattern('^[\w.-]+$')][string]$From,
         [switch]$Force
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
 
     $folder = Get-DFUserToolsPath
     $plan = if ($PSCmdlet.ParameterSetName -eq 'From') { Get-DFToolCopyPlan -Name $From -Folder $folder }

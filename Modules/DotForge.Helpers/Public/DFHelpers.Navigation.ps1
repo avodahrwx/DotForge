@@ -106,6 +106,8 @@ function Set-DFLocationRoot {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param()
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     $root = Get-DFLocationRoot
     if (-not $root) { return }
     if ($PSCmdlet.ShouldProcess($root.Path, 'Move to the repository root')) {
@@ -140,6 +142,8 @@ function New-DFDirectoryAndSet {
         [Parameter(Mandatory, Position = 0)]
         [string]$Path
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     New-DFDirectory $Path
     Set-Location $Path
 }

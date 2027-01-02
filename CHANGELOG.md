@@ -415,6 +415,10 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **Piping something into a command that takes nothing from a pipeline does nothing now.** PowerShell reports an error and then runs the command all
+  the same, so `Get-DFToolStatus -Missing | Sync-DFTool` did a whole sync. An empty pipeline does nothing either, and neither does
+  `Remove-DFDesktopEnv` with an empty list of names.
+- **An object given for a tool's name is rejected, with the command to type.** Before, its text was looked up as a name.
 - **A Windows app that has a program of the same name no longer counts as the tool.** With only NanaZip on your PC, DotForge offered to adopt its
   `7z.exe` as 7-Zip, and `Install-DFTool 7zip` did that instead of installing 7-Zip. `Install-DFTool -Missing` now also installs a tool
   your config asks for when only another product has a program of that name, such as Git's `gpg.exe`.

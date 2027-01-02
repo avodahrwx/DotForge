@@ -79,6 +79,11 @@ function Get-DFToolStatus {
         this shell finds, when that's another one. Via is the package manager
         that looks after it: empty when none does, and ? when that isn't known
         without asking one.
+
+        These rows are for looking. Commands work on tools, so each of them
+        rejects such a row, piped or as an argument, and does nothing. A name
+        you take out yourself, as in (Get-DFToolStatus curl -Installations).Tool,
+        is the tool's name like any other, and a command works on the tool.
     .PARAMETER Multiple
         Only tools that are on this PC more than once. Another product that has
         a program of the same name doesn't count.
@@ -146,6 +151,8 @@ function Get-DFToolStatus {
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $byFact = $Installed -or $Managed -or $Unmanaged -or $Adoptable -or $Released -or $Enabled -or $Loaded -or $Multiple -or ($Installations -and -not $All)
     $wide = $byFact -or $All
     # These four are about what a load did, so they only ever name this shell's tools.

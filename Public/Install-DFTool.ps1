@@ -129,6 +129,8 @@ function Install-DFTool {
         [switch]$PassThru,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $options = @{ Mode = $PSCmdlet.ParameterSetName; UseDefaults = $UseDefaults; PassThru = $PassThru; ToolsPath = $ToolsPath }

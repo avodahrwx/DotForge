@@ -55,6 +55,8 @@ function Sync-DFTool {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param([switch]$Prune, [switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     Invoke-DFInstallCommand -Mode Sync -Prune:$Prune -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])

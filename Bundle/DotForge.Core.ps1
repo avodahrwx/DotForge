@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 757e08a96855e3cd55751b8eb9c4aafb2583ae6df5f890a448ec18abd9ceb625
+# sources-sha256: f10e98b54ce83a689e7bd05808d3bb2c40aeadb6e200216d14d320b1003b9d95
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -87,6 +87,73 @@ function Get-DFXdgPath {
         }
     }
     ConvertTo-DFPath $value
+}
+
+# ---- Shared/DFCommandInput.ps1
+#Requires -Version 7.2
+
+# What a command does with input it doesn't take. PowerShell reports an error for each piped object and then runs the command all the same, and it turns an object
+# given for a name into text. So each command asks here first, and does nothing when it got something else than a name.
+# See docs/superpowers/specs/2027-01-01-installations-design.md (N13).
+
+function Get-DFInputRefusal {
+    <#
+    .SYNOPSIS
+        Why a command does nothing: something was piped into it, also an empty pipeline, though it takes nothing from one, or it got an object where a tool's name belongs.
+    .PARAMETER Invocation
+        The command's $MyInvocation.
+    .PARAMETER Name
+        What it got for the names of tools, as text. Leave it out for a command that takes none.
+    .OUTPUTS
+        System.String: the sentence for its error; nothing when it can go on.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Management.Automation.InvocationInfo]$Invocation, [AllowNull()][AllowEmptyCollection()][AllowEmptyString()][string[]]$Name)
+    $command = $Invocation.MyCommand
+    if ($Invocation.ExpectingInput) {
+        return "DotForge: $command takes nothing from a pipeline, so it did nothing. $(if ($command.Parameters.ContainsKey('Name')) { "Type the name after it: $(Format-DFNameCommand -Command $command -Name '<name>')" } else { "Type it by itself: $command" })"
+    }
+    $objects = @($Name | Where-Object { $_ -match '^\s*@\{' } | ForEach-Object { Get-DFObjectTool -Text $_ })
+    if (-not $objects) { return }
+    $tools = @(@($Name | Where-Object { $_ -and $_ -notmatch '^\s*@\{' }) + @($objects | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
+    "DotForge: $command takes the name of a tool and got $($objects[0].What), so it did nothing.$(if ($tools) { " For the tool$(if ($tools.Count -gt 1) { 's' }): $(Format-DFNameCommand -Command $command -Name ($tools -join ', '))" })"
+}
+
+function Format-DFNameCommand {
+    <#
+    .SYNOPSIS
+        A command with a name, as you'd type it.
+    .PARAMETER Command
+        The command.
+    .PARAMETER Name
+        The name, or several with commas.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Management.Automation.CommandInfo]$Command, [Parameter(Mandatory)][string]$Name)
+    $set = @($Command.ParameterSets | Where-Object { 'Name' -in @($_.Parameters | ForEach-Object { $_.Name }) })[0]
+    $first = @($set.Parameters | Where-Object { $_.Name -eq 'Name' -and $_.Position -eq 0 })
+    $more = @($set.Parameters | Where-Object { $_.IsMandatory -and $_.Name -ne 'Name' } | ForEach-Object { " -$($_.Name) <$($_.Name.ToLowerInvariant())>" })
+    "$Command $(if (-not $first) { '-Name ' })$Name$(-join $more)"
+}
+
+function Get-DFObjectTool {
+    <#
+    .SYNOPSIS
+        Which tool an object is about, by the text PowerShell makes of it: @{Tool=curl; Version=8.24}. That text is the same for what Get-DFToolStatus -Installations returns, a selection of its properties, and what was read back from a file.
+    .PARAMETER Text
+        The text.
+    .OUTPUTS
+        pscustomobject: What ("an installation of curl", "an object"); Installation (whether it's one); Name (the tool; empty when it can't be told).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    $name = foreach ($property in 'Tool', 'Name') { if ($Text -match "(?:^\s*@\{|; )$property=([\w.+-]+)(?:; |\}$)") { $Matches[1]; break } }
+    $installation = [bool]$name -and $Text -match '^\s*@\{(?:.*; )?Tool=' -and $Text -match '(?:^\s*@\{|; )(Version|Paths?|Program|PartOf|OtherProduct|Via|Package|InUse|Resolved)='
+    [pscustomobject]@{ What = $(if ($installation) { "an installation of $name" } else { 'an object' }); Installation = $installation; Name = "$name" }
 }
 
 # ---- Shared/DFDesktopEnv.ps1
@@ -17034,6 +17101,8 @@ function Complete-DFToolSetup {
         [Parameter(Mandatory)][string]$Name,
         [object[]]$Actions = @()
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     $setup = [PSCustomObject]@{
         ranAt   = (Get-Date).ToUniversalTime().ToString('o')
@@ -17676,6 +17745,8 @@ function Get-DFTool {
         [Parameter(ParameterSetName = 'ByTag')][string]$Tag,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     $dbArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @dbArgs
@@ -17819,6 +17890,11 @@ function Get-DFToolStatus {
         this shell finds, when that's another one. Via is the package manager
         that looks after it: empty when none does, and ? when that isn't known
         without asking one.
+
+        These rows are for looking. Commands work on tools, so each of them
+        rejects such a row, piped or as an argument, and does nothing. A name
+        you take out yourself, as in (Get-DFToolStatus curl -Installations).Tool,
+        is the tool's name like any other, and a command works on the tool.
     .PARAMETER Multiple
         Only tools that are on this PC more than once. Another product that has
         a program of the same name doesn't count.
@@ -17886,6 +17962,8 @@ function Get-DFToolStatus {
         [switch]$NotSetUp,
         [switch]$NeedsAction
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $byFact = $Installed -or $Managed -or $Unmanaged -or $Adoptable -or $Released -or $Enabled -or $Loaded -or $Multiple -or ($Installations -and -not $All)
     $wide = $byFact -or $All
     # These four are about what a load did, so they only ever name this shell's tools.
@@ -18197,6 +18275,8 @@ function Install-DFTool {
         [switch]$PassThru,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $options = @{ Mode = $PSCmdlet.ParameterSetName; UseDefaults = $UseDefaults; PassThru = $PassThru; ToolsPath = $ToolsPath }
@@ -18463,6 +18543,8 @@ function New-DFShim {
 
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     # 0. Derive Name from Target basename if not provided; error if neither given
     if ($Target -and -not $Name) {
@@ -18606,6 +18688,8 @@ function Register-DFTool {
         [Parameter(Mandatory, Position = 0)][string[]]$Name,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     if ($ToolsPath) { $ToolsPath = ConvertTo-DFPath $ToolsPath }
 
     # An old-style global $DFConfig is no longer read; say so instead of silently
@@ -18711,6 +18795,8 @@ function Remove-DFTool {
         [switch]$IncludeDependents,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $db = Import-DFToolDb @pathArgs
@@ -18867,6 +18953,8 @@ function Set-DFToolTheme {
         [string]$Name,
         [Parameter(Mandatory, Position = 1)][string]$Theme
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $tool = if ($script:DFSessionToolDb) { $script:DFSessionToolDb[$Name] }
     if (-not $tool -or -not (Test-DFToolActive $Name)) { Write-Error "DotForge: $Name isn't active in this session."; return }
     if (-not $tool.theme) { Write-Error "DotForge: $Name has no theme to switch."; return }
@@ -19080,6 +19168,8 @@ function Start-DFSession {
         [System.Collections.IDictionary]$Config,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
 
     Write-DFDevBuildNotice
@@ -19195,6 +19285,8 @@ function Sync-DFTool {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param([switch]$Prune, [switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     # Into this function's scope: no shell pays for this code until the command runs.
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     Invoke-DFInstallCommand -Mode Sync -Prune:$Prune -UseDefaults:$UseDefaults -PassThru:$PassThru -ToolsPath $ToolsPath -SkipConfirm:($PSBoundParameters.ContainsKey('Confirm') -and -not $PSBoundParameters['Confirm'])
@@ -19310,6 +19402,8 @@ function Update-DFModule {
         [switch]$Prune,
         [switch]$UpdateHelp
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     # -All:$false counts as leaving it out. Not a throw: with -ErrorAction SilentlyContinue, a function carries on after one.
     if ($Prune -and -not $Name -and -not $All) {
         $problem = [ArgumentException]::new('-Prune removes old versions, so it needs to know of which modules: add -Name, or -All for every module.')
@@ -19437,6 +19531,8 @@ function Update-DFTool {
         [Parameter(Mandatory, ParameterSetName = 'All')][switch]$All,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $db = Import-DFToolDb @pathArgs
     $targets = if ($Name) { $Name } else { @(Get-DFSessionTool -State Active) }

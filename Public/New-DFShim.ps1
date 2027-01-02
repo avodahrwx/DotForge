@@ -71,6 +71,8 @@ function New-DFShim {
 
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     # 0. Derive Name from Target basename if not provided; error if neither given
     if ($Target -and -not $Name) {

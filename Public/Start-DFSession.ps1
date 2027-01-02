@@ -80,6 +80,8 @@ function Start-DFSession {
         [System.Collections.IDictionary]$Config,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
 
     Write-DFDevBuildNotice

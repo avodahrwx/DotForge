@@ -20,8 +20,11 @@ function Get-DFPipedToolName {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][AllowEmptyString()][object]$InputObject)
-    if ($InputObject -is [string]) { return $InputObject.Trim() }
+    # An object that became text on its way isn't a name either.
+    if ($InputObject -is [string]) { return $(if ($InputObject -notmatch '^\s*@\{') { $InputObject.Trim() }) }
     if ($InputObject -isnot [System.Management.Automation.PSCustomObject]) { return $null }
+    # Also with a name that Select-Object gave it: PowerShell leaves out what it was made from.
+    if ((Get-DFObjectTool -Text "$InputObject").Installation) { return $null }
     # All of them: Select-Object puts a name of its own before the others.
     foreach ($type in $InputObject.PSObject.TypeNames -replace '^((Selected|Deserialized|CSV:)\.?)+') {
         if ($type -match '^(System|Microsoft|DotForge)\.' -and $type -notin 'System.Object', 'System.Management.Automation.PSCustomObject' -and $type -notmatch '^DotForge\.ToolStatus(\.|$)') { return $null }
@@ -50,9 +53,11 @@ function New-DFNotAToolError {
     [CmdletBinding()]
     [OutputType([System.Management.Automation.ErrorRecord])]
     param([Parameter(Mandatory)][object]$InputObject, [Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Verb, [Parameter(Mandatory)][string]$Done)
-    $what = "$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.'
+    $about = Get-DFObjectTool -Text "$InputObject"
+    $text = if ($about.Installation) { "$Command takes tools and got $($about.What). For the tool: $Command $($about.Name)" }
+    else { "$Command takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($("$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.')). To $Verb one tool: $Command bat" }
     [System.Management.Automation.ErrorRecord]::new(
-        [System.ArgumentException]::new("DotForge: nothing was $Done. $Command takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($what). To $Verb one tool: $Command bat"),
+        [System.ArgumentException]::new("DotForge: nothing was $Done. $text"),
         'NotATool', 'InvalidArgument', $InputObject)
 }
 

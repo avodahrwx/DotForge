@@ -145,12 +145,12 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Setup/DFInitializeRun.ps1` (where the name is taken from what is piped); every command in `Public/` that takes tools.
 **Tests:** new `InstallationInput`; the tests of each command.
 
-- [ ] An installation is rejected by every command that takes tools: piped, and as an argument. Also after `Select-Object`, and read back from CSV and JSON. A test goes through all commands, so that a new one can't forget it
-- [ ] The message names the tool, and a command that works now. In this stage that isn't `-Via` for updating and uninstalling, which comes with 5.2
-- [ ] **A command that takes nothing from a pipeline does nothing when something is piped in,** or an empty pipeline. Today it runs as if nothing had been piped. Here that's `Sync-DFTool`, `Update-DFTool`, `Update-DFModule`, `Remove-DFDesktopEnv` and a few others: a test finds every command that changes something and runs without a name
-- [ ] **No new way to start an update or uninstall.** `Update-DFTool` and `Remove-DFTool` learn to take tools from a pipeline in 5.2, with the new rules (tasks 10 and 11)
-- [ ] The help says where the protection ends: a name you took out yourself is a tool's name
-- [ ] Complete help, the reference, and commit
+- [x] An installation is rejected by every command that takes tools: piped, and as an argument. Also after `Select-Object`, and read back from CSV and JSON. A test goes through all commands, so that a new one can't forget it
+- [x] The message names the tool, and a command that works now. In this stage that isn't `-Via` for updating and uninstalling, which comes with 5.2
+- [x] **A command that takes nothing from a pipeline does nothing when something is piped in,** or an empty pipeline. Today it runs as if nothing had been piped. Here that's `Sync-DFTool`, `Update-DFTool`, `Update-DFModule`, `Remove-DFDesktopEnv` and a few others: a test finds every command that changes something and runs without a name
+- [x] **No new way to start an update or uninstall.** `Update-DFTool` and `Remove-DFTool` learn to take tools from a pipeline in 5.2, with the new rules (tasks 10 and 11)
+- [x] The help says where the protection ends: a name you took out yourself is a tool's name
+- [x] Complete help, the reference, and commit
 
 ### Task 6: review, trial, merge
 
@@ -449,3 +449,14 @@ Each task adds its results here.
 - **JSON needs one more level:** `ConvertTo-Json -Depth 4`. With PowerShell's own depth of 2 it warns, and writes the paths as one text. The help says so.
 - **Time:** for all tools 1.4 seconds instead of 0.8 (2.0 instead of 1.3 the first time in a shell), and for one 0.23 instead of 0.17. It was 0.35 for one until DotForge looked at the tool's own packages before everyone else's.
 - **On this PC** only the two known rows differ from before, tealdeer and tlrc, and all 110 uninstall plans are the same.
+
+### Task 5
+
+- **Every exported command is sorted into one of two lists in the test:** it takes tools, or it takes something else, and then the list says what. A new command with a name fails the test until someone has decided that. There are 12 that take tools. All reject an installation in seven forms: as it is, as a selection of its
+  properties, with a `Name` added by `Select-Object`, and read back from CSV, JSON and PowerShell's own XML.
+- **The form with a `Name` got through at first.** PowerShell leaves out what an object was made from when `Select-Object` makes a new one. So the properties decide now, and not the type.
+- **What was piped in can't be named** by a command that takes nothing from a pipeline: PowerShell doesn't show it. The message then says `Update-DFTool <name>`. As an argument, and in `Initialize-DFTool` and `Reset-DFTool`, it names the tool.
+- **PowerShell still writes its own error for each piped object first.** That can't be turned off without taking them.
+- **19 commands that change something do nothing now when something is piped in,** also an empty pipeline. Not among them: `Add-DFToPath` and `New-DFDirectory`, which do nothing without a folder.
+- **A real start never looks like a pipeline.** Tried with `-File`, `-Command`, commands read from the input, a redirected input, jobs and other runspaces: PowerShell never says that input is expected. So a profile's `Start-DFSession` can't be refused by mistake.
+- **`Remove-DFDesktopEnv` with an empty list of names** took that for "all tools". It asked first, but it's the same mistake as an empty pipeline. It removes nothing now.

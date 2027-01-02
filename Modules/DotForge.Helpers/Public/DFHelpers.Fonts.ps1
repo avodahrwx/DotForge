@@ -40,6 +40,8 @@ function Install-DFNerdFont {
         [ValidateSet('CaskaydiaMono', 'JetBrainsMono', 'FiraCode', 'Meslo', 'Hack')]
         [string]$Name
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     if (-not $IsWindows) {
         Write-Error 'Install-DFNerdFont installs fonts on Windows only. Install a Nerd Font with your package manager, or a font installer tool (+fonts).'
         return

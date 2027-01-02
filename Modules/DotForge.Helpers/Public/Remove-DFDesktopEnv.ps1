@@ -35,6 +35,10 @@ function Remove-DFDesktopEnv {
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType([pscustomobject])]
     param([Parameter(Position = 0)][string[]]$Name)
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
+    # Names that came out empty aren't a wish to remove everything.
+    if ($PSBoundParameters.ContainsKey('Name') -and -not @($Name | Where-Object { $_ })) { Write-Host 'DotForge: no tool was named, so nothing was removed.'; return }
 
     if (-not (Test-DFIsWindows)) { Write-Host 'Desktop variables are a Windows feature; nothing to do here.'; return }
     $state = Read-DFDesktopEnvState

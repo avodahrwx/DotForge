@@ -72,6 +72,8 @@ function Remove-DFTool {
         [switch]$IncludeDependents,
         [string]$ToolsPath
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     foreach ($setupFile in Get-DFSetupFile) { . $setupFile }
     $db = Import-DFToolDb @pathArgs

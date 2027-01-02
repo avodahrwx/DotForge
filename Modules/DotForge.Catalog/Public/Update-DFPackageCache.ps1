@@ -55,6 +55,8 @@ function Update-DFPackageCache {
 
         [switch]$Quiet
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
 
     $providers = @(Get-DFCatalogProvider -Source $Source)
 

@@ -173,6 +173,8 @@ function Invoke-DFProfileReload {
     #>
     [CmdletBinding()]
     param()
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
     if (Test-Path $PROFILE) {
         # A plain `. $PROFILE` here would dot-source into this module function's own
         # scope, so the profile's functions, aliases and variables would vanish on

@@ -624,7 +624,7 @@ The other properties:
 | `-Enabled` | switch |  |  |  | Only tools that a new shell will ask for. |
 | `-Loaded` | switch |  |  |  | Only tools that this shell loaded. |
 | `-All` | switch |  |  |  | Every tool DotForge knows. |
-| `-Installations` | switch |  |  |  | Returns a row for each installation that was found, instead of one for each tool. Names and filters say of which tools; without any it's all of them. In use is the one DotForge uses; "this shell" is the one that this shell finds, when that's another one. Via is the package manager that looks after it: empty when none does, and ? when that isn't known without asking one. |
+| `-Installations` | switch |  |  |  | Returns a row for each installation that was found, instead of one for each tool. Names and filters say of which tools; without any it's all of them. In use is the one DotForge uses; "this shell" is the one that this shell finds, when that's another one. Via is the package manager that looks after it: empty when none does, and ? when that isn't known without asking one. These rows are for looking. Commands work on tools, so each of them rejects such a row, piped or as an argument, and does nothing. A name you take out yourself, as in (Get-DFToolStatus curl -Installations).Tool, is the tool's name like any other, and a command works on the tool. |
 | `-Multiple` | switch |  |  |  | Only tools that are on this PC more than once. Another product that has a program of the same name doesn't count. |
 | `-Missing` | switch |  |  |  | Only tools this shell was asked for that aren't installed. |
 | `-Failed` | switch |  |  |  | Only tools that failed to load. |

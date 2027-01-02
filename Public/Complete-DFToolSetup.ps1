@@ -52,6 +52,8 @@ function Complete-DFToolSetup {
         [Parameter(Mandatory)][string]$Name,
         [object[]]$Actions = @()
     )
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation -Name $Name
+    if ($refusal) { Write-Error $refusal; return }
 
     $setup = [PSCustomObject]@{
         ranAt   = (Get-Date).ToUniversalTime().ToString('o')

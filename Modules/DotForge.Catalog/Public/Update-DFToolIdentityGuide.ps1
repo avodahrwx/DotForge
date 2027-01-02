@@ -34,6 +34,8 @@ function Update-DFToolIdentityGuide {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param()
+    $refusal = Get-DFInputRefusal -Invocation $MyInvocation
+    if ($refusal) { Write-Error $refusal; return }
 
     Update-DFReleaseData -FileName 'tool-identities.json' -Validator 'Test-DFToolIdentityGuideSchema' `
         -Label 'tool-identity guide' -Cmdlet $PSCmdlet
