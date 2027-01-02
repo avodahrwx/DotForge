@@ -56,7 +56,7 @@ function Get-DFInstallRequest {
     $wanted = @(if ($Mode -eq 'Name') { $asked } else { $excluded = @(Get-DFExcludedToolNames); $config | Where-Object { $_ -notin $excluded } | ForEach-Object { [pscustomobject]@{ Name = $_; RequestedBy = 'config' } } })
     $released = @(Select-DFReleasedName -Request $wanted -CanAsk:$CanAsk)
     $names = switch ($Mode) {
-        'Missing' { @(Get-DFSessionTool -State Missing) }
+        'Missing' { @(Get-DFSessionTool -State Missing) + @(Get-DFMistakenTool -ToolDb $ToolDb -IsAvailable $IsAvailable) }
         'Name' { @($asked | ForEach-Object { $_.Name }) }
         'Pending' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath) }
         'Sync' { @(Get-DFPendingCandidate -Config $config -ToolDb $ToolDb -IsAvailable $IsAvailable -Setting $Setting -ToolsPath $ToolsPath -Without $dropped -IncludeMissing) }
@@ -71,6 +71,25 @@ function Get-DFInstallRequest {
     $records = @($names + $needed | ForEach-Object { $ToolDb[$_] })
     $ordered = @(Invoke-DFTopoSort -Tools $records -ExtraEdges (Get-DFRequireEdge -Tools $records) | ForEach-Object { $_.name })
     [pscustomobject]@{ Names = [string[]]$ordered; Needed = [string[]]@($needed + $along); Mark = $mark; Config = [string[]]$config; Dropped = [string[]]$dropped; Released = [string[]]$released }
+}
+
+function Get-DFMistakenTool {
+    <#
+    .SYNOPSIS
+        This shell's tools that aren't here, although the load found a program with their name: only another product has one. A load doesn't look whose it is.
+    .PARAMETER ToolDb
+        Every tool record.
+    .PARAMETER IsAvailable
+        Says whether a tool is installed, given its record.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][hashtable]$ToolDb, [Parameter(Mandatory)][scriptblock]$IsAvailable)
+    foreach ($name in Get-DFSessionTool -State NotSetUp) { if ($ToolDb[$name] -and -not (& $IsAvailable $ToolDb[$name])) { $name } }
+    # One that loaded may be asked whether it can be used here, which starts it. Whose app it is can be seen.
+    foreach ($name in Get-DFSessionTool -State Active) { if ($ToolDb[$name] -and (Test-DFOtherAppOnly -Tool $ToolDb[$name])) { $name } }
 }
 
 function Get-DFRequireEdge {

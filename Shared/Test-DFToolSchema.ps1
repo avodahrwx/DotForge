@@ -748,12 +748,12 @@ function Get-DFFolderCheckSchemaError ([PSCustomObject]$Tool) {
     if ($null -ne $beside -and -not (Test-DFFileNameList $beside)) { 'xdg.folderCheck.notBeside must be a list of file names' }
 }
 
-function Test-DFFileNameList ($Value) {
+function Test-DFFileNameList ($Value, [string]$Pattern = '^[\w.-]+$') {
     <#
     .SYNOPSIS
         Whether a value is a list of plain file names, without folders.
     #>
-    $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[\w.-]+$' }).Count
+    $Value -is [array] -and -not @($Value | Where-Object { $_ -isnot [string] -or $_ -notmatch $Pattern }).Count
 }
 
 function Get-DFAppAliasSchemaError ($Value) {
@@ -762,8 +762,10 @@ function Get-DFAppAliasSchemaError ($Value) {
         Schema errors in an appAlias block.
     #>
     $fields = @(if ($Value -is [pscustomobject]) { $Value.PSObject.Properties })
-    if (-not $fields -or @($fields | Where-Object { $_.Name -cnotin 'placeholder', 'launcher' -or -not (Test-DFFileNameList $_.Value) })) {
-        'appAlias must be an object with placeholder or launcher, each a list of Windows app names'
+    # The name of a tool's own app can end in its version, so that one may have a * at the end.
+    $pattern = @{ app = '^[\w.-]+\*?$'; placeholder = '^[\w.-]+$'; launcher = '^[\w.-]+$' }
+    if (-not $fields -or @($fields | Where-Object { $_.Name -cnotin $pattern.Keys -or -not (Test-DFFileNameList $_.Value $pattern[$_.Name]) })) {
+        'appAlias must be an object with app, placeholder or launcher, each a list of Windows app names'
     }
 }
 
@@ -788,7 +790,7 @@ function Get-DFFieldTypoWarning ([PSCustomObject]$Tool) {
         banner = 'script', 'body', 'fills'
         theme  = 'key', 'default', 'map', 'files', 'valid', 'fallback', 'env', 'command', 'apply'
         wrapper = 'args', 'custom'
-        appAlias = 'placeholder', 'launcher'
+        appAlias = 'app', 'placeholder', 'launcher'
         installs = 'from', 'install', 'update', 'remove', 'list', 'outdated', 'function', 'args', 'batch', 'elevate', 'reactivate', 'foundAfterLoad', 'putsIn', 'offPath', 'launchers', 'feeds', 'restartCode', 'exitCodes', 'retry'
         install = 'prefer', 'avoid'
         role   = 'priority', 'optIn', 'aliases', 'env', 'flags', 'directories', 'directoriesScored', 'enter', 'directoryScan', 'gitConfig', 'key', 'notes', 'typed', 'sessions', 'start'

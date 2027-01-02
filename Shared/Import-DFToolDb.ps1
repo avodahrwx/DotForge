@@ -263,7 +263,7 @@ function ConvertTo-DFFolderCheck {
 function ConvertTo-DFAppAlias {
     <#
     .SYNOPSIS
-        Normalizes a record's appAlias: { placeholder, launcher }, lists of Windows app names.
+        Normalizes a record's appAlias: { app, placeholder, launcher }, lists of Windows app names.
     .PARAMETER RawAlias
         See the synopsis.
     #>
@@ -271,6 +271,7 @@ function ConvertTo-DFAppAlias {
 
     if (-not $RawAlias) { return $null }
     [pscustomobject]@{
+        app         = [string[]]@(Get-DFToolRecordProperty $RawAlias 'app' @())
         placeholder = [string[]]@(Get-DFToolRecordProperty $RawAlias 'placeholder' @())
         launcher    = [string[]]@(Get-DFToolRecordProperty $RawAlias 'launcher' @())
     }

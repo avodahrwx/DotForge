@@ -40,7 +40,7 @@ function Test-DFToolAvailable {
     .PARAMETER Type
         'exe' or 'module'. Defaults to 'exe'.
     .PARAMETER AppAlias
-        The record's appAlias: the Windows apps whose empty file with this name isn't the tool. Code with a record calls Test-DFToolFound, which passes it.
+        The record's appAlias: which Windows apps with a file of this name are the tool, and which aren't. Code with a record calls Test-DFToolFound, which passes it.
     .PARAMETER Force
         Bypass the cache and re-probe.
     .EXAMPLE
@@ -113,7 +113,7 @@ function Test-DFExecutableOnPath {
     .PARAMETER PathExt
         Extensions a bare name may have. Default: $Env:PATHEXT.
     .PARAMETER AppAlias
-        See Test-DFToolAvailable. An empty file that only opens the Store isn't the program; the search goes on.
+        See Test-DFToolAvailable. An empty file that only opens the Store isn't the program; the search goes on. A load asks nothing else: it doesn't look whose app a file is.
     .OUTPUTS
         System.Boolean.
     #>
@@ -133,7 +133,7 @@ function Test-DFExecutableOnPath {
         if (-not $dir -or $dir.Contains('"')) { continue }
         foreach ($n in $names) {
             $file = [IO.Path]::Combine($dir, $n)
-            if ([IO.File]::Exists($file) -and (-not $AppAlias -or (Get-DFAppAliasKind -AppAlias $AppAlias -Path $file) -ne 'Placeholder')) { return $true }
+            if ([IO.File]::Exists($file) -and (-not ${AppAlias}?.placeholder -or (Get-DFAppAliasKind -AppAlias $AppAlias -Path $file) -ne 'Placeholder')) { return $true }
         }
     }
     $false
@@ -190,28 +190,48 @@ function Test-DFModuleFolder {
     $false
 }
 
+function Get-DFAppOfFile {
+    <#
+    .SYNOPSIS
+        The Windows apps a file belongs to, when it's one of the empty files Windows makes to start an app.
+    .DESCRIPTION
+        Windows keeps such a file again in a folder named after its app, beside
+        it. So the apps with a program of this name are known, without starting
+        anything.
+    .PARAMETER Path
+        The file's full path.
+    .OUTPUTS
+        System.String: the apps' names, such as Microsoft.PowerShell; none for any other file.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Path)
+    if ([IO.FileInfo]::new($Path).Length) { return }
+    $file = [IO.Path]::GetFileName($Path)
+    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
+    foreach ($folder in $folders) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $file))) { [IO.Path]::GetFileName($folder) -replace '_[^_]*$' } }
+}
+
 function Get-DFAppAliasKind {
     <#
     .SYNOPSIS
         What a copy of a program is when it's one of the empty files Windows makes to start an app, going by the tool's appAlias.
     .DESCRIPTION
-        Windows keeps such a file again in a folder named after its app, beside
-        it. So the apps with a program of this name are known, without starting
-        anything. An app that appAlias doesn't name is the tool itself.
+        An app that appAlias doesn't name is another product, whose program
+        only has the same file name.
     .PARAMETER AppAlias
         The normalized record's appAlias; empty for most tools.
     .PARAMETER Path
         The copy's full path.
     .OUTPUTS
-        System.String: Placeholder (only opens the Store), Launcher (may have no such program behind it), or empty.
+        System.String: Own (an app that is the tool), Other (another product's), Launcher (may have no such program behind it), Placeholder (only opens the Store), or empty for a file that is no app's.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param([AllowNull()][object]$AppAlias, [Parameter(Mandatory)][string]$Path)
-    if (-not $AppAlias -or [IO.FileInfo]::new($Path).Length) { return '' }
-    $file = [IO.Path]::GetFileName($Path)
-    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
-    $apps = @($folders | Where-Object { [IO.File]::Exists([IO.Path]::Combine($_, $file)) } | ForEach-Object { [IO.Path]::GetFileName($_) -replace '_[^_]*$' })
-    if (-not $apps -or @($apps | Where-Object { $_ -notin $AppAlias.placeholder -and $_ -notin $AppAlias.launcher })) { return '' }
+    $apps = @(Get-DFAppOfFile -Path $Path)
+    if (-not $apps) { return '' }
+    foreach ($app in $apps) { foreach ($name in ${AppAlias}?.app) { if ($app -like $name) { return 'Own' } } }
+    if (@($apps | Where-Object { $_ -notin ${AppAlias}?.placeholder -and $_ -notin ${AppAlias}?.launcher })) { return 'Other' }
     if (@($apps | Where-Object { $_ -in $AppAlias.launcher })) { 'Launcher' } else { 'Placeholder' }
 }

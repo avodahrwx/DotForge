@@ -138,7 +138,7 @@ function Find-DFProgramInstallation {
         foreach ($copy in $group.Copy) {
             $start = Get-DFLauncherProgram -Tool $Tool -Copy $copy -Lookup $Lookup
             $real = Get-DFTruePath -Path $(if ($start) { $start } elseif ($copy.Followed) { $copy.Program } else { $copy.File })
-            if ($real) { Add-DFInstallationCopy -List $copies -Lookup $Lookup -Copy (New-DFInstallationCopy -Kind $group.Kind -Path $copy.Program -Real $real -File $copy.File -Lookup $Lookup -Field @{ Followed = [bool]$start -or $copy.Followed }) }
+            if ($real) { Add-DFInstallationCopy -List $copies -Lookup $Lookup -Copy (New-DFInstallationCopy -Kind $group.Kind -Path $copy.Program -Real $real -File $copy.File -Lookup $Lookup -Field @{ Followed = [bool]$start -or $copy.Followed; App = $copy.App }) }
         }
     }
     # A file DotForge noted that no shell finds right now. Of a name that two tools have, only an unchanged one says whose it is.

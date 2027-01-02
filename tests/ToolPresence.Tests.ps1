@@ -29,7 +29,7 @@ Describe 'What counts as a program' {
         $script:SavedPath = $Env:Path; $script:SavedModulePath = $Env:PSModulePath
         $Env:Path = "$script:Root\apps;$script:Root\bin"; $Env:PSModulePath = "$script:Root\mods"
         Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}') } }
-        Set-TestRecord snake @{ appAlias = @{ placeholder = @('Microsoft.DesktopAppInstaller'); launcher = @('PythonSoftwareFoundation.PythonManager') } }
+        Set-TestRecord snake @{ appAlias = @{ app = @('Someone.Snake.3.*'); placeholder = @('Microsoft.DesktopAppInstaller'); launcher = @('PythonSoftwareFoundation.PythonManager') } }
         Set-TestRecord plain
         Set-TestRecord Modo @{ type = 'module'; executable = 'Modo'; packages = @{ psgallery = 'Modo' } }
         Mock Invoke-DFManagerCommand { throw 'a package manager was called' }
@@ -50,14 +50,31 @@ Describe 'What counts as a program' {
         (Get-DFToolInventory -Tool $db['snake'] -ToolDb $db).Installed | Should -BeTrue
     }
     It 'an empty file of an app that is the tool, or that can start one, counts' {
-        New-TestAppAlias snake.exe 'Someone.SnakeItself_1234567890abc'
+        New-TestAppAlias snake.exe 'Someone.Snake.3.15_1234567890abc'
         Get-Answer snake | Should -Be $script:Here
         New-TestAppAlias snake.exe $script:Placeholder, $script:Launcher
         Test-DFToolFound -Tool (Import-DFToolDb -ToolsPath $script:Tools)['snake'] -Force | Should -BeTrue
     }
-    It 'an empty file counts for a tool that says nothing about it, like the Terminal''s wt.exe' {
-        New-TestAppAlias plain.exe $script:Placeholder
-        Get-Answer plain | Should -Be $script:Here
+    It 'an empty file of an app that the record doesn''t name is another product: NanaZip''s 7z.exe isn''t 7-Zip. A load doesn''t look whose it is' {
+        New-TestAppAlias plain.exe 'Someone.Else_1234567890abc'
+        Get-Answer plain | Should -Be 'status=False install=False shell=Active'
+        New-TestProgram 'bin/plain.exe'
+        Get-Answer plain | Should -Be 'status=False install=True shell=Active' -Because 'the other app''s comes first on PATH'
+    }
+    It 'a load doesn''t read the apps'' folders, except for a tool whose name Windows has a placeholder for' {
+        New-TestAppAlias plain.exe 'Someone.Else_1234567890abc'; New-TestAppAlias named.exe 'Someone.Named_1234567890abc'; New-TestAppAlias snake.exe $script:Placeholder
+        Set-TestRecord named @{ appAlias = @{ app = @('Someone.Named') } }
+        $db = Import-DFToolDb -ToolsPath $script:Tools
+        Mock Get-DFAppAliasKind { 'Placeholder' }
+        foreach ($name in 'plain', 'named') { Test-DFToolFound -Tool $db[$name] -Force | Should -BeTrue }
+        Should -Invoke Get-DFAppAliasKind -Times 0 -Exactly
+        $null = Test-DFToolFound -Tool $db['snake'] -Force
+        Should -Invoke Get-DFAppAliasKind -Times 1 -Exactly
+    }
+    It 'every tool whose program a Windows app brings names that app' {
+        # From winget's catalog: the packages in these records that it installs as an app. winget is one itself, and the Store has Python as one.
+        $real = Import-DFToolDb
+        foreach ($name in 'winget', 'powershell', 'script', 'oh-my-posh', 'pymanager', 'python') { @($real[$name].appAlias.app).Count | Should -BeGreaterThan 0 -Because $name }
     }
     It 'a program in a PATH folder that is written in quotes isn''t found, because PowerShell doesn''t look there' {
         New-TestProgram 'quoted/plain.exe'; $Env:Path += ";`"$script:Root\quoted`""
@@ -111,5 +128,45 @@ Describe 'Install-DFTool with a program where PowerShell doesn''t look' {
         $script:Calls | Should -Be 'scoop install other'
         ($result | Where-Object Tool -eq 'needs').Detail | Should -Be 'waits on plain'
         ($result | Where-Object Tool -eq 'plain').Detail | Should -BeLike '*quotes*'
+    }
+}
+
+Describe 'Install-DFTool when only another product has a program of that name' {
+    BeforeEach {
+        $script:Root = Join-Path $TestDrive ([guid]::NewGuid()); $script:Tools = Join-Path $script:Root 'Tools'; $null = New-Item -ItemType Directory -Force $script:Tools
+        Set-DFTestXdg -Root (Join-Path $script:Root 'xdg'); Set-DFTestConfig $null; Reset-DFTestSession
+        $script:SavedPath = $Env:Path
+        $Env:Path = "$script:Root\apps;$script:Root\other;$script:Root\bin"
+        Set-TestRecord scoop @{ installs = @{ from = 'scoop'; install = @('scoop', 'install', '{id}') } }
+        Set-TestRecord plain
+        # Like gnupg, when Git's gpg.exe is the only one.
+        Set-TestRecord locks @{ xdg = @{ method = 'env'; vars = @{ LOCKS_HOME = '${XDG_DATA_HOME}/locks' }; native = @{ LOCKS_HOME = @('${HOME}/.dftest-locks') }; folderCheck = @{ variable = 'LOCKS_HOME'; args = @('--where'); match = '^Home: (?<folder>.*)$'; notBeside = @('sibling.exe') } } }
+        New-TestProgram 'bin/scoop.exe'; New-TestAppAlias plain.exe 'Someone.Else_1234567890abc'
+        New-TestProgram 'other/locks.exe'; New-TestProgram 'other/sibling.exe'
+        $script:Calls = [System.Collections.Generic.List[string]]::new()
+        Mock Invoke-DFManagerCommand { $script:Calls.Add($Argv -join ' '); New-TestProgram "bin/$($Argv[2]).exe"; [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        Mock Invoke-DFFolderCheck { if ($Program -like '*\other\*') { "Home: /c/x/$Folder" } else { "Home: $Folder" } }
+        Mock Update-DFPathFromRegistry {}
+        Mock Test-DFInteractiveHost { $false }
+    }
+    AfterEach { $Env:Path = $script:SavedPath; Restore-DFTestXdg; Reset-DFTestSession }
+
+    It 'installs the tool when you name it, and doesn''t adopt the other one' {
+        $result = Install-DFTool plain -UseDefaults -PassThru -ToolsPath $script:Tools 3>$null 6>$null
+        $script:Calls | Should -Be 'scoop install plain'
+        ($result | Where-Object Tool -eq 'plain').Result | Should -Be 'Installed'
+    }
+    It '-Missing installs what your config asks for' {
+        Start-DFSession -Config @{ Tools = @('plain', 'locks') } -ToolsPath $script:Tools 3>$null 6>$null
+        "$($script:DFSessionStatus['plain'].State) $($script:DFSessionStatus['locks'].State)" | Should -Be 'Active NotSetUp' -Because 'a load doesn''t look whose program it is'
+        $result = Install-DFTool -Missing -UseDefaults -PassThru -ToolsPath $script:Tools 3>$null 6>$null
+        $script:Calls | Sort-Object | Should -Be 'scoop install locks', 'scoop install plain'
+        @($result | Where-Object Tool -in 'plain', 'locks').Result | Should -Be 'Installed', 'Installed'
+    }
+    It '-Missing leaves one that is here alone, set up or not' {
+        Start-DFSession -Config @{ Tools = @('locks') } -ToolsPath $script:Tools 3>$null 6>$null
+        New-TestProgram 'bin/locks.exe'
+        $null = Install-DFTool -Missing -UseDefaults -PassThru -ToolsPath $script:Tools 3>$null 6>$null
+        $script:Calls | Should -BeNullOrEmpty
     }
 }

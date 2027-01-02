@@ -29,7 +29,8 @@ function New-DFInstallation {
         if ($Copy.Kind -eq 'Other') { "another product with a $($Tool.executable) of its own" }
         if ($Copy.Left) { 'DotForge installed it, and no shell finds it any more' }
         elseif ($Copy.Kind -eq 'Unsure') { "it could also be $(Join-DFNameList -Name @(Get-DFSharingTool -Tool $Tool -Lookup $Lookup | ForEach-Object { "$_'s" }) -Word 'or')" }
-        if (-not $Copy.Followed) { "it only starts the program, and where that is can't be told" }
+        if ($Copy.App -and $Copy.Kind -ne 'Other') { "a Windows app, and where its program is can't be told" }
+        elseif (-not $Copy.Followed -and -not $Copy.App) { "it only starts the program, and where that is can't be told" }
         if ($Copy.Versions.Count -gt 1) { "$(Join-DFNameList -Name @($Copy.Versions | Select-Object -Skip 1)) $(if ($Copy.Versions.Count -eq 2) { 'is' } else { 'are' }) there too, and PowerShell takes the highest" }
         if ($Copy.Hidden) { if ($Copy.Manager.Loads) { "a shell finds it once $($Copy.Manager.Name) is loaded" } else { "its folder isn't on PATH" } }
         if ($origin.Doubt) { $origin.Doubt }

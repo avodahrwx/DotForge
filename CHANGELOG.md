@@ -411,6 +411,11 @@ All notable changes to DotForge are documented here.
 
 ### Fixed
 
+- **A Windows app that has a program of the same name no longer counts as the tool.** With only NanaZip on your PC, DotForge offered to adopt its
+  `7z.exe` as 7-Zip, and `Install-DFTool 7zip` did that instead of installing 7-Zip. `Install-DFTool -Missing` now also installs a tool
+  your config asks for when only another product has a program of that name, such as Git's `gpg.exe`.
+- **Two tools with one program name are told apart by the package's folder.** With tealdeer from winget, the status said `?` for tealdeer and
+  tlrc. Now the first is installed and the second isn't.
 - **The command that removes delta's line from your git settings works.** DotForge printed one that did nothing, because git took the path for
   a pattern. It now has `--fixed-value`, also in the guide.
 - **`Install-DFTool python` offers to install Python on a fresh Windows.** The empty `python.exe` that Windows brings only opens the Store, and no longer counts as Python. An empty module folder, which an

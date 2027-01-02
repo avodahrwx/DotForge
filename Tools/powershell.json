@@ -3,6 +3,7 @@
   "description": "PowerShell 7, the shell DotForge runs in",
   "tags": ["shell", "powershell", "windows"],
   "executable": "pwsh.exe",
+  "appAlias": { "app": ["Microsoft.PowerShell", "Microsoft.PowerShellPreview"] },
   "packages": { "winget": "Microsoft.PowerShell", "scoop": "pwsh", "choco": "powershell-core" },
   "xdg": {
     "compliance": "none",

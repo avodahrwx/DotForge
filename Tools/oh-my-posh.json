@@ -7,6 +7,7 @@
     "display"
   ],
   "executable": "oh-my-posh.exe",
+  "appAlias": { "app": ["ohmyposh.cli"] },
   "roles": {
     "prompt": {
       "priority": 20,

@@ -7006,7 +7006,7 @@
       }
     },
     "oh-my-posh": {
-      "sha256": "f66d01e3376dbeef9ddb7266d49e5c0130303b14a7af83292dccf27d2ccf82e3",
+      "sha256": "5592ff57947a1959f6b60db397494cffb7d8b4f327e92cccb17e5b6ebe41e01e",
       "record": {
         "name": "oh-my-posh",
         "executable": "oh-my-posh.exe",
@@ -7051,7 +7051,13 @@
         "programFolders": [],
         "notBeside": [],
         "start": [],
-        "appAlias": null,
+        "appAlias": {
+          "app": [
+            "ohmyposh.cli"
+          ],
+          "placeholder": [],
+          "launcher": []
+        },
         "installerOnly": false,
         "typed": null,
         "commandSwitch": null,
@@ -8087,7 +8093,7 @@
       }
     },
     "powershell": {
-      "sha256": "4c66531f078e13beb85c9a2540ae14a6ded124b31e6fa073f797c1ff67bd6517",
+      "sha256": "68ffe3a3bc6faa103c4c80c6e4754e01ec429ae890f9db97cd39d75f75b00115",
       "record": {
         "name": "powershell",
         "executable": "pwsh.exe",
@@ -8119,7 +8125,14 @@
         "programFolders": [],
         "notBeside": [],
         "start": [],
-        "appAlias": null,
+        "appAlias": {
+          "app": [
+            "Microsoft.PowerShell",
+            "Microsoft.PowerShellPreview"
+          ],
+          "placeholder": [],
+          "launcher": []
+        },
         "installerOnly": false,
         "typed": null,
         "commandSwitch": null,
@@ -8993,7 +9006,7 @@
       }
     },
     "pymanager": {
-      "sha256": "6ac4dc3bbbc13b52f0f4b062e944c76bec6d3a916c34b914b13a0a0af5c9678a",
+      "sha256": "97a220b94dcadc60e1a041985c9cbdff782fc27effdaa4483e340f0430430f0c",
       "record": {
         "name": "pymanager",
         "executable": "pymanager.exe",
@@ -9014,7 +9027,13 @@
         "programFolders": [],
         "notBeside": [],
         "start": [],
-        "appAlias": null,
+        "appAlias": {
+          "app": [
+            "PythonSoftwareFoundation.PythonManager"
+          ],
+          "placeholder": [],
+          "launcher": []
+        },
         "installerOnly": false,
         "typed": null,
         "commandSwitch": null,
@@ -9088,7 +9107,7 @@
       }
     },
     "python": {
-      "sha256": "f9b151efa9504272235fe2a4dfeae5285cc562799117f9602bca1f602e4d77f6",
+      "sha256": "cf16c422c9e4fa6b2de5d5270ef3ae113059d023a4154d5a510347a494ff84ab",
       "record": {
         "name": "python",
         "executable": "python.exe",
@@ -9136,6 +9155,9 @@
         "notBeside": [],
         "start": [],
         "appAlias": {
+          "app": [
+            "PythonSoftwareFoundation.Python.3.*"
+          ],
           "placeholder": [
             "Microsoft.DesktopAppInstaller"
           ],
@@ -9638,7 +9660,7 @@
       }
     },
     "script": {
-      "sha256": "19d3cb524a926da0eed25fcd425ef1027f5d1103251cdd9e6024780c583e51a9",
+      "sha256": "f778b4257392de852ec370062b3a14d0d2548ad62fa58feee213b3a4943443d3",
       "record": {
         "name": "script",
         "executable": "pwsh.exe",
@@ -9664,7 +9686,14 @@
         "programFolders": [],
         "notBeside": [],
         "start": [],
-        "appAlias": null,
+        "appAlias": {
+          "app": [
+            "Microsoft.PowerShell",
+            "Microsoft.PowerShellPreview"
+          ],
+          "placeholder": [],
+          "launcher": []
+        },
         "installerOnly": true,
         "typed": null,
         "commandSwitch": null,
@@ -11792,7 +11821,7 @@
       }
     },
     "winget": {
-      "sha256": "a480f59136a1948d24f1c9087802040ee9bdcaa3aa443f5ca4bf53e477d297d7",
+      "sha256": "c7e2ae92fb5ae8315dd1672ed7d71e130ab11855d8183618336831359c72633d",
       "record": {
         "name": "winget",
         "executable": "winget.exe",
@@ -11819,7 +11848,13 @@
         "programFolders": [],
         "notBeside": [],
         "start": [],
-        "appAlias": null,
+        "appAlias": {
+          "app": [
+            "Microsoft.DesktopAppInstaller"
+          ],
+          "placeholder": [],
+          "launcher": []
+        },
         "installerOnly": false,
         "typed": null,
         "commandSwitch": null,

@@ -109,11 +109,11 @@ function Resolve-DFProgramCopy {
         Its full path.
     .OUTPUTS
         pscustomobject: File (the copy); Program (what it starts; the copy itself when that can't be told); Followed ($false for a launcher
-        that can't be followed); Missing ($true when what it starts isn't there); Unreachable (the drive or share that can't be reached, else empty).
+        that can't be followed); App (the Windows app it starts, by the last part of its name; empty here: Get-DFFoundCopy fills it in); Missing ($true when what it starts isn't there); Unreachable (the drive or share that can't be reached, else empty).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    $result = [pscustomobject]@{ File = $Path; Program = $Path; Followed = $true; Missing = $false; Unreachable = '' }
+    $result = [pscustomobject]@{ File = $Path; Program = $Path; Followed = $true; App = ''; Missing = $false; Unreachable = '' }
     $launcher = try { Get-DFLauncherTarget -Path $Path } catch { [pscustomobject]@{ Target = ''; Arguments = $false } }
     if (-not $launcher) {
         # npm and scoop also make scripts that only start the program.

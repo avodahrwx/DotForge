@@ -113,12 +113,12 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 **Files:** `Private/Test-DFToolAvailable.ps1`, `Setup/DFInstallation.ps1`; the records of winget and powershell, and `appAlias` in the schema.
 **Tests:** `DFInstallation`, `DFToolInventory`, `Test-DFToolAvailable`, the schema test.
 
-- [ ] A Windows app counts as a tool only when the tool's record names the app. winget and powershell get that, as python has it
-- [ ] Any other app with that program name is shown as part of that app, and marked as another product. It isn't "installed", it can't be adopted, and no command works on it
-- [ ] With scoop's 7zip and NanaZip: one installation of 7zip, and a row for the other product
-- [ ] **Nothing is added to what a new shell checks.** A tool that is set up loads as before
-- [ ] Look at T-122 (`-Missing` passes over a tool when only another tool's copy is here). If this solves it, it leaves `TODO.md`. If not, it stays as it is
-- [ ] Commit
+- [x] A Windows app counts as a tool only when the tool's record names the app. winget and powershell get that, as python has it
+- [x] Any other app with that program name is shown as part of that app, and marked as another product. It isn't "installed", it can't be adopted, and no command works on it
+- [x] With scoop's 7zip and NanaZip: one installation of 7zip, and a row for the other product
+- [x] **Nothing is added to what a new shell checks.** A tool that is set up loads as before
+- [x] Look at T-122 (`-Missing` passes over a tool when only another tool's copy is here). If this solves it, it leaves `TODO.md`. If not, it stays as it is
+- [x] Commit
 
 ### Task 4: the status shows installations
 
@@ -429,3 +429,10 @@ Each task adds its results here.
 - **A tool that only its package manager's folder shows counts as installed now.** Nothing but the status relies on that: adopting, installing and uninstalling go by what a shell finds, as before. `Install-DFTool` had picked it up at first, and a test that was already there caught it.
 - **DotForge's older notes name only the package, not the file.** For those, `Source` is filled in when exactly one installation is in that package's folder. Otherwise an empty `Source` would say "DotForge has no record of it", which is wrong.
 - **Time for all tools:** 1.3 seconds before and 1.8 now for the first call, 0.8 and 1.1 after that. For one tool: 0.17 and 0.22.
+
+### Task 3
+
+- **`appAlias` says which apps are the tool** (`app`), for winget, powershell, script, oh-my-posh, pymanager and python. Any other app with a program of that name is another product.
+- **Installing looked at it too.** With only NanaZip on a PC, `Install-DFTool 7zip` would have adopted NanaZip's file. It installs 7-Zip now.
+- **A load is as before:** for a tool that's ready it only looks for a program with that name. So a shell still loads 7zip when only NanaZip has a `7z.exe`. The status then says that it isn't installed and whose file that is.
+- **T-122 is solved with it.** `Install-DFTool -Missing` now also installs what your config asks for when only another product has a program of that name: NanaZip's `7z.exe`, or Git's `gpg.exe`.

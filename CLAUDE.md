@@ -287,7 +287,7 @@ Each `Tools/*.json` must have at minimum:
   `Private/DFCommandMeaning.ps1` (`docs/superpowers/specs/2026-12-31-command-choice-design.md`).
 - `notBeside` (optional): `["psmux.exe"]` in tmux's record: a copy of the program beside one of these files belongs to another tool
   (`Get-DFNamedProgram`, `Setup/DFSetupProgramFolder.ps1`). Setup passes it over and records the right one's folder as `programFolder`.
-- `appAlias` (optional): `{ placeholder, launcher }`, the Windows apps whose empty file with this program's name isn't the tool (python: App Installer's only opens
+- `appAlias` (optional): `{ app, placeholder, launcher }`, the Windows apps that have an empty file with this program's name: `app` is the tool itself (a name may end in `*`), and every app that isn't named is another product (NanaZip's `7z.exe`). A load only skips `placeholder`; it never asks whose app a file is. The other two aren't the tool (python: App Installer's only opens
   the Store). Windows keeps each such file again in a folder named after its app, so `Get-DFAppAliasKind` can tell without starting anything.
 - `start` (optional; also in a role block, for its winner): the line of PowerShell that starts the program in each shell without DotForge, given to the user when they release the tool (`Setup/DFReleaseStart.ps1`);
   or a list of `{ line, ifFile }`, where the first whose `ifFile` exists counts (`{file}`). Add it when a companion starts something in the shell (a prompt, a hook, a completer), and try the line in a PowerShell without DotForge.

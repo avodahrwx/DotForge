@@ -164,7 +164,7 @@ function Find-DFUnlistedProgramFolder {
 function Test-DFToolInstalled {
     <#
     .SYNOPSIS
-        Whether a tool is installed, looked up again: also in a folder that isn't on PATH, and not when it can't use a Windows folder.
+        Whether a tool is installed, looked up again: also in a folder that isn't on PATH, and not when it can't use a Windows folder or is another app's.
     .PARAMETER Tool
         A normalized tool record.
     .OUTPUTS
@@ -174,8 +174,27 @@ function Test-DFToolInstalled {
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Tool)
     if ($Tool.notBeside) { return [bool](Get-DFNamedProgram -Tool $Tool) }
-    if (-not (Test-DFToolFound -Tool $Tool -Force)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
+    if (-not (Test-DFToolFound -Tool $Tool -Force) -or (Test-DFOtherAppOnly -Tool $Tool)) { return [bool](Find-DFUnlistedProgramFolder -Tool $Tool) }
     -not $Tool.xdg?.folderCheck -or (Get-DFProgramFolder -Tool $Tool).Status -ne 'Unusable'
+}
+
+function Test-DFOtherAppOnly {
+    <#
+    .SYNOPSIS
+        Whether the only program with a tool's name on PATH belongs to another Windows app: NanaZip has a 7z.exe of its own.
+    .DESCRIPTION
+        Only setup and the status ask this. A load doesn't look whose app a file is.
+    .PARAMETER Tool
+        A normalized tool record.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool)
+    if ($Tool.type -eq 'module') { return $false }
+    $copies = @((Find-DFProgramCopy -Name $Tool.executable -Folder @(Get-DFSearchFolder -AsShell))[$Tool.executable])
+    [bool]$copies -and -not @($copies | Where-Object { (Get-DFAppAliasKind -AppAlias $Tool.appAlias -Path $_) -ne 'Other' })
 }
 
 function Get-DFQuotedProgram {

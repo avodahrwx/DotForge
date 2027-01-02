@@ -219,6 +219,25 @@ Describe 'The installations of a tool' -Skip:(-not $IsWindows) {
             $null = New-TestProgram 'apps/twin/current/jq.exe'; Set-TestPath apps/twin/current
             @(Get-TestHere).Count | Should -Be 0; Get-TestShort twin | Should -Be '*>apps/twin/current/jq.exe via store'
         }
+        It 'another Windows app''s is another product: no installation of the tool, and named after the app' {
+            New-TestApp jq.exe '4711Someone.NanaJq_abc'; Set-TestPath managers, apps-alias
+            Get-TestShort | Should -Be '>apps-alias/jq.exe of NanaJq, another'
+            $one = (Get-TestHere)[0]; "$($one.Via)|$($one.Package)|$($one.Source)|$($one.Program)|$($one.Version)" | Should -Be '||||'
+            $one.Detail | Should -Match 'another product'
+            (Get-TestPlan).State | Should -Be 'Gone' -Because 'no command works on it'
+            (Get-DFToolPresence -Name jq -ToolDb $script:Db).jq.Kind | Should -Not -Be 'Here'
+        }
+        It 'the tool''s own beside it: one installation, and the other product after it' {
+            New-TestApp jq.exe '4711Someone.NanaJq_abc'; $null = New-TestProgram 'apps/jq/current/jq.exe'; Set-TestPath managers, apps-alias, apps/jq/current
+            Get-TestShort | Should -Be '*apps/jq/current/jq.exe via store', '>apps-alias/jq.exe of NanaJq, another'
+        }
+        It 'an app that the record names is the tool, and where its program is can''t be told' {
+            Add-TestTool '{ "name": "jq", "executable": "jq.exe", "packages": { "wing": "Test.jq" }, "appAlias": { "app": ["Test.Jq.3.*"] } }'
+            New-TestApp jq.exe 'Test.Jq.3.15_abc'; Set-TestPath apps-alias
+            $one = @(Get-TestHere); $one.Count | Should -Be 1
+            "$($one[0].OtherProduct) $($one[0].InUse) $($one[0].Resolved) $($null -eq $one[0].Via) '$($one[0].Program)'" | Should -Be "False True True True ''"
+            $one[0].Detail | Should -Match "^a Windows app, and where its program is can't be told"
+        }
         It 'beside a file that makes it another tool''s: another product' {
             Add-TestTool '{ "name": "mux", "executable": "mux.exe", "packages": { "store": "mux" }, "notBeside": ["pmux.exe"] }'
             Add-TestTool '{ "name": "pmux", "executable": "pmux.exe", "packages": { "store": "pmux" } }'

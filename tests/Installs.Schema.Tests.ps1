@@ -125,15 +125,17 @@ Describe 'shipped managers' {
 }
 
 Describe 'appAlias' {
-    It 'is read as two lists, also when one is missing, and is empty without the field' {
+    It 'is read as three lists, also when one is missing, and is empty without the field' {
         $record = ConvertTo-DFToolRecord (ConvertTo-TestRaw @{ appAlias = @{ placeholder = @('A.B') } })
         $record.appAlias.placeholder | Should -Be 'A.B'; @($record.appAlias.launcher).Count | Should -Be 0
         (ConvertTo-DFToolRecord (ConvertTo-TestRaw @{})).appAlias | Should -BeNullOrEmpty
-        (Test-DFToolSchema (ConvertTo-TestRaw @{ appAlias = @{ placeholder = @('A.B'); launcher = @('C') } })).Errors | Should -BeNullOrEmpty
+        @($record.appAlias.app).Count | Should -Be 0
+        (Test-DFToolSchema (ConvertTo-TestRaw @{ appAlias = @{ app = @('D.E', 'D.F.3.*'); placeholder = @('A.B'); launcher = @('C') } })).Errors | Should -BeNullOrEmpty
     }
     It 'must be an object with lists of names: <Case>' -ForEach @(
         @{ Case = 'a string'; Value = 'A.B' }, @{ Case = 'a name that isn''t a list'; Value = @{ placeholder = 'A.B' } }
         @{ Case = 'a path'; Value = @{ placeholder = @('A\B') } }, @{ Case = 'another field'; Value = @{ other = @('A') } }, @{ Case = 'nothing in it'; Value = @{} }
+        @{ Case = 'a * that isn''t at the end'; Value = @{ app = @('A.*.B') } }, @{ Case = 'a * for an app that isn''t the tool'; Value = @{ launcher = @('A.*') } }, @{ Case = 'a number'; Value = @{ app = @(3) } }
     ) { (Test-DFToolSchema (ConvertTo-TestRaw @{ appAlias = $Value })).Errors -join ' ' | Should -Match 'appAlias must be' }
 }
 

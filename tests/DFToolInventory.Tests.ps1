@@ -404,10 +404,15 @@ Describe 'Get-DFToolInventory' {
             "$(Get-Word $answer.Installed) $(Get-Word $answer.Available) $($answer.Path)" | Should -Be "Yes No $real"
             $answer.Why | Should -Match '^this shell finds .*\\apps\\python\.exe first$'
         }
-        It 'an app it doesn''t name, a program that isn''t empty, and a tool without the field: nothing changes' {
-            New-TestAlias 'Some.Other.App_123'; Get-Short python | Should -Be 'Yes Yes'
-            Remove-Item "$script:Root\apps\*" -Recurse; New-TestAlias $script:Installer; [IO.File]::WriteAllText("$script:Root\apps\python.exe", 'real'); Get-Short python | Should -Be 'Yes Yes'
-            $null = New-TestProgram 'apps/bat.exe' ''; $null = New-TestProgram "apps/$script:Installer/bat.exe" ''; Get-Short bat | Should -Be 'Yes Yes'
+        It 'an app that no record names is another product, also for a tool whose record says nothing about apps' {
+            New-TestAlias 'Some.Other.App_123'; Get-Short python | Should -Be 'No No'
+            (Get-Answer python).Why | Should -Match '^the python\.exe in .*\\apps belongs to App$'
+            $null = New-TestProgram 'apps/bat.exe' ''; $null = New-TestProgram 'apps/1234Someone.Batter_123/bat.exe' ''
+            Get-Short bat | Should -Be 'No No'; (Get-Answer bat).Why | Should -Match 'belongs to Batter$'
+        }
+        It 'a program that isn''t empty, and an empty one with no such folder, are programs' {
+            New-TestAlias $script:Installer; [IO.File]::WriteAllText("$script:Root\apps\python.exe", 'real'); Get-Short python | Should -Be 'Yes Yes'
+            $null = New-TestProgram 'apps/bat.exe' ''; Get-Short bat | Should -Be 'Yes Yes'
         }
     }
 

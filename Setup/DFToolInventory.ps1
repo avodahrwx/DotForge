@@ -227,7 +227,7 @@ function Get-DFProgramPresence {
     $unknown = @(Get-DFUnsearchedPlace -Tool $Tool -Found $found -Note $note -Lookup $Lookup)
     if ($unknown) { $answer.Installed = $null }
     if ($found.Alias.Launcher -and $found.First -eq $found.Alias.Launcher) { $answer.Available = $null }
-    $theirs = @($found.Other | ForEach-Object { "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($_.Program))) is another tool's" } | Select-Object -First 1)
+    $theirs = @($found.Other | ForEach-Object { "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($_.Program))) $(if ($_.App) { "belongs to $($_.App)" } else { "is another tool's" })" } | Select-Object -First 1)
     if ($found.Alias.Placeholder) { $theirs += "the $($Tool.executable) in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($found.Alias.Placeholder))) is Windows' placeholder, which only opens the Store" }
     $answer.Why = @($unknown | ForEach-Object { $_.Why }) + $theirs -join '; '
     $manager = $unknown | Where-Object Because -eq 'Manager'
@@ -244,7 +244,7 @@ function Get-DFFoundCopy {
     .PARAMETER Lookup
         New-DFInventoryLookup's result.
     .OUTPUTS
-        pscustomobject: Own (Resolve-DFProgramCopy objects, PATH first); Other (beside a file that makes them another tool's); First (the first copy on
+        pscustomobject: Own (Resolve-DFProgramCopy objects, PATH first); Other (another Windows app's, or beside a file that makes them another tool's); First (the first copy on
         PATH, whosever it is); Unreachable (drives and shares a copy or a folder of the tool is on, that can't be reached); Unreadable (a folder of the tool that can't be read, if any); Alias (the empty file of a
         Windows app that isn't the tool, by kind: Get-DFAppAliasKind).
     #>
@@ -267,7 +267,10 @@ function Get-DFFoundCopy {
         $copy = Resolve-DFProgramCopy -Path $path
         if ($copy.Unreachable) { $unreachable.Add($copy.Unreachable) }
         elseif ($copy.Missing) { continue }
-        elseif ($kind = Get-DFAppAliasKind -AppAlias $Tool.appAlias -Path $path) { $alias[$kind] = $path }
+        elseif ($kind = Get-DFAppAliasKind -AppAlias $Tool.appAlias -Path $path) {
+            if ($kind -in 'Own', 'Other') { $copy.App = (@(Get-DFAppOfFile -Path $path)[0] -split '\.')[-1] }
+            if ($kind -eq 'Own') { $own.Add($copy) } elseif ($kind -eq 'Other') { $other.Add($copy) } else { $alias[$kind] = $path }
+        }
         elseif (Test-DFOtherToolProgram -Tool $Tool -Program $copy.Program) { $other.Add($copy) }
         else { $own.Add($copy) }
     }
