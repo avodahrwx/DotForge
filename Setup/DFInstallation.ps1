@@ -156,15 +156,15 @@ function Join-DFInstallationCopy {
     param([Parameter(Mandatory)][pscustomobject]$Into, [Parameter(Mandatory)][pscustomobject]$Copy)
     foreach ($path in $Copy.Paths) { if ($path -notin $Into.Paths) { $Into.Paths.Add($path) } }
     $Into.Files.AddRange($Copy.Files)
-    # One way that says whose it is is enough, and so is one that leads to the program.
+    # One way that says whose it is is enough, and so is one that leads to the program. The empty file of a Windows app doesn't.
     if ($Copy.Kind -eq 'Own') { $Into.Kind = 'Own' }
-    if ($Copy.Followed -and -not $Into.Followed) { $Into.Followed = $true; $Into.Real = $Copy.Real }
+    if (($Copy.Followed -and -not $Into.Followed) -or ($Into.App -and -not $Copy.App)) { $Into.Followed = $Copy.Followed; $Into.Real = $Copy.Real; $Into.App = $Copy.App; $Into.Owner = $Copy.Owner }
 }
 
 function Join-DFSameProduct {
     <#
     .SYNOPSIS
-        Two files of a tool that one product or package brought are one installation: Git has a git.exe in cmd and one in ucrt64\bin. Two versions of a package are two.
+        Two files of a tool that one product, package or Windows app brought are one installation: Git has a git.exe in cmd and one in ucrt64\bin. Two versions of a package are two.
     .PARAMETER List
         The tool's installations.
     .PARAMETER Lookup
@@ -179,13 +179,29 @@ function Join-DFSameProduct {
     # Reading Windows' list takes a moment, and one file alone has nothing to share a product with.
     $loose = @($List | Where-Object { -not $_.Owner -and -not $_.App }).Count -gt 1
     foreach ($copy in @($List)) {
-        if ($copy.App -or -not ($copy.Owner -or $loose)) { continue }
-        $place = if ($copy.Owner) { "$([IO.Path]::Combine($copy.Owner.Root, $copy.Owner.Folder))|$(Get-DFPackageVersion -Copy $copy)" } else { @(Get-DFProductAround -Path $copy.Real -Lookup $Lookup)[0]?.Folder }
+        $app = Get-DFCopyApp -Copy $copy
+        $place = if ($app) { "app|$app" } elseif (-not $copy.Owner -and -not $loose) { '' } elseif ($copy.Owner) { "$([IO.Path]::Combine($copy.Owner.Root, $copy.Owner.Folder))|$(Get-DFPackageVersion -Copy $copy)" } else { @(Get-DFProductAround -Path $copy.Real -Lookup $Lookup)[0]?.Folder }
         if (-not $place) { continue }
         # Another product's file isn't the tool, also when both lie in one folder.
         $key = "$place|$(if ($copy.Kind -in 'Own', 'Unsure') { 'mine' } else { $copy.Kind })"
         if ($first[$key]) { Join-DFInstallationCopy -Into $first[$key] -Copy $copy; $null = $List.Remove($copy) } else { $first[$key] = $copy }
     }
+}
+
+function Get-DFCopyApp {
+    <#
+    .SYNOPSIS
+        The Windows app that an installation is: by the empty file that starts it, or by the folder Windows keeps the app in (WindowsApps\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe).
+    .PARAMETER Copy
+        New-DFInstallationCopy's result.
+    .OUTPUTS
+        System.String: the app's name and its publisher (Microsoft.PowerShell_8wekyb3d8bbwe); empty for anything else.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Copy)
+    if ($Copy.App) { @(Get-DFAppOfFile -Path $Copy.Files[0] -Publisher)[0] }
+    elseif ($Copy.Real -match '\\WindowsApps\\([^\\_]+)_[^\\]*(_[0-9a-z]{13})\\') { $Matches[1] + $Matches[2] } else { '' }
 }
 
 function Find-DFProgramInstallation {
@@ -210,8 +226,11 @@ function Find-DFProgramInstallation {
     foreach ($group in @{ Kind = 'Own'; Copy = $known.Own }, @{ Kind = 'Unsure'; Copy = $known.Unsure }, @{ Kind = 'Theirs'; Copy = $known.Theirs }, @{ Kind = 'Other'; Copy = $found.Other }) {
         foreach ($copy in $group.Copy) {
             $start = Get-DFLauncherProgram -Tool $Tool -Copy $copy -Lookup $Lookup
-            $real = Get-DFTruePath -Path $(if ($start) { $start } elseif ($copy.Followed) { $copy.Program } else { $copy.File })
-            if ($real) { Add-DFInstallationCopy -List $copies -Lookup $Lookup -Copy (New-DFInstallationCopy -Kind $group.Kind -Path $copy.Program -Real $real -File $copy.File -Lookup $Lookup -Field @{ Followed = [bool]$start -or $copy.Followed; App = $copy.App }) }
+            # A launcher with arguments of its own may start something like java. One that starts a program of the same name leads to the tool's.
+            $led = $copy.Followed -or ($copy.Program -ne $copy.File -and [IO.Path]::GetFileNameWithoutExtension($copy.Program) -eq [IO.Path]::GetFileNameWithoutExtension($copy.File))
+            $only = -not $start -and (-not $led -or (Test-DFLauncherFile -Tool $Tool -Copy $copy -Lookup $Lookup))
+            $real = Get-DFTruePath -Path $(if ($start) { $start } elseif ($only) { $copy.File } else { $copy.Program })
+            if ($real) { Add-DFInstallationCopy -List $copies -Lookup $Lookup -Copy (New-DFInstallationCopy -Kind $group.Kind -Path $copy.Program -Real $real -File $copy.File -Lookup $Lookup -Field @{ Followed = -not $only; App = $copy.App }) }
         }
     }
     # A file DotForge noted that no shell finds right now. Of a name that two tools have, only an unchanged one says whose it is.
@@ -234,7 +253,7 @@ function Find-DFProgramInstallation {
 function Select-DFUsedCopy {
     <#
     .SYNOPSIS
-        Which installation DotForge uses: the one in the folder it puts first for the tool, else the first a new shell finds. The only one there is, when no shell finds it by PATH.
+        Which installation DotForge uses: the one in the folder it puts first for the tool, else the first a new shell finds. The only one there is, when PATH doesn't show it: also one that is found once its package manager has loaded, but none that no shell finds.
     .PARAMETER Copy
         The tool's installations.
     .PARAMETER First
@@ -250,7 +269,7 @@ function Select-DFUsedCopy {
     $at = @{}
     foreach ($item in $seen) { foreach ($file in $item.Files) { $place = [IO.Path]::GetDirectoryName($file); if (-not $at.ContainsKey($place)) { $at[$place] = $item } } }
     foreach ($folder in @($First) + $Lookup.Order) { if ($folder -and $at.ContainsKey($folder)) { return $at[$folder] } }
-    if ($seen.Count -eq 1) { $seen[0] }
+    if ($seen.Count -eq 1) { $seen[0] } elseif (-not $seen -and @($Copy).Count -eq 1 -and @($Copy)[0].Manager.Loads) { @($Copy)[0] }
 }
 
 function Find-DFModuleInstallation {
@@ -323,7 +342,7 @@ function Get-DFInstallationHere {
     $unknown = @(if ($copies) { }
         elseif ($Tool.type -eq 'module') { $lost = @(Get-DFLostRoot -Lookup $Lookup -Module); if ($lost) { [pscustomobject]@{ Why = Get-DFLostPlaceText -Root $lost; By = @() } } }
         else { Get-DFUnsearchedPlace -Tool $Tool -Found (Get-DFFoundCopy -Tool $Tool -Lookup $Lookup) -Note (Get-DFProgramNote -Entry $Lookup.Entries[$Tool.name]) -Lookup $Lookup })
-    [pscustomobject]@{ Copies = $copies; InUse = "$(${here}.InUse?.Path)"; Unknown = $unknown }
+    [pscustomobject]@{ Copies = $copies; InUse = $(if ($here.InUse -and -not $here.InUse.Hidden) { $here.InUse.Path } else { '' }); Unknown = $unknown }
 }
 
 function Get-DFTruePath {

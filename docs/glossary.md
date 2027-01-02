@@ -15,6 +15,9 @@ Specs, plans, messages and help all use these words, and only these, for these t
 - **Distribution:** a particular edition of a tool, such as Gpg4win for gnupg. Only mentioned when a tool has more than one.
 - **Package:** what a tool, or one distribution of it, is called in a source, such as `GnuPG.Gpg4win` in winget. It describes an installation, and never identifies it: two packages can describe the same one.
 - **Installation:** one copy of a tool on this PC. There can be several. Nobody may know where one came from.
+- **Found:** an installation DotForge came across in the places it looks: `PATH`, the folders of package managers, and Windows' list of programs. There can be others, so DotForge never says "all installations".
+- **Part of:** the product an installation came with, such as Windows or Git. What belongs to one product counts as one installation, also when it has the program twice.
+- **Other product:** a program that has the same name as a tool's and isn't that tool, such as NanaZip's `7z.exe` for 7-Zip. It isn't counted as an installation of the tool.
 - **In use:** the installation DotForge uses for a tool on this PC. The one your shell finds first is usually the same, but doesn't have to be.
 - **Settings and data:** what you configured and what a tool keeps for you, such as keys, history and sign-ins. They belong to you, and outlive any installation. (_Config_ is only for DotForge's own settings.)
 - **Source:** where a tool is installed from, such as winget, scoop or npm. In a tool's status it's where DotForge installed it from; empty means that DotForge didn't install it, or doesn't know.

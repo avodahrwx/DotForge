@@ -2,7 +2,7 @@
 
 Open work only. Each item has an ID (`T-12`): name it in the commit that resolves the item
 (`Closes T-12`), and delete the item in that same commit. Finished work lives in `CHANGELOG.md` and
-git history, not here. IDs are never reused; the next free one is **T-125**.
+git history, not here. IDs are never reused; the next free one is **T-126**.
 
 ## Unclassified
 
@@ -12,6 +12,8 @@ git history, not here. IDs are never reused; the next free one is **T-125**.
 - [ ] T-119 **The tool lifecycle, piece 6: packages** — ask for a particular distribution or package of a tool. Same page; after T-118.
 - [ ] T-121 **Programs that look only in the XDG folder while `XDG_CONFIG_HOME` is set** — lazygit and herdr stop looking in their own folder (`%LOCALAPPDATA%\lazygit`, `%APPDATA%\herdr`) then, and DotForge sets that variable in every shell. So a lazygit you have and never adopted loses its settings in DotForge's shells, and so does an adopted one whose single file can't be linked because Developer Mode is off (the status says so). Found in the review of `Reset-DFTool`, 2027-01-01. Setting `LG_CONFIG_FILE` to your own file would solve it for lazygit; herdr has no such variable.
 - [ ] T-123 **A program that reads other settings than DotForge says** — scoop's bat sets `BAT_CONFIG_DIR` in the Windows account, so bat reads scoop's folder. Adopting it with a config in `%APPDATA%\bat` says "uses your existing …", and bat doesn't. `Get-DFHidingVariable` (`Private/DFToolLinkState.ps1`) knows only the variables in the tool's own `xdg.vars`. Found in the test machine, 2027-01-01.
+- [ ] T-125 **PSFzf once said "kept your own Ctrl+t binding" when nobody had bound it** — seen once on 2027-01-01, in a shell without a console that loaded 57 tools with PSReadLine among them, and not in 28 more loads of the same config. So something had bound the key before `Set-DFRoleKeyHandler`
+  (`Private/Set-DFRoleKeyHandler.ps1`) looked. Next time, note `Get-PSReadLineKeyHandler -Chord Ctrl+t`: its function and description name who.
 - [ ] T-124 **A tool named `keys`, `values` or `count` breaks every command** — the tool records are in a hashtable, and `$db.Keys` then gives that tool instead of all names, so DotForge says that it knows no tool at all. Only a user's own record can have such a name. `Test-DFToolSchema` could refuse the three, or the code could ask `get_Keys()`. Found while writing a test, 2027-01-01.
 - [ ] T-120 **The tool lifecycle, piece 7: switching** — use another installation, and keep your settings and data. Same page; after T-119.
 - [ ] T-117 **Uninstall a GnuPG that came with Gpg4win** — Gpg4win brings GnuPG, and winget lists both even when only Gpg4win was installed (tried in the test machine, 2027-01-01). `Remove-DFTool gnupg` refuses because of it, also for a Gpg4win that DotForge installed. Gpg4win's uninstaller takes both away, so the record could say that `GnuPG.GnuPG` comes along with it, and the plan could name both. Second problem: winget's uninstall command returns at once and leaves a window that waits for an answer, so DotForge finds the program still there. Belongs to piece 5 of `docs/tool-lifecycle.md`.

@@ -197,19 +197,27 @@ function Get-DFAppOfFile {
     .DESCRIPTION
         Windows keeps such a file again in a folder named after its app, beside
         it. So the apps with a program of this name are known, without starting
-        anything.
+        anything. PowerShell from the Store puts that folder itself on PATH.
     .PARAMETER Path
         The file's full path.
+    .PARAMETER Publisher
+        With the publisher, which makes the name unique: Microsoft.PowerShell_8wekyb3d8bbwe.
     .OUTPUTS
         System.String: the apps' names, such as Microsoft.PowerShell; none for any other file.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$Path, [switch]$Publisher)
     if ([IO.FileInfo]::new($Path).Length) { return }
     $file = [IO.Path]::GetFileName($Path)
-    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
-    foreach ($folder in $folders) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $file))) { [IO.Path]::GetFileName($folder) -replace '_[^_]*$' } }
+    $beside = [IO.Path]::GetDirectoryName($Path)
+    $here = [IO.Path]::GetFileName($beside)
+    # A folder named after an app: its name, and the 13 characters that stand for its publisher. The file can be in there already.
+    $apps = if ($here -match '^[^_]+_[0-9a-z]{13}$') { $here } else {
+        $folders = try { [IO.Directory]::GetDirectories($beside) } catch { @() }
+        foreach ($folder in $folders) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $file))) { [IO.Path]::GetFileName($folder) } }
+    }
+    foreach ($app in $apps) { if ($Publisher) { $app } else { $app -replace '_[^_]*$' } }
 }
 
 function Get-DFAppAliasKind {

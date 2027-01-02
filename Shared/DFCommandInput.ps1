@@ -22,9 +22,10 @@ function Get-DFInputRefusal {
     if ($Invocation.ExpectingInput) {
         return "DotForge: $command takes nothing from a pipeline, so it did nothing. $(if ($command.Parameters.ContainsKey('Name')) { "Type the name after it: $(Format-DFNameCommand -Command $command -Name '<name>')" } else { "Type it by itself: $command" })"
     }
-    $objects = @($Name | Where-Object { $_ -match '^\s*@\{' } | ForEach-Object { Get-DFObjectTool -Text $_ })
+    # A list inside a list becomes blanks, one between each of its objects.
+    $objects = @($Name | Where-Object { $_ -match '^\s*@\{|^\s+$' } | ForEach-Object { Get-DFObjectTool -Text $_ })
     if (-not $objects) { return }
-    $tools = @(@($Name | Where-Object { $_ -and $_ -notmatch '^\s*@\{' }) + @($objects | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
+    $tools = @(@($Name | Where-Object { $_ -and $_ -notmatch '^\s*@\{|^\s+$' }) + @($objects | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
     "DotForge: $command takes the name of a tool and got $($objects[0].What), so it did nothing.$(if ($tools) { " For the tool$(if ($tools.Count -gt 1) { 's' }): $(Format-DFNameCommand -Command $command -Name ($tools -join ', '))" })"
 }
 
@@ -55,11 +56,13 @@ function Get-DFObjectTool {
     .PARAMETER Text
         The text.
     .OUTPUTS
-        pscustomobject: What ("an installation of curl", "an object"); Installation (whether it's one); Name (the tool; empty when it can't be told).
+        pscustomobject: What ("an installation of curl", "an object"); Installation (whether it's one); Name (the tool; empty when it can't be told, and for another product's program).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
     $name = foreach ($property in 'Tool', 'Name') { if ($Text -match "(?:^\s*@\{|; )$property=([\w.+-]+)(?:; |\}$)") { $Matches[1]; break } }
     $installation = [bool]$name -and $Text -match '^\s*@\{(?:.*; )?Tool=' -and $Text -match '(?:^\s*@\{|; )(Version|Paths?|Program|PartOf|OtherProduct|Via|Package|InUse|Resolved)='
+    # A command for the tool would be about another program than this one.
+    if ($installation -and $Text -match '; OtherProduct=True(?:; |\}$)') { return [pscustomobject]@{ What = "a program of another product that only has the same file name as $name's"; Installation = $true; Name = '' } }
     [pscustomobject]@{ What = $(if ($installation) { "an installation of $name" } else { 'an object' }); Installation = $installation; Name = "$name" }
 }

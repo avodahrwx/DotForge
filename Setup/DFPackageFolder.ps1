@@ -317,6 +317,31 @@ function Get-DFLauncherProgram {
     ''
 }
 
+function Test-DFLauncherFile {
+    <#
+    .SYNOPSIS
+        Whether a program is only a launcher, although it looks like the program: it lies directly in the folder where a package manager that makes launchers (installs.launchers) puts the tool's (mise's shims\node.exe).
+    .PARAMETER Tool
+        The tool record.
+    .PARAMETER Copy
+        Resolve-DFProgramCopy's result.
+    .PARAMETER Lookup
+        New-DFInventoryLookup's result.
+    .OUTPUTS
+        System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Copy, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    if ($Copy.App -or $Copy.Program -ne $Copy.File) { return $false }
+    foreach ($package in Get-DFToolPackage -Tool $Tool -Lookup $Lookup) {
+        # Its own program can lie there too, and isn't one.
+        if (-not $package.By.Block.launchers -or $package.By.Tool.name -eq $Tool.name) { continue }
+        if ((Get-DFTruePath -Path ([IO.Path]::GetDirectoryName($Copy.File))) -in @(Get-DFManagerFolder -Manager $package.By -Finder $Lookup.Finder)) { return $true }
+    }
+    $false
+}
+
 function Get-DFClosedPlace {
     <#
     .SYNOPSIS

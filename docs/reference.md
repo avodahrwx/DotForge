@@ -1551,7 +1551,7 @@ Keeps the configuration in a variable of your own. DotForge doesn't read the var
 Installs and sets up what your config asks for and this PC doesn't have yet. With -Prune, also offers to uninstall the tools you took out of it.
 
 ```text
-Sync-DFTool [[-ToolsPath] <string>] [-Prune] [-UseDefaults] [-PassThru] [-WhatIf] [-Confirm] [<CommonParameters>]
+Sync-DFTool [-Prune] [-UseDefaults] [-PassThru] [-ToolsPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 Shows one plan and asks once. The plan has every tool in Tools, and what it requires, that isn't installed or isn't fully set up, as Install-DFTool would do it. A tool you took out of Tools stays installed (new shells just don't load it), and is named at the end.

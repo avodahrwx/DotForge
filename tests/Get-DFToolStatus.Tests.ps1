@@ -295,6 +295,12 @@ Describe 'Get-DFToolStatus' {
             Get-DFToolStatus sd -Installations -WarningVariable warned 3>$null | Should -BeNullOrEmpty
             $warned | Should -Be "DotForge: no installation of sd was found, and that isn't certain: cargo may have installed it, and isn't loaded in this shell."
         }
+        It 'named tools that certainly aren''t here: says so in one line, also when others are' {
+            $null = Get-DFToolStatus zoxide, bat -Installations -WarningVariable warned 3>$null
+            "$warned" | Should -Be 'DotForge: no installation of zoxide was found.'
+            $null = Get-DFToolStatus zoxide, bat -Multiple -WarningVariable warned 3>$null; $warned | Should -BeNullOrEmpty
+            $null = Get-DFToolStatus -Installations -WarningVariable warned 3>$null; "$warned" | Should -Not -Match 'no installation of'
+        }
         It '-Multiple is a filter: tools that are here more than once, with and without -Installations' {
             Get-Names @{ Multiple = $true } | Should -Be 'bat'
             Get-Names @{ Multiple = $true; Name = 'glow', 'bat' } | Should -Be 'bat'

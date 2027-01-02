@@ -53,6 +53,10 @@ DotForge: 'lazygit.exe' not available - skipping lazygit
 | A tool no longer loads in new shells | it isn't in `Tools` any more, or the tool that needed it isn't | Add it to `Tools`. To load every tool DotForge set up, add `+managed`. |
 | `it was installed with <manager>, which isn't loaded` | a program from that package manager is found only after the manager loads | Take the manager out of `ExcludeTools`, or install it again with `Install-DFTool`. |
 | `?` in `Get-DFToolStatus` | DotForge can't tell. `Detail` says why: a package manager isn't loaded, or can use a folder that isn't on `PATH`; two tools share a program name; a drive isn't connected; a folder can't be read; or the config or record can't be read | Do what `Detail` says, or leave it: nothing is broken. |
+| `N installations found` | the tool is on this PC more than once | Nothing is broken. `Get-DFToolStatus <tool> -Installations` shows them. See [When you have a tool more than once](configuration.md#when-you-have-a-tool-more-than-once). |
+| `this shell finds …, and DotForge uses …` | the copy your shell finds first isn't the one DotForge set up | Leave it, or change the order of the folders on `PATH`. |
+| `takes nothing from a pipeline, so it did nothing` | you piped something into a command that only takes typed names | Type the name after the command, as the message shows. |
+| `got an installation of <tool>, so it did nothing` | commands work on tools, not on a row of `Get-DFToolStatus -Installations` | Run the command in the message. |
 | `can't tell what a new shell loads` | your config has a mistake in it, so `Enabled` is unknown for every tool | Correct the file at the line in the message. |
 | `this shell loaded it, and its program is gone` | the program was uninstalled or moved while this shell was open | Install it again, or take it out of `Tools`. |
 | `no tool is offered for uninstall: …` | `Sync-DFTool -Prune` never offers anything while your config has a mistake in it or names no tool | Correct what the message names first. |

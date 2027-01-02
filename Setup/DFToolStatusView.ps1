@@ -180,11 +180,13 @@ function Write-DFInstallationWarning {
         The tools you named, with their facts.
     .PARAMETER Why
         Add-DFStatusProgram's result.
+    .PARAMETER None
+        Also name the tools that certainly have none: you asked for their installations, and would see nothing.
     .OUTPUTS
         None.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][pscustomobject]$Found, [AllowEmptyCollection()][object[]]$Row = @(), [hashtable]$Why = @{})
+    param([Parameter(Mandatory)][pscustomobject]$Found, [AllowEmptyCollection()][object[]]$Row = @(), [hashtable]$Why = @{}, [switch]$None)
     $places = @(Get-DFLostPlaceText -Root $Found.Root -Folder $Found.Folder -Start 'there may be more installations')
     if ($places) { Write-Warning "DotForge: $($places -join '; ')." }
     foreach ($item in $Row) {
@@ -192,6 +194,8 @@ function Write-DFInstallationWarning {
         if ($item.Installations.Count -or $null -ne $item.Installed -or $Found.Why[$item.Name]) { continue }
         Write-Warning "DotForge: no installation of $($item.Name) was found, and that isn't certain$(if ($Why[$item.Name]) { ": $($Why[$item.Name])" })."
     }
+    $gone = @(if ($None) { $Row | Where-Object { $_.Installed -eq $false -and -not $_.Installations.Count } | ForEach-Object { $_.Name } | Sort-Object })
+    if ($gone) { Write-Warning "DotForge: no installation of $(Join-DFNameList -Name $gone) was found." }
 }
 
 function Get-DFStatusLine {

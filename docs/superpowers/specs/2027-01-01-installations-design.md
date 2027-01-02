@@ -303,7 +303,7 @@ Each of these has a test. Afterwards DotForge looks once whether the one in use 
 | `OtherProduct` | Whether it only has the tool's file name, and is something else | Which program |
 | `Via` | Which package manager can manage it | Who looks after it |
 | `Package` | What it's called there | Who looks after it |
-| `Source` | Where DotForge installed it from, when it did. Empty means that DotForge has no record of it | Who installed it |
+| `Source` | Where DotForge installed it from, when it did. Empty means that DotForge has no record of it, and `$null` that its note fits several installations | Who installed it |
 | `InUse` | Whether DotForge uses this one | |
 | `Resolved` | Whether this shell finds this one | |
 | `Detail` | What can't be told, and why | |
@@ -342,8 +342,9 @@ command. When the details aren't supported at all, it adds that a newer winget h
 - **Several ways to one program are one installation:** two folders on `PATH`, a link, an alias, or a launcher and the program it starts. `Paths` has all of them. A launcher that can't be followed is a row of its own, and says so.
 - **Several packages for one program are one installation,** and never a reason to uninstall both.
 - **Two places are two installations,** also with the same version or the same files. Nothing is merged because it looks the same.
+- **A Windows app is one installation.** Windows puts an empty file for it in one folder, the same file in a folder named after the app, and the program itself in a third. PowerShell from the Store can have all three on `PATH`.
 - **What one product brought is one installation,** also when it brought two files with that name. Git has a `git.exe` in `cmd` and one in `ucrt64\bin`, and a shell can find both. The same goes for one version of a package. Two versions of a package are two. _(Added while building: proposed, mine. Counting both would
-  say that Git is here twice, though one command updates or uninstalls it.)_
+  say that Git is here twice, though one command updates or uninstalls it.)_ Two things can go wrong with that, and both only hide a row: MSYS2's own packages count as one product, so a tool that is in two of its folders is shown once. And a hard link in a second folder looks like a second copy.
 - **The same file name isn't the same product.** NanaZip's `7z.exe` is shown as part of NanaZip, and `OtherProduct` is true for it. It can't be updated, uninstalled or adopted as 7zip, and when it's the only one, 7zip isn't installed. A Windows app counts as a tool only when the tool's record names
   that app. Piece 6 decides what NanaZip is.
 - **A place that can't be reached isn't empty.** The status then says that there may be one on that drive.
@@ -359,7 +360,7 @@ command. When the details aren't supported at all, it adds that a newer winget h
 The principle behind it is now in [the lifecycle](../../tool-lifecycle.md#where-each-answer-comes-from): what you want is in your config, what's here is looked at, and the record has what DotForge did and what you decided on this PC.
 
 **The one DotForge uses, and the one this shell finds, are two facts.** DotForge uses the one whose folder it puts first for that tool, and otherwise the first a new shell finds. This shell can find another one, for example when it was opened before a change.
-The status then names both. Updates and uninstalls go by the one DotForge uses. Piece 7 will also have to note the one you chose, so that it survives a change of `PATH`.
+The status then names both. When there's only one, and it's found once its package manager has loaded, that's the one in use, also before. One that no shell finds isn't in use. Updates and uninstalls go by the one DotForge uses. Piece 7 will also have to note the one you chose, so that it survives a change of `PATH`.
 
 ### N8. What it remembers after the last one is gone
 
@@ -475,9 +476,12 @@ Get-DFToolStatus curl -Installations | Where-Object Via -eq 'scoop' | Update-DFT
 | 5.2 | `Update-DFTool` and `Remove-DFTool` take tools from a pipeline, together with the new rules about which installation is meant |
 | Piece 7 | Installations in a pipeline |
 
-- **An installation has `Tool` and no `Name`,** so no command takes it for a tool, also not after `Select-Object`, or from a CSV or JSON file.
+- **An installation has `Tool` and no `Name`,** and commands recognize it by its properties. So no command takes it for a tool, also not after `Select-Object`, with a `Name` you add to it, or from a CSV or JSON file.
+- **PowerShell doesn't show a command what was piped into it,** when it takes nothing from a pipeline. Such a command can't name the tool, and says how to type it: `Update-DFTool <name>`.
 - **Where that ends:** once you take the name out yourself, as with `(Get-DFToolStatus curl -Installations).Tool`, it's the word "curl" like any other. DotForge can't see where it came from, and it means the tool.
-- **The whole pipeline is collected and checked before anything is done.** One wrong object stops all of it.
+- **The whole pipeline is collected and checked before anything is done.** One wrong object stops all of it. So does a list inside a list of names, which PowerShell hands over as blanks.
+- **A switch that stands for its own list of tools takes none from a pipeline.** `Initialize-DFTool -Requested` means the ones your config asks for, so with something piped in it does nothing.
+- **For another product's program, no command is suggested.** NanaZip's `7z.exe` has `Tool` 7zip, and a command for 7zip would be about another program.
 - **An empty pipeline does nothing.** It never turns into what the command does without a name.
 
 ### N14. A package without a program

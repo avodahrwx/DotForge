@@ -54,7 +54,7 @@ function New-DFNotAToolError {
     [OutputType([System.Management.Automation.ErrorRecord])]
     param([Parameter(Mandatory)][object]$InputObject, [Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Verb, [Parameter(Mandatory)][string]$Done)
     $about = Get-DFObjectTool -Text "$InputObject"
-    $text = if ($about.Installation) { "$Command takes tools and got $($about.What). For the tool: $Command $($about.Name)" }
+    $text = if ($about.Installation) { "$Command takes tools and got $($about.What).$(if ($about.Name) { " For the tool: $Command $($about.Name)" })" }
     else { "$Command takes names of tools, or what Get-DFToolStatus and Get-DFTool return, and got something else ($("$($InputObject.PSObject.TypeNames[0])" -replace '^(Selected|Deserialized)\.')). To $Verb one tool: $Command bat" }
     [System.Management.Automation.ErrorRecord]::new(
         [System.ArgumentException]::new("DotForge: nothing was $Done. $text"),

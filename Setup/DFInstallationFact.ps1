@@ -18,13 +18,15 @@ function New-DFInstallation {
         New-DFInventoryLookup's result.
     .OUTPUTS
         DotForge.Installation: Tool; Version; Path; Paths (every path that leads to it); Program (the file that runs; empty when that can't be told); PartOf; OtherProduct; Via (the package manager that looks after it; $null when that isn't known);
-        Package; Source; InUse; Resolved; Detail (what can't be told, and why).
+        Package; Source ($null when it isn't known); InUse; Resolved; Detail (what can't be told, and why).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Copy, [Parameter(Mandatory)][pscustomobject]$Here, [Parameter(Mandatory)][pscustomobject]$Lookup)
     $origin = Get-DFInstallationOrigin -Tool $Tool -Copy $Copy -Lookup $Lookup
     $version = Get-DFInstallationVersion -Tool $Tool -Copy $Copy -Product $origin.Version
+    if (-not $version -and $origin.Via -and $Copy.Owner) { $version = Get-DFListedVersion -Owner $Copy.Owner -Lookup $Lookup }
+    $source = Get-DFInstallationSource -Tool $Tool -Copy $Copy -Here $Here -Lookup $Lookup
     $detail = @(
         if ($Copy.Kind -eq 'Other') { "another product with a $($Tool.executable) of its own" }
         if ($Copy.Left) { 'DotForge installed it, and no shell finds it any more' }
@@ -32,7 +34,8 @@ function New-DFInstallation {
         if ($Copy.App -and $Copy.Kind -ne 'Other') { "a Windows app, and where its program is can't be told" }
         elseif (-not $Copy.Followed -and -not $Copy.App) { "it only starts the program, and where that is can't be told" }
         if ($Copy.Versions.Count -gt 1) { "$(Join-DFNameList -Name @($Copy.Versions | Select-Object -Skip 1)) $(if ($Copy.Versions.Count -eq 2) { 'is' } else { 'are' }) there too, and PowerShell takes the highest" }
-        if ($Copy.Hidden) { if ($Copy.Manager.Loads) { "a shell finds it once $($Copy.Manager.Name) is loaded" } else { "its folder isn't on PATH" } }
+        if ($Copy.Hidden) { if ($Copy.Manager.Loads) { "a shell finds it once $($Copy.Manager.Name) is loaded" } else { "its folder isn't on $(if ($Tool.type -eq 'module') { 'PSModulePath' } else { 'PATH' })" } }
+        if ($null -eq $source) { "DotForge installed one of them, and its note doesn't say which" }
         if ($origin.Doubt) { $origin.Doubt }
         elseif ($null -eq $origin.Via) { "whether a package manager looks after it isn't known: none was asked" }
     )
@@ -47,7 +50,7 @@ function New-DFInstallation {
         OtherProduct = $Copy.Kind -eq 'Other'
         Via          = $origin.Via
         Package      = $origin.Package
-        Source       = Get-DFInstallationSource -Tool $Tool -Copy $Copy -Here $Here -Lookup $Lookup
+        Source       = $source
         InUse        = $Copy -eq $Here.InUse
         Resolved     = $Copy -eq $Here.Resolved
         Detail       = $detail -join '; '
@@ -94,7 +97,7 @@ function Get-DFInstallationOrigin {
     if ($origin.PartOf) { return $origin }
     $product = Get-DFProductOrigin -Tool $Tool -Copy $Copy -Lookup $Lookup
     $origin.PartOf = $product.PartOf; $origin.Version = $product.Version; $origin.Doubt = $product.Doubt
-    if (-not $origin.PartOf -and $Copy.Kind -ne 'Other') { $origin.Via = $null }
+    if (-not $origin.PartOf) { $origin.Via = $null }
     $origin
 }
 
@@ -175,7 +178,7 @@ function Get-DFInstallationSource {
     .PARAMETER Lookup
         New-DFInventoryLookup's result.
     .OUTPUTS
-        System.String; empty when DotForge has no record of it.
+        System.String; empty when DotForge has no record of it, and $null when its note fits several.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -191,7 +194,7 @@ function Get-DFInstallationSource {
         if ($item.Owner) { if ($id -and $item.Owner.Manager -in @($packages | ForEach-Object { $_.By.Tool.name }) -and (Test-DFPackageFolderName -Folder $item.Owner.Folder -Id $id -End $item.Owner.End)) { $item } }
         elseif (@(Get-DFInstallationManager -Tool $Tool -Copy $item -Lookup $Lookup | Where-Object { $_.Name -in @($packages | ForEach-Object { $_.By.Tool.name }) })) { $item }
     })
-    if ($fits.Count -eq 1 -and $fits[0] -eq $Copy) { $entry['source'] } else { '' }
+    if ($Copy -notin $fits) { '' } elseif ($fits.Count -eq 1) { $entry['source'] } else { $null }
 }
 
 function Get-DFNeededParent {
@@ -288,8 +291,15 @@ function Get-DFProductAround {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][pscustomobject]$Lookup)
     if ($null -eq $Lookup.Product) { $Lookup.Product = @(Get-DFWindowsProduct) }
-    $around = @($Lookup.Product | Where-Object { $Path.StartsWith($_.Folder, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Folder.Length } -Descending)
-    $around | Where-Object { $_.Folder.Length -eq $around[0].Folder.Length }
+    # A plain loop: there can be hundreds of entries, and this is asked for many programs.
+    $innermost = 0; $around = @()
+    foreach ($product in $Lookup.Product) {
+        $length = $product.Folder.Length
+        if ($length -lt $innermost -or -not $Path.StartsWith($product.Folder, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $around = if ($length -gt $innermost) { @($product) } else { @($around) + $product }
+        $innermost = $length
+    }
+    $around
 }
 
 function Test-DFProductOfTool {
@@ -352,7 +362,7 @@ function Get-DFWindowsProduct {
 function Get-DFPackageVersion {
     <#
     .SYNOPSIS
-        The version that the folder in a package's folder is named after (scoop's apps\jq\1.8).
+        The version that the folder in a package's folder is named after (scoop's apps\jq\1.8, or nightly-20261201 for a package that is made each day).
     .PARAMETER Copy
         One of Find-DFInstallation's Copies, with an Owner.
     .OUTPUTS
@@ -362,7 +372,26 @@ function Get-DFPackageVersion {
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Copy)
     $inside = $Copy.Real.Substring([IO.Path]::Combine($Copy.Owner.Root, $Copy.Owner.Folder).Length).Trim('\').Split('\')
-    if ($inside.Count -gt 1 -and $inside[0] -match '^v?\d[\w.+-]*$') { $inside[0] } else { '' }
+    if ($inside.Count -gt 1 -and $inside[0] -match '^(v?\d[\w.+-]*|nightly-\d{8})$') { $inside[0] } else { '' }
+}
+
+function Get-DFListedVersion {
+    <#
+    .SYNOPSIS
+        A package's version by Windows' list of programs, which has winget's packages with the folder each is in.
+    .PARAMETER Owner
+        The package's folder: one of Get-DFPackageOfPath's objects.
+    .PARAMETER Lookup
+        New-DFInventoryLookup's result, which keeps the list.
+    .OUTPUTS
+        System.String; empty when no entry has exactly this folder, or several don't agree.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Owner, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $folder = "$([IO.Path]::Combine($Owner.Root, $Owner.Folder))\"
+    $versions = @(Get-DFProductAround -Path $folder -Lookup $Lookup | Where-Object { $_.Folder -eq $folder } | ForEach-Object { $_.Version } | Select-Object -Unique)
+    if ($versions.Count -eq 1) { $versions[0] } else { '' }
 }
 
 function Get-DFInstallationVersion {

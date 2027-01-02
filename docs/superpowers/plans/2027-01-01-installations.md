@@ -154,13 +154,13 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 ### Task 6: review, trial, merge
 
-- [ ] The guide, the glossary (**found**, **part of**, **other product**), `docs/tool-lifecycle.md`, the changelog and `CLAUDE.md`
-- [ ] The full suite, and the project's checks
-- [ ] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask for three things: two ways to one program that count as two; one that counts although it's another product; and a way for an
+- [x] The guide, the glossary (**found**, **part of**, **other product**), `docs/tool-lifecycle.md`, the changelog and `CLAUDE.md`
+- [x] The full suite, and the project's checks
+- [x] **An independent review** by a separate agent that gets the spec, the guideline and the code, and not this plan's reasoning. Ask for three things: two ways to one program that count as two; one that counts although it's another product; and a way for an
   installation to become a tool name
-- [ ] **On this PC,** from the worktree: compare the status of all tools with what task 1 saved, and explain every difference. The same tools load, in the same time
-- [ ] **In the virtual machine:** curl from Windows and scoop, one tool from scoop and winget, a tool from an ordinary installer, NanaZip alone, and a drive that is taken away
-- [ ] Write the results below, and correct the spec where the code ended up different
+- [x] **On this PC,** from the worktree: compare the status of all tools with what task 1 saved, and explain every difference. The same tools load, in the same time
+- [x] **In the virtual machine:** curl from Windows and scoop, one tool from scoop and winget, a tool from an ordinary installer, NanaZip alone, and a drive that is taken away
+- [x] Write the results below, and correct the spec where the code ended up different
 - [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 
 ---
@@ -460,3 +460,35 @@ Each task adds its results here.
 - **19 commands that change something do nothing now when something is piped in,** also an empty pipeline. Not among them: `Add-DFToPath` and `New-DFDirectory`, which do nothing without a folder.
 - **A real start never looks like a pipeline.** Tried with `-File`, `-Command`, commands read from the input, a redirected input, jobs and other runspaces: PowerShell never says that input is expected. So a profile's `Start-DFSession` can't be refused by mistake.
 - **`Remove-DFDesktopEnv` with an empty list of names** took that for "all tools". It asked first, but it's the same mistake as an empty pipeline. It removes nothing now.
+
+### Task 6
+
+**The full suite found one fault, in the tests.** A test file left `PATH` and the XDG folders pointing at its own folder, and the files after it in the same run failed. `build/Test-DFFull.ps1` now checks that a run leaves them as they were. With that check, more test files turned out to do the same without harm so far.
+They're corrected, most of them in the shared helper.
+
+**The trials in the virtual machine** showed every installation right, and looking changed nothing. Two things were better afterwards:
+
+- The version of winget's own packages wasn't shown. It's in Windows' list, next to the package's folder.
+- `-Installations` for a tool that isn't here said nothing at all. It says now that none was found.
+
+**The review found twelve things.** In none of them did a command act on an installation as if it were a tool. Each has a test that failed first:
+
+| What was wrong | Now |
+| --- | --- |
+| `Initialize-DFTool -Requested` ignored what was piped in, also an empty pipeline, and planned what the config asks for | It does nothing and says why. A test goes through every form of every command that takes tools from a pipeline |
+| A list of installations inside a list of names became blanks, and the command went on with the other names | All of it is rejected |
+| For NanaZip's `7z.exe`, the message suggested the command for 7zip | It says that it's another product's program, and suggests nothing |
+| `Sync-DFTool curl` took the name for a folder | It's an error. `Sync-DFTool` has no name to give |
+| PowerShell from the Store was here two or three times | Once |
+| A launcher of a version manager such as mise counted as a second installation when it's an `.exe` | It's shown as a launcher that can't be followed, and isn't counted as certain |
+| A launcher of scoop's with arguments counted as a second installation | It leads to the program, when that has the tool's own name. What DotForge notes at an install stays as strict as it was: such a launcher isn't noted |
+| Two nightly versions of a package were one | Two |
+| The only installation wasn't "in use" while its package manager wasn't loaded | It is. An uninstall still doesn't count on it |
+| With a note that fits two installations, `Source` was empty for both, which means "no record" | `$null`, and `Detail` says that DotForge installed one of them |
+| Another product's file in a package manager's folder: `Via` was empty, which means "no package manager" | Not known |
+| A module outside the module folders: the text named `PATH` | `PSModulePath` |
+
+- **One answer changed with that.** With both of its folders on `PATH`, `Remove-DFTool powershell` refused, because winget lists one PowerShell and DotForge saw two. It sees one now, shows the plan, and asks, as it does on a PC with one of the folders. The other 109 uninstall plans are the same as before.
+- **`@() | Install-DFTool` and `@() | Remove-DFTool`** stop at PowerShell's own error about the missing name, and do nothing. Pipelines for them are part of 5.2.
+- **The same 57 tools load on this PC,** in the same time: 2.64 seconds for a new shell, and 2.69 before.
+- **Time:** the status of all tools takes 1.4 seconds instead of 0.8, and 2.0 instead of 1.3 the first time in a shell.

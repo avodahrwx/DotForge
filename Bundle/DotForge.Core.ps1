@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: f10e98b54ce83a689e7bd05808d3bb2c40aeadb6e200216d14d320b1003b9d95
+# sources-sha256: 9fba644e5ec1809b7ffe512d3527ccb3dc400ff842f94c9f0e2b473c89aba344
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -114,9 +114,10 @@ function Get-DFInputRefusal {
     if ($Invocation.ExpectingInput) {
         return "DotForge: $command takes nothing from a pipeline, so it did nothing. $(if ($command.Parameters.ContainsKey('Name')) { "Type the name after it: $(Format-DFNameCommand -Command $command -Name '<name>')" } else { "Type it by itself: $command" })"
     }
-    $objects = @($Name | Where-Object { $_ -match '^\s*@\{' } | ForEach-Object { Get-DFObjectTool -Text $_ })
+    # A list inside a list becomes blanks, one between each of its objects.
+    $objects = @($Name | Where-Object { $_ -match '^\s*@\{|^\s+$' } | ForEach-Object { Get-DFObjectTool -Text $_ })
     if (-not $objects) { return }
-    $tools = @(@($Name | Where-Object { $_ -and $_ -notmatch '^\s*@\{' }) + @($objects | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
+    $tools = @(@($Name | Where-Object { $_ -and $_ -notmatch '^\s*@\{|^\s+$' }) + @($objects | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
     "DotForge: $command takes the name of a tool and got $($objects[0].What), so it did nothing.$(if ($tools) { " For the tool$(if ($tools.Count -gt 1) { 's' }): $(Format-DFNameCommand -Command $command -Name ($tools -join ', '))" })"
 }
 
@@ -147,12 +148,14 @@ function Get-DFObjectTool {
     .PARAMETER Text
         The text.
     .OUTPUTS
-        pscustomobject: What ("an installation of curl", "an object"); Installation (whether it's one); Name (the tool; empty when it can't be told).
+        pscustomobject: What ("an installation of curl", "an object"); Installation (whether it's one); Name (the tool; empty when it can't be told, and for another product's program).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
     $name = foreach ($property in 'Tool', 'Name') { if ($Text -match "(?:^\s*@\{|; )$property=([\w.+-]+)(?:; |\}$)") { $Matches[1]; break } }
     $installation = [bool]$name -and $Text -match '^\s*@\{(?:.*; )?Tool=' -and $Text -match '(?:^\s*@\{|; )(Version|Paths?|Program|PartOf|OtherProduct|Via|Package|InUse|Resolved)='
+    # A command for the tool would be about another program than this one.
+    if ($installation -and $Text -match '; OtherProduct=True(?:; |\}$)') { return [pscustomobject]@{ What = "a program of another product that only has the same file name as $name's"; Installation = $true; Name = '' } }
     [pscustomobject]@{ What = $(if ($installation) { "an installation of $name" } else { 'an object' }); Installation = $installation; Name = "$name" }
 }
 
@@ -16522,19 +16525,27 @@ function Get-DFAppOfFile {
     .DESCRIPTION
         Windows keeps such a file again in a folder named after its app, beside
         it. So the apps with a program of this name are known, without starting
-        anything.
+        anything. PowerShell from the Store puts that folder itself on PATH.
     .PARAMETER Path
         The file's full path.
+    .PARAMETER Publisher
+        With the publisher, which makes the name unique: Microsoft.PowerShell_8wekyb3d8bbwe.
     .OUTPUTS
         System.String: the apps' names, such as Microsoft.PowerShell; none for any other file.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$Path, [switch]$Publisher)
     if ([IO.FileInfo]::new($Path).Length) { return }
     $file = [IO.Path]::GetFileName($Path)
-    $folders = try { [IO.Directory]::GetDirectories([IO.Path]::GetDirectoryName($Path)) } catch { @() }
-    foreach ($folder in $folders) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $file))) { [IO.Path]::GetFileName($folder) -replace '_[^_]*$' } }
+    $beside = [IO.Path]::GetDirectoryName($Path)
+    $here = [IO.Path]::GetFileName($beside)
+    # A folder named after an app: its name, and the 13 characters that stand for its publisher. The file can be in there already.
+    $apps = if ($here -match '^[^_]+_[0-9a-z]{13}$') { $here } else {
+        $folders = try { [IO.Directory]::GetDirectories($beside) } catch { @() }
+        foreach ($folder in $folders) { if ([IO.File]::Exists([IO.Path]::Combine($folder, $file))) { [IO.Path]::GetFileName($folder) } }
+    }
+    foreach ($app in $apps) { if ($Publisher) { $app } else { $app -replace '_[^_]*$' } }
 }
 
 function Get-DFAppAliasKind {
@@ -17997,7 +18008,7 @@ function Get-DFToolStatus {
         if ($Adoptable) { $rows = @($rows | Where-Object { Test-DFStatusAdoptable -Row $_ -Lookup $lookup }) }
         $found = Add-DFStatusInstallation -Row $rows -Lookup $lookup
         if ($Multiple) { $rows = @($rows | Where-Object { $found.Several.Contains($_.Name) }) }
-        if ($Installations -or $Multiple) { Write-DFInstallationWarning -Found $found -Row @(if ($Name) { $rows }) -Why $why }
+        if ($Installations -or $Multiple) { Write-DFInstallationWarning -Found $found -Row @(if ($Name) { $rows }) -Why $why -None:$Installations }
         Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
         Add-DFSetupNoteDetail -Status $rows
         Update-DFToolCheckStatus -Status $rows
@@ -18133,6 +18144,8 @@ function Initialize-DFTool {
     }
     process { foreach ($item in @($InputObject)) { . $add $item } }
     end {
+        # What your config asks for isn't what you piped in.
+        if ($Requested -and $PSCmdlet.MyInvocation.ExpectingInput) { Write-Error 'DotForge: Initialize-DFTool -Requested takes nothing from a pipeline, so it did nothing. Leave out -Requested to adopt the tools you pipe in, or type it by itself for the ones your config asks for.'; return }
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }
             Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Adoptable lists what can be adopted.'
@@ -19282,7 +19295,7 @@ function Sync-DFTool {
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, PositionalBinding = $false)]
     [OutputType([pscustomobject])]
     param([switch]$Prune, [switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
     $refusal = Get-DFInputRefusal -Invocation $MyInvocation

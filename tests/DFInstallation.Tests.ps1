@@ -30,7 +30,7 @@ Describe 'The installations of a tool' -Skip:(-not $IsWindows) {
         $script:DFTestRegistryPath = ''
         Mock Get-DFWindowsProduct { }
     }
-    AfterEach { $script:DFTestRegistryPath = ''; $Env:Path = $script:SavedPath; $Env:PSModulePath = $script:SavedModules; Set-DFTestConfig $null; Restore-DFTestXdg }
+    AfterEach { $script:DFTestRegistryPath = ''; Stop-TestUninstall }
 
     Context 'what counts as one' {
         It 'none, and every place was looked in' {
@@ -197,6 +197,19 @@ Describe 'The installations of a tool' -Skip:(-not $IsWindows) {
             (Get-TestHere bundle)[0].PartOf | Should -Be ''
             (Get-TestHere bundle)[0].Version | Should -Be '2.1' -Because 'the file itself doesn''t say'
         }
+        It 'a package whose file doesn''t say its version: by Windows'' list, when that names the package''s own folder' {
+            $null = New-TestProgram 'apps/jq/jq.exe'; Set-TestPath managers, apps/jq
+            $entry = { param($Folder, $Version) [pscustomobject]@{ Name = 'jq'; Folder = (Join-Path $script:Pc "$Folder\"); Version = $Version } }
+            Mock Get-DFWindowsProduct { & $entry 'apps\jq' '1.8.1' }
+            $one = (Get-TestHere)[0]; "$($one.Via) $($one.Version)" | Should -Be 'store 1.8.1'
+            # A folder around it, or two entries that don't agree, say nothing about this program.
+            Mock Get-DFWindowsProduct { & $entry 'apps' '9' }; (Get-TestHere)[0].Version | Should -Be ''
+            Mock Get-DFWindowsProduct { & $entry 'apps\jq' '1.8.1'; & $entry 'apps\jq' '1.7' }; (Get-TestHere)[0].Version | Should -Be ''
+            # Another tool's package: that version is the package's, not this program's.
+            Add-TestTool '{ "name": "bundle", "executable": "bundle.exe", "packages": { "store": "bundle" } }'; $null = New-TestProgram 'apps/bundle/jq.exe'; Set-TestPath managers, apps/bundle
+            Mock Get-DFWindowsProduct { & $entry 'apps\bundle' '5' }
+            $one = @(Get-TestHere | Where-Object PartOf -eq 'bundle')[0]; $one.Version | Should -Be ''
+        }
         It 'a product that no tool of DotForge''s is: not claimed either way' {
             $null = New-TestProgram 'Suite/jq.exe'; Set-TestPath Suite
             Mock Get-DFWindowsProduct { [pscustomobject]@{ Name = 'Some Suite'; Folder = (Join-Path $script:Pc 'Suite\'); Version = '5' } }
@@ -275,6 +288,72 @@ Describe 'The installations of a tool' -Skip:(-not $IsWindows) {
             $null = New-TestProgram 'mine/Modules/ReadLine/2.4.0/ReadLine.psd1'; $file = New-TestProgram 'shipped/ReadLine/ReadLine.psd1'
             [IO.File]::WriteAllText($file, "@{`n  ModuleVersion = '2.0.0'`n}")
             @(Get-TestHere readline | ForEach-Object { "$($_.InUse) $($_.Version)" }) | Should -Be 'True 2.4.0', 'False 2.0.0'
+        }
+    }
+
+    Context 'what the review found' {
+        It 'a Windows app is one installation: its empty file, the same one in the app''s own folder, and its program' {
+            Add-TestTool '{ "name": "jq", "executable": "jq.exe", "packages": { "store": "jq" }, "appAlias": { "app": ["Test.Jq"] } }'
+            New-TestApp jq.exe 'Test.Jq_8wekyb3d8bbwe'; $null = New-TestProgram 'WindowsApps/Test.Jq_1.8.1.0_x64__8wekyb3d8bbwe/jq.exe'
+            Set-TestPath 'apps-alias/Test.Jq_8wekyb3d8bbwe', apps-alias
+            $all = Get-TestAll; @($all.Installations).Count | Should -Be 1; $all.Several | Should -BeFalse
+            $all.Installations[0].Detail | Should -Match 'a Windows app'; $all.Installations[0].Resolved | Should -BeTrue
+            Set-TestPath 'apps-alias/Test.Jq_8wekyb3d8bbwe', 'WindowsApps/Test.Jq_1.8.1.0_x64__8wekyb3d8bbwe', apps-alias
+            $all = Get-TestAll; @($all.Installations).Count | Should -Be 1; $all.Several | Should -BeFalse
+            $all.Installations[0].Program | Should -BeLike '*x64__8wekyb3d8bbwe\jq.exe'; $all.Installations[0].Detail | Should -Not -Match 'a Windows app'
+            # Another app with the program is another one.
+            New-TestApp jq.exe 'Test.JqPreview_8wekyb3d8bbwe'; Add-TestTool '{ "name": "jq", "executable": "jq.exe", "packages": {}, "appAlias": { "app": ["Test.Jq*"] } }'
+            Set-TestPath 'apps-alias/Test.Jq_8wekyb3d8bbwe', 'apps-alias/Test.JqPreview_8wekyb3d8bbwe'
+            @(Get-TestHere).Count | Should -Be 2
+            # So is one whose name only ends the same, and one from another publisher.
+            New-TestApp jq.exe 'Other.Jq_8wekyb3d8bbwe', 'Test.Jq_abcdefghjkmnp'; Add-TestTool '{ "name": "jq", "executable": "jq.exe", "packages": {}, "appAlias": { "app": ["*.Jq"] } }'
+            Set-TestPath 'apps-alias/Test.Jq_8wekyb3d8bbwe', 'apps-alias/Other.Jq_8wekyb3d8bbwe', 'apps-alias/Test.Jq_abcdefghjkmnp'
+            @(Get-TestHere).Count | Should -Be 3
+        }
+        It 'a version manager''s launcher can''t be followed, also when it''s an .exe: not certainly a second one' {
+            Add-TestTool '{ "name": "many", "executable": "many.exe", "packages": {}, "installs": { "from": "many", "install": ["many", "{id}"], "putsIn": ["PC/many/shims", "PC/many/installs"], "launchers": true, "foundAfterLoad": true } }'
+            Add-TestTool '{ "name": "node", "executable": "node.exe", "packages": { "many": "node" } }'
+            $null = New-TestProgram 'many/shims/node.exe'; $null = New-TestProgram 'many/installs/node/22.1.0/node.exe'; $null = New-TestProgram 'many/shims/many.exe'
+            Set-TestPath many/shims, many/installs/node/22.1.0
+            $all = Get-TestAll node; $all.Several | Should -BeFalse
+            $launcher = $all.Installations | Where-Object { $_.Path -like '*shims*' }
+            "$($launcher.Via)|$($launcher.Program)|$($launcher.Version)" | Should -Be 'many||'; $launcher.Detail | Should -Match 'only starts the program'
+            ($all.Installations | Where-Object { $_.Path -like '*installs*' }).Program | Should -BeLike '*22.1.0\node.exe'
+            (Get-TestHere many)[0].Program | Should -BeLike '*shims\many.exe' -Because 'its own program isn''t a launcher'
+        }
+        It 'a launcher that gives the tool''s own program arguments leads to that program' {
+            $null = New-TestProgram 'apps/jq/current/jq.exe'; New-TestShim jq 'apps/jq/current/jq.exe'
+            [IO.File]::AppendAllText((Join-Path $script:Pc 'shims/jq.shim'), "`nargs = --color-output"); Set-TestPath managers, shims
+            Get-TestShort | Should -Be '*>apps/jq/current/jq.exe via store'
+            # Another program with arguments says nothing about the tool, such as java.
+            $null = New-TestProgram 'apps/java/java.exe'; New-TestShim jq 'apps/java/java.exe'; [IO.File]::AppendAllText((Join-Path $script:Pc 'shims/jq.shim'), "`nargs = -jar jq.jar")
+            (Get-TestHere | Where-Object InUse).Detail | Should -Match 'only starts the program'
+        }
+        It 'another product''s file in a package manager''s folder: who looks after it isn''t known' {
+            Add-TestTool '{ "name": "mux", "executable": "mux.exe", "packages": { "crates": "mux" }, "notBeside": ["pmux.exe"] }'
+            $null = New-TestProgram 'crate/bin/mux.exe'; $null = New-TestProgram 'crate/bin/pmux.exe'; Set-TestPath crate/bin
+            $one = (Get-TestHere mux)[0]; $one.OtherProduct | Should -BeTrue; ($null -eq $one.Via) | Should -BeTrue; $one.Detail | Should -Match "isn't known"
+        }
+        It 'the only one there is is in use, also while its package manager isn''t loaded. An uninstall still doesn''t count on it' {
+            $null = New-TestProgram 'crate/bin/jq.exe'; Set-TestPath managers
+            $one = @(Get-TestHere); $one.Count | Should -Be 1; "$($one[0].InUse) $($one[0].Resolved)" | Should -Be 'True False'
+            (Get-DFInstallationHere -Tool $script:Db.jq -Lookup (New-DFInventoryLookup -ToolDb $script:Db)).InUse | Should -Be ''
+            $null = New-TestProgram 'apps/jq/current/jq.exe'; @(Get-TestHere | Where-Object InUse) | Should -BeNullOrEmpty -Because 'nobody knows which of two'
+        }
+        It 'DotForge installed one of two, and its note doesn''t say which: not known, and not "no record"' {
+            foreach ($version in '1.7', '1.8') { $null = New-TestProgram "apps/jq/$version/jq.exe" }; Set-TestPath managers, apps/jq/1.7, apps/jq/1.8
+            Set-TestEntry jq @{ state = 'ready'; source = 'store'; package = @{ id = 'jq' } }
+            $two = @(Get-TestHere); $two.Count | Should -Be 2
+            foreach ($one in $two) { ($null -eq $one.Source) | Should -BeTrue; $one.Detail | Should -Match "DotForge installed one of them, and its note doesn't say which" }
+        }
+        It 'two nightly versions of a package are two' {
+            foreach ($day in '20261201', '20261215') { $null = New-TestProgram "apps/jq/nightly-$day/jq.exe" }; Set-TestPath managers, apps/jq/nightly-20261201, apps/jq/nightly-20261215
+            @(Get-TestHere | ForEach-Object { $_.Version }) | Should -Be 'nightly-20261201', 'nightly-20261215'
+        }
+        It 'a module outside the module folders: names the right variable' {
+            Add-TestTool '{ "name": "readline", "type": "module", "executable": "ReadLine", "packages": { "psgallery": "ReadLine" } }'
+            $null = New-TestProgram 'mine/Modules/ReadLine/ReadLine.psd1'; $Env:PSModulePath = Join-Path $script:Pc 'shipped'
+            @(Get-TestHere readline | ForEach-Object { $_.Detail }) | Should -Be "its folder isn't on PSModulePath"
         }
     }
 

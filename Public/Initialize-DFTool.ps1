@@ -112,6 +112,8 @@ function Initialize-DFTool {
     }
     process { foreach ($item in @($InputObject)) { . $add $item } }
     end {
+        # What your config asks for isn't what you piped in.
+        if ($Requested -and $PSCmdlet.MyInvocation.ExpectingInput) { Write-Error 'DotForge: Initialize-DFTool -Requested takes nothing from a pipeline, so it did nothing. Leave out -Requested to adopt the tools you pipe in, or type it by itself for the ones your config asks for.'; return }
         if (-not $Requested -and -not $names.Count) {
             if ($PSCmdlet.MyInvocation.ExpectingInput -or $PSBoundParameters.ContainsKey('Name')) { Write-Host "DotForge: there's nothing to adopt."; return }
             Write-Error 'DotForge: say which tools to adopt: Initialize-DFTool bat, or Initialize-DFTool -Requested for those your config asks for. Get-DFToolStatus -Adoptable lists what can be adopted.'

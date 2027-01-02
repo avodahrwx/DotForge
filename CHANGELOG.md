@@ -33,7 +33,8 @@ All notable changes to DotForge are documented here.
   reason. See [What you have, and what loads](docs/guide/configuration.md#what-you-have-and-what-loads).
 - **See every installation that was found.** `Get-DFToolStatus curl` lists them when there's more than one: the version, what it came with or which
   package manager looks after it, and which one is in use. `-Installations` gives a row for each, and `-Multiple` lists the tools that are on
-  your PC more than once. Both work with names, groups and every other filter. Scripts find the same facts in `Installations`.
+  your PC more than once. Both work with names, groups and every other filter. Scripts find the same facts in `Installations`. See
+  [When you have a tool more than once](docs/guide/configuration.md#when-you-have-a-tool-more-than-once).
 - **`Get-DFToolStatus` takes groups,** such as `Get-DFToolStatus +git`.
 - **`Install-DFTool` and `Update-DFTool` note where a program they installed or updated is,** so that DotForge recognizes it later.
 - `Get-DFRole` shows which members this shell loaded, in `Active`.
@@ -418,6 +419,7 @@ All notable changes to DotForge are documented here.
 - **Piping something into a command that takes nothing from a pipeline does nothing now.** PowerShell reports an error and then runs the command all
   the same, so `Get-DFToolStatus -Missing | Sync-DFTool` did a whole sync. An empty pipeline does nothing either, and neither does
   `Remove-DFDesktopEnv` with an empty list of names.
+- **`Sync-DFTool` with a name is an error.** It takes no names, and took `Sync-DFTool bat` for a folder of tool records.
 - **An object given for a tool's name is rejected, with the command to type.** Before, its text was looked up as a name.
 - **A Windows app that has a program of the same name no longer counts as the tool.** With only NanaZip on your PC, DotForge offered to adopt its
   `7z.exe` as 7-Zip, and `Install-DFTool 7zip` did that instead of installing 7-Zip. `Install-DFTool -Missing` now also installs a tool

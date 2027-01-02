@@ -52,7 +52,7 @@ function Sync-DFTool {
     .LINK
         https://github.com/avodahrwx/DotForge/blob/main/docs/guide/getting-started.md
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, PositionalBinding = $false)]
     [OutputType([pscustomobject])]
     param([switch]$Prune, [switch]$UseDefaults, [switch]$PassThru, [string]$ToolsPath)
     $refusal = Get-DFInputRefusal -Invocation $MyInvocation

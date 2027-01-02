@@ -43,6 +43,14 @@ BeforeDiscovery {
     $script:Listed = $sorted + @($script:Harmless.Keys) | ForEach-Object { @{ Command = $_; Exported = $_ -in @($script:Commands | ForEach-Object { $_.Name }) } }
     $script:Changing = @($script:Commands | Where-Object { $_.Verb -in 'Add', 'Clear', 'Complete', 'Initialize', 'Install', 'Move', 'New', 'Register', 'Remove', 'Reset', 'Set', 'Start', 'Stop', 'Sync', 'Update' -or $_.Name -eq 'Invoke-DFProfileReload' -or $_.Parameters.ContainsKey('WhatIf') } |
         Where-Object { -not (& $takesPipeline $_) -and -not $script:Harmless.ContainsKey($_.Name) } | ForEach-Object { @{ Command = $_.Name } })
+    # A command that takes tools from a pipeline can have a form that doesn't: every one of those, with its mandatory switches.
+    $script:NoPipeline = @(foreach ($command in $script:Commands | Where-Object { & $takesPipeline $_ }) {
+        foreach ($set in $command.ParameterSets) {
+            if (@($set.Parameters | Where-Object { $_.ValueFromPipeline -or $_.ValueFromPipelineByPropertyName })) { continue }
+            $with = @{}; foreach ($parameter in $set.Parameters | Where-Object IsMandatory) { $with[$parameter.Name] = $parameter.ParameterType -eq [switch] ? $true : 'x' }
+            @{ Command = $command.Name; With = $with }
+        }
+    })
     $script:Cases = foreach ($item in $script:ToolCommands) { foreach ($form in $script:Forms) { $item + $form } }
 }
 BeforeAll {
@@ -121,6 +129,27 @@ Describe 'What a command does with input it doesn''t take' {
     It 'several: every tool is in the command, each once, with the names that were fine' {
         $null = Remove-DFTool -Name 'bat', $script:One, $script:One -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable problem
         "$problem" | Should -Be 'DotForge: Remove-DFTool takes the name of a tool and got an installation of curl, so it did nothing. For the tools: Remove-DFTool bat, curl'
+    }
+    It '<Command> rejects a list of installations inside a list, and nothing in it is done' -ForEach @($ToolCommands | Where-Object { $_.Command -notin 'Set-DFToolTheme', 'Complete-DFToolSetup', 'Get-DFTool', 'New-DFShim' }) {
+        $before = Get-Files
+        $problem = $null
+        try { $null = & $Command -Name @(@($script:One, $script:One), 'bat') @More -ErrorAction SilentlyContinue -ErrorVariable problem 3>$null 6>$null } catch { $problem = @($_) }
+        "$(@($problem)[-1])" | Should -Match 'got (an object|an installation of curl|something else)'
+        Get-Files | Should -Be $before
+    }
+    It '<Command>, in a form that takes nothing from a pipeline, does nothing when something is piped in, or an empty pipeline' -ForEach $NoPipeline {
+        foreach ($piped in @($script:One), @('bat'), @()) {
+            $null = $piped | & $Command @With -WhatIf -ErrorAction SilentlyContinue -ErrorVariable problem 3>$null 6>$null
+            "$($problem[-1])" | Should -Match 'takes nothing from a pipeline, so it did nothing'
+        }
+    }
+    It 'another product''s program isn''t the tool, and the message doesn''t send you to it' {
+        $null = Get-DFTool -Name ($script:One | Select-Object Tool, Path, @{ Name = 'PartOf'; Expression = { 'NanaCurl' } }, @{ Name = 'OtherProduct'; Expression = { $true } }) -ErrorAction SilentlyContinue -ErrorVariable problem
+        "$problem" | Should -Be 'DotForge: Get-DFTool takes the name of a tool and got a program of another product that only has the same file name as curl''s, so it did nothing.'
+        { $script:One | Select-Object Tool, Path, @{ Name = 'OtherProduct'; Expression = { $true } } | Initialize-DFTool -WhatIf } | Should -Throw '*got a program of another product that only has the same file name as curl''s.'
+    }
+    It 'Sync-DFTool takes no name: one that is typed is an error, and not a folder' {
+        { Sync-DFTool bat -WhatIf } | Should -Throw "*positional parameter cannot be found*'bat'*"
     }
     It 'typed by itself, in a loop or inside another command, nothing is refused' {
         function Get-Refusal { [CmdletBinding()] param([string[]]$Name) Get-DFInputRefusal -Invocation $MyInvocation -Name $Name }

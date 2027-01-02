@@ -186,7 +186,7 @@ function Get-DFToolStatus {
         if ($Adoptable) { $rows = @($rows | Where-Object { Test-DFStatusAdoptable -Row $_ -Lookup $lookup }) }
         $found = Add-DFStatusInstallation -Row $rows -Lookup $lookup
         if ($Multiple) { $rows = @($rows | Where-Object { $found.Several.Contains($_.Name) }) }
-        if ($Installations -or $Multiple) { Write-DFInstallationWarning -Found $found -Row @(if ($Name) { $rows }) -Why $why }
+        if ($Installations -or $Multiple) { Write-DFInstallationWarning -Found $found -Row @(if ($Name) { $rows }) -Why $why -None:$Installations }
         Add-DFInstallHint -Status @($rows | Where-Object { -not $_.Installed })
         Add-DFSetupNoteDetail -Status $rows
         Update-DFToolCheckStatus -Status $rows

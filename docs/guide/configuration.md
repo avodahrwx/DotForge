@@ -74,6 +74,7 @@ each one is self-contained; the same keys go in your file.
 | `-Released` | you released, with what stayed and how to go on using your settings |
 | `-Enabled` | a new shell will ask for, going by your config as it is now |
 | `-Loaded` | this shell loaded |
+| `-Multiple` | are on this PC more than once |
 | `-All` | DotForge knows |
 
 `Initialize-DFTool` and `Reset-DFTool` take such a list: `Get-DFToolStatus -Adoptable | Initialize-DFTool -WhatIf`. Filters narrow each other down: `-Installed -Unmanaged` shows everything you have that DotForge doesn't manage, also what you released. Each column answers one question with `Yes`, `No` or `?`:
@@ -110,6 +111,33 @@ Detail      :
 - **`Reasons`** are why a new shell will ask for it. There can be several.
 - **`Source`** is where DotForge installed it from. It's empty when DotForge didn't install it, or doesn't know. Ask for one
   tool, and `Detail` also names the package, when DotForge noted it.
+
+### When you have a tool more than once
+
+Windows brings its own curl, and you may have one from scoop as well. Each of them is an *installation*. The status of a tool lists them when it found more than one, and `-Installations` gives each a row of its own:
+
+```powershell
+Import-Module DotForge
+Get-DFToolStatus curl -Installations
+```
+
+<!-- output: varies -->
+```text
+Tool Version  Part of Via   In use Path
+---- -------  ------- ---   ------ ----
+curl 8.23.0   Windows       Yes    C:\WINDOWS\system32\curl.exe
+curl 8.24.0_5         scoop No     ~\.local\share\scoop\apps\curl\current\bin\curl.exe
+```
+
+`-Installations` works with names, groups and the filters above. `Get-DFToolStatus -Multiple -Installations` shows every tool you have more than once.
+
+- **`In use`** is the one DotForge uses. That's usually the one your shell finds first. When it isn't, the status says which one the shell finds.
+- **`Part of`** is what it came with, such as Windows or Git.
+- **`Via`** is the package manager that looks after it. It's empty when none does, and `?` when DotForge can't tell without starting one.
+- **DotForge looks where it knows to look:** your `PATH`, the folders of package managers, and the list of programs Windows keeps. A copy somewhere else isn't in the list.
+- **A drive that isn't connected** may hold another one. The status then says so, and doesn't count.
+
+These rows are for looking. Commands work on tools, and do nothing when they get such a row: `Get-DFToolStatus curl -Installations | Update-DFTool` is an error that tells you what to type. A name you take out of a row yourself is the tool's name like any other.
 
 ### When the config has a mistake in it
 
