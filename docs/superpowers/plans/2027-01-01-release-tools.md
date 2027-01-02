@@ -212,7 +212,7 @@ No code changes. Write the answers in "What was checked" at the end of this plan
   - [x] Close the window in the middle of a release, then open a new one
 - [x] On this PC: the same tools load as before, in the same time. `Reset-DFTool +managed -WhatIf` shows what the spec shows
 - [x] Write the results below, and correct the spec where the code ended up different
-- [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
+- [x] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 - [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
 
 ## What was checked
@@ -361,3 +361,5 @@ Two older ones are in `TODO.md`: T-122 and T-123.
 
 - The reviewer's first test of lazygit picked up your real `LG_CONFIG_FILE`, and made a link in a temporary folder that led to your real settings file. Only the link was deleted; your file is unchanged since 2026-10-19. Since then no test sees such a variable.
 - My trial of zoxide in task 1, described there.
+
+**Merged** as `c15d793`: 7,166 tests passed in 275 files, and so did GitHub's check.
