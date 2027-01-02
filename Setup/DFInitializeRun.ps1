@@ -223,7 +223,7 @@ function Get-DFAdoptionItem {
     $item = { param($Tool, $Kind, $Text = '') [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Text = $Text } }
     foreach ($decision in $run.Decision.Values) {
         $managed = $decision.Tool -in $Adoption.Managed
-        if ($decision.Action -eq 'Problem' -and $decision.Tool -in $Adoption.Again) { & $item $decision.Tool 'First' "an earlier setup was cut off. It's put back, and then looked at again"; continue }
+        if ($decision.Action -eq 'Problem' -and $decision.Tool -in $Adoption.Again) { & $item $decision.Tool 'First' "an earlier $(Get-DFUndoWord -Undo (Get-DFSetupEntry -Name $decision.Tool)['undo']) was cut off. It's put back, and then looked at again"; continue }
         switch ($decision.Action) {
             'Ready' { & $item $decision.Tool $(if ($managed) { 'Done' } else { 'Plain' }) }
             # Without a step, only a folder that shells don't know yet is work: the rest is DotForge's own notes.

@@ -41,7 +41,11 @@ Describe 'What a release undoes, and how it is put back' -Skip:(-not $IsWindows)
             (Get-DFHeldTool -Records @($script:Db['full']))['full'].Detail | Should -Be 'releasing it was cut off. Initialize-DFTool full puts it back, and Reset-DFTool full releases it'
             Set-TestConfig @{ Tools = @('full', 'plain') }; Set-TestManaged plain
             switch ($Command) {
-                'Reset-DFTool' { Invoke-Test plain | Should -Be 'plain Released' }
+                'Reset-DFTool' {
+                    $null = Invoke-Test full @{ WhatIf = $true }; $script:Said | Should -Match 'full +first +an earlier release was cut off, and is put back'
+                    $null = Invoke-Test full @{ WhatIf = $true } Initialize-DFTool; $script:Said | Should -Match 'full +first +an earlier release was cut off\. It''s put back, and then looked at again'
+                    Invoke-Test plain | Should -Be 'plain Released'
+                }
                 'Initialize-DFTool' { $null = Invoke-Test full @{ Confirm = $false } $Command }
                 'Install-DFTool' { $null = Invoke-Test full @{ UseDefaults = $true } $Command }
                 'Sync-DFTool' { $script:Said = (Sync-DFTool -UseDefaults -ToolsPath $script:Tools *>&1 | ForEach-Object { "$_" }) -join "`n" }

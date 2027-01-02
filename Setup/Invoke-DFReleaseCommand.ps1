@@ -297,7 +297,7 @@ function New-DFRelease {
         $entry = Get-DFReleaseEntry -Name $tool
         $changes = @(Get-DFReleaseChange -Tool $ToolDb[$tool] -Entry $entry -Need $need @pathArgs)
         $access = @(Get-DFReleaseAccess -Tool $ToolDb[$tool] -Entry $entry -Change $changes -ToolDb $ToolDb -View $view) + @($shell.Starts | Where-Object Tool -eq $tool)
-        New-DFReleaseItem -Tool $tool -Kind Release -Entry $entry -Change $changes -Access $access -Gone:($here[$tool] -eq $false) -First:([bool](Get-DFSetupEntry -Name $tool)['undo'])
+        New-DFReleaseItem -Tool $tool -Kind Release -Entry $entry -Change $changes -Access $access -Gone:($here[$tool] -eq $false) -First "$((Get-DFSetupEntry -Name $tool)['undo'] | Where-Object { $_ } | ForEach-Object { Get-DFUndoWord -Undo $_ })"
     })
     $release = [pscustomobject]@{
         Items = $items; Order = [string[]]$choice.Order; Staying = [string[]]$staying; Lookup = $lookup; ToolDb = $ToolDb
@@ -327,7 +327,7 @@ function New-DFReleaseItem {
     .PARAMETER Gone
         Its program isn't on this PC anymore.
     .PARAMETER First
-        An earlier setup was cut off, and is put back first.
+        What was cut off earlier and is put back first: setup or release.
     .OUTPUTS
         pscustomobject: Tool; Kind; Text; Entry; Changes; Access (nothing when the program is gone); Files (your settings and data that stay, as paths); Gone; First.
     #>
@@ -335,11 +335,11 @@ function New-DFReleaseItem {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][ValidateSet('Release', 'NotManaged', 'Needed', 'Failed')][string]$Kind, [string]$Text,
-        [System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Change = @(), [AllowEmptyCollection()][object[]]$Access = @(), [switch]$Gone, [switch]$First
+        [System.Collections.IDictionary]$Entry, [AllowEmptyCollection()][object[]]$Change = @(), [AllowEmptyCollection()][object[]]$Access = @(), [switch]$Gone, [string]$First
     )
     $places = @($Access | Where-Object { $_.Path -and $_.Kind -notin 'folder', 'loads' } | ForEach-Object { $_.Path } | Select-Object -Unique)
     $seeds = @($Change | Where-Object { $_.Kind -eq 'seed' -and $_.Say } | ForEach-Object { $_.Key } | Where-Object { -not (Test-DFPathWithin -Path $_ -Folder $places) })
-    [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Text = $Text; Entry = $Entry; Changes = $Change; Access = [object[]]@(if (-not $Gone) { $Access }); Files = [string[]]@($places + $seeds); Gone = [bool]$Gone; First = [bool]$First }
+    [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Text = $Text; Entry = $Entry; Changes = $Change; Access = [object[]]@(if (-not $Gone) { $Access }); Files = [string[]]@($places + $seeds); Gone = [bool]$Gone; First = $First }
 }
 
 function New-DFReleaseAsked {

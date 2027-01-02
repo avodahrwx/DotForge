@@ -113,7 +113,7 @@ function Get-DFReleaseStay {
             [pscustomobject]@{ What = "$($group.Count) files in $(Format-DFHomePath ([IO.Path]::GetDirectoryName($first.Key)))"; Reason = Format-DFStayReason -Why $first.Why -Detail $first.Detail -Many; Changes = [object[]]$group.Group }
             continue
         }
-        foreach ($item in $group.Group) { [pscustomobject]@{ What = $(if ($item.Kind -eq 'setupAction') { "what its setup did ($($item.What))" } else { $item.What }); Reason = $item.Reason; Changes = [object[]]@($item) } }
+        foreach ($item in $group.Group) { [pscustomobject]@{ What = $(if ($item.Kind -eq 'setupAction') { "what its setup did, `"$(($item.What -split '\. ')[0])`"" } else { $item.What }); Reason = $item.Reason; Changes = [object[]]@($item) } }
     }
 }
 
@@ -129,7 +129,7 @@ function Get-DFReleaseLine {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Item)
-    if ($Item.First) { 'first  an earlier setup was cut off, and is put back' }
+    if ($Item.First) { "first  an earlier $($Item.First) was cut off, and is put back" }
     foreach ($change in $Item.Changes | Where-Object Do -eq 'Undo') { "undo   $(Get-DFReleaseUndoText -Change $change)" }
     foreach ($stay in Get-DFReleaseStay -Change $Item.Changes) { "stays  $($stay.What): $($stay.Reason)" }
     $files = if ($Item.Files) { Format-DFReleaseFile -Path $Item.Files }

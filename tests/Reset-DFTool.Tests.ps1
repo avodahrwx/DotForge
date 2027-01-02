@@ -145,6 +145,12 @@ Describe 'Reset-DFTool' -Skip:(-not $IsWindows) {
             Get-Line plain | Should -Be "undo   $at\a.txt", "stays  $at\b.txt: you changed it", "stays  5 files in $at\specs: DotForge didn't note who made them"
         }
         It 'a file of yours that DotForge only found isn''t named' { $note = New-TestMade "$Env:XDG_CONFIG_HOME/plain/a.txt"; $note['made'] = $false; $note.Remove('stamp'); Set-TestManaged plain @{ artifacts = @($note) }; Get-Plan plain; Get-Line plain | Should -Be 'nothing to undo' }
+        It 'what its setup did, in the record''s words, and not what that took' {
+            $null = New-TestProgram 'bin/does.exe'; $script:DFToolAvailability = @{}; $setup = @{ changes = @(); installChanges = @('turns off what another tool has (cat with bat). Needs administrator rights') }
+            @{ name = 'does'; executable = 'does.exe'; xdg = @{ method = 'default' }; setup = $setup } | ConvertTo-Json -Depth 5 | Set-Content "$script:Tools/does.json"; '' | Set-Content "$script:Tools/does.setup.ps1"
+            Set-TestManaged does @{ source = 'scoop'; setupAt = '2027-01-01' }; Get-Plan does
+            Get-Line does | Should -Be 'stays  what its setup did, "turns off what another tool has (cat with bat)": DotForge didn''t note what was there before'
+        }
         It 'default config files: where they are, in one line' {
             $file = ConvertTo-DFPath "$Env:XDG_CONFIG_HOME/plain/plain.conf"; $null = [IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file, 'x')
             Set-TestManaged plain @{ artifacts = @(@{ type = 'seed'; path = $file; created = $true }) }; Get-Plan plain

@@ -189,6 +189,21 @@ function Test-DFSetupBusy {
     try { $process.StartTime.Ticks -eq [long]$started } catch { $true }
 }
 
+function Get-DFUndoWord {
+    <#
+    .SYNOPSIS
+        What an undo list belongs to, as a word for a sentence: a release or a setup.
+    .PARAMETER Undo
+        The `undo` of a machine record entry.
+    .OUTPUTS
+        System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Undo)
+    if ($Undo['release']) { 'release' } else { 'setup' }
+}
+
 function Get-DFSetupUndoProblem {
     <#
     .SYNOPSIS
@@ -203,10 +218,10 @@ function Get-DFSetupUndoProblem {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
     $undo = $Entry['undo']
     if (-not $undo -or $undo['run'] -eq (Get-DFSetupRun).Id) { return }
-    $release = $undo['release']
-    if (Test-DFSetupBusy -Undo $undo) { return "another shell is $(if ($release) { 'releasing it' } else { 'setting it up' }); try again when that is done" }
-    if ($undo['left']) { return "an earlier $(if ($release) { 'release' } else { 'setup' }) failed, and this couldn't be put back: $($undo['left'] -join '; ')" }
-    "an earlier $(if ($release) { 'release' } else { 'setup' }) was cut off; it's put back before anything else is done"
+    $kind = Get-DFUndoWord -Undo $undo
+    if (Test-DFSetupBusy -Undo $undo) { return "another shell is $(if ($kind -eq 'release') { 'releasing it' } else { 'setting it up' }); try again when that is done" }
+    if ($undo['left']) { return "an earlier $kind failed, and this couldn't be put back: $($undo['left'] -join '; ')" }
+    "an earlier $kind was cut off; it's put back before anything else is done"
 }
 
 function New-DFSetupUndoStep {
