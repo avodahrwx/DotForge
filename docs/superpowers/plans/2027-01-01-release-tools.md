@@ -10,7 +10,7 @@ fails.
 
 **Built with:** PowerShell 7.2+, Pester 6.
 
-**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R17), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
+**Spec:** [Releasing tools](../specs/2027-01-01-release-tools-design.md). Read it first: the decisions (R1 to R18), the tables and the tests are there, not here. The rule for undoing, and what belongs to a tool or an installation, are in
 [The tool lifecycle](../../tool-lifecycle.md). The words are in the [glossary](../../glossary.md).
 
 **Comes after:** [the corrections](2027-01-01-install-notes.md), merged. This plan uses their notes about who made a change.
@@ -200,18 +200,18 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 ## Task 9: review, trial, merge
 
-- [ ] The full suite, and the project's checks
-- [ ] **An independent review** by a separate agent that gets the spec, the lifecycle page, the guideline and the code, and not this plan's reasoning. Ask it for four things: a way to lose or change something that is yours; a way for a released tool to
+- [x] The full suite, and the project's checks
+- [x] **An independent review** by a separate agent that gets the spec, the lifecycle page, the guideline and the code, and not this plan's reasoning. Ask it for four things: a way to lose or change something that is yours; a way for a released tool to
   come back without being named; a program that loses your settings without a word about it; and a message that needs knowledge of how DotForge works. Correct what it finds, with a test that fails on the code from before
-- [ ] **The trial in the virtual machine:**
-  - [ ] Adopt ten tools on a PC that had its own settings, release them, and compare every file, git setting and variable with before
-  - [ ] The same with tools DotForge installed, and with one from each kind of change
-  - [ ] Leave DotForge: release everything, follow the guide to the end, uninstall the module, and start each program from PowerShell and from the Start menu. Are the settings there?
-  - [ ] GnuPG with a throwaway key: the key is still listed after the release
-  - [ ] `Sync-DFTool`, the lists from `-Adoptable` and from `-Installed`, both with and without somebody to answer, and a new shell after a release
-  - [ ] Close the window in the middle of a release, then open a new one
-- [ ] On this PC: the same tools load as before, in the same time. `Reset-DFTool +managed -WhatIf` shows what the spec shows
-- [ ] Write the results below, and correct the spec where the code ended up different
+- [x] **The trial in the virtual machine:**
+  - [x] Adopt ten tools on a PC that had its own settings, release them, and compare every file, git setting and variable with before
+  - [x] The same with tools DotForge installed, and with one from each kind of change
+  - [x] Leave DotForge: release everything, follow the guide to the end, uninstall the module, and start each program from PowerShell and from the Start menu. Are the settings there?
+  - [x] GnuPG with a throwaway key: the key is still listed after the release
+  - [x] `Sync-DFTool`, the lists from `-Adoptable` and from `-Installed`, both with and without somebody to answer, and a new shell after a release
+  - [x] Close the window in the middle of a release, then open a new one
+- [x] On this PC: the same tools load as before, in the same time. `Reset-DFTool +managed -WhatIf` shows what the spec shows
+- [x] Write the results below, and correct the spec where the code ended up different
 - [ ] The full suite on the last commit, merge into `main`, push, wait for the checks, and remove the worktree
 - [ ] Ask whether to install the new development build on this PC. It isn't installed without a yes
 
@@ -320,3 +320,44 @@ Every example in the guide was run by the documentation tests, and all links lea
 - **"Undo everything"** starts with `Reset-DFTool +managed`, then your profile, then a new shell to try your programs in, and only then uninstalls DotForge. Until that step you can go back.
 - **Different from the plan:** the messages needed no new words, because tasks 2 to 7 wrote them with "release" and "adopt" already.
 - Pieces 5 to 7 are T-118 to T-120 in `TODO.md`.
+
+### Task 9, 2027-01-01
+
+**The independent review** found seven points. All are corrected, and those in the code have tests:
+
+| Found | Now |
+| --- | --- |
+| Removing the link of a tool that looks only in the XDG folder would hide your settings (lazygit, herdr) | The link stays, with that reason |
+| zoxide, starship, fnm and others would stop working without a word | You get the line that starts each ([R18](../specs/2027-01-01-release-tools-design.md#r18-programs-that-dotforge-starts-in-each-shell)), and the plan says what new shells lose |
+| Two messages asked you to adopt Microsoft's coreutils again after you released it | They say nothing then |
+| `Get-DFToolStatus -Released` showed lines that your profile has already | They're left out |
+| Ctrl+C left the run open, so another window thought it was still busy | The run always ends |
+| Some texts promised something else than the code did, and the page's reason for the lines was missing | Corrected |
+| The guide didn't say that a cut-off release leaves a copy of your git settings file until the next command | It does |
+
+**The trials in the virtual machine** (each from a clean state, with programs from scoop, winget, cargo and the gallery):
+
+| Trial | Result |
+| --- | --- |
+| Adopt 16 tools on a PC with its own settings, then `Reset-DFTool +managed` | Your files are the same, byte for byte, git settings included. What stayed is what the plan said: 4 links to folders, 2 default config files, folders, and the page |
+| Leave DotForge: put the page's lines in the profile, uninstall the module, delete its folders | fnm, zoxide, PSFzf's keys and fzf's settings work in a new shell. Started outside PowerShell, bat and zoxide find their own |
+| 10 tools, 5 of them installed by DotForge, with every kind of change | Links, files, git's line, the signing key, desktop variables, the `Path` folder and coreutils' commands: each is undone, or stays with its reason. The programs stay |
+| GnuPG with a throwaway key | After the release, in a shell without DotForge, the key is listed and signs a commit |
+| The lists, `Sync-DFTool` and a new shell, with and without somebody to answer | A released tool comes back only when it's named and somebody says yes. Enter is a no |
+| The window closed in the middle of a release, before and after git's change | The next command puts everything back, or releases it. The git settings were the same as before |
+
+**The trials showed four more mistakes,** corrected:
+
+- **glow ignored your settings while it was managed.** They can't be linked without Developer Mode, and DotForge set its folder to an empty one, while the status said that it uses them. Now a file that can't be linked is used where it is, when the XDG folder holds nothing else. That's in the [spec about links](../specs/2026-10-25-link-existing-design.md).
+- The plan said that PowerShell finds fnm only through DotForge. It's what you installed with fnm.
+- PSFzf's line only imported the module, which doesn't bind Ctrl+R or Tab.
+- A release that was cut off was called a setup.
+
+Two older ones are in `TODO.md`: T-122 and T-123.
+
+**On this PC,** previewed only, without GnuPG: 56 of 57 tools would be released, 17 need a line to find your settings, and 7 a line that starts them. Planning takes 3 to 4 seconds. Everything was the same afterwards. A new shell takes as long as before (1.9 to 2.1 s, on both) and loads the same 57 tools.
+
+**Two slips during development:**
+
+- The reviewer's first test of lazygit picked up your real `LG_CONFIG_FILE`, and made a link in a temporary folder that led to your real settings file. Only the link was deleted; your file is unchanged since 2026-10-19. Since then no test sees such a variable.
+- My trial of zoxide in task 1, described there.

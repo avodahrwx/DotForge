@@ -2,7 +2,7 @@
 
 Open work only. Each item has an ID (`T-12`): name it in the commit that resolves the item
 (`Closes T-12`), and delete the item in that same commit. Finished work lives in `CHANGELOG.md` and
-git history, not here. IDs are never reused; the next free one is **T-122**.
+git history, not here. IDs are never reused; the next free one is **T-124**.
 
 ## Unclassified
 
@@ -11,6 +11,8 @@ git history, not here. IDs are never reused; the next free one is **T-122**.
 - [ ] T-118 **The tool lifecycle, piece 5: installations** — see every installation of a tool, where it came from and which one is in use, and update or uninstall a particular one. What it has to settle is in `docs/tool-lifecycle.md` ("What waits for which piece"). Needs its own short spec. T-117 belongs to it.
 - [ ] T-119 **The tool lifecycle, piece 6: packages** — ask for a particular distribution or package of a tool. Same page; after T-118.
 - [ ] T-121 **Programs that look only in the XDG folder while `XDG_CONFIG_HOME` is set** — lazygit and herdr stop looking in their own folder (`%LOCALAPPDATA%\lazygit`, `%APPDATA%\herdr`) then, and DotForge sets that variable in every shell. So a lazygit you have and never adopted loses its settings in DotForge's shells, and so does an adopted one whose single file can't be linked because Developer Mode is off (the status says so). Found in the review of `Reset-DFTool`, 2027-01-01. Setting `LG_CONFIG_FILE` to your own file would solve it for lazygit; herdr has no such variable.
+- [ ] T-122 **`Install-DFTool -Missing` passes over a tool when only another tool's copy of its program is here** — with `gnupg` in `Tools` and only Git's `gpg.exe` on the PC, a new shell says that gnupg is "installed but not set up" and names `Initialize-DFTool gnupg`, and `-Missing` says "nothing to install". Adopting then says correctly that it isn't installed, and names `Install-DFTool gnupg`, which works. A load never looks at `xdg.folderCheck.notBeside` (only at `notBeside`); `-Missing` could. Found in the test machine, 2027-01-01.
+- [ ] T-123 **A program that reads other settings than DotForge says** — scoop's bat sets `BAT_CONFIG_DIR` in the Windows account, so bat reads scoop's folder. Adopting it with a config in `%APPDATA%\bat` says "uses your existing …", and bat doesn't. `Get-DFHidingVariable` (`Private/DFToolLinkState.ps1`) knows only the variables in the tool's own `xdg.vars`. Found in the test machine, 2027-01-01.
 - [ ] T-120 **The tool lifecycle, piece 7: switching** — use another installation, and keep your settings and data. Same page; after T-119.
 - [ ] T-117 **Uninstall a GnuPG that came with Gpg4win** — Gpg4win brings GnuPG, and winget lists both even when only Gpg4win was installed (tried in the test machine, 2027-01-01). `Remove-DFTool gnupg` refuses because of it, also for a Gpg4win that DotForge installed. Gpg4win's uninstaller takes both away, so the record could say that `GnuPG.GnuPG` comes along with it, and the plan could name both. Second problem: winget's uninstall command returns at once and leaves a window that waits for an answer, so DotForge finds the program still there. Belongs to piece 5 of `docs/tool-lifecycle.md`.
 - [ ] T-115 **The tests leave registry keys behind** — about 50 keys with one value (`CLAUDE_CONFIG_DIR`) are under `HKCU:\Software\DotForge-Tests`, one more for each run of a test file that sets up claude with the key from `tests/TestSupport.ps1`. Harmless, and only tests read them. `Test-DFFull.ps1` could remove what its run made.

@@ -1,6 +1,6 @@
 # Releasing tools
 
-**Status:** approved 2027-01-01, with R12 as the last answer. Being built.
+**Status:** approved 2027-01-01, with R12 as the last answer. Built on 2027-01-01; [what the trials and the review showed](../plans/2027-01-01-release-tools.md#task-9-2027-01-01). R15 to R18 came up while building, and wait for your opinion.
 
 **Piece 4** of [the tool lifecycle](../../tool-lifecycle.md): stop managing a tool, and keep the software. It comes after the [corrections](2027-01-01-install-notes-design.md), and its [plan](../plans/2027-01-01-release-tools.md) has the
 tasks. The reasons for the order are in the [investigation](2027-01-01-installations-investigation.md).
