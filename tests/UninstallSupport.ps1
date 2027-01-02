@@ -3,6 +3,10 @@
 # Dot-source it after the module's files. Start-TestUninstall goes in BeforeEach, Stop-TestUninstall in AfterEach.
 
 function New-TestProgram([string]$Path) { $file = Join-Path $script:Pc $Path; $null = [IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file, "program $Path"); ConvertTo-DFPath $file }
+# The empty files Windows makes for a program of an app: one in apps-alias, and one in a folder named after each app.
+function New-TestApp([string]$File, [string[]]$App) {
+    foreach ($folder in @('') + $App) { $path = Join-Path $script:Pc "apps-alias/$folder/$File"; $null = [IO.Directory]::CreateDirectory((Split-Path $path)); [IO.File]::WriteAllText($path, '') }
+}
 function Get-TestHome([string]$Path) { Format-DFHomePath (ConvertTo-DFPath (Join-Path $script:Pc $Path)) }
 # An empty PC with five package managers and one tool. A test may start over with it: what was there before the first start is what Stop-TestUninstall puts back.
 $script:PcStarted = $false

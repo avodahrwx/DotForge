@@ -343,8 +343,10 @@ command. When the details aren't supported at all, it adds that a newer winget h
 - **Several packages for one program are one installation,** and never a reason to uninstall both.
 - **Two places are two installations,** also with the same version or the same files. Nothing is merged because it looks the same.
 - **A Windows app is one installation.** Windows puts an empty file for it in one folder, the same file in a folder named after the app, and the program itself in a third. PowerShell from the Store can have all three on `PATH`.
-- **What one product brought is one installation,** also when it brought two files with that name. Git has a `git.exe` in `cmd` and one in `ucrt64\bin`, and a shell can find both. The same goes for one version of a package. Two versions of a package are two. _(Added while building: proposed, mine. Counting both would
-  say that Git is here twice, though one command updates or uninstalls it.)_ Two things can go wrong with that, and both only hide a row: MSYS2's own packages count as one product, so a tool that is in two of its folders is shown once. And a hard link in a second folder looks like a second copy.
+- **Several programs of one installation are one installation** _(selected, with your clarification)_. An installation can have several programs, paths, launchers and ways in, and `Paths` keeps every one that was found. Git has a `git.exe` in `cmd` and one in `ucrt64\bin`, and a shell can find both.
+- **The same product name or the same folder isn't enough for that.** MSYS2 has packages of its own in one product folder, and two of them can each bring the same tool. When the package, who it's for, its version, its architecture or other good evidence says that they're separate, they stay separate.
+  _(Stage 5.1 still goes by the product's folder, so it shows a tool from two of MSYS2's packages once. Stage 5.2 corrects it.)_
+- **Two versions of a package are two.** A hard link in a second folder looks like a second copy.
 - **The same file name isn't the same product.** NanaZip's `7z.exe` is shown as part of NanaZip, and `OtherProduct` is true for it. It can't be updated, uninstalled or adopted as 7zip, and when it's the only one, 7zip isn't installed. A Windows app counts as a tool only when the tool's record names
   that app. Piece 6 decides what NanaZip is.
 - **A place that can't be reached isn't empty.** The status then says that there may be one on that drive.

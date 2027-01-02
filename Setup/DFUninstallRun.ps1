@@ -49,7 +49,7 @@ function Get-DFUninstallOrder {
 function Get-DFUninstallRefusal {
     <#
     .SYNOPSIS
-        Why a tool isn't uninstalled, whatever its package is: this session runs in it, others need it, it still has packages, or you use the other tool in its package.
+        Why a tool isn't uninstalled, whatever its package is: this session runs in it or in one that would go along, others need it, it still has packages, or you use the other tool in its package.
     .PARAMETER Name
         The tool someone named.
     .PARAMETER Chain
@@ -82,10 +82,12 @@ function Get-DFUninstallRefusal {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $answer = [pscustomobject]@{ Why = ''; Along = @{}; Absent = [string[]]@() }
-    $tool = $ToolDb[$Name]
-    if ((Test-DFRunningProgram -Tool $tool) -or (Get-DFSessionBlock -Tool $tool)) {
-        $answer.Why = Get-DFInUseReason -Tool $tool -Found (Find-DFToolSource -Tool $tool -ToolDb $ToolDb -Cache $Cache @pathArgs) -Operation remove
-        if ($answer.Why) { return $answer }
+    # Not only the one they named: one that goes along can be the program this session runs in, too. No switch changes this.
+    foreach ($member in @($Name) + @($Chain | Where-Object { $_ -ne $Name })) {
+        $tool = $ToolDb[$member]
+        if (-not (Test-DFRunningProgram -Tool $tool) -and -not (Get-DFSessionBlock -Tool $tool)) { continue }
+        $why = Get-DFInUseReason -Tool $tool -Found (Find-DFToolSource -Tool $tool -ToolDb $ToolDb -Cache $Cache @pathArgs) -Operation remove
+        if ($why) { $answer.Why = if ($member -eq $Name) { $why } else { "$member needs it, and can't be uninstalled now: $why" }; return $answer }
     }
     $unnamed = @($Dependent | Where-Object { $_ -notin $Chain })
     if ($unnamed -and -not $Force) { $answer.Why = "required by $($unnamed -join ', '): use -IncludeDependents to remove them too, or -Force"; return $answer }
@@ -260,7 +262,7 @@ function Get-DFUninstallNote {
 function Get-DFUninstallChange {
     <#
     .SYNOPSIS
-        What isn't as it was when someone agreed, right before a package is uninstalled. Looks at everything afresh.
+        What isn't as it was when someone agreed, right before a package is uninstalled, or that one of its tools is in use now. Looks at everything afresh.
     .PARAMETER Plan
         The plans of the tools in this package.
     .PARAMETER ToolDb
@@ -277,6 +279,8 @@ function Get-DFUninstallChange {
     $lookup = New-DFInventoryLookup -ToolDb $ToolDb
     $cache = @{}
     foreach ($seen in $Plan) {
+        $inUse = Get-DFInUseReason -Tool $ToolDb[$seen.Tool] -Found $seen.Found -Operation remove
+        if ($inUse) { return $inUse }
         $change = Compare-DFUninstallPlan -Seen $seen -Now (Get-DFUninstallPlan -Tool $ToolDb[$seen.Tool] -Lookup $lookup -Cache $cache @pathArgs)
         if ($change) { return $change }
     }

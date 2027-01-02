@@ -165,6 +165,28 @@ No code changes. Write the answers in "What was checked" at the end of this plan
 
 ---
 
+## Before 5.2: the program DotForge runs in
+
+You asked whether the corrected list of installations had bypassed the protection of the running PowerShell. It hadn't. Checking it showed two other gaps, which were there before this piece. Both are closed.
+
+| Question | Answer |
+| --- | --- |
+| Did I look at the plan apart from the command? | Yes. My comparison asked only for the plan. The command checks first whether the session runs in the program, and then makes no plan |
+| Does the command still refuse? | Yes, with one installation and with several, as a Windows app in any of its folders, with `-Force`, `-IncludeDependents` and `-WhatIf`, and named together with other tools. `Sync-DFTool -Prune` and `Update-DFTool` leave it alone too |
+| Did the correction change that? | No. That check asks only for the name of the running program, and never looks at installations |
+
+**What was missing:**
+
+- **Only the tool you named was checked.** One that would go along with it, because it needs it, wasn't. A zellij that came from cargo is only found with cargo, so `Remove-DFTool cargo -IncludeDependents` would have uninstalled it with its sessions open. PowerShell needs no other tool, so it was never at risk.
+- **Nothing looked again right before an uninstall.** A session that you opened while the question was on the screen wasn't noticed.
+- **A message said too much.** Where nobody can answer, `Sync-DFTool -Prune` named every tool that is no longer in `Tools`, as if each could be uninstalled. It now says that nothing was uninstalled, and how to see which can be.
+
+**Tried in the virtual machine,** with the PowerShell from the Store, with both of its folders on `PATH`, and with a second PowerShell from scoop that the session ran in: 21 tries with `Remove-DFTool`, `Update-DFTool` and `Sync-DFTool -Prune`. PowerShell stayed every time, and winget and Windows still listed it.
+
+**One thing is left for task 10:** with two PowerShells, the message names the command of a package manager that has one, and that needn't be the one the session runs in.
+
+---
+
 ## Stage 5.2: Choose
 
 ### Task 7: check the assumptions about the package managers
@@ -488,7 +510,8 @@ They're corrected, most of them in the shared helper.
 | Another product's file in a package manager's folder: `Via` was empty, which means "no package manager" | Not known |
 | A module outside the module folders: the text named `PATH` | `PSModulePath` |
 
-- **One answer changed with that.** With both of its folders on `PATH`, `Remove-DFTool powershell` refused, because winget lists one PowerShell and DotForge saw two. It sees one now, shows the plan, and asks, as it does on a PC with one of the folders. The other 109 uninstall plans are the same as before.
+- **One plan changed with that, and no command did.** I compared the *plans* of 110 tools, which only say which package and which installation an uninstall is about. With both of its folders on `PATH`, PowerShell's plan couldn't tell which one is meant, and now it can. The other 109 are the same.
+  _Corrected on 2027-01-02: this said that `Remove-DFTool powershell` now shows its plan and asks. That was wrong. The command refuses to uninstall the PowerShell it runs in before it makes a plan, also with `-Force`, and did so before and after this change. See "Before 5.2"._
 - **`@() | Install-DFTool` and `@() | Remove-DFTool`** stop at PowerShell's own error about the missing name, and do nothing. Pipelines for them are part of 5.2.
 - **The same 57 tools load on this PC,** in the same time: 2.64 seconds for a new shell, and 2.69 before.
 - **Time:** the status of all tools takes 1.4 seconds instead of 0.8, and 2.0 instead of 1.3 the first time in a shell.

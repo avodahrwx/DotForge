@@ -106,7 +106,7 @@ function Invoke-DFInstallCommand {
         if ($obstacle) { Write-Warning "DotForge: no tool is offered for uninstall: $obstacle." }
         elseif (-not $UseDefaults -and -not $SkipConfirm -and ($interactive -or $WhatIfPreference)) {
             Get-DFSyncRemoval -Dropped $request.Dropped -Wanted @(@($request.Names) + @($request.Config) + @(Get-DFManualTool) | Select-Object -Unique) -Using @($run.Install.Stages | ForEach-Object { $_.Batches } | ForEach-Object { $_.Manager.name }) -ToolDb $db -IsAvailable $isAvailable @pathArgs
-        } else { Write-Warning "DotForge: uninstalling needs your answer, so these stay: $($request.Dropped -join ', '). Run Sync-DFTool -Prune in a terminal, without -Confirm:`$false or -UseDefaults." }
+        } else { Write-Warning "DotForge: no tool was uninstalled, because that needs your answer. No longer in Tools: $($request.Dropped -join ', '). To see which can be uninstalled, run Sync-DFTool -Prune in a terminal, without -Confirm:`$false or -UseDefaults." }
     })
     Write-DFSyncRemoval -Removal $removal
     $gitRelease = @(if ($Mode -eq 'Sync') {

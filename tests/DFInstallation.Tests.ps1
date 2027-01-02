@@ -18,10 +18,6 @@ BeforeAll {
         $null = New-TestProgram "shims/$Name.exe"
         [IO.File]::WriteAllText((Join-Path $script:Pc "shims/$Name.shim"), "path = `"$(Join-Path $script:Pc $Target)`"")
     }
-    # The empty file Windows makes to start an app, and the same one in the folder named after the app.
-    function New-TestApp([string]$File, [string[]]$App) {
-        foreach ($folder in @('') + $App) { $path = Join-Path $script:Pc "apps-alias/$folder/$File"; $null = [IO.Directory]::CreateDirectory((Split-Path $path)); [IO.File]::WriteAllText($path, '') }
-    }
 }
 
 Describe 'The installations of a tool' -Skip:(-not $IsWindows) {

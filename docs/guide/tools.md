@@ -377,7 +377,7 @@ Install-DFTool sshd, openssh -Via winget   # or: the server and the client
 
 `Install-DFTool git` installs git and changes none of its settings. lazygit, posh-git and gitsign can't work without git, so asking for one of them asks for git too, in your config or with `Install-DFTool`.
 
-`Install-DFTool powershell` is for a PC where PowerShell came from somewhere else, or to have it in your list of tools. **DotForge never updates or removes the PowerShell it runs in:** that could close your shell halfway, and an SSH connection with it. `Update-DFTool` shows the new version and the command to run in `cmd` instead.
+`Install-DFTool powershell` is for a PC where PowerShell came from somewhere else, or to have it in your list of tools. **DotForge never updates or removes the PowerShell it runs in:** that could close your shell halfway, and an SSH connection with it. `Update-DFTool` shows the new version, `Remove-DFTool` says why it refuses, and both give you the command to run in `cmd` instead. `-Force` doesn't change that.
 
 ### 7zip and ouch
 

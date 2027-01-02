@@ -239,6 +239,53 @@ Describe 'Uninstalling what the plan says' -Skip:(-not $IsWindows) {
         $script:Shown | Should -Contain "    Installation      $(Get-TestHome 'apps/jq/current/jq.exe')"
         $script:Ran | Should -BeNullOrEmpty
     }
+    It 'the program DotForge runs in stays, also when its plan alone could go: a Windows app in <Where>' -ForEach @(
+        @{ Where = 'one folder'; Folder = , 'apps-alias' }
+        @{ Where = 'both of its folders'; Folder = 'apps-alias/Test.Shell_8wekyb3d8bbwe', 'apps-alias' }
+        @{ Where = 'those and the one its program is in'; Folder = 'WindowsApps/Test.Shell_7.7.1.0_x64__8wekyb3d8bbwe', 'apps-alias/Test.Shell_8wekyb3d8bbwe', 'apps-alias' }
+    ) {
+        Add-TestTool '{ "name": "shell", "executable": "shell.exe", "packages": { "wing": "Test.Shell" }, "appAlias": { "app": ["Test.Shell"] } }'
+        New-TestApp shell.exe 'Test.Shell_8wekyb3d8bbwe'; $real = New-TestProgram 'WindowsApps/Test.Shell_7.7.1.0_x64__8wekyb3d8bbwe/shell.exe'
+        $script:Listed.wing['Test.Shell'] = '7.7.1.0'; Set-TestPath (@('managers', 'apps/rg/current') + $Folder)
+        Get-TestAnswer shell | Should -BeLike 'goes: *' -Because 'the plan is only about which package and which installation'
+        Mock Get-DFSessionProgram { $real }
+        $stays = 'shell Refused: DotForge runs in it. Close every shell.exe, then in cmd: wing uninstall --id Test.Shell'
+        foreach ($with in @{}, @{ Force = $true }, @{ IncludeDependents = $true }, @{ Force = $true; IncludeDependents = $true }, @{ WhatIf = $true }) { Remove-Test shell $with | Should -Be $stays }
+        $script:Shown | Should -BeNullOrEmpty -Because 'nothing is offered'
+        $script:Ran | Should -BeNullOrEmpty
+        Remove-Test shell, rg @{ Force = $true } | Should -Be $stays, 'rg Removed'
+        $script:Ran | Should -Be 'store uninstall rg'
+    }
+    It 'a tool that would go along is checked too: <Case>' -ForEach @(
+        @{ Case = 'asked for with -IncludeDependents'; Name = , 'jq'; With = @{ IncludeDependents = $true } }
+        @{ Case = 'the same, with -Force'; Name = , 'jq'; With = @{ IncludeDependents = $true; Force = $true } }
+        @{ Case = 'named too, and first'; Name = 'plug', 'jq'; With = @{} }
+        @{ Case = 'named too, and last'; Name = 'jq', 'plug'; With = @{ Force = $true } }
+    ) {
+        $null = New-TestProgram 'apps/plug/current/plug.exe'; $script:Listed.store.plug = '1.0'; Set-TestEntry plug @{ state = 'ready'; requestedBy = 'manual' }
+        $runs = { Mock Get-DFSessionProgram { 'C:\somewhere\plug.exe' } }
+        $open = { Mock Get-DFSessionProgram { 'C:\shell\pwsh.exe' }; Mock Get-DFSessionBlock { if ($Tool.name -eq 'plug') { 'sessions' } }; Mock Get-DFToolSession { [pscustomobject]@{ Name = 'work'; State = 'Attached' } } }
+        foreach ($state in $runs, $open) {
+            . $state
+            $rows = Remove-Test $Name $With
+            @($rows) -like 'jq Refused: plug needs it, and can''t be uninstalled now: *' | Should -HaveCount 1
+            @($rows) -like '* Removed' | Should -BeNullOrEmpty
+            $script:Ran | Should -BeNullOrEmpty
+        }
+    }
+    It 'looks again right before the uninstall: a session that was opened in between keeps its program' {
+        $script:Then.rg = { $script:Open = $true }; $script:Open = $false
+        Mock Get-DFSessionBlock { if ($Tool.name -eq 'jq') { 'sessions' } }; Mock Get-DFToolSession { if ($script:Open) { [pscustomobject]@{ Name = 'work'; State = 'Attached' } } }
+        Remove-Test rg, jq | Should -Be 'rg Removed', 'jq Refused: it has running sessions (work). End them first: muxk work -With jq'
+        $script:Ran | Should -Be 'store uninstall rg'
+    }
+    It 'knows PowerShell by its real record, in this very session' {
+        $real = Resolve-Path "$PSScriptRoot/../Tools"
+        $records = @{}; foreach ($name in 'powershell', 'script', 'git') { $records[$name] = ConvertTo-DFToolRecord (Get-Content "$real/$name.json" -Raw | ConvertFrom-Json) }
+        Test-DFRunningProgram -Tool $records.powershell | Should -BeTrue
+        Test-DFRunningProgram -Tool $records.script | Should -BeTrue
+        Test-DFRunningProgram -Tool $records.git | Should -BeFalse
+    }
     It 'stops when it can''t tell, also with -Force: names both and the command, and the others go' {
         $script:Listed.store.Remove('jq'); $script:Listed.wing['Test.jq'] = '1.8'; $null = New-TestProgram 'other/jq.exe'; Remove-Item (Join-Path $script:Pc 'apps/jq') -Recurse
         $text = "wing lists Test.jq 1.8, and there are 2 installations of jq here. DotForge can't tell which one that is"

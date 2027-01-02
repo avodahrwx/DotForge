@@ -327,11 +327,11 @@ Describe 'Sync-DFTool' {
             $text | Should -Match 'theirs\s+keep'
             $script:Asked | Should -BeNullOrEmpty
         }
-        It 'no one to ask' { Mock Test-DFInteractiveHost { $false }; Prune-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match 'uninstalling needs your answer, so these stay: ours, theirs' }
+        It 'no one to ask' { Mock Test-DFInteractiveHost { $false }; Prune-Test | Should -BeNullOrEmpty; "$script:Warned" | Should -Match 'no tool was uninstalled, because that needs your answer\. No longer in Tools: ours, theirs\. To see which can be uninstalled, run Sync-DFTool -Prune' }
         It 'without a question, and it says so: <Case>' -ForEach @(@{ Case = '-Confirm:$false'; With = @{ Confirm = $false } }, @{ Case = '-UseDefaults'; With = @{ UseDefaults = $true } }) {
             Prune-Test $With | Should -BeNullOrEmpty
             $script:Asked | Should -BeNullOrEmpty
-            "$script:Warned" | Should -Match 'uninstalling needs your answer'
+            "$script:Warned" | Should -Match 'no tool was uninstalled, because that needs your answer'
         }
         It 'a config file with a mistake in it' { Set-TestConfigFile "@{ Tools = @('keep' "; Prune-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match '(?s)nothing was changed.*line 1' }
         It 'no config file' { Remove-Item (Get-DFConfigFilePath); Prune-Test | Should -BeNullOrEmpty; "$script:Problem" | Should -Match 'no config file' }
