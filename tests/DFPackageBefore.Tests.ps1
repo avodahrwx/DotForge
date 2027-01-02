@@ -11,7 +11,7 @@ BeforeAll {
     function Install-Test([string[]]$Name = 'runa') { @(Install-DFTool $Name -PassThru -Confirm:$false -ToolsPath $script:Tools 3>$null 6>$null) }
     function Get-TestPrune([string]$Name = 'runa') {
         $db = Import-DFToolDb -ToolsPath $script:Tools
-        Get-DFUninstallAnswer -For Prune -Plan (Get-DFUninstallPlan -Tool $db[$Name] -Lookup (New-DFUninstallLookup -ToolDb $db) -Cache @{} -ToolsPath $script:Tools)
+        Get-DFUninstallAnswer -For Prune -Plan (Get-DFUninstallPlan -Tool $db[$Name] -Lookup (New-DFInventoryLookup -ToolDb $db) -Cache @{} -ToolsPath $script:Tools)
     }
 }
 

@@ -4,12 +4,17 @@ function Get-DFRegistryPath {
     <#
     .SYNOPSIS
         Returns the persisted Machine and User PATH (what a new shell would get).
+    .DESCRIPTION
+        The test suite's loader sets the script variable DFTestRegistryPath, so
+        no test finds the developer's own programs.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    $testPath = Get-Variable -Name DFTestRegistryPath -Scope Script -ValueOnly -ErrorAction Ignore
+    if ($null -ne $testPath) { return $testPath }
     @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User')) -join [IO.Path]::PathSeparator
 }
 

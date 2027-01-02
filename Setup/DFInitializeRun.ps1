@@ -164,6 +164,9 @@ function Get-DFToolPresence {
         $kind, $why, $advice = if ($answer.Installed -eq $false) { 'Missing', $answer.Why, (Get-DFNextCommand -For Missing -Name $tool.name) }
             # Whose program it is was settled when it was set up.
             elseif ($answer.Because -eq 'Shared' -and $tool.name -in $managed) { 'Here', '', '' }
+            # Only its package manager's folder shows it, and a setup works with what a shell finds.
+            elseif ($answer.Because -eq 'Hidden' -and $answer.By) { 'Unknown', $answer.Why, "Register-DFTool $($answer.By -join ', '), then try again" }
+            elseif ($answer.Because -eq 'NewShell') { 'Unknown', $answer.Why, 'open a new shell, then try again' }
             elseif ($null -eq $answer.Installed -or $null -eq $answer.Available) {
                 'Unknown', $answer.Why, $(switch ($answer.Because) {
                     'Shared' { "If it's $($tool.name): Install-DFTool $($tool.name)" }

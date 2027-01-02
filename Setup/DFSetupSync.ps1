@@ -77,7 +77,7 @@ function Get-DFSyncRemoval {
     )
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $cache = @{}
-    $lookup = New-DFUninstallLookup -ToolDb $ToolDb
+    $lookup = New-DFInventoryLookup -ToolDb $ToolDb
     $rows = @(foreach ($name in $Dropped) {
         if (-not (& $IsAvailable $ToolDb[$name])) { continue }
         $row = [pscustomobject]@{ Tool = $name; Action = 'Keep'; Reason = "DotForge didn't install it"; Plan = $null }

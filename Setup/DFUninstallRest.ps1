@@ -67,7 +67,7 @@ function Get-DFUninstallRest {
         if ($i -eq 0) { Write-Host "Waiting for $($Plan.Found.Manager.name)'s uninstaller to finish" }
         Start-Sleep -Milliseconds 250
     }
-    $lookup = New-DFUninstallLookup -ToolDb $ToolDb
+    $lookup = New-DFInventoryLookup -ToolDb $ToolDb
     $here = Get-DFInstallationHere -Tool $Tool -Lookup $lookup
     $rest = [pscustomobject]@{ Kind = 'None'; Path = [string[]]@($here.Copies | ForEach-Object { $_.Path }); Late = $false; Why = '' }
     if ($target -and (Test-DFInstallationThere -Path $target)) {

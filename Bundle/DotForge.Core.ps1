@@ -1,5 +1,5 @@
 # DotForge startup core, bundled by build/Build-DFCoreBundle.ps1. Do not edit: edit the sources.
-# sources-sha256: 08698d9fa730acfcf094eae552e99dfdc9dda725bfe96096a258636b489309a9
+# sources-sha256: 03c954da4e2a14445e569add8d10f404476b6afab3e5150455c62aeabcd8f8b4
 
 # ---- Shared/ConvertTo-DFPath.ps1
 #Requires -Version 7.2
@@ -16506,12 +16506,17 @@ function Get-DFRegistryPath {
     <#
     .SYNOPSIS
         Returns the persisted Machine and User PATH (what a new shell would get).
+    .DESCRIPTION
+        The test suite's loader sets the script variable DFTestRegistryPath, so
+        no test finds the developer's own programs.
     .OUTPUTS
         System.String.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    $testPath = Get-Variable -Name DFTestRegistryPath -Scope Script -ValueOnly -ErrorAction Ignore
+    if ($null -ne $testPath) { return $testPath }
     @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User')) -join [IO.Path]::PathSeparator
 }
 
@@ -17844,7 +17849,7 @@ function Get-DFToolStatus {
         else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFProfileUse, DFToolStatusView) { . $setupFile }
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFPackageFolder, DFInstallation, DFInstallationFact, DFToolInventory, DFSetupDownload, DFNextShell, DFProfileUse, DFToolStatusView) { . $setupFile }
     # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
     $result = @(Invoke-DFWithRecordAsIs -Do {
         $lookup = New-DFStatusLookup

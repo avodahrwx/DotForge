@@ -262,7 +262,7 @@ Describe 'The program DotForge installed' {
         $root = Split-Path $PSScriptRoot
         $readers = @(Get-ChildItem "$root/Private", "$root/Public", "$root/Shared", "$root/Setup", "$root/Tools" -Filter *.ps1 |
                 Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Get-DFProgramNote' -Quiet } | ForEach-Object { $_.Name })
-        $readers | Should -Be 'DFProgramNote.ps1', 'DFToolInventory.ps1', 'DFUninstallPlan.ps1'
+        $readers | Should -Be 'DFInstallation.ps1', 'DFInstallationFact.ps1', 'DFProgramNote.ps1', 'DFToolInventory.ps1', 'DFUninstallPlan.ps1'
         # Written only where the record is made; `seen` has a field of that name too.
         $writers = @(Get-ChildItem "$root/Private", "$root/Public", "$root/Shared", "$root/Setup" -Filter *.ps1 |
                 Where-Object { Select-String -LiteralPath $_.FullName -Pattern "(entry\}?|installed'?\]?)\??\['program'\]" -Quiet } | ForEach-Object { $_.Name })

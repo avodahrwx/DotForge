@@ -9,19 +9,22 @@ function New-DFStatusLookup {
     .SYNOPSIS
         What every tool's facts are read from: the tool records, the machine record, and what a new shell loads.
     .OUTPUTS
-        pscustomobject: ToolDb; Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result);
-        Unsure (the tools whose program could be another tool's: Add-DFStatusProgram fills it); Profile (Get-DFProfileUse's result, once a released tool needs it).
+        pscustomobject: ToolDb; Here (New-DFInventoryLookup's result: one look at this PC for every row); Entries ($null when the machine record can't be read); SetUp (the tools DotForge set up); Next (Get-DFNextShell's result);
+        Unsure (the tools whose program could be another tool's: Add-DFStatusProgram fills it); Hidden (the installed ones that this shell doesn't find, and that can't be adopted from it: the same); Profile (Get-DFProfileUse's result, once a released tool needs it).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Makes an object, changes nothing.')]
     [CmdletBinding()]
     param([string]$ToolsPath = $script:DFSessionToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
+    $toolDb = Import-DFToolDb @pathArgs
     [pscustomobject]@{
-        ToolDb  = Import-DFToolDb @pathArgs
+        ToolDb  = $toolDb
+        Here    = New-DFInventoryLookup -ToolDb $toolDb
         Entries = (Get-DFMachineRecordState).Tools
         SetUp   = [System.Collections.Generic.HashSet[string]]::new([string[]]@(Get-DFManagedTool), [StringComparer]::OrdinalIgnoreCase)
         Next    = Get-DFNextShell @pathArgs
         Unsure  = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        Hidden  = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         Profile = $null
     }
 }
@@ -118,12 +121,13 @@ function Add-DFStatusProgram {
     $why = @{}
     $tools = @($Row | ForEach-Object { $Lookup.ToolDb[$_.Name] } | Where-Object { $_ })
     $found = @{}
-    foreach ($answer in Get-DFToolInventory -Tool $tools -ToolDb $Lookup.ToolDb) { $found[$answer.Name] = $answer }
+    foreach ($answer in Get-DFToolInventory -Tool $tools -ToolDb $Lookup.ToolDb -Lookup $Lookup.Here) { $found[$answer.Name] = $answer }
     foreach ($item in $Row) {
         $answer = $found[$item.Name]
         if (-not $answer) { $why[$item.Name] = "can't tell whether it's installed without its tool record"; continue }
         $item.Installed = $answer.Installed; $item.Available = $answer.Available; $item.Path = $answer.Path
         if ($answer.Why) { $why[$item.Name] = $answer.Why }
+        if ($answer.Because -in 'Hidden', 'NewShell') { $null = $Lookup.Hidden.Add($item.Name) }
         if ($answer.Because -eq 'Shared') {
             $null = $Lookup.Unsure.Add($item.Name)
             for ($i = 0; $i -lt $item.DetailItems.Count; $i++) { $item.DetailItems[$i] = Format-DFUnsureLine -Text $item.DetailItems[$i] -Name $item.Name }
@@ -243,7 +247,7 @@ function Test-DFStatusAdoptable {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Row, [Parameter(Mandatory)][pscustomobject]$Lookup)
-    if (-not $Row.Installed -or $null -eq $Row.Managed) { return $false }
+    if (-not $Row.Installed -or $null -eq $Row.Managed -or $Lookup.Hidden.Contains($Row.Name)) { return $false }
     $entry = $Lookup.Entries[$Row.Name]
     if (-not $entry) { return $true }
     $entry['state'] -eq 'needs-adoption' -or (-not $Row.Managed -and $entry['state'] -ne 'skipped' -and -not (Test-DFReleasedEntry -Entry $entry))
@@ -282,9 +286,11 @@ function Get-DFStatusNextLine {
             if ($Single -and $found) { "to use it here: $(Get-DFNextCommand -For NotLoaded -Name $Row.Name)"; 'to load it in every shell, add it to Tools' }
             return
         }
+        # Why this shell doesn't find it is all there is to say: a setup needs one that does.
+        if ($Lookup.Hidden.Contains($Row.Name)) { return }
         $held = Get-DFNextHold -Tool $Tool
         # Nothing to do for the tool itself, but for one it needs: adding it to Tools wouldn't be enough.
-        $open = -not $held -and @(Get-DFRequiredTool -Tool $Tool | Where-Object { Test-DFAdoptable -Tool $Lookup.ToolDb[$_] -ToolDb $Lookup.ToolDb }).Count
+        $open = -not $held -and @(Get-DFRequiredTool -Tool $Tool | Where-Object { Test-DFAdoptable -Tool $Lookup.ToolDb[$_] -Lookup $Lookup }).Count
         if ($open) { if ($Single) { "Already installed. DotForge can adopt it: $(Get-DFNextCommand -For NotSetUp -Name $Row.Name)" } else { 'can be adopted' } }
         elseif (-not $held) { 'no setup needed: add it to Tools' }
         elseif ($held.Kind -ne 'Open') { $held.Detail }
@@ -300,15 +306,16 @@ function Test-DFAdoptable {
         Whether a tool is here and Initialize-DFTool can set it up: nothing was decided about it or went wrong, and it needs no download.
     .PARAMETER Tool
         The tool record.
-    .PARAMETER ToolDb
-        Every tool record.
+    .PARAMETER Lookup
+        New-DFStatusLookup's result.
     .OUTPUTS
         System.Boolean.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([AllowNull()][pscustomobject]$Tool, [Parameter(Mandatory)][hashtable]$ToolDb)
-    if (-not $Tool -or -not (Get-DFToolInventory -Tool $Tool -ToolDb $ToolDb).Installed) { return $false }
+    param([AllowNull()][pscustomobject]$Tool, [Parameter(Mandatory)][pscustomobject]$Lookup)
+    $here = if ($Tool) { Get-DFToolInventory -Tool $Tool -ToolDb $Lookup.ToolDb -Lookup $Lookup.Here }
+    if (-not ${here}?.Installed -or $here.Because -in 'Hidden', 'NewShell') { return $false }
     $held = Get-DFNextHold -Tool $Tool
     [bool]$held -and $held.Kind -in 'Open', 'Stayed' -and -not $held.Download
 }

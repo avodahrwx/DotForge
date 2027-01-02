@@ -34,7 +34,7 @@ function Get-StoreList { Get-TestListed store }
 function Get-WingList { Get-TestListed wing }
 function Get-CrateList { Get-TestListed crate }
 function Get-GalleryList { Get-TestListed gallery }
-function Get-TestPlan([string]$Name = 'jq') { Get-DFUninstallPlan -Tool $script:Db[$Name] -Lookup (New-DFUninstallLookup -ToolDb $script:Db) -Cache @{} }
+function Get-TestPlan([string]$Name = 'jq') { Get-DFUninstallPlan -Tool $script:Db[$Name] -Lookup (New-DFInventoryLookup -ToolDb $script:Db) -Cache @{} }
 function Get-TestAnswer([string]$Name = 'jq', [string]$For = 'Remove') { $answer = Get-DFUninstallAnswer -Plan (Get-TestPlan $Name) -For $For; "$(if ($answer.Go) { 'goes' } else { 'stays' }): $($answer.Text)" }
 function Get-TestLines([string[]]$Name = 'jq') { @(Write-DFUninstallPlan -Plan @($Name | ForEach-Object { Get-TestPlan $_ }) 6>&1 | ForEach-Object { "$_".TrimEnd() }) }
 

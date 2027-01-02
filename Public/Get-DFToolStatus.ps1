@@ -133,7 +133,7 @@ function Get-DFToolStatus {
         else { Write-Warning 'DotForge: no session yet. Start-DFSession configures the tools your config file (~/.config/dotforge/config.psd1) requests. Get-DFToolStatus -Installed shows what is on this PC.' }
         return
     }
-    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFToolInventory, DFSetupDownload, DFNextShell, DFProfileUse, DFToolStatusView) { . $setupFile }
+    foreach ($setupFile in Get-DFSetupFile -Name DFProgramCopy, DFProgramNote, DFPackageFolder, DFInstallation, DFInstallationFact, DFToolInventory, DFSetupDownload, DFNextShell, DFProfileUse, DFToolStatusView) { . $setupFile }
     # Looking changes no file, and a script that gets the rows may change the record: so all of them are worked out first.
     $result = @(Invoke-DFWithRecordAsIs -Do {
         $lookup = New-DFStatusLookup

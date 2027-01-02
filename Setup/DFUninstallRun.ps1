@@ -133,7 +133,7 @@ function New-DFUninstallRun {
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
     $cache = @{}
     $wanted = Get-DFUninstallOrder -Name $Name -ToolDb $ToolDb -Cache $cache -Force:$Force -IncludeDependents:$IncludeDependents @pathArgs
-    $lookup = New-DFUninstallLookup -ToolDb $ToolDb
+    $lookup = New-DFInventoryLookup -ToolDb $ToolDb
     $run = [pscustomobject]@{ Order = [string[]]@(); Plans = @{}; Along = $wanted.Along; Gone = [string[]]@(); Result = @($wanted.Result) }
     $stays = @()
     # A package of two tools goes as a whole or not at all.
@@ -215,7 +215,7 @@ function Get-DFGoneDoubt {
     .PARAMETER Tool
         The tool record.
     .PARAMETER Lookup
-        New-DFUninstallLookup's result.
+        New-DFInventoryLookup's result.
     .PARAMETER Cache
         The package managers' lists of one moment.
     .PARAMETER ToolsPath
@@ -274,7 +274,7 @@ function Get-DFUninstallChange {
     [OutputType([string])]
     param([Parameter(Mandatory)][object[]]$Plan, [Parameter(Mandatory)][hashtable]$ToolDb, [string]$ToolsPath)
     $pathArgs = if ($ToolsPath) { @{ ToolsPath = $ToolsPath } } else { @{} }
-    $lookup = New-DFUninstallLookup -ToolDb $ToolDb
+    $lookup = New-DFInventoryLookup -ToolDb $ToolDb
     $cache = @{}
     foreach ($seen in $Plan) {
         $change = Compare-DFUninstallPlan -Seen $seen -Now (Get-DFUninstallPlan -Tool $ToolDb[$seen.Tool] -Lookup $lookup -Cache $cache @pathArgs)

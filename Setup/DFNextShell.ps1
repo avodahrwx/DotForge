@@ -165,7 +165,9 @@ function Get-DFNextObstacle {
         $needed = $Lookup.ToolDb[$name]
         if (-not $needed -or $name -in $Seen) { continue }
         if (-not $Lookup.Next.Tools.ContainsKey($name)) { return "it needs $name, which your settings leave out" }
-        if ((Get-DFToolInventory -Tool $needed -ToolDb $Lookup.ToolDb).Installed -eq $false) { return "it needs $name, which isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
+        $here = Get-DFToolInventory -Tool $needed -ToolDb $Lookup.ToolDb -Lookup $Lookup.Here
+        if ($here.Because -eq 'Hidden' -and -not $here.By) { return "it needs $name, and a new shell can't find that, because its folder isn't on PATH" }
+        if ($here.Installed -eq $false) { return "it needs $name, which isn't installed: $(Get-DFNextCommand -For Missing -Name $name)" }
         if ((Get-DFNextHold -Tool $needed)?.Kind -eq 'Released') { return "it needs $name, which you released" }
         if (Get-DFNextObstacle -Tool $needed -Lookup $Lookup -Seen ($Seen + $Tool.name)) { return "it needs $name, which won't load" }
     }

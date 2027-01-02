@@ -78,31 +78,31 @@ Nothing on the PC can change because of this stage. What an update or uninstall 
 
 No code changes. Write the answers in "What was checked" at the end of this plan. If one is wrong, correct the spec before going on.
 
-- [ ] Every place that looks for copies of a program today (`Get-DFInstallationHere`, `Get-DFProgramPresence`, `Get-DFFoundCopy`, `Get-DFKnownCopy`, `Get-DFNamedProgram`, `whence`), and what each would lose or gain from one shared answer
-- [ ] How long looking in the package managers' folders takes when each folder is gone through once for all tools. It was 0.5 seconds on this PC in a first try, and the limit is one second
-- [ ] Which launchers can be followed without starting them: scoop's, winget's links, npm's three files, cargo's, Chocolatey's, uv's. What the rest show
-- [ ] Which tools are only found through a Windows app on a fresh PC. Here they're winget, powershell and python
-- [ ] Which folders belong to Windows, PowerShell and Git, and how DotForge can tell without naming them in core code
-- [ ] Save for later: the status of all tools, every uninstall plan (`-WhatIf`), and the time for a new shell and for the status
+- [x] Every place that looks for copies of a program today (`Get-DFInstallationHere`, `Get-DFProgramPresence`, `Get-DFFoundCopy`, `Get-DFKnownCopy`, `Get-DFNamedProgram`, `whence`), and what each would lose or gain from one shared answer
+- [x] How long looking in the package managers' folders takes when each folder is gone through once for all tools. It was 0.5 seconds on this PC in a first try, and the limit is one second
+- [x] Which launchers can be followed without starting them: scoop's, winget's links, npm's three files, cargo's, Chocolatey's, uv's. What the rest show
+- [x] Which tools are only found through a Windows app on a fresh PC. Here they're winget, powershell and python
+- [x] Which folders belong to Windows, PowerShell and Git, and how DotForge can tell without naming them in core code
+- [x] Save for later: the status of all tools, every uninstall plan (`-WhatIf`), and the time for a new shell and for the status
 
 ### Task 2: one place that says which installations there are
 
-**You'll notice:** nothing.
+**You'll notice:** nothing, except that two tools with one program name are told apart when a package's own folder says whose it is.
 
-**Files:** new `Setup/DFInstallation.ps1`, with what moves there from `Setup/DFUninstallPlan.ps1`; `Setup/DFToolInventory.ps1`.
+**Files:** new `Setup/DFInstallation.ps1`, `Setup/DFInstallationFact.ps1` and `Setup/DFPackageFolder.ps1`, with what moves there from `Setup/DFUninstallPlan.ps1` and `Setup/DFProgramManager.ps1`; `Setup/DFToolInventory.ps1`.
 **Tests:** new `DFInstallation`; `DFToolInventory`, `DFUninstallPlan`.
 
-- [ ] One function gives a tool's installations, each with the properties in N5. Another gives them for many tools, and goes through each folder once
-- [ ] **Several ways to one program are one installation** (N6): two folders on `PATH`, a link, an alias, a launcher and its program. Every path is kept. Test 1 from "Watch for these"
-- [ ] A launcher that can't be followed is its own row, and says so
-- [ ] Two places with identical files are two installations. Modules: test 2. scoop twice: test 3
-- [ ] **In use and found first are two facts** (N7). Test them apart: a folder DotForge puts first, and a shell that was opened before a change
-- [ ] `Via` and `Package` only from what can be seen (N5's second table). `Source` only from DotForge's note, and only for the very file it noted
-- [ ] Programs inside another installation: shown only when a shell finds them, with what they're part of
-- [ ] A place that can't be reached makes the answer incomplete, and the answer says so. Test without access and with a drive that isn't there
-- [ ] "Installed" in the status comes from the same answer, so the two can't contradict each other. Compare with what task 1 saved: no tool changes except those in task 3
-- [ ] Uninstall plans come out the same as in task 1
-- [ ] Commit
+- [x] One function gives a tool's installations, each with the properties in N5. Another gives them for many tools, and goes through each folder once
+- [x] **Several ways to one program are one installation** (N6): two folders on `PATH`, a link, an alias, a launcher and its program. Every path is kept. Test 1 from "Watch for these"
+- [x] A launcher that can't be followed is its own row, and says so
+- [x] Two places with identical files are two installations. Modules: test 2. scoop twice: test 3
+- [x] **In use and found first are two facts** (N7). Test them apart: a folder DotForge puts first, and a shell that was opened before a change
+- [x] `Via` and `Package` only from what can be seen (N5's second table). `Source` only from DotForge's note, and only for the very file it noted
+- [x] Programs inside another installation: shown only when a shell finds them, with what they're part of
+- [x] A place that can't be reached makes the answer incomplete, and the answer says so. Test without access and with a drive that isn't there
+- [x] "Installed" in the status comes from the same answer, so the two can't contradict each other. Compare with what task 1 saved: no tool changes except those in task 3
+- [x] Uninstall plans come out the same as in task 1
+- [x] Commit
 
 **Later tasks use:** for each tool a list of installations, whether the list is complete, and why not.
 
@@ -410,4 +410,22 @@ Afterwards I ask whether to install the new development build on this PC. It isn
 
 ## What was checked
 
-Nothing yet. Each task adds its results here.
+Each task adds its results here.
+
+### Task 1
+
+- **Three functions answered "where is this tool?" in three ways:** the status, the uninstall plan, and the search in a package's folder. They now read one list. Setup (`Get-DFNamedProgram`) and `whence` ask something else, which program a name starts, so they stay.
+- **Time:** package managers' folders only have to be searched for a tool whose program isn't found there through `PATH`. The results are under task 2.
+- **Launchers:** scoop's can be followed, and so can links (winget's, rustup's `cargo.exe`, uv's Python). npm's `.cmd` files, Chocolatey's, uv's and Windows apps' empty files can't. Chocolatey's is counted with the program in the package's own folder.
+- **Wrong assumption: more than three tools come as a Windows app.** Of the packages in our records, winget's catalog has three as an app: PowerShell, Oh My Posh and the Python install manager. winget itself is one, and so is Python from the Store. All five get it in task 3.
+- **What belongs to Windows is told by the owner.** Only Windows' own installer (TrustedInstaller) owns `curl.exe`, OpenSSH, `Dism.exe` and the modules that came with Windows PowerShell. Git's files don't have that owner. Modules that came with PowerShell are in its own folder.
+  So PSReadLine 2.0.0 is part of Windows. The spec's example said "Windows PowerShell".
+- **Windows' list of programs** names a folder for 175 entries here. It tells which program a folder belongs to for bun, coreutils, docker, git and komorebi. gh has an entry without a folder.
+- **Saved:** the status of 110 tools with and without a session, and 110 uninstall plans. GnuPG is left out of every look on this PC.
+
+### Task 2
+
+- **All 110 uninstall plans are the same as before.** So is the status, but for two tools: winget's folder for tealdeer has the only `tldr.exe`, so tealdeer is installed, and tlrc isn't. Before, both were "unknown".
+- **A tool that only its package manager's folder shows counts as installed now.** Nothing but the status relies on that: adopting, installing and uninstalling go by what a shell finds, as before. `Install-DFTool` had picked it up at first, and a test that was already there caught it.
+- **DotForge's older notes name only the package, not the file.** For those, `Source` is filled in when exactly one installation is in that package's folder. Otherwise an empty `Source` would say "DotForge has no record of it", which is wrong.
+- **Time for all tools:** 1.3 seconds before and 1.8 now for the first call, 0.8 and 1.1 after that. For one tool: 0.17 and 0.22.
