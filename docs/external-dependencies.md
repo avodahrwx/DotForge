@@ -356,6 +356,17 @@ These are public API. They are listed because DotForge visibly misbehaves if the
 uutils and Microsoft's coreutils expand `*` and `?` in their arguments unless they arrive in double quotes, which PowerShell removes. A command with
 quoted wildcards, variables or expressions therefore runs with `$PSNativeCommandArgumentPassing = 'Legacy'` and its quotes put back (checked with 2026.9.3 and 0.13.0).
 
+### 33. Package managers: their lists, their checks for updates, and "uninstalled"
+
+| | |
+|---|---|
+| **What** | The lists are local, except winget's: it fetches its catalog when the saved one is more than 15 minutes old, and asks the Store unless it's told `--source winget`. A check for updates that fails can end with exit code 0 (scoop, choco; pnpm, pip and mise give the same answer as with a network). `scoop uninstall` ends with 0 when it did nothing. winget says "Successfully uninstalled" for a program on a drive that isn't connected, and can list a package for a moment after its uninstaller was started. Its table is translated, so the heading `Name Id Version` is only found in English. Its PowerShell module sometimes fails with "Failed to create instance" while `winget` works. |
+| **Where** | `Tools/*.manage.ps1`, `Setup/DFUninstallRest.ps1`, `Private/Get-DFToolUpdate.ps1` |
+| **Why** | DotForge asks the package managers before an update or uninstall, and looks afterwards at what is really here. |
+| **If it changes** | A list that can't be read is an error, never an empty list. **Known gap:** a check for updates that failed is shown as "Everything is up to date" (corrected by task 11 of `docs/superpowers/plans/2027-01-01-installations.md`). |
+
+Tried on 2027-01-02 in the test machine: `docs/superpowers/specs/2027-01-02-package-managers-investigation.md`.
+
 ## Internal to DotForge (not an external dependency, but surprising)
 
 - **`AliasesToExport` is real for general-helper aliases, intentionally absent for tool/picker

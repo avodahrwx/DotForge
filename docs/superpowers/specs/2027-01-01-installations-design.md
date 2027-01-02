@@ -1,6 +1,6 @@
 # Seeing and choosing installations
 
-**Status:** approved on 2027-01-01, with your refinements from both reviews worked in. Built in four stages, by the [plan](../plans/2027-01-01-installations.md). Stage 5.1 is finished.
+**Status:** approved on 2027-01-01, with your refinements from both reviews worked in. Built in four stages, by the [plan](../plans/2027-01-01-installations.md). Stage 5.1 is finished. For stage 5.2, [what the package managers know and do](2027-01-02-package-managers-investigation.md) is known since 2027-01-02.
 
 **Piece 5** of [the tool lifecycle](../../tool-lifecycle.md): see the installations of a tool, which one is in use, and which package manager looks after each. Update or uninstall a particular one. What was settled before is in
 [the investigation](2027-01-01-installations-investigation.md) and [the corrections](2027-01-01-install-notes-design.md).
@@ -9,12 +9,12 @@
 
 ## Still open
 
-Stage 5.1 didn't need them. I bring each back to you before the stage that does.
+**N14 is next:** the investigation is finished, and building stage 5.2 waits for your answer.
 
 | | What | Before |
 | --- | --- | --- |
+| [N14](#n14-a-package-without-a-program) | For which packages it applies, and when a deleted folder counts as an empty one | 5.2, **now** |
 | [N15](#n15-something-that-can-never-be-undone) | How you end a cleanup that can't be finished, without giving up the installation you use now | 5.3 |
-| [N14](#n14-a-package-without-a-program) | The details: for which package managers DotForge can know where a package belongs, and whether a folder that is gone counts as an empty one | 5.2 |
 
 ## What was wrong until now
 
@@ -172,13 +172,14 @@ The same code and the same rule as for a release: only what DotForge made, that'
 
 | | Decision | Status | Choice |
 | --- | --- | --- | --- |
+| N14 | A package without a program | recommended, needs your answer before 5.2 | Approved in principle. Only for packages without an installer. A deleted folder counts only with proof |
 | N15 | Something that can never be undone | recommended, needs your answer before 5.3 | `Remove-DFTool` tries again, and then asks whether to leave it for good |
 | N1 | How you see installations | selected | `-Installations` says what you get, filters say which. `-Multiple` is a filter |
 | N2 | How you say which one you mean | selected | `-Via`. It's honored or declined, and never replaced by another one. A package manager's name means that package manager |
 | N3 | Uninstalling without saying which | selected | Only the one in use, and only when nothing is unclear |
 | N4 | Updating | selected | The one in use. Others are shown, and updated with `-Via`. It stops when it isn't known which program would be updated, or when that changed since the plan |
 | N5 | What DotForge knows about an installation | selected | Three separate facts: which program it is, who looks after it, and who installed it |
-| N6 | What counts as an installation | selected | What can be found quickly. Called "found", because there can be more |
+| N6 | What counts as an installation | selected; how to tell programs in one folder apart is proposed | What can be found quickly. Called "found", because there can be more. Programs in one product's folder are one installation only when that product is the tool |
 | N7 | What DotForge notes | selected | No list of installations |
 | N8 | What it remembers after the last one is gone | selected | What you decided, and what isn't finished |
 | N9 | A cleanup that fails after the uninstall | selected | It can be finished later, and that never uninstalls anything |
@@ -186,7 +187,6 @@ The same code and the same rule as for a release: only what DotForge made, that'
 | N11 | Gpg4win, which brings GnuPG | selected | Tried in the virtual machine first. Built only if the two can be told apart |
 | N12 | How it's built | selected | Four stages, each finished and tried before the next |
 | N13 | Installations in a pipeline | selected | Rejected with an explanation, until piece 7 |
-| N14 | A package without a program | selected, details open | Only when you ask for it, and only when nothing else can be affected |
 
 ### N1. How you see installations
 
@@ -345,7 +345,20 @@ command. When the details aren't supported at all, it adds that a newer winget h
 - **A Windows app is one installation.** Windows puts an empty file for it in one folder, the same file in a folder named after the app, and the program itself in a third. PowerShell from the Store can have all three on `PATH`.
 - **Several programs of one installation are one installation** _(selected, with your clarification)_. An installation can have several programs, paths, launchers and ways in, and `Paths` keeps every one that was found. Git has a `git.exe` in `cmd` and one in `ucrt64\bin`, and a shell can find both.
 - **The same product name or the same folder isn't enough for that.** MSYS2 has packages of its own in one product folder, and two of them can each bring the same tool. When the package, who it's for, its version, its architecture or other good evidence says that they're separate, they stay separate.
-  _(Stage 5.1 still goes by the product's folder, so it shows a tool from two of MSYS2's packages once. Stage 5.2 corrects it.)_
+
+**How DotForge tells the two apart** _(proposed)_:
+
+| Option | For | Against |
+| --- | --- | --- |
+| **By whose folder it is.** Two programs in one product's folder are one installation only when that product is the tool itself, and version and architecture don't differ _(proposed)_ | Right for Git and for MSYS2. Needs nothing from the package manager | Two rows for a tool that one package really brings twice into another product's folder |
+| By what the files say | Simple | Wrong: MSYS2's three openssl say exactly the same |
+| By the product's own list of packages | Exact for MSYS2 | DotForge would have to know how each such product keeps its list |
+
+In Git's folder, two `git.exe` are one Git. In MSYS2's folder, two `jq.exe` are two, because MSYS2 isn't jq. The same goes for a package: scoop's `git` is one, and two jq in scoop's `msys2` are two. When it's unclear, they stay two, because too many rows do less harm than a merged one.
+Stage 5.1 still goes by the folder alone, so it shows MSYS2's jq once. Stage 5.2 corrects it.
+
+**More rules:**
+
 - **Two versions of a package are two.** A hard link in a second folder looks like a second copy.
 - **The same file name isn't the same product.** NanaZip's `7z.exe` is shown as part of NanaZip, and `OtherProduct` is true for it. It can't be updated, uninstalled or adopted as 7zip, and when it's the only one, 7zip isn't installed. A Windows app counts as a tool only when the tool's record names
   that app. Piece 6 decides what NanaZip is.
@@ -488,41 +501,81 @@ Get-DFToolStatus curl -Installations | Where-Object Via -eq 'scoop' | Update-DFT
 
 ### N14. A package without a program
 
-winget can go on listing a package whose program you deleted by hand. Two questions have to be answered apart:
+winget can go on listing a package whose program you deleted by hand. Three questions have to be answered apart:
 
-1. **Is the program really gone?** An empty folder says something about this.
-2. **Which package would be removed, and could that affect something else?** An empty folder says nothing about that. An installer may have made services, shared parts, settings in the registry, variables, entries in menus, and files elsewhere.
+1. **Which package is it?**
+2. **Is its program really gone?**
+3. **What would its uninstaller do?** An empty folder says nothing about that. An installer may have made services, shared parts, settings in the registry, variables, entries in menus, and files elsewhere.
 
 | Option | For | Against |
 | --- | --- | --- |
-| **It can be uninstalled when both are answered, and when you ask for it** _(selected, with your conditions)_ | You can get rid of what's left in the list. Nothing else goes by mistake | One more case, and it will often decline |
+| **It can be uninstalled when all three are answered, and when you ask for it** _(selected in principle, with your conditions)_ | You can get rid of what's left in the list. Nothing else goes by mistake | One more case, and it will often decline |
 | Always stops | One rule less | You use the package manager yourself |
 | Goes on whenever no program is found, as now | Most convenient | "Not found" can also mean that DotForge looked in the wrong place, and the uninstaller can touch another installation |
 
-**All of these have to hold:**
+**What the investigation showed** ([all of it](2027-01-02-package-managers-investigation.md#when-the-program-is-missing)):
 
-- It's certain which package it is.
-- It's known where that package has its program.
-- That place can be reached, and it's empty. A folder with other files in it isn't.
-- No other installation, and no other package, overlaps with it.
+| | You expected | Found | My recommendation |
+| --- | --- | --- | --- |
+| The program is missing, its folder has other files | Decline | winget refuses by itself when there's no installer. Others go on | Decline |
+| The folder is empty and can be opened | Possible | Works, unless the uninstaller was in that folder | Possible, for packages without an installer |
+| The folder was deleted | Needs more evidence | Of the packages without an installer, only winget's are still listed. The others are forgotten | Possible, with proof |
+| The drive isn't connected | Decline | **winget says "Successfully uninstalled", and the program is still on the drive** | Decline |
+| The network folder isn't available | Decline | Windows reports an error, so it can be told apart | Decline |
+| The folder can't be opened | Decline | It can be told apart | Decline |
+| It overlaps another installation | Decline | winget and Chocolatey can both manage one 7-Zip | Decline |
+| No reliable folder is known | Decline | 68 of 228 entries on your PC name no folder, and 8 name one that isn't there | Decline |
+
+**For which packages** _(recommended)_:
+
+| Option | For | Against |
+| --- | --- | --- |
+| **Only those without an installer:** winget's own folders, scoop, npm, bun, uv and pipx _(recommended)_ | It's known what goes: the entry, and the package manager's own links. So your third condition is met | An MSI package stays in the list. DotForge names the command |
+| MSI packages too | They worked in every case. Windows has the uninstaller, and a list of the package's files | An MSI can do more than remove its files, and DotForge can't see what. So the third question stays open |
+| Every package | One rule | Can't work. An uninstaller that was in the folder is gone with it |
+
+**A folder that was deleted** _(recommended)_. With the first choice above, this is only about winget.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **It counts as empty, with proof** _(recommended)_ | Deleting the whole folder is what people do | One more rule |
+| It never counts | Simplest | The usual case is declined |
+| It counts whenever Windows says "not found" | Simple | Windows says that about an unplugged drive too |
+
+**The proof is all of this:**
+
+- The package manager's own record names the folder.
+- The folder is on the drive that Windows or your user folder is on. Another disk can have the same letter as the one that's away, and then it looks deleted.
+- The folder above it can be opened, and it isn't in there.
+
+**All of these have to hold, in both cases:**
+
+- It's certain which package it is, and for whom it's installed. winget gives both entries the same name when a package is here for you and for the whole PC.
+- No other package names that folder, or one inside it.
+- No other copy of the tool was found that no package manager looks after. That one could be this package, moved.
 - No managed tool needs it, and no other tool shares the package.
 - You asked to uninstall this tool. `Sync-DFTool -Prune` never offers it.
+- All of it is checked again right before the package manager starts.
 
 **The plan says what it is:**
 
 ```text
-DotForge found a package for bat, but its program is missing.
+DotForge found a package for ripgrep, but its program is missing.
 
-  Package manager   winget
-  Package           sharkdp.bat
-  Installation      ~\AppData\Local\Microsoft\WinGet\Packages\sharkdp.bat_…
-  Program           missing
+  Package manager   winget, installed for you
+  Package           BurntSushi.ripgrep.GNU
+  Installation      ~\AppData\Local\Microsoft\WinGet\Packages\BurntSushi.ripgrep.GNU_…
+  Program           missing, and its folder was deleted
 
-winget will be asked to uninstall this package.
-What its uninstaller removes elsewhere isn't known.
+winget will be asked to take this package off its list.
+The link rg.exe in winget's folder Links stays. It leads nowhere.
 ```
 
+**When it's declined,** it says which condition isn't met, and names the package manager's own command. Where that can't work either, because the uninstaller is gone, it names the two commands that do: installing it again with `--force`, and then uninstalling it. That was tried with Notepad++ and 7-Zip.
+
 When another installation of the tool is here too, it counts as one of several, so you also need `-Via`.
+
+**My assessment:** this is narrower than what you approved in principle. The reason is your third condition. For a package without an installer I can say exactly what goes. For an MSI I can't, although it worked each time. It can be added later without changing anything else.
 
 ### N15. Something that can never be undone
 
@@ -592,6 +645,9 @@ No test starts a package manager. A stand-in answers, and reports errors as the 
 | `-Via npm`, `-Via pnpm` and `-Via bun`, each with and without the others here | The one you named, or declined. Never another one | 4 |
 | An older winget, one in another language, one that fails, and a new one whose answer is incomplete, garbled or fits two programs | Stops where it has to. Nothing is guessed, and the version alone decides nothing | |
 | A package whose program is missing: all of N14's conditions, and each one missing by itself | Only the first can be uninstalled, and only when it was asked for. `-Prune` never offers it | |
+| A package without a program, on a drive that is away, or with another disk at the same letter | Declined. Neither counts as deleted | |
+| Two programs in one product's folder: Git's, MSYS2's, and a package of scoop's | One when the product is the tool, and two otherwise. Every path stays in `Paths` | |
+| A check for updates that fails, with each exit code | Named as failed, and never "up to date" | |
 | Its folder holds other files, can't be opened, or belongs to several products; the package overlaps another installation | Declined, each with its reason | |
 | A folder in Windows' list that is gone, or holds several products | No proof of anything | |
 | Each row of the cleanup table, for both columns | As it says there | 12 |
@@ -611,12 +667,12 @@ No test starts a package manager. A stand-in answers, and reports errors as the 
 
 ## To check first
 
-Each of these can change the design, so the stage that needs it begins with it.
-
-- Whether the part of winget's answer that DotForge needs is the same in every language. DotForge would use the entry's name in Windows' list, and not the words before it.
-- How long it takes to find the product a file belongs to in Windows Installer's list. Reading all of it took five seconds here. That's fine for one uninstall, and too long for the status.
-- What Chocolatey knows about the ordinary installers it starts. If nothing, those programs stop like winget's before 1.28.
-- Whether the release code can undo only what's about one installation, as it was built to.
+| Question | Answer |
+| --- | --- |
+| Is the part of winget's answer that DotForge needs the same in every language? | Yes, tried in English and German. Only the words before it change. Asked for Japanese and French, winget answered in English |
+| How long does it take to find the product a file belongs to? | winget's details give the folder of every package in half a second. Windows Installer's list for one package takes 0.02 seconds |
+| What does Chocolatey know about the ordinary installers it starts? | It notes the exact entry in Windows' list, with the folder and the uninstaller |
+| Can the release code undo only what's about one installation? | Still to check, before stage 5.3 |
 
 ## Later
 

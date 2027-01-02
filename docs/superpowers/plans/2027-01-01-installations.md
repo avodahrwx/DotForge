@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to work through the tasks in order.
 > Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** approved on 2027-01-01. Stage 5.1 is finished and merged (2027-01-02). Each later stage starts after the one before is merged.
+**Status:** approved on 2027-01-01. Stage 5.1 is finished and merged (2027-01-02). Task 7 of stage 5.2 is finished too, and task 8 waits for your answer about N14. Each later stage starts after the one before is merged.
 
 **Goal:** you see every installation of a tool that DotForge finds and which one is in use, and an update or uninstall is about exactly the one you mean.
 
@@ -193,14 +193,16 @@ You asked whether the corrected list of installations had bypassed the protectio
 
 No code changes. Everything here runs in the virtual machine, except for looking.
 
-- [ ] **winget's details:** the part with the entry's name in Windows' list, in English and two other languages. With an app, a program without an installer, and one that isn't installed. With no network, and with a version before 1.28: what does it say, and how can DotForge tell?
-- [ ] **From the entry to the program:** the folder, the uninstall command, and Windows Installer's list for one file. How long each takes. How often the folder in the entry is missing, wrong, or holds several products
-- [ ] **Chocolatey:** does it note which entry an installer made? If not, those programs stop, and the spec says so
-- [ ] uv's own list, the links of installer scripts, and the folder of Windows' optional features
-- [ ] Two packages of one package manager for one program, and one package with several programs
-- [ ] **For N14:** for which package managers it's known where a package has its program. What a package looks like after its program, or its whole folder, was deleted by hand. What the package manager then really does, and what it touches elsewhere
-- [ ] Whether `winget upgrade` and `winget uninstall` can be told exactly which entry is meant
+- [x] **winget's details:** the part with the entry's name in Windows' list, in English and two other languages. With an app, a program without an installer, and one that isn't installed. With no network, and with a version before 1.28: what does it say, and how can DotForge tell?
+- [x] **From the entry to the program:** the folder, the uninstall command, and Windows Installer's list for one file. How long each takes. How often the folder in the entry is missing, wrong, or holds several products
+- [x] **Chocolatey:** does it note which entry an installer made? If not, those programs stop, and the spec says so
+- [x] uv's own list, the links of installer scripts, and the folder of Windows' optional features
+- [x] Two packages of one package manager for one program, and one package with several programs
+- [x] **For N14:** for which package managers it's known where a package has its program. What a package looks like after its program, or its whole folder, was deleted by hand. What the package manager then really does, and what it touches elsewhere
+- [x] Whether `winget upgrade` and `winget uninstall` can be told exactly which entry is meant
 - [ ] **Bring N14's open details back to you, and wait for the answer** before task 8 builds them
+
+**Found on 2027-01-02:** [what the package managers know and do](../specs/2027-01-02-package-managers-investigation.md). German was the only other language that winget really answered in.
 
 ### Task 8: which program a package is
 
@@ -213,7 +215,9 @@ No code changes. Everything here runs in the virtual machine, except for looking
 - [ ] Three answers: this installation, not this one, and can't tell, with the reason in words. "Can't tell" stays so, whatever else points to it
 - [ ] Each row of N5's second table. The folder in Windows' list only counts when it's there, and when it belongs to that one product
 - [ ] **A package manager that knows a program it didn't install:** `Via` is set, and `Source` stays empty
-- [ ] **A package without a program** (N14): each of its conditions is a question of its own, and each missing one is a test. A folder that holds other files, can't be opened, or belongs to several products, and a package that overlaps another installation
+- [ ] **A package without a program** (N14), as you decide it: each of its conditions is a question of its own, and each missing one is a test. A folder that holds other files, can't be opened, or belongs to several products, and a package that overlaps another installation. Test a drive that is away and another disk with its letter: neither counts as deleted. Check first that scoop runs none of a package's own scripts when its folder is empty
+- [ ] **Programs in one product's folder** (N6): one installation only when the product is the tool, and version and architecture don't differ. Git's stay one. MSYS2's jq, and one in scoop's `msys2`, are two. Every path that was found stays in `Paths`
+- [ ] winget is asked once for all packages, in English where it can (`--output-locale en-US`), and only its own catalog (`--source winget`)
 - [ ] **The answer decides, and not the version.** DotForge asks for the details and looks at what comes back. Not supported, another language, an error, no answer in time, cut off, garbled, without the entry's name, or fitting two programs: "can't tell", also from a new winget. The message says what would help
 - [ ] It's asked once for each command, and only for the tools in question
 - [ ] On this PC, looking only and without GnuPG: 11 of the 12 tools in the spec's table are placed, and python isn't
@@ -252,6 +256,10 @@ No code changes. Everything here runs in the virtual machine, except for looking
 - [ ] **Programs that come with it** (N10): named when they're in use or managed. When a managed tool that stays uses one, it stops, with the same message and the same ways out as for tools that need each other. It goes on only when that tool uses another installation already. Test one that is here and isn't used, one that no new shell finds, and one that would have to be adopted first
 - [ ] **A package without a program** (N14): the plan as in the spec, only for a tool you named, and with each condition checked again right before. `-Prune` never offers it
 - [ ] `-Prune` offers the same tools as before. Compare with task 1
+- [ ] **The package manager is told which one:** winget with `--scope` and `--source winget`, and scoop with `-g` for the one that's there for the whole PC. winget's module can't say for whom, so it isn't used for this
+- [ ] From a shell with admin rights, winget refuses to uninstall what was installed only for you. That's declined before anything starts
+- [ ] Afterwards, when the package is still listed, DotForge waits a few seconds and looks again. An uninstaller can still be at work when winget says that it's finished
+- [ ] With two PowerShells, the message that refuses to uninstall the running one names a command that fits that one, or none
 - [ ] **Tools from a pipeline,** by the same code as `Initialize-DFTool`. All are collected and checked before anything is done, one wrong object stops all of them, and an empty pipeline does nothing. The same tools typed, from a group and from a pipeline give the same result
 - [ ] Several tools in one call (test 4 from "Watch for these"), and two tools in one package
 - [ ] `-WhatIf` shows the same plan and changes nothing
@@ -274,6 +282,7 @@ No code changes. Everything here runs in the virtual machine, except for looking
 - [ ] **A released tool** can be updated, with and without `-Via`, and stays released
 - [ ] Afterwards one look at whether the one in use is the same. Test 5 from "Watch for these"
 - [ ] An update that fails changes none of DotForge's notes
+- [ ] **A check that failed is never "up to date".** Today a failed `scoop status` is, and winget's module the same way. Each package manager's check says that it failed, also when its exit code is 0. The table names it, and the last line doesn't say that everything is up to date. Where a package manager can't tell a saved answer from a new one (pnpm, pip, mise), nothing is claimed about it
 - [ ] **Tools from a pipeline,** as in task 10. An empty one doesn't show the table, and doesn't update anything
 - [ ] The update pickers use package names, and stay as they are. A test shows that they don't renew a note for another installation
 - [ ] Complete help, the reference, and commit
