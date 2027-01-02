@@ -72,6 +72,14 @@ Describe 'What DotForge starts in each shell, after a release' -Skip:(-not $IsWi
             $lines = Get-ProfileLine; $lines | Should -HaveCount 4; $lines[0] | Should -Match '^\$Env:Path \+= '; $lines[1..3] | Should -Be 'shows init | iex', 'wraps init | iex', 'zfar init | iex'
             $script:Said | Should -Match "PowerShell finds zfar only through DotForge\.\n  DotForge starts shows, wraps and zfar in each shell\.\n  To keep that, add"
         }
+        It 'says what PowerShell finds with it: what you installed with a package manager, not the manager' {
+            New-TestStarted hook @{ start = 'hook init | iex' }; Set-TestConfig @{ Tools = @('hook') }
+            Mock Get-DFReleaseAccess { New-DFFolderItem -Tool hook -Manager hook -What 'what you installed with hook' -Start 'hook init | iex' }
+            Get-Plan hook
+            $script:Said | Should -Match 'hook  PowerShell finds what you installed with hook through DotForge, and needs a line to go on doing that \(below\)'
+            $script:Said | Should -Match 'PowerShell finds what you installed with hook only through DotForge\.\n  DotForge starts hook in each shell\.'
+            Get-ProfileLine | Should -Be 'hook init | iex'
+        }
         It 'loads the package manager that a program is only found with' {
             $scoop = Get-Content "$script:Tools/scoop.json" -Raw | ConvertFrom-Json -AsHashtable; $scoop['start'] = 'scoop hook | iex'; $scoop | ConvertTo-Json -Depth 9 | Set-Content "$script:Tools/scoop.json"
             New-DFFolderItem -Tool x -Manager scoop -What x -Start 'scoop hook | iex' | ForEach-Object { "$($_.Kind)|$($_.Line)|$($_.Text)" } | Should -Be 'loads|scoop hook | iex|'

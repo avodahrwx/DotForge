@@ -241,13 +241,15 @@ function New-DFAccessItem {
         For programs that you don't start from PowerShell; empty when nothing like that exists.
     .PARAMETER Text
         What to know or do where there's no line.
+    .PARAMETER What
+        With folder and loads: what PowerShell finds then, the tool itself by default.
     .OUTPUTS
         pscustomobject with those fields.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string]$Kind, [string]$Name, [string]$Path, [string]$State = 'There', [string]$Line, [string]$Account, [string]$Text)
-    [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Name = $Name; Path = $Path; State = $State; Line = $Line; Account = $Account; Text = $Text }
+    param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string]$Kind, [string]$Name, [string]$Path, [string]$State = 'There', [string]$Line, [string]$Account, [string]$Text, [string]$What = $Tool)
+    [pscustomobject]@{ Tool = $Tool; Kind = $Kind; Name = $Name; Path = $Path; State = $State; Line = $Line; Account = $Account; Text = $Text; What = $What }
 }
 
 function New-DFSettingsItem {
@@ -298,7 +300,7 @@ function New-DFFolderItem {
     .PARAMETER Manager
         Instead of a folder: what has to be loaded first.
     .PARAMETER What
-        With Manager: what PowerShell finds then.
+        What PowerShell finds then, the tool itself by default.
     .PARAMETER Start
         With Manager: the line that loads it, when its record has one.
     .OUTPUTS
@@ -306,13 +308,13 @@ function New-DFFolderItem {
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an object.')]
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Tool, [string]$Folder, [switch]$First, [string]$Manager, [string]$What, [string]$Start)
+    param([Parameter(Mandatory)][string]$Tool, [string]$Folder, [switch]$First, [string]$Manager, [string]$What = $Tool, [string]$Start)
     if ($Manager) {
-        if ($Start) { return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -Line $Start }
-        return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -Text "PowerShell only finds $What after $Manager has loaded. Without DotForge, your profile has to do that, as $Manager's documentation says"
+        if ($Start) { return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -Line $Start -What $What }
+        return New-DFAccessItem -Tool $Tool -Kind loads -Name $Manager -What $What -Text "PowerShell only finds $What after $Manager has loaded. Without DotForge, your profile has to do that, as $Manager's documentation says"
     }
     $line = if ($First) { "`$Env:Path = $(Format-DFProfilePath -Path $Folder) + ';' + `$Env:Path" } else { "`$Env:Path += $(Format-DFProfilePath -Path $Folder -Before ';')" }
-    New-DFAccessItem -Tool $Tool -Kind folder -Path $Folder -Line $line
+    New-DFAccessItem -Tool $Tool -Kind folder -Path $Folder -Line $line -What $What
 }
 
 function Test-DFShellFolder {
@@ -425,10 +427,11 @@ function Get-DFReleaseManagerFolder {
     if (-not $place -or $place.Known) { return }
     $here = @($Env:Path -split [IO.Path]::PathSeparator | Where-Object { $_ -and [IO.Path]::IsPathFullyQualified($_) } | ForEach-Object { ConvertTo-DFPath $_ } | Select-Object -Unique |
             Where-Object { Test-DFPathWithin -Path (Get-DFRealPath -Path $_) -Folder $place.Folders })
-    foreach ($folder in $here | Where-Object { -not (Test-DFShellFolder -Path $_) }) { New-DFFolderItem -Tool $Tool.name -Folder $folder }
+    $what = "what you installed with $($Tool.name)"
+    foreach ($folder in $here | Where-Object { -not (Test-DFShellFolder -Path $_) }) { New-DFFolderItem -Tool $Tool.name -Folder $folder -What $what }
     # Not loaded in this shell: its folder alone doesn't say where in it the programs are.
     $unloaded = -not $here -and @($place.Folders | Where-Object { (Get-DFPlaceState -Path $_) -ne 'Gone' })
-    if ($unloaded -or @($here | Where-Object { Test-DFShellFolder -Path $_ })) { New-DFFolderItem -Tool $Tool.name -Manager $Tool.name -What "what you installed with $($Tool.name)" -Start $place.Start }
+    if ($unloaded -or @($here | Where-Object { Test-DFShellFolder -Path $_ })) { New-DFFolderItem -Tool $Tool.name -Manager $Tool.name -What $what -Start $place.Start }
 }
 
 function Get-DFReleaseAccess {

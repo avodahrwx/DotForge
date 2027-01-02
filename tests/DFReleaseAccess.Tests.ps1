@@ -212,6 +212,7 @@ Describe 'How a program finds your settings without DotForge' -Skip:(-not $IsWin
             $link = New-Item -ItemType Junction -Path "$script:Root/shell-1" -Target $script:Here; $Env:Path = $link.FullName
             $access = Get-Access runc (New-TestEntry @{} @() @{ needs = @('fnm') })
             "$($access.Kind)|$($access.Line)" | Should -Be 'loads|'
+            $access.What | Should -Be 'runc'
             $access.Text | Should -Be 'PowerShell only finds runc after fnm has loaded. Without DotForge, your profile has to do that, as fnm''s documentation says'
             # Without a note of who that is, the real folder is the best answer.
             (Get-Access runc).Path | Should -Be $script:Here
@@ -220,6 +221,7 @@ Describe 'How a program finds your settings without DotForge' -Skip:(-not $IsWin
             $put = ConvertTo-DFPath (Split-Path (New-TestFile "$Env:XDG_DATA_HOME/mana/bin/x.exe"))
             $null = New-TestTool mana @{ installs = @{ from = 'mana'; install = @('mana', '{id}'); foundAfterLoad = $true; putsIn = @('${XDG_DATA_HOME}/mana/bin') } }
             $Env:Path = "$script:Bin;$put"; $access = Get-Access mana; "$($access.Kind) $($access.Path)" | Should -Be "folder $put"
+            $access.What | Should -Be 'what you installed with mana' -Because 'PowerShell finds mana itself without DotForge'
             Set-DFUserPathValue -Value $put; Get-Access mana | Should -BeNullOrEmpty
             # Not loaded in this shell.
             $says = 'PowerShell only finds what you installed with mana after mana has loaded. Without DotForge, your profile has to do that, as mana''s documentation says'

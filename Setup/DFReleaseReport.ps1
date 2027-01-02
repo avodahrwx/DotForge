@@ -137,7 +137,8 @@ function Get-DFReleaseLine {
     $settings = @($Item.Access | Where-Object { $_.Kind -notin 'folder', 'loads', 'start' })
     $how = if (@($settings | Where-Object Line)) { ", and $($Item.Tool) needs a line to find them (below)" } elseif ($settings) { ", and $($Item.Tool) doesn't find them by itself (below)" }
     if ($files) { "your $files$how" }
-    if (@($Item.Access | Where-Object { $_.Kind -eq 'folder' -or ($_.Kind -eq 'loads' -and $_.Line) })) { "PowerShell finds $($Item.Tool) through DotForge, and needs a line to go on doing that (below)" }
+    $found = @($Item.Access | Where-Object { $_.Kind -eq 'folder' -or ($_.Kind -eq 'loads' -and $_.Line) } | ForEach-Object { $_.What } | Select-Object -Unique)
+    if ($found) { "PowerShell finds $(Join-DFNameList -Name $found) through DotForge, and needs a line to go on doing that (below)" }
     if (@($Item.Access | Where-Object { $_.Kind -eq 'loads' -and -not $_.Line })) { 'something else has to be loaded first (below)' }
     if (@($Item.Access | Where-Object Kind -eq 'start')) { 'DotForge starts it in each shell, and your profile can do that instead (below)' }
 }
@@ -249,7 +250,7 @@ function Get-DFReleaseInstruction {
     .PARAMETER Name
         Only these tools: the ones that really were released.
     .OUTPUTS
-        pscustomobject: Tools (those that need a line to find your settings); Programs (those that PowerShell needs a line for); Starts (those that a line starts in each shell); Leaving (nothing stays managed, so there are lines for the day you take DotForge out of your profile); Profile (the lines, each once, in an order that works);
+        pscustomobject: Tools (those that need a line to find your settings); Programs (what PowerShell needs a line for to find it); Starts (those that a line starts in each shell); Leaving (nothing stays managed, so there are lines for the day you take DotForge out of your profile); Profile (the lines, each once, in an order that works);
         Account (the commands for the Windows account, each once); Partly (some of the lines have no such command); Notes (what no line can do, as sentences).
     #>
     [CmdletBinding()]
@@ -264,7 +265,7 @@ function Get-DFReleaseInstruction {
     $notes = @($all | Where-Object { $_ } | ForEach-Object { Get-DFAccessNote -Item $_ } | Select-Object -Unique)
     [pscustomobject]@{
         Tools = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -notin 'folder', 'loads', 'start' } | ForEach-Object { $_.Tool } | Select-Object -Unique)
-        Programs = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -in 'folder', 'loads' } | ForEach-Object { $_.Tool } | Select-Object -Unique); Starts = [string[]]$starts
+        Programs = [string[]]@($own | Where-Object { $_.Line -and $_.Kind -in 'folder', 'loads' } | ForEach-Object { $_.What } | Select-Object -Unique); Starts = [string[]]$starts
         Leaving = [bool]@($Release.Leaving | Where-Object { $_ }).Count
         Profile = [string[]]@($lined | ForEach-Object { $_.Line } | Select-Object -Unique); Account = [string[]]@($lined | Where-Object Account | ForEach-Object { $_.Account } | Select-Object -Unique)
         Partly = [bool]@($lined | Where-Object { -not $_.Account }).Count; Notes = [string[]]$notes
